@@ -7,6 +7,7 @@
 import json
 import secrets
 import threading
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -183,6 +184,9 @@ with sync_playwright() as pw:
     pg = br.new_page(viewport={'width': 1440, 'height': 1000})
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
+    # 固定时钟：remindItems 有「9 点后才产出」的门槛，真实凌晨跑这个测试
+    # 本地条目永远为空（local-notice 断言超时）。装 10:00 让它全天可跑。
+    pg.clock.install(time=datetime(2026, 12, 2, 10, 0, 0))
     pg.goto('http://127.0.0.1:%d/index.html' % port, wait_until='networkidle')
     pg.wait_for_timeout(500)
     pg.click('[data-act="cloud-login"]')

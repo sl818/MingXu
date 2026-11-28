@@ -194,7 +194,7 @@
 
 1. 前端 `buildICS`（下载 .ics）与页面日历 `dayDebts`（还款日）；**没有 `dayHabits`**，习惯提醒不进页面日历
 2. `api/ics.php`（订阅地址）
-3. `api/schedule.php` 的 `lb_schedule_notices` / `lb_schedule_debts`（企微推送）
+3. `api/schedule.php` 的 `lb_schedule_notices` / `lb_schedule_debts` / `lb_schedule_countdowns`（企微推送；倒数日 v242 起带 notify 总开关 / notifyNote / 渠道下发）
 
 `lb_schedule_day` 被前两处复用，**不要把提醒塞进去**，否则订阅里会多条目。
 
@@ -308,11 +308,13 @@
 | `lb_notify_tpl_load` / `_save`（v211） | 文案模板存 `notify_tpl_<uid>`：`{scenes:{…}, mail:{color,footer}}`，11 场景白名单，零迁移 |
 | `lb_notify_text_render`（v211） | 模板渲染：9 个变量，source 优先、kind 兜底；**不做转义**（转义只在邮件 HTML 分支） |
 | `lb_notify_board_of`（v211） | 事件 → 板块 id；habit 三兄弟靠 source 区分 |
+| `lb_notify_effective_row`（v216 实例优先 / 批 4 交集） | 事件生效配置：move 板块带 sport 时实例优先；**habit/task/debt/med/countdown 五板块走「事件自带渠道 × 板块渠道」交集**（v242 起补齐 med/countdown——此前 med 弹窗勾渠道不生效），交集空则全关；level=board/instance/habit |
+| 弹窗通知三件套（v242） | habit/task/med/debt/countdown 五弹窗统一「notify 总开关（`data-role="notify-switch"`，document 级 click 委托）+ `notifyPlan.channels` 渠道勾选 + `notifyNote` 备注」；倒数日弹窗（`countdownModal`/`saveCountdownForm`/`normalizeCountdowns` 白名单 + `remindItems` 倒数日本地条目 + `remindKind` 的 `cd-` 前缀映射）为 v242 补齐 |
 | `lb_mail_smtp_send` / `lb_notify_mail_card`（v211） | 邮件支持 `multipart/alternative`：纯文本 + HTML 卡片两个 part；卡片内联样式，配色/页脚取模板；旧 5 参调用不变，第 6 参可选 HTML |
 | `lb_notify_report_load` / `_save` | 每日小结三个时刻，空串 = 不发；非法值拒绝写入 |
 | `lb_schedule_reports($state, $date, $times)` | 第三参数可选，不传用默认 08:20/12:30/20:00（旧调用不受影响） |
 
-测试：`test-push-tick.php`(44) / `test-notify-channel.php`(18) / `test-mailer.php`(44)。
+测试：`test-push-tick.php`(44) / `test-notify-channel.php`(18) / `test-mailer.php`(44) / `test-habit-notify.php`(82，五模块新通知逻辑专项：矩阵/交集/复诊/三层闸/多趟/倒数日)。
 
 ## 9.5 账号与资料
 
@@ -426,6 +428,7 @@
 （成功/部分成功/失败/未发送）+ 渠道行逐渠道标「✓ 已发送 / ✗ 失败」，失败原因红底条展开，浏览器勾了标「浏览器 · 本地」；
 ⑤筛选「失败」= 组内任一渠道失败（部分成功也能翻出）。测试：`verify-notify-route.py` 56、`regression-v3` 30、
 `test-push-tick.php` 53、`test-notify-prefs.php` 94 全绿。SW → v224，包已生成未上传 | 会话：记录项改版 |
+| 2026-11-29 | v242 | 7 / 9.4 / 14 | **倒数日通知三件套落地**（陛下点名，参照习惯/运动机制）：①倒数日弹窗加「提醒」折叠区（notify 总开关 switch + 渠道勾选 + notifyNote 备注），`saveCountdownForm` 落库、`normalizeCountdowns` 白名单扩三字段、`sanitizeNotifyPlan` 复用；②浏览器链路补齐——`remindItems` 新增倒数日条目（notify/on/remindDays/时刻四重过滤）、`remindKind` 加 `cd-` 前缀映射（此前倒数日勾「浏览器」永远不弹，v223 notice 同款问题）；③`lb_schedule_countdowns` 加 notify 过滤 + notifyNote 进正文 + channels 下发；④**修复 med 板块交集缺失**——`lb_notify_effective_row` 此前只认 habit/task/debt，med 弹窗渠道勾选实际发送时不生效（专项测试复现后修复），v242 起交集扩为 habit/task/debt/med/countdown；⑤新增 `e2e/test-habit-notify.php` 82 项专项（时间矩阵/交集判定/med 复诊/debt 三层闸/move 多趟/倒数日）+ `e2e/verify-countdown-notify.py` 27 项弹窗自查（真实开窗/回填/落库/计算样式/390px 回落/横幅）；`verify-notify-route.py` 补固定时钟（原依赖真实时间 ≥9 点，凌晨跑必超时——既有环境敏感缺陷）。测试全绿：82+154+76+28+53+27+30+56。SW → v242 | 会话：倒数日通知三件套 |
 
 ---
 

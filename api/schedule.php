@@ -886,6 +886,10 @@ function lb_schedule_countdowns(array $state, string $date): array
         if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
             continue;
         }
+        /* v242：通知总开关（弹窗「开启提醒」）——关掉不排 */
+        if (($c['notify'] ?? true) === false) {
+            continue;
+        }
 
         /* 目标日期 - 今天。用 round 而不是 floor：跨夏令时的日子会有 23/25 小时，
            floor 会把「还有 1 天」算成 0。 */
@@ -901,9 +905,12 @@ function lb_schedule_countdowns(array $state, string $date): array
         }
 
         $note = trim((string)($c['note'] ?? ''));
+        /* v242：通知备注（弹窗通知区）也进正文，与 note 并列 */
+        $notifyNote = trim((string)($c['notifyNote'] ?? ''));
         $body = ($days === 0 ? '就是今天' : '还有 ' . $days . ' 天')
             . ' · ' . $target
-            . ($note !== '' ? "\n" . $note : '');
+            . ($note !== '' ? "\n" . $note : '')
+            . ($notifyNote !== '' ? "\n" . $notifyNote : '');
         $out[] = [
             'time' => $time,
             'kind' => 'countdown',
@@ -912,6 +919,9 @@ function lb_schedule_countdowns(array $state, string $date): array
             'body' => $body,
             'source' => 'countdown',
             'priority' => '当日',
+            /* v242：倒数日级渠道随事件下发（push.php 与 countdown 板块取交集） */
+            'channels' => (isset($c['notifyPlan']['channels']) && is_array($c['notifyPlan']['channels']) && $c['notifyPlan']['channels'])
+                ? array_values($c['notifyPlan']['channels']) : null,
         ];
     }
     return $out;

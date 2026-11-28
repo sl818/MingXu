@@ -987,9 +987,12 @@ function lb_notify_effective_row(array $boards, array $item): array
         $ch = is_array($inst['channels'] ?? null) ? $inst['channels'] : $ch;
         $level = 'instance';
     }
-    /* 小习惯 2.0：事件自带习惯级渠道（notifyPlan.channels）→ 与板块渠道取交集，
-       交集空则全关。板块是账号级总闸，习惯级是单习惯微调，两者都开才发。 */
-    if (($bid === 'habit' || $bid === 'task' || $bid === 'debt') && isset($item['channels']) && is_array($item['channels']) && $item['channels']) {
+    /* 小习惯 2.0：事件自带模块级渠道（notifyPlan.channels）→ 与板块渠道取交集，
+       交集空则全关。板块是账号级总闸，模块级是单条微调，两者都开才发。
+       v242：med（用药弹窗渠道此前没接交集，弹窗勾选不生效）与 countdown（倒数日）
+       一并纳入——四模块 + 倒数日共用同一套口径。 */
+    if (in_array($bid, ['habit', 'task', 'debt', 'med', 'countdown'], true)
+        && isset($item['channels']) && is_array($item['channels']) && $item['channels']) {
         foreach (['wecom', 'mail', 'browser'] as $chName) {
             if (!empty($ch[$chName]) && in_array($chName, array_map('strval', $item['channels']), true)) {
                 continue;

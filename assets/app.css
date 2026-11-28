@@ -4534,3 +4534,21 @@ body.modal-open{overflow:hidden;}
   display:block;width:100%;font-family:inherit;font-size:13px;padding:7px 10px;
   border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);
   color-scheme:inherit}
+
+/* ===== 倒数日弹窗提醒区（v242）：总开关 / 渠道 / 备注，与 debt/med 同构 ===== */
+#cd-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
+#cd-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
+#cd-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
+#cd-form .sep{border-top:1px dashed var(--line);margin:12px 0}
+#cd-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+#cd-form .switch-row b{font-size:12.5px;display:block}
+#cd-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
+#cd-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
+#cd-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+#cd-form .sw.on{background:var(--good);border-color:var(--good)}
+#cd-form .sw.on::after{left:21px}
+#cd-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
+#cd-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+#cd-form .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+#cd-form .cols2 .field input{display:block;width:100%;font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);color-scheme:inherit}
+@media (max-width:720px){#cd-form .cols2{grid-template-columns:1fr;gap:0}}

@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=241">
+<link rel="stylesheet" href="assets/app.css?v=242">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=241">
+<link rel="stylesheet" href="assets/theme-v2.css?v=242">
 </head>
 <body>
 <div class="app landing">
@@ -319,7 +319,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v241';
+  const APP_VERSION = 'v242';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1442,8 +1442,14 @@
         /* 去重 + 去 0 之外的重复，顺手升序（30,3,1,0 看着乱） */
         remindDays: days.filter(function (x, i) { return days.indexOf(x) === i; })
           .sort(function (a, b) { return b - a; }),
-        on: n.on !== false
+        on: n.on !== false,
+        /* v242：通知三件套——notify 总开关 / notifyPlan.channels（只留合法渠道）/
+           notifyNote。无键不写会破坏 Object.assign 的编辑语义，这里显式落默认。 */
+        notify: n.notify !== false,
+        notifyNote: String(n.notifyNote || '').slice(0, 60)
       });
+      const cdNp = sanitizeNotifyPlan(n.notifyPlan);
+      if (cdNp && cdNp.channels && cdNp.channels.length) out[out.length - 1].notifyPlan = { channels: cdNp.channels };
     });
     out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
     return out;
@@ -5128,6 +5134,29 @@
       if (!hit) return;
       items.push({ key: 'notice-' + id, text: text, view: 'config', time: time });
     });
+
+    /* v242：倒数日的浏览器本地通知——口径与后端 lb_schedule_countdowns 一致
+       （notify 总开关 / remindDays 档位 / 只对未来发）；
+       板块浏览器渠道由 notifyPing 的 notifyBrowserChannelOn('countdown') 统一过滤。 */
+    (state.countdowns || []).forEach(function (n) {
+      if (!n || n.on === false || n.notify === false) return;
+      const id = String(n.id || '');
+      const title = String(n.title || '').trim();
+      const target = String(n.date || '');
+      const time = String(n.time || '');
+      if (!id || !title || !/^\d{4}-\d{2}-\d{2}$/.test(target) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || time > hm) return;
+      const days = Math.round((new Date(target + 'T00:00:00') -
+        new Date(d + 'T00:00:00')) / 86400000);
+      if (days < 0) return;
+      const rd = Array.isArray(n.remindDays) ? n.remindDays.map(Number) : [];
+      if (rd.indexOf(days) < 0) return;
+      items.push({
+        key: 'cd-' + id,
+        text: '「' + title + '」' + (days === 0 ? '就是今天' : '还有 ' + days + ' 天'),
+        view: 'calendar'
+      });
+    });
     return items;
   }
 
@@ -5246,6 +5275,7 @@
     const k = String(it.key || '');
     if (k.indexOf('med-') === 0) return 'med';
     if (k.indexOf('task-') === 0) return 'task';
+    if (k.indexOf('cd-') === 0) return 'countdown';
     if (k.indexOf('h_water') >= 0) return 'water';
     if (k.indexOf('h_move') >= 0) return 'move';
     if (k.indexOf('h_breathe') >= 0) return 'breathe';
@@ -7847,6 +7877,15 @@
       return '<button type="button" class="cd-rd' + (on ? ' on' : '') + '" data-act="cd-rd"' +
         ' data-d="' + d + '">' + (d === 0 ? '当天' : '提前 ' + d + ' 天') + '</button>';
     }).join('');
+    /* v242：通知三件套（总开关 / 渠道 / 备注）——与 habit/task/med/debt 同构。
+       未配置过渠道时默认勾企微+浏览器（与债务弹窗同口径）；
+       渠道勾选是原生 checkbox（债务模式，保存时读取，不走 schedDraft 委托）。 */
+    const cdChan = (cur.notifyPlan && Array.isArray(cur.notifyPlan.channels)) ? cur.notifyPlan.channels : [];
+    const cdChanHtml = [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
+      return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
+        (cdChan.length ? (cdChan.indexOf(c[0]) >= 0 ? ' checked' : '')
+                          : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';
+    }).join('');
     openModal('<form class="modal-card" id="cd-form" data-id="' + esc(isNew ? '' : c.id) + '">' +
       '<h3>' + (isNew ? '新增倒数日' : '编辑倒数日') + '</h3>' +
       '<label class="field"><span>名字</span>' +
@@ -7861,8 +7900,23 @@
       '</div>' +
       '<div class="cd-time"><label class="field"><span>每次提醒的时刻</span>' +
         '<input type="time" name="time" value="' + esc(cur.time) + '"></label></div>' +
-      '<p class="hint">只对未来提醒；日子过去之后它照常显示「已过去 N 天」，但不再发通知。' +
-        '同一天别安排太多提醒——企业微信同一分钟超过 20 条会静默丢弃。</p>' +
+      '<div class="sep"></div>' +
+      '<div class="gtitle">提醒 <span class="n">总开关 · 渠道 · 通知备注</span></div>' +
+      '<details class="cd-fold">' +
+        '<summary>🔔 提醒 <span class="muted-sm">默认收起，点开编辑</span></summary>' +
+        '<div class="switch-row"><div><b>开启提醒</b><small>到提前提醒的档位那天，按上面的时刻推送</small></div>' +
+          '<div class="sw' + (cur.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (cur.notify !== false) + '" tabindex="0"></div></div>' +
+        '<div class="cols2">' +
+          '<div class="field"><span>通知渠道</span>' +
+            '<div class="chan-row">' + cdChanHtml + '</div>' +
+            '<div class="hint">与路由「倒数日」板块的渠道取交集，两边都开才会发</div>' +
+          '</div>' +
+          '<div class="field"><span>通知备注</span>' +
+            '<input name="notifyNote" maxlength="60" value="' + esc(cur.notifyNote || '') + '" placeholder="比如：记得带准考证"></div>' +
+        '</div>' +
+        '<p class="hint" style="margin:10px 0 0">只对未来提醒；日子过去之后它照常显示「已过去 N 天」，但不再发通知。' +
+          '同一天别安排太多提醒——企业微信同一分钟超过 20 条会静默丢弃。</p>' +
+      '</details>' +
       '<div class="modal-actions"><span class="spacer"></span>' +
         '<button type="button" class="btn ghost" data-act="close-modal">取消</button>' +
         '<button type="submit" class="btn primary">保存</button></div>' +
@@ -7885,7 +7939,19 @@
     const id = form.dataset.id || '';
     const payload = {
       title: title, date: date, note: get('note').trim(),
-      time: time, remindDays: remindDays, on: true
+      time: time, remindDays: remindDays, on: true,
+      /* v242：通知三件套（与 debt/med 同构；渠道未勾则不写 notifyPlan，回落板块默认） */
+      notify: (function () {
+        const sw = form.querySelector('[data-role="notify-switch"]');
+        return sw ? sw.classList.contains('on') : true;
+      })(),
+      notifyPlan: (function () {
+        const cs = [].slice.call(form.querySelectorAll('[data-channel]'))
+          .filter(function (c) { return c.checked; })
+          .map(function (c) { return c.dataset.channel; });
+        return cs.length ? { channels: cs } : undefined;
+      })(),
+      notifyNote: get('notifyNote').trim().slice(0, 60)
     };
     if (!Array.isArray(state.countdowns)) state.countdowns = [];
     if (id) {
@@ -22493,7 +22559,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=241', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=242', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
