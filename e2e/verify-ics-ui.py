@@ -80,7 +80,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2600)
 
     print('\n[1] 还没生成时')
-    nav(pg, 'settings')
+    nav(pg, 'config')
     pg.wait_for_timeout(900)
     chk('设置页有「日历订阅」区块',
         pg.locator('.ntf-head', has_text='日历订阅').count() == 1)
@@ -148,7 +148,7 @@ with sync_playwright() as p:
     before = MOCK['status']
     nav(pg, 'today')
     pg.wait_for_timeout(400)
-    nav(pg, 'settings')
+    nav(pg, 'config')
     pg.wait_for_timeout(700)
     chk('再进设置不会重复请求状态', MOCK['status'] == before, 'calls=%d' % MOCK['status'])
     chk('地址仍在', pg.locator('#ics-url').input_value() == second)
@@ -171,8 +171,8 @@ with sync_playwright() as p:
     mpg.wait_for_timeout(2600)
     mpg.evaluate("() => { const a=document.querySelector('[data-act=\"more-open\"]'); if(a) a.click(); }")
     mpg.wait_for_timeout(500)
-    mpg.evaluate("() => { const b=document.querySelector('[data-act=\"more-go\"][data-view=\"settings\"]')"
-                 " || document.querySelector('[data-nav=\"settings\"]'); if(b) b.click(); }")
+    mpg.evaluate("() => { const b=document.querySelector('[data-act=\"more-go\"][data-view=\"config\"]')"
+                 " || document.querySelector('[data-nav=\"config\"]'); if(b) b.click(); }")
     mpg.wait_for_timeout(900)
     chk('手机端能进到设置并看到订阅块',
         mpg.locator('.ntf-head', has_text='日历订阅').count() == 1)

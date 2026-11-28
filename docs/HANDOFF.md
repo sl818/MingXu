@@ -2,16 +2,16 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v221（2026-11-28）
+最后更新：v243（2026-11-29）
 
 ---
 
 ## 一句话状态
 
-已上线稳定运行。十二个页面 + 两布局 + 单一主题（浅/深） + 云端账号 + 历史版本 + 日历订阅 + 手机推送。
+已上线稳定运行。17 个页面 + 两布局 + 单一主题（浅/深） + 云端账号 + 历史版本 + 日历订阅 + 手机推送。
 **v135 起六套皮肤全部下线，改为唯一主题**：暖纸底 / 白卡 / 一支红，样式层拆成
 `app.css`（骨架与组件，未改）+ `assets/theme-v2.css`（令牌与笔触）。
-技术债集中在「主文件 18,470 行单文件」和「备份未异地」两处，不影响使用。
+技术债集中在「主文件 22,624 行单文件」和「备份未异地」两处，不影响使用。
 
 ---
 
@@ -20,7 +20,7 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | v224（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v224'`；v216-v221 是并行会话的小习惯 2.0） |
+| 代码版本 | v243（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v243'`；v242 已上线，v243 包已生成待上传；v216-v221 是并行会话的小习惯 2.0） |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
 | 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |
@@ -248,6 +248,25 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v222 | 11-28 | **通知个性化落地五阶段**（v216-v221 被并行会话的小习惯 2.0 占用，顺延）：①喝水/478 页渠道 UI 接板块矩阵（真源 app_settings），`lb_notify_boards_save` 改基于已存值合并（部分更新不再冲掉其他板块），`notify_prefs_save` 的 report 改传入才更新——模块页与路由页双向同步；②运动实例级：`move.instances`（on+渠道），tick 实例优先（停用判定提升 item 级），排程 sport 带实例 id，运动弹窗读写 instances，快照停写 notifyOn/channels；③撤 `notifyScenes` 假勾选框；④路由页板块行加接入徽标；⑤新表 `push_log`（ok/fail/skip + error，迁移 `2026-11-28_push_log.sql` 需先跑 SQL 再传 PHP），tick 三态落库，`push_history` 接口，路由页「历史推送记录」面板（筛选/原因透传/保留 14 天）。测试：`test-notify-prefs` 93、`test-push-tick` 50、`verify-notify-route` 50、`verify-breathe-page` 98、`verify-move-chan-v177` 17、`verify-move-freq-notify-v178` 34、`regression-v3` 30 全绿。**已上传线上（v222 已部署并核对一致）**。SW → v222 |
 | v223 | 11-28 | **陛下实测两问题修复**：①自定义提醒补浏览器本地通知——remindItems 之前没有 notice 条目（勾「浏览器」也永远不弹），口径对齐 `lb_schedule_notices`（once/daily/weekly/monthly+月末回退）；数据列表本地条目带真实时刻、类目识别补 notice。②勾渠道但未配置 → 记 fail 日志（企业微信未配置 / 邮件未开启），判定顺序：先过滤「板块没勾」（静默），再记「勾了没配」。测试：`test-push-tick.php` 53、`verify-notify-route.py` 52、`test-notify-prefs.php` 94、`regression-v3` 30 全绿。**已上传线上（v223 已部署）**。SW → v223 |
 | v224 | 11-28 | **记录项改版（渠道行 + 历史聚合，预览稿批准后实现）**：①数据列表卡片加渠道行（三徽标：勾选实色 ● / 未勾虚灰 ○；实例关闭显示文字）；②push_log 加 board 列（检测兼容；**v222 起已建表的用户需补 ALTER 加 board 列**，迁移文件已更新指引）；③push_history 按 slot_key 聚合返回组结构（聚合状态 ok/part/fail/skip）；④历史面板一张卡 = 一次提醒：聚合徽标 + 逐渠道「✓ 已发送 / ✗ 失败」+ 失败原因红底条 + 浏览器标「本地」；⑤筛「失败」匹配组内任一渠道失败。测试：`verify-notify-route.py` 56、`regression-v3` 30、`test-push-tick.php` 53、`test-notify-prefs.php` 94 全绿。**未上传线上**，包已生成。SW → v224 |
+| v225 | 11-28 | **小习惯 2.0 + 新提醒（批 0-6）发布**：接手并行会话遗物（v216 历史推送记录 push_log/push_history/路由历史面板 18 文件）原样收编；批 0 quit×smoke 解耦（isQuitSemantics 诚实化改名 + 新 isQuit 供 2.0 专用）、批 1 两 BUG（多目标步进打卡 / interval 卡片消失）、批 2 notifyPlan 数据层、批 3 schedule.php 双路径排程（quit 解禁）、批 4 三链路渠道交集、批 5 表单时间矩阵、批 6 ics.php 矩阵化。测试：verify-habit-sched 16、quit-checkin 21、regression 30、notify-route 56、test-schedule 154、test-ics 76、test-push-tick 53 全绿。**发布硬要求：先跑 db/migrations/2026-11-28_push_log.sql 再传代码**。SW → v225 |
+| v226 | 11-28 | **刷新后停留在当前页面（hash 路由）**：goView 写 hash + 启动段恢复 + 5 处强制回首页清 hash。TDZ 教训：IIFE 顶部引用后面定义的 const 必崩，先存裸 bootHash 启动段再校验。SW → v226 |
+| v227 | 11-28 | **修编辑回填覆盖（通知时间静默重置 BUG）**：initSchedForm 只拷 sched 不拷 notifyPlan → 编辑渲染默认 07:00 → 保存写回。修复：回填 daily/wd/intervalTime/channels + target 变更联动时间行数。`verify-habit-sched` 16/16。SW → v227 |
+| v228 | 11-28 | **习惯编辑弹窗 2A 重构（陛下选定版二变体）**：840px 分组通栏（基础/节奏/目标与记录/提醒四组），旧通知五字段渲染删除，notify 总开关→「开启提醒」switch，schedRender 拆 schedExtra+notifyExtra。`verify-habit-sched` 16/16 + 回归 30/30。SW → v228 |
+| v229 | 11-28 | **2A CSS 补丁**：v228 上线后双栏不生效——app.css 漏定义 .grid/.g2/.g3/.g4 工具类，补齐 + habit-2a display:block 覆盖 form-grid 旧列规则 + 720px 单列回落。**铁律：预览稿落真站，预览里每个 class 都要核对 app.css 是否存在**。SW → v229 |
+| v230 | 11-28 | **待办弹窗 2A 落地**：分组通栏 840px + 提醒 details 折叠默认收起 + 任务级渠道（t.notifyPlan.channels，schedule/push 同步）；notify 总开关两处保存函数改读 switch。SW → v230 |
+| v231 | 11-28 | **开关委托纠正 + 任务弹窗对齐预览**：notify-switch 的 toggle 原写在 input 委托里（开关是 click）关不掉，移到独立 click 委托（habit+task 通用）；任务弹窗暗色变量与预览间距对齐。**铁律：switch/chip 用 click，input/time/checkbox 用 input/change**。SW → v231 |
+| v232 | 11-28 | **预览样式强制对齐**：四下拉全 !important + appearance:none + 自绘 chevron，habit select 同步。**铁律：凡与主题层/原生控件冲突的样式一律 !important 或调 specificity，别赌普通权重**。SW → v232 |
+| v233 | 11-28 | **弹窗颜色回主题**：删 v231 给 task 弹窗强推的暗绿变量组（陛下指出弹窗间颜色割裂），跟随明暗主题。**口径：除非用户点名，单弹窗不许覆盖主题变量**。SW → v233 |
+| v234 | 11-28 | **快捷截止「一周」修复**：due-quick 只有 tomorrow 特判其余恒 +3，week 按钮缺分支。补 +1/+3/+7 三分支（跨月正确）。SW → v234 |
+| v235 | 11-28 | **用药弹窗 2A + 间隔/复诊进推送 + {服药方式} 变量**：medModal 分组通栏 840 + prn 联动隐藏提醒组；med 通知三件套（notify/notifyPlan.channels/notifyNote）；schedule.php med 段 mealText 进正文 + 复诊日排程（long+reviewDate 当天 09:00）；push.php 变量表与路由编辑器加 {服药方式}。SW → v235 |
+| v236 | 11-28 | **med-2a 布局补丁**：漏 `#med-form .med-2a{display:block}`（form-grid 两列干扰错位）。2A 标准补丁集成型：宽度+gtitle+grid 工具类+cols2+xx-2a display:block+720px 回落。SW → v236 |
+| v237 | 11-28 | **债务弹窗 2A + 债务级渠道**：money-form 840 通栏 + 提醒折叠默认收起 + 还款日联动锁开关（0/空强制关）；债务三件套 + schedule/push debt 渠道下发与交集。三层闸=债务级→清债页全局→debt 板块。SW → v237 |
+| v238 | 11-28 | **运动弹窗 2A + 提醒时间矩阵**：开始时间单行→times 数组矩阵（每天 N 行/每周选日单组共用），旧 startTime 回落；schedule.php move 段矩阵化（逐槽位 instSlots，多趟正文带「第 i/N 趟」）。SW → v238 |
+| v239 | 11-28 | **运动次数联动修复**：矩阵行数依赖 freqN/perDay 但次数输入不重渲染。fn/pd 补 onchange→renderBody。**铁律：弹窗改动必须 playwright 真实打开走一遍交互，回归不覆盖弹窗内部交互**。SW → v239 |
+| v240 | 11-29 | **运动通知备注补全**：v239 漏接备注输入框（预览有真代码没接）。补全链 renderBody→闭包→保存→sports 白名单→schedule move 正文。SW → v240 |
+| v241 | 11-29 | **运动备注框样式对齐**：field 结构包装 + input 主题化 CSS（border/9px/主题底），计算样式实测通过。**2A 清单再补一项：弹窗内所有 input/select 必须走 .field 结构 + 主题化 CSS**。SW → v241 |
+| v242 | 11-29 | **倒数日通知三件套（陛下点名）**：①倒数日弹窗加「提醒」折叠区（notify 总开关/渠道勾选/notifyNote 备注），saveCountdownForm 落库、normalizeCountdowns 白名单扩三字段；②浏览器链路补齐——remindItems 新增倒数日条目（此前勾「浏览器」永远不弹，v223 notice 同款问题）、remindKind 加 cd- 前缀映射；③lb_schedule_countdowns 加 notify 过滤 + 备注进正文 + 渠道下发；④**修复 med 板块交集缺失**——lb_notify_effective_row 只认 habit/task/debt，med 弹窗渠道实际发送不生效（专项测试复现后修复），交集扩为 habit/task/debt/med/countdown。新测试：test-habit-notify.php 82 项专项 + verify-countdown-notify.py 27 项弹窗自查；verify-notify-route 补固定时钟（原依赖真实时间 ≥9 点，凌晨跑必超时）。测试全绿：82+154+76+28+53+27+30+56。**包已生成待上传**。SW → v242 |
+| v243 | 11-29 | **前端 buildICS 矩阵对称化**：导出日历（配置页下载 .ics）习惯段对称 ics.php 批 6——有 notifyPlan 按 sched 生成多 VEVENT（daily 多时间 id 带 -HH:MM 后缀 / weekdays 每日独立 BYDAY / interval INTERVAL=N），weekly 弹性不进日历，quit 带 notifyPlan 解禁；旧路径行为零变化。**导出与订阅日历口径自此一致**。新测试 verify-ics-export-matrix.py 14/14（真实下载 .ics 解析）；verify-ics-ui 28/28（修导航：订阅块 v211 起在配置页不在设置页——既有腐化顺手修正）；test-habit-notify 82、regression 30、ics-subscribe 9 全绿。**包已生成待上传**。SW → v243 |
 | v221 | 11-28 | **小习惯 2.0 收尾：本周节奏呈现**：今日页 hero 追加「本周节奏：健身 2/3」（周期型不进分母后的呈现端）；习惯页统计区第四张 KPI 卡「本周节奏 X/Y 项」（无周期型不渲染）；`verify-habit-sched` 扩到 16 项（编辑场景：节奏回填/改节奏确认/保存回填），移除调试钩子。至此 2.0 数据-判定-展示-表单-呈现全链路闭环。SW → v221 |
 | v205 | 11-27 | **戒除类习惯不再每天凌晨自动打卡**（陛下点名：截图里「不喝含糖饮料」零点自动变完成）。根因：戒除（`quit`）与戒烟（`smoke`）共用 `isQuitLike`，而戒烟的语义是「没点一根就算忍住一天」，零点一过没有失守事件 → `met()` 立即判完成，戒除类被连带自动变绿。**按陛下定：戒烟保持原样，戒除必须主动打卡**。代码修复随 v204 落地，v205 补记版本流水并单独出包。①判定分家：新增 `QUIT_CHECKIN_FROM = '2026-11-27'` 与 `quitNeedsCheckin(h,d)`（仅 `quit` 且 d ≥ 生效日）；`met()` / `habitDayMark()` / `streakOn()` / `quitStreak()` / `habitBest()` 五处同步 —— 生效日起戒除类没打卡就是「今日待打卡」+ 周条空圈 + 连续天数不涨。②按钮：`habit-ok` 改为写入 `checks` 打卡（再点撤销）、`habit-no` 记失守并撤掉当天打卡、`quit-mark` 同步 toggle；`addCraving` 的 toast 改口径。③**历史数据零影响**：生效日之前继续走老语义，已有统计与连续纪录不变；复用现有 `checks`，**不新增顶层字段**，`normalizeState` / `mergeStates` / `repairBackup` 零改动。④文案同步：算法弹窗、编辑表单「戒除」选项与提示、卡片节奏文案（新「每天点一次才算守住」/ 老「每天保持 0 次」）、帮助说明。测试：新脚本 `e2e/verify-quit-checkin.py` **15/15**（戒除必须打卡 / 打卡撤销 / 失守清打卡 / 戒烟不受影响 / 历史日走老口径）；`test-ics` / `test-schedule` / `regression-v3` / `verify-v15` / `verify-mobile-nav` / `verify-batch2` / `verify-batch3` / `verify-batch4` / `verify-ics-subscribe` / `verify-api-http` 全绿；`verify-quit-multi` / `verify-habit-btn` / `verify-habit-month` / `verify-algo-modal` 四个既有脚本因找旧骨架 `.pips .pip` / `.habit-done` 失败，**改前版本同样失败**（脚本腐化，已记入 CHANGE-MAP）。对比页 `docs/戒除类打卡-前后对比.html`。**未上传线上**。SW → v205 |
 

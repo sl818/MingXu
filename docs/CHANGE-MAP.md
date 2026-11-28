@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-11-27 · 对应代码版本 **v205**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-11-29 · 对应代码版本 **v243**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -429,6 +429,7 @@
 ⑤筛选「失败」= 组内任一渠道失败（部分成功也能翻出）。测试：`verify-notify-route.py` 56、`regression-v3` 30、
 `test-push-tick.php` 53、`test-notify-prefs.php` 94 全绿。SW → v224，包已生成未上传 | 会话：记录项改版 |
 | 2026-11-29 | v242 | 7 / 9.4 / 14 | **倒数日通知三件套落地**（陛下点名，参照习惯/运动机制）：①倒数日弹窗加「提醒」折叠区（notify 总开关 switch + 渠道勾选 + notifyNote 备注），`saveCountdownForm` 落库、`normalizeCountdowns` 白名单扩三字段、`sanitizeNotifyPlan` 复用；②浏览器链路补齐——`remindItems` 新增倒数日条目（notify/on/remindDays/时刻四重过滤）、`remindKind` 加 `cd-` 前缀映射（此前倒数日勾「浏览器」永远不弹，v223 notice 同款问题）；③`lb_schedule_countdowns` 加 notify 过滤 + notifyNote 进正文 + channels 下发；④**修复 med 板块交集缺失**——`lb_notify_effective_row` 此前只认 habit/task/debt，med 弹窗渠道勾选实际发送时不生效（专项测试复现后修复），v242 起交集扩为 habit/task/debt/med/countdown；⑤新增 `e2e/test-habit-notify.php` 82 项专项（时间矩阵/交集判定/med 复诊/debt 三层闸/move 多趟/倒数日）+ `e2e/verify-countdown-notify.py` 27 项弹窗自查（真实开窗/回填/落库/计算样式/390px 回落/横幅）；`verify-notify-route.py` 补固定时钟（原依赖真实时间 ≥9 点，凌晨跑必超时——既有环境敏感缺陷）。测试全绿：82+154+76+28+53+27+30+56。SW → v242 | 会话：倒数日通知三件套 |
+| 2026-11-29 | v243 | 13（附录）/ 14 | **文档欠账清偿 + 前端 buildICS 矩阵（同批）**：①HANDOFF 流水表补 v225–v243 十九条、代码版本/最后更新/页面数/行数校正；②FRONTEND isQuitLike 腐化修正（→ isQuitSemantics + isQuit 双函数口径）与最后更新；③通知路由方案汇总 quit 行按批 3 解禁后现状改写；④各分册（ARCHITECTURE/BACKEND/DATA-MODEL/DEPLOY/SMTP/REFACTOR-PLAN/MOVE-OPTIMIZATION）加「主体内容截至」注记（诚实标注而非虚改日期）；⑤docs/README 版本行 v243 + 行数 22,624/4,554；⑥附录回归分层表新增「通知专项」层（notify-route/countdown/ics-export-matrix/modal-mobile-2a 四脚本）；⑦新增 `verify-habit-notify.py` 运行器（专项 PHP 单测的 Python 入口）与 `verify-ics-export-matrix.py`（导出矩阵 14 项）；⑧`verify-ics-ui.py` 导航修正（订阅块 v211 起在配置页——既有腐化，28/28 复绿）。锚点检查全过（isQuitLike 两处腐化清零）。同批代码：buildICS 矩阵对称化（v243，详见上一条） | 会话：文档流水清偿 |
 
 ---
 
@@ -437,10 +438,11 @@
 | 层 | 脚本 | 项数 |
 | --- | --- | --- |
 | 语法 | `node _check_script.mjs` | — |
-| 后端单测 | `e2e/test-ics.php` / `test-schedule.php` / `test-push.php` / `test-push-tick.php` | 64 / 130 / — / — |
+| 后端单测 | `e2e/test-ics.php` / `test-schedule.php` / `test-push.php` / `test-push-tick.php` / `test-habit-notify.php`（运行器 `verify-habit-notify.py`） | 64 / 130 / — / — / 82 |
 | 集成 | `verify-ics-subscribe.py` / `verify-api-http.py` | 9 / 33 |
 | 主回归 | `regression-v3.py` / `verify-v15.py` / `verify-mobile-nav.py` | 28 / 35 / 44 |
 | 批次 | `verify-batch2.py` / `verify-batch3.py` / `verify-batch4.py` | 51 / 60 / 20 |
+| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` | 56 / 27 / 14 / 21 |
 | 视觉 | `audit-contrast-v33.py` / `audit-stock-contrast.py` / `audit-cmd-contrast.py` | 2532 取样 |
 | 文档 | `e2e/check-doc-anchors.py` | — |
 

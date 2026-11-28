@@ -4,7 +4,7 @@
 >
 > 配套阅读：`ARCHITECTURE.md`（整体）、`DATA-MODEL.md`（字段含义）。
 
-最后更新：v205（2026-11-27）
+最后更新：v243（2026-11-29）
 
 ---
 
@@ -381,7 +381,7 @@ document.addEventListener('click', e => {
 `packOrphans(h)` `packStock(h)` `packSpanTextOf(span)` `packSpanText(sec)`
 `packSpan(h,pack)` `packGridHtml(h)` `packCompareLine(h)` `dtLocalVal(ts)`
 `addCraving(hid,kind)` `undoCraving(hid)` `craveTagModal(eid)` `tsDay(ts)` `tsHHMM(ts)`
-`habitById(hid)` `isSmoke(h)` `isQuitLike(h)` `quitWord(h)` `craveCn(k,h)` `quitSlips(h,d)`
+`habitById(hid)` `isSmoke(h)` `isQuitSemantics(h)` `isQuit(h)` `quitWord(h)` `craveCn(k,h)` `quitSlips(h,d)`
 
 **习惯三种 `type`，靠类型本身区分，不用子字段**：
 
@@ -449,8 +449,10 @@ document.addEventListener('click', e => {
   `smoke` 才两边都记（`crave` 两个按钮）。
 - **所有文案走 `quitWord(h)` 词表**（`QUIT_WORD`），别在渲染里写死「点一根」。
 - `isSmoke(h)` 是戒烟专属 UI 的唯一开关：`quitCard` / `quitHabit()` / `quitPanelBody()` / `pack-open` /
-  `migrateQuitPack` 都靠它。**`isQuitLike(h)`** 是「两类都算戒除语义」，统计 / 连续天数 / 月历用它，
-  写 `type === 'quit'` 会把戒烟漏掉。
+  `migrateQuitPack` 都靠它。**`isQuitSemantics(h)`（v225 批 0 由 `isQuitLike` 诚实化改名）**
+  是「两类都算戒除语义」，统计 / 连续天数 / 月历用它，写 `type === 'quit'` 会把戒烟漏掉；
+  **`isQuit(h)` 只认 `type === 'quit'`**，小习惯 2.0 的新逻辑（sched / notifyPlan / 时间矩阵）
+  必须用它，禁止用 isQuitSemantics（否则戒烟会被卷进戒除的新矩阵）。
 - `smoke` 不出现在「添加习惯」的类型下拉里（它是内置常驻卡），编辑时给一个固定的展示项。
 - 表单里烟专属字段用 `data-smoke-only` 控制，只有 `smoke` 显示；`quit` 只剩「开始日期」。
 - **`.quit-dot.broken` 的选择器必须写成 `.habit-card .habit-check.quit-dot.broken`**：

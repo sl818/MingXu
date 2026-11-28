@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=242">
+<link rel="stylesheet" href="assets/app.css?v=243">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=242">
+<link rel="stylesheet" href="assets/theme-v2.css?v=243">
 </head>
 <body>
 <div class="app landing">
@@ -319,7 +319,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v242';
+  const APP_VERSION = 'v243';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -20502,10 +20502,49 @@
     });
 
     /* 习惯：只导出填了建议时间的（没有时间的打卡没法排进日历）。
-       四个健康模块的锚点不在这里导出——它们由下面的模块循环接管。 */
+       四个健康模块的锚点不在这里导出——它们由下面的模块循环接管。
+       v243：矩阵路径与 api/ics.php 批 6 对称——有 notifyPlan 按 sched 生成多 VEVENT
+       （daily 多时间 / weekdays 每日独立 / interval 轮次），weekly 弹性型不进日历
+       （哪天做都行），quit 带 notifyPlan 解禁；无 notifyPlan 走旧路径，quit 仍不进。 */
     (state.habits || []).forEach(h => {
-      if (!h || h.archivedAt || h.med || h.optional || h.type === 'quit' || isModuleAnchor(h)) return;
+      if (!h || h.archivedAt || h.med || h.optional || isModuleAnchor(h)) return;
       if (h.notify === false) return;            /* 通知开关：默认开 */
+      const np = (h.notifyPlan && typeof h.notifyPlan === 'object') ? h.notifyPlan : null;
+      if (np) {
+        const sched = (h.sched && typeof h.sched === 'object') ? h.sched : null;
+        const kind = sched ? String(sched.kind || 'daily') : 'daily';
+        if (kind === 'weekly') return;           /* 弹性配额不进日历 */
+        const hm0 = String(h.icon || '🔔') + ' ' + String(h.name || '习惯');
+        const emit = (st, rrule, stepDays) => {
+          const s = String(st || '');
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return;
+          const hh = s.split(':').map(Number);
+          let start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh[0], hh[1]);
+          while (start <= now) start = icsAddDays(start, stepDays);
+          /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突（与 ics.php 同口径） */
+          out.push(icsEvent('habit-' + h.id + '-' + s, start,
+            new Date(start.getTime() + 15 * 60000), hm0, h.note || '', rrule));
+          count++;
+        };
+        if (kind === 'weekdays') {
+          const days = Array.isArray(sched.days) ? sched.days.map(Number) : [];
+          days.forEach(d => {
+            if (!(d >= 0 && d <= 6)) return;
+            const times = (np.wd && Array.isArray(np.wd[String(d)])) ? np.wd[String(d)]
+              : (Array.isArray(np.daily) ? np.daily : ['07:00']);
+            times.forEach(t => emit(t, 'FREQ=WEEKLY;BYDAY=' + ICS_WEEK[d], 7));
+          });
+        } else if (kind === 'interval') {
+          const iv = clamp(Math.round(Number(sched.intervalDays)) || 3, 2, 60);
+          emit(np.intervalTime || '09:00', 'FREQ=DAILY;INTERVAL=' + iv, iv);
+        } else {
+          const times = Array.isArray(np.daily) ? np.daily : ['07:00'];
+          times.forEach(t => emit(t, 'FREQ=DAILY', 1));
+        }
+        return;
+      }
+      /* 旧路径（无 notifyPlan）：原样，quit 仍不进日历 */
+      if (h.type === 'quit') return;
       const st = String(h.suggestTime || '');
       if (!/^\d{2}:\d{2}$/.test(st)) return;
       const hm = st.split(':').map(Number);
@@ -22559,7 +22598,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=242', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=243', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
