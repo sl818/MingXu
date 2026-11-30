@@ -105,10 +105,11 @@ with sync_playwright() as pw:
     rec('今天票根', card_by_title(pg, '今天要做的事').locator('.task-stub.today').count() == 1)
 
     # 3. 快捷移动按钮数量（按状态）
-    rec('待办卡只有 →', card_by_title(pg, '今天要做的事').locator('.task-btns button').count() == 1)
-    rec('进行中卡有 ← →', card_by_title(pg, '进行中的事').locator('.task-btns button').count() == 2)
-    rec('已完成卡只有 ←', card_by_title(pg, '已完成的事').locator('.task-btns button').count() == 1)
-    rec('已取消卡只有 ↩', card_by_title(pg, '已取消的事').locator('.task-btns button').count() == 1)
+    # v246：每张卡末尾多一个垃圾桶删除键（.icon-btn.del），与移动按钮并存
+    rec('待办卡只有 → + 删除键', card_by_title(pg, '今天要做的事').locator('.task-btns button').count() == 2)
+    rec('进行中卡有 ← → + 删除键', card_by_title(pg, '进行中的事').locator('.task-btns button').count() == 3)
+    rec('已完成卡只有 ← + 删除键', card_by_title(pg, '已完成的事').locator('.task-btns button').count() == 2)
+    rec('已取消卡只有 ↩ + 删除键', card_by_title(pg, '已取消的事').locator('.task-btns button').count() == 2)
 
     # 4. 勾选完成：t1 → done 列
     card_by_title(pg, '今天要做的事').locator('.task-check').click(); pg.wait_for_timeout(900)

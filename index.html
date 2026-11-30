@@ -133,7 +133,12 @@
   const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
   const MONTH_CN = ['一', '二', '三', '四', '五', '六', '日'];
   const TAGS = { '健康': '#2f7d5c', '生活': '#8a6524', '工作': '#9a5a2f', '学习': '#6b5b8e', '其他': '#6f7468' };
-  const PRIO = { '高': '#b0473d', '中': '#8a6524', '低': '#6f7468' };
+  /* 优先级四档（v246 抽屉）：普通/中等/紧急/非常紧急。
+     浅色四色在白底全部 ≥4.5:1；深色由 theme-v2 的 .prio 提亮档兜底。
+     老数据三档经 PRIO_MIGRATE 迁移：低→普通、中→中等、高→非常紧急。 */
+  const PRIO = { '普通': '#2C68FF', '中等': '#2f7d5c', '紧急': '#96601F', '非常紧急': '#c0483c' };
+  const PRIO_MIGRATE = { '低': '普通', '中': '中等', '高': '非常紧急' };
+  const PRIO_RANK = { '非常紧急': 0, '紧急': 1, '中等': 2, '普通': 3 };
   const MOODS = [
     { key: 'sad', emoji: '😞', label: '不开心' },
     { key: 'ok', emoji: '😐', label: '正常' },
@@ -141,7 +146,7 @@
   ];
   const MOOD_MAP = {};
   MOODS.forEach(m => { MOOD_MAP[m.key] = m; });
-  const STATUS = { todo: '待办', doing: '进行中', done: '已完成', cancelled: '已取消' };
+  const STATUS = { todo: '未开始', doing: '进行中', done: '已完成', cancelled: '已取消' };
   const STATUS_ORDER = ['todo', 'doing', 'done', 'cancelled'];
   const FLOW = ['todo', 'doing', 'done'];
   /* 常驻卡顺序即此顺序。戒烟放最后：5 张时它会跨两列变成宽卡。 */
@@ -1521,6 +1526,16 @@
       t.startTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.startTime || '')) ? t.startTime : '';
       const tDur = Number(t.duration);
       t.duration = (isFinite(tDur) && tDur >= 15 && tDur <= 720) ? Math.round(tDur / 15) * 15 : 0;
+      /* v246 抽屉：优先级 3→4 档迁移（低→普通、中→中等、高→非常紧急），未知值归「普通」 */
+      if (!PRIO[t.priority] && PRIO_MIGRATE[t.priority]) t.priority = PRIO_MIGRATE[t.priority];
+      if (!PRIO[t.priority]) t.priority = '普通';
+      /* 开始日期：老数据缺省取创建日的日期部分，再退截止日；截止时刻可选 */
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.startDate || ''))) {
+        const cd = String(t.createdAt || '').slice(0, 10);
+        t.startDate = /^\d{4}-\d{2}-\d{2}$/.test(cd) ? cd
+          : (/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '');
+      }
+      t.dueTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '';
     });
     if (Array.isArray(data.meds)) data.meds = data.meds.filter(m => m && typeof m === 'object');
     data.weights = Array.isArray(data.weights) ? data.weights.map(normalizeWeightRecord).filter(Boolean) : [];
@@ -4537,7 +4552,7 @@
   }
 
   function pendingTasks(d) {
-    const prioRank = { '高': 0, '中': 1, '低': 2 };
+    const prioRank = PRIO_RANK;
     return liveTasks().filter(t => t.status !== 'done' && t.status !== 'cancelled' && (t.status === 'doing' || (t.due && t.due <= d)))
       .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) ||
         (prioRank[a.priority] ?? 1) - (prioRank[b.priority] ?? 1));
@@ -4828,7 +4843,7 @@
         title: cmd.title,
         note: '',
         tag: '其他',
-        priority: '中',
+        priority: '普通',
         status: 'todo',
         due: cmd.due,
         repeat: 'none',
@@ -7251,7 +7266,7 @@
     }
     const totalCount = over.length + days.reduce((s, g) => s + g.list.length, 0);
     const item = (t, withDate) => {
-      const prio = PRIO[t.priority] || PRIO['中'];
+      const prio = PRIO[t.priority] || PRIO['中等'];
       return '<button class="bup-i' + (t.due < today ? ' is-over' : '') + '" data-act="board-focus"' +
         ' data-id="' + t.id + '" title="' + esc(t.title) + '">' +
         '<i class="bd" style="--prio:' + prio + '"></i>' +
@@ -7290,7 +7305,7 @@
     } else {
       meta.push('无期限');
     }
-    meta.push('优先级 ' + (t.priority || '中'));
+    meta.push('优先级 ' + (t.priority || '中等'));
     const rep = taskRepeatLabel(t);
     if (rep) meta.push('重复 ' + rep);
     if (t.createdAt) meta.push('创建 ' + String(t.createdAt).slice(0, 10));
@@ -7336,7 +7351,7 @@
   function taskCard(t) {
     const overdue = t.status !== 'done' && t.status !== 'cancelled' && t.due && t.due < todayStr();
     const tagColor = TAGS[t.tag] || TAGS['其他'];
-    const prio = PRIO[t.priority] || PRIO['中'];
+    const prio = PRIO[t.priority] || PRIO['中等'];
     const cancelled = t.status === 'cancelled';
     const repeat = taskRepeatLabel(t);
     return '<article class="task ' + (t.status === 'done' ? 'done' : '') + (cancelled ? ' cancelled' : '') +
@@ -7350,17 +7365,23 @@
         '<div class="task-top">' +
           '<span class="tag" style="--tag:' + tagColor + '">' + esc(t.tag || '其他') + '</span>' +
           (repeat ? '<span class="repeat-badge">' + esc(repeat) + '</span>' : '') +
-          '<span class="prio" style="--prio:' + prio + '">' + esc(t.priority || '中') + '</span>' +
+          '<span class="prio" style="--prio:' + prio + '">' + esc(t.priority || '中等') + '</span>' +
         '</div>' +
         '<h4>' + esc(t.title) + '</h4>' +
         taskSubsBar(t) +
-        (t.note ? '<p>' + esc(t.note) + '</p>' : '') +
+        (t.note ? '<p>' + mdInlineAll(t.note) + '</p>' : '') +
         '<div class="task-foot">' +
           '<span class="due ' + (overdue ? 'overdue' : '') + '">' + dueText(t) + '</span>' +
           '<div class="task-btns">' +
             (!cancelled && t.status !== 'todo' ? '<button class="icon-btn" data-act="task-move" data-id="' + t.id + '" data-dir="-1" title="移到上一列">←</button>' : '') +
             (!cancelled && t.status !== 'done' ? '<button class="icon-btn" data-act="task-move" data-id="' + t.id + '" data-dir="1" title="移到下一列">→</button>' : '') +
             (cancelled ? '<button class="icon-btn" data-act="task-restore" data-id="' + t.id + '" title="恢复为待办">↩</button>' : '') +
+            /* 垃圾桶删除（v246）：与抽屉删除共用 task-del → 气泡确认 + 撤销 */
+            '<button class="icon-btn del" data-act="task-del" data-id="' + t.id + '" aria-label="删除任务" title="删除任务">' +
+              '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>' +
+              '<path d="M6.5 7l1 12.2a1.6 1.6 0 0 0 1.6 1.5h5.8a1.6 1.6 0 0 0 1.6-1.5l1-12.2"/>' +
+              '<path d="M10 11v6M14 11v6"/></svg>' +
+            '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -7408,7 +7429,7 @@
     const pct = Math.round(st.rate * 100);
     const cells = [
       ['新增', st.n, ''],
-      ['待办', st.todo, ''],
+      ['未开始', st.todo, ''],
       ['进行中', st.doing, ''],
       ['已完成', st.done, 'ok'],
       ['已取消', st.cancelled, '']
@@ -7436,7 +7457,7 @@
 
   function viewBoard() {
     const cols = [
-      { key: 'todo', label: '待办', color: '#8a8f83', hint: '想到的事先放这里，拖动卡片可推进' },
+      { key: 'todo', label: '未开始', color: '#8a8f83', hint: '想到的事先放这里，拖动卡片可推进' },
       { key: 'doing', label: '进行中', color: '#b8893b', hint: '一次只推进一件事' },
       { key: 'done', label: '已完成', color: '#2f7d5c', hint: '完成的任务会收在这里' },
       { key: 'cancelled', label: '已取消', color: '#9c5a5a', hint: '把卡片拖到这一列即可取消，可随时恢复' }
@@ -7787,7 +7808,7 @@
      口径与「今日待办」不同：这里只要 due 正好是这一天，不看是否已逾期。
      排序按「优先级 → 开始时间」，让格子里优先露出最要紧的两条。 */
   function dayTasks(ds) {
-    const rank = { '高': 0, '中': 1, '低': 2 };
+    const rank = PRIO_RANK;
     const list = liveTasks().filter(t =>
       t.due === ds && t.status !== 'done' && t.status !== 'cancelled');
     list.sort((a, b) => {
@@ -16966,7 +16987,7 @@
     const rows = list.map(t => {
       const bits = [];
       if (t.doneAt) bits.push('完成于 ' + cnDate(t.doneAt));
-      bits.push('优先级 ' + (t.priority || '中'));
+      bits.push('优先级 ' + (t.priority || '中等'));
       if (t.tag) bits.push(t.tag);
       if (t.due) bits.push('截止 ' + cnDate(t.due));
       return '<div class="arch-row">' +
@@ -17003,7 +17024,7 @@
     const note = String(t.note || '').trim();
     const rows = [];
     const push = function (k, v) { if (v) rows.push([k, v]); };
-    push('优先级', t.priority || '中');
+    push('优先级', t.priority || '中等');
     push('标签', t.tag || '');
     push('截止日期', t.due ? cnDate(t.due) : '');
     push('完成时间', t.doneAt ? cnDate(t.doneAt) : '');
@@ -17019,8 +17040,8 @@
       '<div class="modal-card task-view">' +
         '<h3>任务详情 <span class="muted-sm">已归档</span></h3>' +
         '<div class="tv-title">' + esc(t.title || '(未命名任务)') + '</div>' +
-        '<div class="tv-note' + (note ? '' : ' empty') + '">' +
-          (note ? esc(note) : '没有备注') +
+        '<div class="tv-note' + (note ? ' md' : ' empty') + '">' +
+          (note ? mdRender(note) : '没有备注') +
         '</div>' +
         (rows.length
           ? '<dl class="tv-meta">' + rows.map(function (r) {
@@ -17495,18 +17516,87 @@
     refresh();
   }
 
+  /* ===== 待办抽屉（v246 · S2）=====
+     旧的三段式弹窗换成右侧抽屉（.dw）。铁律：`<form id="task-form">`、全部
+     name、全部 data-act 原样保留——saveTaskForm 靠 name 取值，40+ 个 e2e
+     脚本按 data-act 点击。关闭统一走 tryTaskClose：新建态恒不关（陛下定），
+     编辑态与进入时快照比对，不一致才拦（提示走右上角通知条，不再内联）。 */
+  let taskSnap = '';
+
+  function taskFormSig() {
+    const form = document.getElementById('task-form');
+    if (!form) return '';
+    const get = n => {
+      const el = form.querySelector('[name="' + n + '"]');
+      return el ? el.value : '';
+    };
+    const sw = form.querySelector('[data-role="notify-switch"]');
+    const chans = Array.from(form.querySelectorAll('[data-channel]'))
+      .filter(c => c.checked).map(c => c.dataset.channel).join(',');
+    const subs = Array.from(form.querySelectorAll('.tk-sub')).map(r => {
+      const cb = r.querySelector('input');
+      const sp = r.querySelector('span');
+      return (cb && cb.checked ? '1' : '0') + '|' + (sp ? sp.textContent : '');
+    }).join('\n');
+    return JSON.stringify([get('title'), get('status'), get('tag'), get('priority'),
+      get('startDate'), get('startTime'), get('due'), get('dueTime'), get('note'),
+      get('duration'), get('repeat'), get('repeatTime'), get('repeatWeekday'), get('repeatDay'),
+      get('notifyTime'), get('notifyNote'), sw ? sw.classList.contains('on') : true, chans, subs]);
+  }
+
+  function isTaskDirty() {
+    const form = document.getElementById('task-form');
+    if (!form) return false;
+    return taskFormSig() !== taskSnap;
+  }
+
+  function tryTaskClose() {
+    if (!$('#task-form')) { closeModal(); return true; }
+    if (confirmPopOpen()) { closeConfirmPop(); return false; }
+    const form = document.getElementById('task-form');
+    if (form.dataset.isNew === '1') {
+      const hasText = isTaskDirty();
+      notify('warn', '新任务还没保存', hasText ? '点「取消」才会丢弃这份内容' : '点「取消」即可关闭抽屉');
+      return false;
+    }
+    if (isTaskDirty()) {
+      notify('warn', '有未保存的修改', '点「保存」落定，或点「取消」丢弃');
+      return false;
+    }
+    closeConfirmPop();
+    closeModal();
+    return true;
+  }
+
+  /* 日期时间按钮：日期 + 时刻显示在一颗按钮里，面板见 openTaskDtp */
+  function dtpFieldHtml(which, dateStr, timeStr) {
+    let label = '选择日期与时间';
+    if (dateStr) {
+      const d = parseD(dateStr);
+      label = isNaN(d) ? esc(dateStr)
+        : esc((d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_CN[d.getDay()]) +
+          (timeStr ? ' ' + esc(timeStr) : '');
+    }
+    return '<button type="button" class="dtp-field' + (dateStr ? '' : ' empty') + '" data-dtp="' + which + '">' +
+      '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/>' +
+      '<path d="M8 3v4M16 3v4M3 10h18"/></svg>' +
+      '<span class="v">' + label + '</span></button>';
+  }
+
   function taskModal(task, presetStatus) {
     const isNew = !task;
+    const today = todayStr();
     const t = task || {
-      title: '', note: '', tag: '健康', priority: '中',
-      status: presetStatus || 'todo', due: todayStr(), repeat: 'none', repeatTime: '20:00',
-      repeatWeekday: parseD(todayStr()).getDay(), repeatDay: parseD(todayStr()).getDate(),
+      title: '', note: '', tag: '健康', priority: '普通',
+      status: presetStatus || 'todo', startDate: today, due: today, dueTime: '',
+      repeat: 'none', repeatTime: '20:00',
+      repeatWeekday: parseD(today).getDay(), repeatDay: parseD(today).getDate(),
       startTime: '', duration: 0
     };
     const tagOpts = Object.keys(TAGS).map(k =>
       '<option value="' + k + '"' + (t.tag === k ? ' selected' : '') + '>' + k + '</option>').join('');
     const prioOpts = Object.keys(PRIO).map(k =>
-      '<option value="' + k + '"' + ((t.priority || '中') === k ? ' selected' : '') + '>' + k + '</option>').join('');
+      '<option value="' + k + '"' + ((t.priority || '普通') === k ? ' selected' : '') + '>' + k + '</option>').join('');
     const statusOpts = STATUS_ORDER.map(k =>
       '<option value="' + k + '"' + (t.status === k ? ' selected' : '') + '>' + STATUS[k] + '</option>').join('');
     const repeat = ['daily', 'weekly', 'monthly'].indexOf(t.repeat) >= 0 ? t.repeat : 'none';
@@ -17517,80 +17607,355 @@
       '<option value="' + i + '"' + (repeatWeekday === i ? ' selected' : '') + '>周' + label + '</option>').join('');
 
     openModal('' +
-      '<form class="modal-card task-sheet" id="task-form" data-id="' + esc(t.id || '') + '">' +
-        '<div class="tk-head"><h3>' + (isNew ? '新建任务' : '编辑任务') + '</h3>' +
-          '<button type="button" class="icon-btn tk-x" data-act="close-modal" aria-label="关闭">✕</button></div>' +
-        '<input class="tk-title" name="title" required maxlength="80" value="' + esc(t.title) + '" placeholder="要做什么？">' +
-        '<div class="tk-props">' +
-          '<label class="tk-p"><span>状态</span><select name="status">' + statusOpts + '</select></label>' +
-          '<label class="tk-p"><span>分类</span><select name="tag">' + tagOpts + '</select></label>' +
-          '<label class="tk-p"><span>优先级</span><select name="priority">' + prioOpts + '</select></label>' +
-          '<label class="tk-p"><span>截止</span>' +
-            '<input type="date" name="due" value="' + esc(t.due || '') + '">' +
-          '</label>' +
-        '</div>' +
-        '<div class="tk-quick"><span class="muted-sm">快选截止：</span>' +
-          '<button type="button" class="chip" data-due-quick="tomorrow">明日</button>' +
-          '<button type="button" class="chip" data-due-quick="3">三日</button>' +
-          '<button type="button" class="chip" data-due-quick="week">一周</button></div>' +
-        '<div class="tk-sec">' +
-          '<div class="tk-sec-head"><b>子任务</b><em data-sub-count>0/0</em><span class="line"></span></div>' +
-          '<div class="tk-subs" data-sub-list>' + taskSubsHtml(t) + '</div>' +
-          '<div class="tk-sub-add"><span>+</span><input type="text" maxlength="80" placeholder="添加子任务，回车确认" data-sub-input></div>' +
-        '</div>' +
-        '<div class="tk-sec-head"><b>备注</b><span class="line"></span></div>' +
-        '<textarea class="tk-note" name="note" rows="2" maxlength="300" placeholder="可选，补充一点细节">' + esc(t.note || '') + '</textarea>' +
-        '<details class="tk-fold">' +
-          '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 时间 · 备注（默认收起，点开编辑）</span></summary>' +
-          '<div class="switch-row"><div><b>开启提醒</b><small>总开关 · 关掉后此待办不产生任何推送</small></div>' +
-            '<div class="sw' + (t.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (t.notify !== false) + '" tabindex="0"></div></div>' +
-          '<div class="cols2">' +
-            '<div>' +
-              '<div class="gtitle">时间与类型</div>' +
-              '<label class="field"><span>开始时间</span><input type="time" name="startTime" value="' + esc(t.startTime || '') + '"></label>' +
-              '<label class="field"><span>时长</span><select name="duration">' +
-                [[0, '不设时长'], [30, '30 分钟'], [60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [180, '3 小时']]
-                  .map(pair => '<option value="' + pair[0] + '"' +
-                    ((Number(t.duration) || 0) === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>').join('') +
-              '</select></label>' +
-              '<label class="field"><span>任务类型</span><select name="repeat" id="task-repeat">' +
-                '<option value="none"' + (repeat === 'none' ? ' selected' : '') + '>单次任务</option>' +
-                '<option value="daily"' + (repeat === 'daily' ? ' selected' : '') + '>每天重复</option>' +
-                '<option value="weekly"' + (repeat === 'weekly' ? ' selected' : '') + '>每周重复</option>' +
-                '<option value="monthly"' + (repeat === 'monthly' ? ' selected' : '') + '>每月重复</option>' +
-              '</select></label>' +
-              '<label class="field" data-repeat-field data-repeat-for="time"><span>重复时间</span><input type="time" name="repeatTime" value="' + esc(t.repeatTime || '20:00') + '"></label>' +
-              '<label class="field" data-repeat-field data-repeat-for="weekly"><span>每周几</span><select name="repeatWeekday">' + weekOpts + '</select></label>' +
-              '<label class="field" data-repeat-field data-repeat-for="monthly"><span>每月几号</span><input type="number" name="repeatDay" min="1" max="31" value="' + repeatDay + '"></label>' +
+      '<div class="dw" id="task-drawer">' +
+        '<div class="dw-hd"><div class="t"><b>' + (isNew ? '新建任务' : '编辑任务') + '</b>' +
+          '<span class="sub">' + esc(STATUS[t.status] || '') + ' · ' + esc(t.tag || '其他') + '</span></div>' +
+          '<button type="button" class="dw-x" data-act="close-modal" aria-label="关闭">✕</button></div>' +
+        '<div class="dw-body">' +
+          '<form class="task-sheet" id="task-form" data-keep-open="1" data-id="' + esc(t.id || '') + '" data-is-new="' + (isNew ? '1' : '0') + '">' +
+            '<input class="tk-title" name="title" required maxlength="80" value="' + esc(t.title) + '" placeholder="要做什么？">' +
+            '<div class="sec-t">任务描述 <em><button type="button" class="md-toggle" data-act="task-md-toggle">预览</button></em></div>' +
+            mdToolbarHtml() +
+            '<label class="field dw-note"><textarea class="tk-note" name="note" rows="3" maxlength="300" placeholder="可选，写清背景、范围或验收标准">' + esc(t.note || '') + '</textarea></label>' +
+            '<div class="md-preview" id="task-md-preview" hidden></div>' +
+            '<div class="tk-props2">' +
+              '<label class="field full"><span>状态</span><select name="status">' + statusOpts + '</select></label>' +
+              '<label class="field"><span>优先级</span><select name="priority">' + prioOpts + '</select></label>' +
+              '<label class="field"><span>分类</span><select name="tag">' + tagOpts + '</select></label>' +
+              '<label class="field"><span>开始</span>' +
+                dtpFieldHtml('start', t.startDate, t.startTime) +
+                '<input type="hidden" name="startDate" value="' + esc(t.startDate || '') + '">' +
+                '<input type="hidden" name="startTime" value="' + esc(t.startTime || '') + '">' +
+              '</label>' +
+              '<label class="field"><span>截止</span>' +
+                dtpFieldHtml('due', t.due, t.dueTime) +
+                '<input type="hidden" name="due" value="' + esc(t.due || '') + '">' +
+                '<input type="hidden" name="dueTime" value="' + esc(t.dueTime || '') + '">' +
+              '</label>' +
             '</div>' +
-            '<div>' +
-              '<div class="gtitle">渠道与备注</div>' +
-              '<div class="field"><span>通知渠道 <span class="newtag">新</span></span>' +
-                '<div class="chan-row">' +
-                  [['wecom','企业微信'],['mail','邮件'],['browser','浏览器']].map(function (c) {
-                    const cur = (t.notifyPlan && Array.isArray(t.notifyPlan.channels)) ? t.notifyPlan.channels : [];
-                    return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
-                      (cur.length ? (cur.indexOf(c[0]) >= 0 ? ' checked' : '')
-                                  : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';
-                  }).join('') +
+            '<div class="tk-quick"><span class="muted-sm">快选截止：</span>' +
+              '<button type="button" class="chip" data-due-quick="tomorrow">明日</button>' +
+              '<button type="button" class="chip" data-due-quick="3">三日</button>' +
+              '<button type="button" class="chip" data-due-quick="week">一周</button></div>' +
+            '<div class="tk-sec">' +
+              '<div class="tk-sec-head"><b>子任务</b><em data-sub-count>0/0</em><span class="line"></span></div>' +
+              '<div class="tk-subs" data-sub-list>' + taskSubsHtml(t) + '</div>' +
+              '<div class="tk-sub-add"><span>+</span><input type="text" maxlength="80" placeholder="添加子任务，回车确认" data-sub-input></div>' +
+            '</div>' +
+            '<hr class="dw-sep">' +
+            '<details class="tk-fold"' + (taskFoldOpen(t) ? ' open' : '') + '>' +
+              '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 时间 · 备注（默认收起，点开编辑）</span></summary>' +
+              '<div class="switch-row"><div><b>开启提醒</b><small>总开关 · 关掉后此待办不产生任何推送</small></div>' +
+                '<div class="sw' + (t.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (t.notify !== false) + '" tabindex="0"></div></div>' +
+              '<div class="cols2">' +
+                '<div>' +
+                  '<div class="gtitle">时间与类型</div>' +
+                  '<label class="field"><span>时长</span><select name="duration">' +
+                    [[0, '不设时长'], [30, '30 分钟'], [60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [180, '3 小时']]
+                      .map(pair => '<option value="' + pair[0] + '"' +
+                        ((Number(t.duration) || 0) === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>').join('') +
+                  '</select></label>' +
+                  '<label class="field"><span>任务类型</span><select name="repeat" id="task-repeat">' +
+                    '<option value="none"' + (repeat === 'none' ? ' selected' : '') + '>单次任务</option>' +
+                    '<option value="daily"' + (repeat === 'daily' ? ' selected' : '') + '>每天重复</option>' +
+                    '<option value="weekly"' + (repeat === 'weekly' ? ' selected' : '') + '>每周重复</option>' +
+                    '<option value="monthly"' + (repeat === 'monthly' ? ' selected' : '') + '>每月重复</option>' +
+                  '</select></label>' +
+                  '<label class="field" data-repeat-field data-repeat-for="time"><span>重复时间</span><input type="time" name="repeatTime" value="' + esc(t.repeatTime || '20:00') + '"></label>' +
+                  '<label class="field" data-repeat-field data-repeat-for="weekly"><span>每周几</span><select name="repeatWeekday">' + weekOpts + '</select></label>' +
+                  '<label class="field" data-repeat-field data-repeat-for="monthly"><span>每月几号</span><input type="number" name="repeatDay" min="1" max="31" value="' + repeatDay + '"></label>' +
                 '</div>' +
-                '<div class="hint">与通知路由的板块开关取交集——两边都开才会发；不勾任何渠道时回落板块默认（即现状）</div>' +
+                '<div>' +
+                  '<div class="gtitle">渠道与备注</div>' +
+                  '<div class="field"><span>通知渠道 <span class="newtag">新</span></span>' +
+                    '<div class="chan-row">' +
+                      [['wecom','企业微信'],['mail','邮件'],['browser','浏览器']].map(function (c) {
+                        const cur = (t.notifyPlan && Array.isArray(t.notifyPlan.channels)) ? t.notifyPlan.channels : [];
+                        return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
+                          (cur.length ? (cur.indexOf(c[0]) >= 0 ? ' checked' : '')
+                                      : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';
+                      }).join('') +
+                    '</div>' +
+                    '<div class="hint">与通知路由的板块开关取交集——两边都开才会发；不勾任何渠道时回落板块默认（即现状）</div>' +
+                  '</div>' +
+                  '<label class="field"><span>通知时间</span><input type="time" name="notifyTime" value="' + esc(t.notifyTime || '09:00') + '"></label>' +
+                  '<label class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(t.notifyNote || '') + '" placeholder="可选，随通知一起发送"></label>' +
+                '</div>' +
               '</div>' +
-              '<label class="field"><span>通知时间</span><input type="time" name="notifyTime" value="' + esc(t.notifyTime || '09:00') + '"></label>' +
-              '<label class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(t.notifyNote || '') + '" placeholder="可选，随通知一起发送"></label>' +
+              '<p class="hint" style="margin:10px 0 0">重复任务完成后会自动生成下一次待办；通知在「通知时间」发送，仅当天到期才提醒。每月遇到小月时取当月最后一天。</p>' +
+            '</details>' +
+            '<div class="modal-actions">' +
+              (isNew ? '' : '<button type="button" class="btn danger-red" data-act="task-del" data-id="' + t.id + '">删除任务</button>') +
+              '<span class="spacer"></span>' +
+              '<button type="button" class="btn ghost" data-act="task-cancel">取消</button>' +
+              '<button type="submit" class="btn new">保存</button>' +
             '</div>' +
-          '</div>' +
-          '<p class="hint" style="margin:10px 0 0">重复任务完成后会自动生成下一次待办；通知在「通知时间」发送，仅当天到期才提醒。每月遇到小月时取当月最后一天。</p>' +
-        '</details>' +
-        '<div class="modal-actions">' +
-          (isNew ? '' : '<button type="button" class="btn danger" data-act="task-del" data-id="' + t.id + '">删除</button>') +
-          '<span class="spacer"></span>' +
-          '<button type="button" class="btn ghost" data-act="close-modal">取消</button>' +
-          '<button type="submit" class="btn primary">保存</button>' +
+          '</form>' +
         '</div>' +
-      '</form>');
+      '</div>');
 
     bindTaskSubs(document.getElementById('task-form'));
+    bindTaskDrawer();
+    taskSnap = taskFormSig();
+  }
+
+  /* ===== 抽屉内部绑定：dtp / 预览 / 快选后同步截止时刻显示 ===== */
+  function bindTaskDrawer() {
+    const form = document.getElementById('task-form');
+    if (!form) return;
+    /* 抽屉的遮罩点击走 tryTaskClose（openModal 对 data-keep-open 弹窗不注册遮罩关闭） */
+    const bd = document.querySelector('#modal-root .modal-backdrop');
+    if (bd) bd.addEventListener('mousedown', e => { if (e.target === bd) tryTaskClose(); });
+    const refresh = (which) => {
+      const d = form.querySelector('[name="' + (which === 'start' ? 'startDate' : 'due') + '"]').value;
+      const tm = form.querySelector('[name="' + (which === 'start' ? 'startTime' : 'dueTime') + '"]').value;
+      const btn = form.querySelector('[data-dtp="' + which + '"] .v');
+      if (!btn) return;
+      if (d) {
+        const dd = parseD(d);
+        btn.textContent = (dd.getMonth() + 1) + '月' + dd.getDate() + '日 周' + WEEK_CN[dd.getDay()] + (tm ? ' ' + tm : '');
+        btn.closest('.dtp-field').classList.remove('empty');
+      } else {
+        btn.textContent = '选择日期与时间';
+        btn.closest('.dtp-field').classList.add('empty');
+      }
+    };
+    form.querySelectorAll('[data-dtp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const which = btn.dataset.dtp;
+        const dateName = which === 'start' ? 'startDate' : 'due';
+        const timeName = which === 'start' ? 'startTime' : 'dueTime';
+        openTaskDtp(btn, form.querySelector('[name="' + dateName + '"]').value,
+          form.querySelector('[name="' + timeName + '"]').value,
+          function (d, tm) {
+            form.querySelector('[name="' + dateName + '"]').value = d;
+            form.querySelector('[name="' + timeName + '"]').value = tm;
+            refresh(which);
+            /* 开始时间走了隐藏 input：手动派发 input，让「通知时间自动跟随」照常工作 */
+            if (which === 'start' && tm) {
+              const st = form.querySelector('[name="startTime"]');
+              if (st) st.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          });
+      });
+    });
+    /* 快选只改了隐藏 due：按钮标签跟着刷新 */
+    form.querySelectorAll('[data-due-quick]').forEach(chip => {
+      chip.addEventListener('click', () => setTimeout(() => refresh('due'), 0));
+    });
+    /* 任务描述「预览」切换走 ACTIONS 的 task-md-toggle（与 md-ins 同一批委托） */
+  }
+
+  /* ===== 自绘日期时间面板（v246 · D0 已拍板自绘，不引 flatpickr）=====
+     时间步长 15 分钟；**今天**从严格晚于此刻的下一个整半点起（17:34 → 18:00），
+     其他日期从 00:00 起；周一起始。 */
+  const DTP_MONTH_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+  let dtpEl = null, dtpAnchor = null, dtpCb = null;
+  let dtpState = { y: 0, m: 0, sel: '', time: '' };
+
+  function dtpSlots(dateStr) {
+    const out = [], step = 15, endMin = 23 * 60 + 45;
+    let startMin = 0;
+    if (dateStr === todayStr()) {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      startMin = Math.ceil((nowMin + 1) / 30) * 30;   /* 严格晚于此刻的整半点 */
+      if (startMin > endMin) startMin = endMin;
+    }
+    for (let tm = startMin; tm <= endMin; tm += step) {
+      out.push(('0' + Math.floor(tm / 60)).slice(-2) + ':' + ('0' + tm % 60).slice(-2));
+    }
+    if (!out.length) out.push('23:45');
+    return out;
+  }
+
+  function ensureDtpEl() {
+    if (dtpEl) return dtpEl;
+    dtpEl = document.createElement('div');
+    dtpEl.className = 'dtp';
+    dtpEl.innerHTML =
+      '<div class="dtp-top">' +
+        '<input class="dtp-date" readonly>' +
+        '<div class="dtp-time"><input readonly></div>' +
+      '</div>' +
+      '<div class="dtp-mh"><button type="button" data-dtp-nav="-1">‹</button>' +
+        '<span class="m"></span><button type="button" data-dtp-nav="1">›</button></div>' +
+      '<div class="dtp-grid"></div>' +
+      '<div class="dtp-list"></div>' +
+      '<div class="dtp-ft"><button type="button" class="btn ghost" data-dtp-clear>清除</button>' +
+        '<button type="button" class="btn new" data-dtp-ok>确定</button></div>';
+    document.body.appendChild(dtpEl);
+    dtpEl.addEventListener('click', e => {
+      const day = e.target.closest('[data-day]');
+      if (day) { dtpState.sel = day.dataset.day; renderTaskDtp(); return; }
+      const nav = e.target.closest('[data-dtp-nav]');
+      if (nav) {
+        dtpState.m += Number(nav.dataset.dtpNav);
+        if (dtpState.m < 0) { dtpState.m = 11; dtpState.y--; }
+        if (dtpState.m > 11) { dtpState.m = 0; dtpState.y++; }
+        renderTaskDtp(); return;
+      }
+      const slot = e.target.closest('[data-t]');
+      if (slot) { dtpState.time = slot.dataset.t; renderTaskDtp(); return; }
+      if (e.target.closest('[data-dtp-ok]')) {
+        if (dtpCb) dtpCb(dtpState.sel, dtpState.time);
+        closeTaskDtp(); return;
+      }
+      if (e.target.closest('[data-dtp-clear]')) {
+        if (dtpCb) dtpCb('', '');
+        closeTaskDtp();
+      }
+    });
+    return dtpEl;
+  }
+
+  function renderTaskDtp() {
+    const el = ensureDtpEl();
+    el.querySelector('.dtp-mh .m').textContent = DTP_MONTH_CN[dtpState.m] + ' ' + dtpState.y;
+    const first = new Date(dtpState.y, dtpState.m, 1);
+    const offset = (first.getDay() + 6) % 7;               /* 周一为一周起点 */
+    const start = new Date(dtpState.y, dtpState.m, 1 - offset);
+    let html = ['一', '二', '三', '四', '五', '六', '日'].map(w => '<div class="wd">' + w + '</div>').join('');
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const ds = fmt(d);
+      let cls = 'd';
+      if (d.getMonth() !== dtpState.m) cls += ' out';
+      if (ds === todayStr()) cls += ' today';
+      if (ds === dtpState.sel) cls += ' sel';
+      html += '<button type="button" class="' + cls + '" data-day="' + ds + '">' + d.getDate() + '</button>';
+    }
+    el.querySelector('.dtp-grid').innerHTML = html;
+    const d = dtpState.sel ? parseD(dtpState.sel) : new Date();
+    el.querySelector('.dtp-date').value = dtpState.sel
+      ? (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_CN[d.getDay()] : '';
+    el.querySelector('.dtp-time input').value = dtpState.time || '不设时刻';
+    const slots = dtpSlots(dtpState.sel || todayStr());
+    el.querySelector('.dtp-list').innerHTML = slots.map(tm =>
+      '<button type="button" data-t="' + tm + '"' + (tm === dtpState.time ? ' class="sel"' : '') + '>' + tm + '</button>'
+    ).join('');
+  }
+
+  function openTaskDtp(anchor, dateStr, timeStr, cb) {
+    const el = ensureDtpEl();
+    dtpAnchor = anchor;
+    dtpCb = cb;
+    dtpState.sel = dateStr || todayStr();
+    const slots = dtpSlots(dtpState.sel);
+    dtpState.time = (timeStr && slots.indexOf(timeStr) >= 0) ? timeStr : slots[0];
+    const d = parseD(dtpState.sel);
+    dtpState.y = d.getFullYear();
+    dtpState.m = d.getMonth();
+    renderTaskDtp();
+    el.classList.add('on');
+    const r = anchor.getBoundingClientRect();
+    const w = 322, h = el.offsetHeight || 380;
+    let left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    let top = r.bottom + 8;
+    if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 8);
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+  }
+
+  function closeTaskDtp() {
+    if (dtpEl) dtpEl.classList.remove('on');
+  }
+
+  /* 只跟随「页面级」滚动收起；capture 监听会把抽屉内滚动也算成页面滚动（预览踩过） */
+  window.addEventListener('scroll', () => {
+    if (dtpEl && dtpEl.classList.contains('on')) closeTaskDtp();
+    if (popEl && popEl.classList.contains('on')) closeConfirmPop();
+  }, { passive: true });
+  document.addEventListener('mousedown', e => {
+    if (dtpEl && dtpEl.classList.contains('on') && !dtpEl.contains(e.target) &&
+        !(dtpAnchor && dtpAnchor.contains(e.target))) closeTaskDtp();
+    if (popEl && popEl.classList.contains('on') && !popEl.contains(e.target) &&
+        !(popAnchor && popAnchor.contains(e.target))) closeConfirmPop();
+  });
+
+  /* ===== 删除确认气泡（body 级 fixed）=====
+     .dw 有 transform 会变成定位上下文，气泡放抽屉里到看板就用不了（预览踩过），
+     所以挂 body、getBoundingClientRect 定位；上方放不下翻下方，滚动/缩放直接收起。 */
+  let popEl = null, popAnchor = null, popFn = null;
+
+  function ensurePopEl() {
+    if (popEl) return popEl;
+    popEl = document.createElement('div');
+    popEl.className = 'pop';
+    popEl.setAttribute('role', 'dialog');
+    popEl.innerHTML = '<div class="pt">删除这个任务？</div>' +
+      '<div class="pd">删除后不可恢复。</div>' +
+      '<div class="pa"><button type="button" class="btn ghost" data-pop-no>取消</button>' +
+      '<button type="button" class="btn danger-red" data-pop-yes>删除</button></div>';
+    document.body.appendChild(popEl);
+    popEl.addEventListener('click', e => {
+      if (e.target.closest('[data-pop-no]')) { closeConfirmPop(); return; }
+      if (e.target.closest('[data-pop-yes]')) {
+        const fn = popFn;
+        closeConfirmPop();
+        if (typeof fn === 'function') fn();
+      }
+    });
+    return popEl;
+  }
+
+  function confirmPopOpen() {
+    return !!(popEl && popEl.classList.contains('on'));
+  }
+
+  function openConfirmPop(anchor, fn) {
+    const el = ensurePopEl();
+    popAnchor = anchor;
+    popFn = fn || null;
+    el.classList.remove('below');
+    el.classList.add('on');
+    const r = anchor.getBoundingClientRect();
+    const pw = el.offsetWidth || 252;
+    const ph = el.offsetHeight || 130;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let left = r.right - pw;
+    left = Math.max(12, Math.min(left, vw - pw - 12));
+    let top = r.top - ph - 10;
+    if (top < 12) top = r.bottom + 10;
+    if (top + ph > vh - 12) top = Math.max(12, vh - ph - 12);
+    if (r.top - ph - 10 < 12) el.classList.add('below');
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+    const ax = r.left + r.width / 2 - left;
+    el.style.setProperty('--ax', Math.max(16, Math.min(ax, pw - 16)) + 'px');
+    const yes = el.querySelector('[data-pop-yes]');
+    if (yes) yes.focus();
+  }
+
+  function closeConfirmPop() {
+    if (popEl) popEl.classList.remove('on');
+    popAnchor = null;
+    popFn = null;
+  }
+
+  /* 删除 + 撤销：抽屉与看板卡片共用一套（陛下定的 5s 撤销窗口）。
+     撤销是本地恢复 + 立即 save()，把恢复动作推回云端，避免被下一次全量快照盖掉。 */
+  function deleteTaskWithUndo(id) {
+    const idx = state.tasks.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    const t = state.tasks[idx];
+    state.tasks.splice(idx, 1);
+    save();
+    if ($('#task-form')) closeModal();
+    render();
+    notify('ok', '任务已删除', '「' + (t.title || '') + '」已移出看板', {
+      life: 5000,
+      act: {
+        label: '撤销',
+        fn: function () {
+          if (state.tasks.some(x => x.id === id)) return;   /* 已恢复过就不再插 */
+          state.tasks.splice(Math.min(idx, state.tasks.length), 0, t);
+          save();
+          render();
+          notify('info', '已恢复', '「' + (t.title || '') + '」已回到「' + STATUS[t.status] + '」列');
+        }
+      }
+    });
   }
 
   /* ===== 小习惯 2.0：表单里的节奏草稿 =====
@@ -18440,7 +18805,14 @@
       subtasks: subRows,
       status: get('status') || 'todo',
       tag: get('tag') || '其他',
-      priority: get('priority') || '中',
+      priority: get('priority') || '普通',
+      startDate: (function () {
+        const v = get('startDate');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+        const cd = String((form.dataset.id ? (state.tasks.find(x => x.id === form.dataset.id) || {}).createdAt : new Date().toISOString()) || '');
+        return /^\d{4}-\d{2}-\d{2}$/.test(cd.slice(0, 10)) ? cd.slice(0, 10) : todayStr();
+      })(),
+      dueTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(get('dueTime')) ? get('dueTime') : '',
       due: due,
       repeat: repeat,
       repeatTime: repeatTime,
@@ -20453,7 +20825,15 @@
         note: String(t.note || '').slice(0, 300),
         status: has(STATUS, t.status) ? t.status : 'todo',
         tag: has(TAGS, t.tag) ? t.tag : '其他',
-        priority: has(PRIO, t.priority) ? t.priority : '中',
+        priority: has(PRIO, t.priority) ? t.priority
+          : (PRIO_MIGRATE[t.priority] || '普通'),
+        startDate: (function (v) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return String(v);
+          const cd = String(t.createdAt || '').slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(cd)) return cd;
+          return dateStr(t.due);
+        })(t.startDate),
+        dueTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '',
         due: dateStr(t.due),
         doneAt: dateStr(t.doneAt) || null,
         prevStatus: has(STATUS, t.prevStatus) ? t.prevStatus : '',
@@ -21147,7 +21527,7 @@
       title: t.title,
       note: t.note || '',
       tag: t.tag || '其他',
-      priority: t.priority || '中',
+      priority: t.priority || '中等',
       status: 'todo',
       due: nextRepeatDate(dueBase, t.repeat, repeatWeekday, repeatDay),
       repeat: t.repeat,
@@ -21901,12 +22281,8 @@
     'task-del': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
-      if (!confirm('删除任务「' + t.title + '」？')) return;
-      state.tasks = state.tasks.filter(x => x.id !== t.id);
-      save();
-      closeModal();
-      render();
-      toast('任务已删除');
+      /* v246：系统 confirm 换成气泡确认 + 5s 撤销（与抽屉内删除共用一套） */
+      openConfirmPop(el, function () { deleteTaskWithUndo(t.id); });
     },
     'archive-open': () => archiveModal(),
     'task-archive': el => archiveTask(el.dataset.id),
@@ -22117,6 +22493,25 @@
       const form = el.closest('form');
       const ta = form && form.querySelector('textarea');
       if (ta) mdApply(ta, el.dataset.md);
+    },
+    /* 待办抽屉的任务描述预览切换（容器与随笔分开，动作同构） */
+    'task-md-toggle': el => {
+      const form = document.getElementById('task-form');
+      if (!form) return;
+      const btn = el;
+      const ta = form.querySelector('[name="note"]');
+      const pv = document.getElementById('task-md-preview');
+      if (!ta || !pv) return;
+      if (pv.hasAttribute('hidden')) {
+        pv.innerHTML = mdRender(ta.value) || '<p class="hint">还没有任务描述</p>';
+        pv.removeAttribute('hidden');
+        ta.parentNode.setAttribute('hidden', '');
+        btn.textContent = '继续编辑';
+      } else {
+        pv.setAttribute('hidden', '');
+        ta.parentNode.removeAttribute('hidden');
+        btn.textContent = '预览';
+      }
     },
     'essay-md-toggle': el => {
       const form = document.getElementById('essay-form');
@@ -22652,7 +23047,18 @@
     'admin-reset': el => adminResetModal(el.dataset.id, el.dataset.email),
     'admin-toggle': el => adminToggleUser(el.dataset.id, el.dataset.status),
     'help': () => helpModal(),
-    'close-modal': () => closeModal()
+    /* 关闭入口统一走 tryTaskClose：抽屉里新建态恒不关、编辑态有改动先拦；
+       其他弹窗行为不变。 */
+    'close-modal': () => { if ($('#task-form')) tryTaskClose(); else closeModal(); },
+    /* 抽屉底栏的「取消」= 明确放弃：直接关（新建态给一条已放弃的信息条）。
+       与 ✕/ESC/遮罩的「拦截」是两个动作——预览定稿就是这样分的。 */
+    'task-cancel': () => {
+      const form = document.getElementById('task-form');
+      const wasNew = !!(form && form.dataset.isNew === '1');
+      closeConfirmPop();
+      closeModal();
+      if (wasNew) notify('info', '已放弃新建', '');
+    },
   };
 
   /* ============================================================
@@ -22800,7 +23206,7 @@
       const title = input ? input.value.trim() : '';
       if (!title) return;
       state.tasks.unshift({
-        id: uid(), title: title, note: '', tag: '生活', priority: '中',
+        id: uid(), title: title, note: '', tag: '生活', priority: '普通',
         status: 'todo', due: selectedDate, createdAt: new Date().toISOString(), doneAt: null
       });
       save();
@@ -22812,8 +23218,14 @@
   }, true);
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && $('#modal-root').children.length) {
-      if (isSearchOpen()) closeSearch(); else closeModal();
+    if (e.key === 'Escape') {
+      /* 气泡确认最上层：先收气泡，不动抽屉/弹窗 */
+      if (confirmPopOpen()) { closeConfirmPop(); return; }
+      if ($('#modal-root').children.length) {
+        if (isSearchOpen()) closeSearch();
+        else if ($('#task-form')) tryTaskClose();   /* 抽屉：新建态恒不关，脏态先拦 */
+        else closeModal();
+      }
       return;
     }
     /* Cmd/Ctrl + K：全局搜索 */

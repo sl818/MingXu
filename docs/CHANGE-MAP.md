@@ -86,12 +86,16 @@
 
 | 位置 | 说明 |
 | --- | --- |
-| `viewBoard` / `taskCard` | 看板与卡片 |
+| `viewBoard` / `taskCard` | 看板与卡片；卡片末尾有垃圾桶删除键（与抽屉删除共用 task-del → 气泡确认 + 5s 撤销） |
+| `taskModal()` | **v246 起是右侧抽屉**（`.dw`，600px，≤720 全宽）；`<form id="task-form">`、全部 name、全部 data-act 原样保留；关闭拦截 `tryTaskClose`（新建态恒不关，编辑态比快照），底栏「取消」是明确放弃（`task-cancel`，强制关） |
+| `startDate` / `dueTime` | v246 新增任务字段；开始时间的输入在「开始」dtp 按钮里（复用 `startTime`），提醒折叠区不再有开始时间输入 |
+| `openTaskDtp` / `dtpSlots` | 自绘日期时间面板（D0 已拍板自绘，不引 flatpickr）；今天从严格晚于此刻的整半点起、步长 15 分钟 |
+| `deleteTaskWithUndo` / `openConfirmPop` | 删除 + 5s 撤销统一入口；气泡是 body 级 fixed（.dw 有 transform 不能放里面） |
 | `taskStats` | 任务统计；改它要同步 `algoModal` |
-| `taskArchViewModal` | 已归档任务的只读弹窗（备注全文） |
+| `taskArchViewModal` | 已归档任务的只读弹窗（备注按 `mdRender` 块级渲染，容器加 `md` 类关掉 pre-wrap） |
 | `liveTasks` / `orderedNav` | 取数范围与导航顺序 |
 
-测试：`verify-archive`(52)、`verify-batch3`(60)、`verify-task-detail`。
+测试：`verify-task-drawer`(47)、`verify-archive`(52)、`verify-batch3`(60)、`verify-task-subtasks`(41)、`verify-task-board-v2`(19)。
 
 ---
 
@@ -255,18 +259,19 @@
 
 踩坑：v127 发版后，同一账号在两个浏览器上一个样式正常、一个全丢——因为旧 CSS 被重新缓存进了新 SW。
 
-## 9.1 任务编辑与子任务（v127）
+## 9.1 任务编辑与子任务（v127；v246 抽屉化）
 
 | 位置 | 说明 |
 | --- | --- |
-| `taskModal()` | 三段式弹窗。类名统一 `tk-` 前缀，**别用 `ts-`**（与「任务完成度」组件冲突） |
-| `taskSubs` / `taskSubsHtml` / `bindTaskSubs` | 子任务渲染与增删勾；数据在 `task.subtasks` |
+| `taskModal()` | **v246 起是右侧抽屉**（详见第 3 节）；类名仍统一 `tk-` 前缀，**别用 `ts-`**（与「任务完成度」组件冲突） |
+| `taskSubs` / `taskSubsHtml` / `bindTaskSubs` | 子任务渲染与增删勾；数据在 `task.subtasks`（v246 起子任务**不加备注字段**，陛下定） |
 | `taskSubsBar()` | 卡片上的进度条，`1/2` + 进度 |
-| `taskFoldOpen()` | 折叠区默认展开的判定：有开始时间/时长/重复/通知变化就展开 |
-| 卡片点击 | **单击**开弹窗；原来的双击内联展开已移除 |
-| `normalizeState` | 子任务规整：非数组补空、去空标题、补 id |
+| `taskFoldOpen()` | 折叠区默认展开的判定：有开始时间/时长/重复/通知变化就展开（v246 起真正接线） |
+| 卡片点击 | **单击**开抽屉；原来的双击内联展开已移除 |
+| `normalizeState` | 子任务规整：非数组补空、去空标题、补 id；v246 另做优先级 3→4 档迁移与 startDate/dueTime 补默认 |
+| `PRIO_RANK` | 优先级排序统一用它（pendingTasks / dayTasks 都引用），别再写本地 rank 表 |
 
-测试：`verify-task-subtasks.py`(28)。
+测试：`verify-task-subtasks.py`(41)、`verify-task-drawer.py`(47)。
 
 ## 9.2 注册
 
@@ -433,6 +438,7 @@
 | 2026-11-29 | v243 | 13（附录）/ 14 | **文档欠账清偿 + 前端 buildICS 矩阵（同批）**①HANDOFF 流水表补 v225–v243 十九条、代码版本/最后更新/页面数/行数校正；②FRONTEND isQuitLike 腐化修正（→ isQuitSemantics + isQuit 双函数口径）与最后更新；③通知路由方案汇总 quit 行按批 3 解禁后现状改写；④各分册（ARCHITECTURE/BACKEND/DATA-MODEL/DEPLOY/SMTP/REFACTOR-PLAN/MOVE-OPTIMIZATION）加「主体内容截至」注记（诚实标注而非虚改日期）；⑤docs/README 版本行 v243 + 行数 22,624/4,554；⑥附录回归分层表新增「通知专项」层（notify-route/countdown/ics-export-matrix/modal-mobile-2a 四脚本）；⑦新增 `verify-habit-notify.py` 运行器（专项 PHP 单测的 Python 入口）与 `verify-ics-export-matrix.py`（导出矩阵 14 项）；⑧`verify-ics-ui.py` 导航修正（订阅块 v211 起在配置页——既有腐化，28/28 复绿）。锚点检查全过（isQuitLike 两处腐化清零）。同批代码：buildICS 矩阵对称化（v243，详见上一条） | 会话：文档流水清偿 |
 | 2026-11-30 | v244 | 9 / 14 | **弹窗关闭口径（陛下定方案二）**：`openModal` 遮罩 mousedown 改为条件注册——含 `<form class="modal-card">` 或 `data-keep-open="1"`（账号资料 `#cloud-account-form`、盘点库存两处 div 型特例）的弹窗**点空白不再关闭**，防填一半误触丢内容；ESC/取消/×/保存后自动关全保留；账号类 5 个表单（登录/注册/找回/重置/管理员重置）同拦（陛下确认）。信息类弹窗（算法说明/历史版本/搜索/呼吸/更多抽屉等）行为不变。新增 `verify-modal-backdrop.py` 28 项（六表单不关且内容保留 / 两个 div 特例 / 信息类仍关 / ESC 仍关 / 取消仍关）。回归：batch4 20、regression 30、countdown-notify 27、modal-mobile-2a 21 全绿。SW → v244 | 会话：弹窗遮罩关闭口径 |
 | 2026-11-30 | v245 | 附（回归分层）/ 14 | **双批次合并提交（通知 S1 + 随笔 Markdown 增强，后者由并行会话落地）**：①通知条 S1——`notify(kind,t1,t2,opts)` 右上角四类队列（`#toasts` z-index 900 / top72·right16·宽340 / ≤720 顶部整宽）替换 `toast()` 底部提示；`toast(msg)` 签名保留转 info，`#toast` 改为视觉隐藏 aria-live 镜像（继续带 `.show`，兼容 250 处旧调用与 44 处 e2e 断言）；时长 ok/warn/info 3.4s、err 与带动作 5s；队列 ≤3 同步移除、同文案去重、悬停暂停；`LEGACY_TOAST` 一行切回；语义轮第一批 40 处（保存→ok、catch→err、拦截→warn、复制→info）；新增 `verify-notify-toast.py`(46)。②`mdRender` 重写（围栏代码块/表格/任务列表/删除线/水平线/嵌套列表/反斜杠转义/多段引用）+ 随笔编辑工具条 `mdToolbarHtml()/mdApply()`，`verify-essay-md-v185.py` 37/37。css_equiv_check 26 处差异、invariants M6、verify-quit-pack 超时均为基线既有。SW → v245 | 会话：通知 S1 落地 |
+| 2026-11-30 | v245 工作区 | 3 / 9.1 / 附 / 14 | **S2 待办弹窗 → 抽屉**：`taskModal` 换 `.dw` 右侧抽屉（600px / ≤720 全宽 / z 810），`#task-form`、全部 name、全部 data-act 保留；新增任务字段 `startDate` / `dueTime`（normalizeState + repairBackup 两处同步 + 迁移，mergeStates 整单并集天然覆盖）；优先级 3→4 档（低→普通、中→中等、高→非常紧急，`PRIO_RANK` 统一排序），新任务默认「普通」（陛下定）；`STATUS.todo` 文案改「未开始」；自绘日期时间面板 `openTaskDtp`（D0 拍板自绘，今天从下一个整半点起、步长 15 分钟），开始时间复用 `startTime` 且通知时间自动跟随照常；删除改气泡确认 + `deleteTaskWithUndo` 5s 撤销（抽屉与卡片垃圾桶键共用）；卡片备注走 `mdInlineAll` 行内渲染、归档只读走 `mdRender` 块级；关闭拦截 `tryTaskClose`（新建态恒不关，底栏「取消」=`task-cancel` 明确放弃强制关）；顺手接线 `taskFoldOpen`（原是死函数，修掉 2 个基线既有失败）。测试改动：`verify-task-subtasks` 39→41（选择器跟抽屉）、`verify-task-board-v2` 按钮数 +1、`verify-modal-backdrop` / `verify-v15` 清理动作换 task-cancel；新增 `verify-task-drawer.py`(47)。`verify-task-detail` 基线既坏（v127 移除双击后未跟上），不算回归。SW 版本待 S3 统一 bump | 会话：通知 S2 落地 |
 
 ---
 
@@ -445,7 +451,7 @@
 | 集成 | `verify-ics-subscribe.py` / `verify-api-http.py` | 9 / 33 |
 | 主回归 | `regression-v3.py` / `verify-v15.py` / `verify-mobile-nav.py` | 28 / 35 / 44 |
 | 批次 | `verify-batch2.py` / `verify-batch3.py` / `verify-batch4.py` | 51 / 60 / 20 |
-| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` / `verify-modal-backdrop.py` / `verify-notify-toast.py` | 56 / 27 / 14 / 21 / 28 / 46 |
+| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` / `verify-modal-backdrop.py` / `verify-notify-toast.py` / `verify-task-drawer.py` | 56 / 27 / 14 / 21 / 28 / 46 / 47 |
 | 视觉 | `audit-contrast-v33.py` / `audit-stock-contrast.py` / `audit-cmd-contrast.py` | 2532 取样 |
 | 文档 | `e2e/check-doc-anchors.py` | — |
 

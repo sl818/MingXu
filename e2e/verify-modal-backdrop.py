@@ -99,8 +99,11 @@ def main():
             chk(name + '点遮罩不关', still)
             if still and first and typed:
                 chk(name + '输入内容保留', pg.input_value(first) == typed, pg.input_value(first))
-            # 清理：点取消关闭
-            pg.evaluate("() => { const b = document.querySelector('#modal-root [data-act=\"close-modal\"]'); if (b) b.click(); }")
+            # 清理：点取消关闭（待办抽屉的取消是明确放弃，强制可关；其余弹窗同 close-modal）
+            pg.evaluate("""() => {
+              const b = document.querySelector('#modal-root [data-act="task-cancel"]') ||
+                        document.querySelector('#modal-root [data-act="close-modal"]');
+              if (b) b.click(); }""")
             pg.wait_for_timeout(200)
             chk(name + '取消按钮仍可关', not pg.is_visible(form))
 

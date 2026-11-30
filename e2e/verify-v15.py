@@ -220,7 +220,10 @@ with sync_playwright() as p:
         # 点「待办」→ 待办表单
         pg.locator('#quick-add .qa-item:has-text("待办")').click(); pg.wait_for_timeout(800)
         rec(tag + ' 新建面板可打开待办表单', pg.locator('#task-form').count() == 1, '')
-        pg.click('[data-act="close-modal"]'); pg.wait_for_timeout(500)
+        # v246 抽屉：新建态 ✕/ESC 被拦，「取消」是明确放弃、强制可关（预览定稿）
+        pg.evaluate("""() => { const b = document.querySelector('#modal-root [data-act="task-cancel"]') ||
+                                  document.querySelector('#modal-root [data-act="close-modal"]');
+                            if (b) b.click(); }"""); pg.wait_for_timeout(500)
 
         # 设置页已不再有「更多页面」区块：底部「更多」抽屉已覆盖全部页面，
         # 这个入口是底部导航改版前的过渡产物，已删除。

@@ -171,10 +171,12 @@ with sync_playwright() as p:
 
     print('\n=== 弹窗结构 ===')
     rec('标题是无边框大输入', pg.locator('.tk-title').count() == 1)
-    rec('属性区有 4 个胶囊', pg.locator('.tk-props .tk-p').count() == 4,
-        str(pg.locator('.tk-props .tk-p').count()))
-    props = pg.locator('.tk-props').inner_text()
-    rec('四个属性齐全', all(k in props for k in ['状态', '分类', '优先级', '截止']), props.replace('\n', ' '))
+    rec('属性区有 5 个字段（状态/优先级/分类/开始/截止，v246 抽屉）',
+        pg.locator('.tk-props2 .field').count() == 5,
+        str(pg.locator('.tk-props2 .field').count()))
+    props = pg.locator('.tk-props2').inner_text()
+    rec('五个属性齐全', all(k in props for k in ['状态', '分类', '优先级', '开始', '截止']), props.replace('\n', ' '))
+    rec('属性区抽屉化（tk-props2）', pg.locator('.tk-props2').count() == 1)
     rec('有子任务区', pg.locator('.tk-sec').count() == 1)
     rec('折叠区存在', pg.locator('.tk-fold').count() == 1)
     rec('无 startTime 时折叠是收起的', not pg.locator('.tk-fold').evaluate('e => e.open'))
@@ -244,16 +246,16 @@ with sync_playwright() as p:
         r = pg.evaluate("""() => {
           const t = document.querySelector('.tk-title');
           const c = getComputedStyle(t);
-          const sel = document.querySelector('.tk-p select');
+          const sel = document.querySelector('.tk-props2 select');
           return {skin: document.documentElement.getAttribute('data-skin'),
                   focusVisible: t.matches(':focus-visible'),
                   titleOutline: c.outlineStyle, titleBottom: c.borderBottomWidth};
         }""")
         rec(skin + '：标题无外轮廓', r['titleOutline'] == 'none', str(r))
         rec(skin + '：标题改为下划线提示', r['focusVisible'] and r['titleBottom'] != '0px', str(r))
-        pg.locator('.tk-p select').first.click()
+        pg.locator('.tk-props2 select').first.click()
         pg.wait_for_timeout(200)
-        ov = pg.evaluate("() => getComputedStyle(document.querySelector('.tk-p select')).outlineStyle")
+        ov = pg.evaluate("() => getComputedStyle(document.querySelector('.tk-props2 select')).outlineStyle")
         rec(skin + '：胶囊下拉无外轮廓', ov == 'none', ov)
         pg.keyboard.press('Escape')
         pg.wait_for_timeout(150)
