@@ -122,6 +122,8 @@ def main():
                                            len(board['data'].get('countdowns') or [])))
 
         pg.set_input_files('#import-file', tmp)
+        pg.wait_for_timeout(500)           # 解析文件 + 弹出导入气泡
+        pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
         pg.wait_for_timeout(2600)          # 导入 + save() 600ms 防抖 + 推送
 
         print('[2] 导入结果写回了服务端')

@@ -327,6 +327,8 @@ with sync_playwright() as p:
 
     print('\n=== 停用 / 启用 ===')
     pg.click('#admin-user-status-btn')
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(700)
     c = calls('admin_user_update')
     rec('调了 set_status disabled', c and c[-1].get('action') == 'set_status'

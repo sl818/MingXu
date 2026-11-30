@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=251">
+<link rel="stylesheet" href="assets/app.css?v=252">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=251">
+<link rel="stylesheet" href="assets/theme-v2.css?v=252">
 </head>
 <body>
 <div class="app landing">
@@ -326,7 +326,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v251';
+  const APP_VERSION = 'v252';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1771,7 +1771,7 @@
 
   function save() {
     if (!cloud.user) { console.log('[save] no-user'); return; }
-    if (!cloud.ready) { console.log('[save] not-ready'); toast('云端数据还没加载完成，请刷新页面重试'); return; }
+    if (!cloud.ready) { console.log('[save] not-ready'); notify('warn', '云端数据还没加载完成，请刷新页面重试'); return; }
     console.log('[save] go');
     ensureStateMaps();
     cloudOnLocalChange();
@@ -2007,7 +2007,7 @@
     cloud.ready = true;
     persistCloudMeta();
     render();
-    if (!silent) toast('已从云端加载');
+    if (!silent) notify('ok', '已从云端加载');
     if (repairNeeded) {
       cloud.pending = true;
       updateSyncIndicator();
@@ -2051,7 +2051,7 @@
         const ok = await cloudPush(true, true);
         if (ok) {
           clearLegacyState();
-          toast('旧本地数据已迁移到云端');
+          notify('ok', '旧本地数据已迁移到云端');
         } else {
           cloud.error = '旧本地数据还没上传成功，请检查网络后重新登录重试。';
           cloud.ready = false;
@@ -2132,7 +2132,7 @@
             persistCloudMeta();
             cloudRefreshUI();
             render();
-            if (manual) toast('已合并云端更新并保存');
+            if (manual) notify('ok', '已合并云端更新并保存');
             return true;
           } catch (e2) {
             handleCloudError(e2, manual);
@@ -2461,7 +2461,7 @@
       persistCloudMeta();
       render();
       /* 被顶替时无论是否手动保存都要提示一次，否则数据看起来「突然没了」 */
-      if (manual || replaced) toast(cloud.error);
+      if (manual || replaced) notify('err', cloud.error);
       return;
     }
     if (e && e.status === 403) {
@@ -2472,7 +2472,7 @@
     cloud.pending = true;
     persistCloudMeta();
     cloudRefreshUI();
-    if (manual) toast(cloud.error);
+    if (manual) notify('err', cloud.error);
   }
 
   async function cloudInit(force) {
@@ -2623,7 +2623,7 @@
       try {
         history.replaceState(null, '', location.pathname);
       } catch (e) {}
-      toast('密码已重置，请用新密码登录');
+      notify('warn', '密码已重置，请用新密码登录');
       cloudLoginModal();
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '重置失败';
@@ -2646,7 +2646,7 @@
   function cloudRegisterModal() {
     const mode = cloud.regMode || (cloud.registrationOpen ? 'invite' : 'closed');
     if (mode === 'closed') {
-      toast('管理员关闭了注册');
+      notify('warn', '管理员关闭了注册');
       return;
     }
     const needInvite = mode === 'invite';
@@ -2761,7 +2761,7 @@
       state.view = 'today';
       try { history.replaceState(null, '', '#today'); } catch (err) { /* file:// */ }
       closeModal();
-      toast('已登录，正在同步…');
+      notify('ok', '已登录，正在同步…');
       render();
       await cloudSyncFromServer({ manual: true });
       if (view === 'settings') render();
@@ -2836,7 +2836,7 @@
       state.view = 'today';
       try { history.replaceState(null, '', '#today'); } catch (err) { /* file:// */ }
       closeModal();
-      toast('注册成功，正在同步…');
+      notify('ok', '注册成功，正在同步…');
       render();
       await cloudSyncFromServer({ manual: true });
       if (view === 'settings') render();
@@ -2848,19 +2848,19 @@
     }
   }
 
-  async function cloudLogout() {
+  async function cloudLogout(anchor) {
     icsUrl = undefined;   /* 换账号后订阅地址不能沿用 */
     pushCfg = undefined;  /* 同上，推送地址更不能沿用 */
     if (cloud.pending) await cloudPush(false, true);
-    if (cloud.pending && !confirm('还有修改没有保存到云端。退出后这些修改会丢失，继续吗？')) return;
-    try {
-      if (cloud.user) await cloudApi('logout', {});
-    } catch (e) {
-      if (e.status !== 401) {
-        notify('err', '退出失败：' + e.message);
-        return;
+    const doLogout = async function () {
+      try {
+        if (cloud.user) await cloudApi('logout', {});
+      } catch (e) {
+        if (e.status !== 401) {
+          notify('err', '退出失败：' + e.message);
+          return;
+        }
       }
-    }
     cloud.user = null;
     cloud.csrf = '';
     cloud.rev = 0;
@@ -2878,7 +2878,15 @@
     view = 'today';
     closeModal();
     render();
-    toast('已退出登录');
+    notify('ok', '已退出登录');
+    };
+    if (cloud.pending) {
+      /* v252：有未保存改动时先问一声（警示类气泡，不带撤销） */
+      openConfirmPop(anchor, function () { doLogout(); },
+        { title: '退出登录？', desc: '还有修改没有保存到云端，退出后这些修改会丢失。', yes: '仍要退出' });
+      return;
+    }
+    await doLogout();
   }
 
   /* v118：账号弹窗升级成「资料 + 改密」两段，各自独立保存。
@@ -2968,7 +2976,7 @@
     try {
       await cloudApi('change_password', { current_password: current, new_password: next });
       closeModal();
-      toast('密码已修改');
+      notify('ok', '密码已修改');
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '修改失败';
     } finally {
@@ -3030,7 +3038,7 @@
 
   async function openAdminPanel() {
     if (!cloud.user || !cloud.user.is_admin) {
-      toast('需要管理员权限');
+      notify('warn', '需要管理员权限');
       return;
     }
     openModal('<div class="modal-card" id="admin-panel"><h3>用户管理</h3><p class="muted-sm">加载中…</p></div>');
@@ -3198,11 +3206,17 @@
     const u = (adminState.users || []).find(x => Number(x.id) === id);
     if (!u) return;
     const toDisabled = u.status !== 'disabled';
-    if (toDisabled && !confirm('停用 ' + u.email + '？对方会立即退出登录。')) return;
+    const isSelf = cloud.user && Number(cloud.user.id) === id;
+    const doToggle = async function () {
     const res = await adminUserUpdate(
       { id: id, action: 'set_status', value: toDisabled ? 'disabled' : 'active' },
-      null, toDisabled ? '账号已停用' : '账号已启用');
+      null, '');
     if (!res || !res.user) return;
+    if (!isSelf) notifyUndoable(toDisabled ? '账号已停用' : '账号已启用', u.email, async function () {
+      await adminUserUpdate(
+        { id: id, action: 'set_status', value: toDisabled ? 'active' : 'disabled' },
+        null, toDisabled ? '已撤销停用，账号已恢复' : '已撤销启用');
+    }, u.email + ' 的账号状态已还原');
     /* 原地刷新状态区：徽标、按钮文案与配色跟着换 */
     const off = res.user.status === 'disabled';
     const pill = document.getElementById('admin-user-status-pill');
@@ -3215,6 +3229,14 @@
       btn.textContent = off ? '启用账号' : '停用账号';
       btn.className = 'btn sm ' + (off ? '' : 'danger');
     }
+    };
+    if (toDisabled && !isSelf) {
+      /* v252：警示类确认走气泡（带撤销）；自己停用自己服务端必拦，不弹气泡 */
+      openConfirmPop(card, function () { doToggle(); },
+        { title: '停用 ' + u.email + '？', desc: '对方会立即退出登录。', yes: '停用' });
+      return;
+    }
+    await doToggle();
   }
 
   async function adminSaveSettings(form) {
@@ -3275,11 +3297,11 @@
       return;
     }
     if (!cloud.ready) {
-      toast('云端数据还没加载完成，请刷新页面重试');
+      notify('warn', '云端数据还没加载完成，请刷新页面重试');
       return;
     }
     if (cloud.syncing || cloud.pulling) {
-      toast('正在保存，请稍候');
+      notify('warn', '正在保存，请稍候');
       return;
     }
     await cloudPush(false, true);
@@ -3297,7 +3319,7 @@
 
   async function historyModal() {
     if (!cloud.user || !cloud.ready) {
-      toast('云端数据还没加载完成，请稍候');
+      notify('warn', '云端数据还没加载完成，请稍候');
       return;
     }
     openModal('' +
@@ -3372,17 +3394,29 @@
     }
   }
 
-  async function restoreHistory(id) {
+  async function restoreHistory(id, anchor) {
     if (!cloud.user || !cloud.ready) return;
-    if (!confirm('恢复这个历史版本？当前云端数据会被覆盖，但恢复前会先存一份快照。')) return;
-    try {
-      const res = await cloudApi('restore', { id: Number(id) });
-      cloudApplyRemote(res.data, res.rev, res.updated_at, true);
-      closeModal();
-      notify('ok', '已恢复历史版本');
-    } catch (e) {
-      notify('err', '恢复失败：' + (e.message || '请稍后重试'));
-    }
+    openConfirmPop(anchor, async function () {
+      /* 恢复前的内存数据就是「当前云端数据」的完整副本——撤销时 force 存回，
+         等价于服务端恢复前自动打的快照 */
+      const preRestore = JSON.parse(JSON.stringify(state));
+      try {
+        const res = await cloudApi('restore', { id: Number(id) });
+        cloudApplyRemote(res.data, res.rev, res.updated_at, true);
+        closeModal();
+        notifyUndoable('已恢复历史版本', '当前云端数据已被覆盖', async function () {
+          try {
+            const r2 = await cloudApi('force', { data: preRestore });
+            cloudApplyRemote(preRestore, Number(r2.rev) || (Number(res.rev) + 1), r2.updated_at || '', true);
+            notify('info', '已撤销', '恢复前的云端数据已找回');
+          } catch (e2) {
+            notify('err', '撤销失败：' + (e2 && e2.message ? e2.message : '请稍后重试'));
+          }
+        }, '恢复前的数据已找回');
+      } catch (e) {
+        notify('err', '恢复失败：' + (e.message || '请稍后重试'));
+      }
+    }, { title: '恢复这个历史版本？', desc: '当前云端数据会被覆盖，恢复前会先存一份快照；恢复后 5 秒内可撤销。', yes: '恢复' });
   }
 
   function cloudMaybePull() {
@@ -3827,7 +3861,7 @@
     /* 一包抽满、库存又是 0 时不再收这条记录。挡在数据层而不是只靠按钮的 disabled：
        disabled 能被回车提交绕过，也可能来自没刷新的旧页面。 */
     if (kind === 's' && isSmoke(h) && packBlocked(h)) {
-      toast('这包已经抽完了 · 记一笔买烟后才能继续记');
+      notify('warn', '这包已经抽完了 · 记一笔买烟后才能继续记');
       return;
     }
     if (!Array.isArray(state.cravings)) state.cravings = [];
@@ -3838,7 +3872,7 @@
        **多次破戒模式不挡**：一天两杯奶茶就是两次，用户可能一秒内连点，
        挡掉等于记不进去；误点有旁边的「撤销」兜底。 */
     if (!isMultiSlip(h) && last && last.h === hid && last.k === kind && now - last.t < 1) {
-      toast('刚刚已经记过了');
+      notify('warn', '刚刚已经记过了');
       return;
     }
     /* 抽了就要记下来，任何时候都不拦——记录是事实，归包只是口径。
@@ -3852,18 +3886,18 @@
     if (watchPack) {
       const doneAfter = packSpans(h).filter(function (x) { return x.done; }).length;
       if (packOrphans(h) > orphBefore) {
-        toast('库存空了 · 这 1 支先记着，补一笔买烟后会自动归到新包');
+        notify('warn', '库存空了 · 这 1 支先记着，补一笔买烟后会自动归到新包');
         return;
       }
       if (doneAfter > doneBefore) {
-        toast('这包抽完了 · 已接上下一包');
+        notify('ok', '这包抽完了 · 已接上下一包');
         return;
       }
     }
     if (isSmoke(h)) {
-      toast(kind === 's' ? '已记一次 · 连续天数从今天重新算' : '扛住了 💪 已记一次');
+      notify('ok', kind === 's' ? '已记一次 · 连续天数从今天重新算' : '扛住了 💪 已记一次');
     } else {
-      toast(kind === 's'
+      notify('ok', kind === 's'
         ? (isMultiSlip(h)
             ? '又记一次 · 今天 ' + quitSlips(h, todayStr()) + ' 次'
             : '今天没守住 · 连续从今天重新数')
@@ -3877,7 +3911,7 @@
     state.cravings = craveList().filter(function (e) { return e.id !== last.id; });
     save();
     render();
-    toast('已撤销：' + tsHHMM(last.t) + ' ' + craveCn(last.k, habitById(hid)));
+    notify('ok', '已撤销：' + tsHHMM(last.t) + ' ' + craveCn(last.k, habitById(hid)));
   }
 
   function logHabit(id, delta) {
@@ -4110,7 +4144,7 @@
   function openStockCheck() {
     const list = (state.meds || []).filter(m => m.status === 'active' && medStockBase(m) !== null);
     if (!list.length) {
-      toast('还没有可以盘点的药（需要有库存基线）');
+      notify('warn', '还没有可以盘点的药（需要有库存基线）');
       return;
     }
     const rows = list.map(m => {
@@ -4163,7 +4197,7 @@
       n++;
     });
     if (!n) {
-      toast('没有填任何数字');
+      notify('warn', '没有填任何数字');
       return;
     }
     closeModal();
@@ -4909,7 +4943,7 @@
   function runCommand(cmd) {
     if (!cmd) return false;
     if (cmd.kind === 'error') {
-      toast(cmd.label);
+      notify('err', cmd.label);
       return true;
     }
     const d = todayStr();
@@ -4919,14 +4953,14 @@
       const cur = countOf(d, h.id);
       const next = Math.max(0, cur + cmd.delta);
       if (next === cur) {
-        toast(cur === 0 ? '已经是 0 了' : '无法再减');
+        notify('warn', cur === 0 ? '已经是 0 了' : '无法再减');
         return true;
       }
       logHabit(h.id, cmd.delta);
       setCount(d, h.id, next);
       closeModal();
       render();
-      toast(h.name + (cmd.delta > 0 ? ' +' : ' ') + cmd.delta);
+      notify('info', h.name + (cmd.delta > 0 ? ' +' : ' ') + cmd.delta);
       return true;
     }
 
@@ -4946,7 +4980,7 @@
       save();
       closeModal();
       render();
-      toast('体重已记 ' + cmd.value + ' kg');
+      notify('ok', '体重已记 ' + cmd.value + ' kg');
       return true;
     }
 
@@ -4968,7 +5002,7 @@
       save();
       closeModal();
       render();
-      toast('已添加待办「' + cmd.title + '」');
+      notify('ok', '已添加待办「' + cmd.title + '」');
       return true;
     }
 
@@ -5094,7 +5128,7 @@
     }
     requestAnimationFrame(() => {
       const el = searchLocate(it);
-      if (!el) { toast('已切到「' + SEARCH_KIND[it.kind].label + '」，请自行定位'); return; }
+      if (!el) { notify('warn', '已切到「' + SEARCH_KIND[it.kind].label + '」，请自行定位'); return; }
       el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       el.classList.add('is-focus');
       setTimeout(() => el.classList.remove('is-focus'), 1800);
@@ -5371,9 +5405,9 @@
   }
 
   async function notifyEnable() {
-    if (!notifySupported()) { toast('这个浏览器不支持系统通知'); return; }
+    if (!notifySupported()) { notify('warn', '这个浏览器不支持系统通知'); return; }
     if (location.protocol !== 'https:' && !/^localhost$|^127\.0\.0\.1$/.test(location.hostname)) {
-      toast('系统通知需要 HTTPS 才能开启');
+      notify('warn', '系统通知需要 HTTPS 才能开启');
       return;
     }
     let perm = Notification.permission;
@@ -5383,19 +5417,19 @@
     if (perm !== 'granted') {
       try { localStorage.removeItem(NOTIFY_ON_KEY); } catch (e) {}
       render();
-      toast(perm === 'denied' ? '浏览器拦下了通知，去站点设置里允许后再试' : '没有开启通知');
+      notify('warn', perm === 'denied' ? '浏览器拦下了通知，去站点设置里允许后再试' : '没有开启通知');
       return;
     }
     try { localStorage.setItem(NOTIFY_ON_KEY, '1'); } catch (e) {}
     render();
     if (remindItems().length) await notifyPing(true);
-    toast('已开启 · 切到别的应用也会提醒');
+    notify('ok', '已开启 · 切到别的应用也会提醒');
   }
 
   function notifyDisable() {
     try { localStorage.removeItem(NOTIFY_ON_KEY); } catch (e) {}
     render();
-    toast('已关闭系统通知');
+    notify('ok', '已关闭系统通知');
   }
 
   /* force=true 时忽略「今天已经发过」，用于刚给权限时立刻验证一次 */
@@ -5502,7 +5536,7 @@
       render();
       return;
     }
-    toast(isIOS()
+    notify('info', isIOS()
       ? 'Safari 里点底部「分享」→「添加到主屏幕」'
       : '浏览器菜单里找「安装应用」或「添加到主屏幕」');
   }
@@ -8208,9 +8242,9 @@
     const title = get('title').trim();
     const date = get('date');
     const time = get('time');
-    if (!title) { toast('给它起个名字'); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('请选一个日期'); return; }
-    if (!/^\d{2}:\d{2}$/.test(time)) { toast('请填提醒时刻'); return; }
+    if (!title) { notify('warn', '给它起个名字'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('warn', '请选一个日期'); return; }
+    if (!/^\d{2}:\d{2}$/.test(time)) { notify('warn', '请填提醒时刻'); return; }
     const remindDays = [].slice.call(form.querySelectorAll('.cd-rd.on'))
       .map(function (b) { return Number(b.dataset.d) || 0; });
     const id = form.dataset.id || '';
@@ -11165,8 +11199,8 @@
     };
     const date = get('date');
     const time = get('time');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('请选一个买烟日期'); return; }
-    if (!/^\d{2}:\d{2}$/.test(time)) { toast('请填一个买烟时间'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('warn', '请选一个买烟日期'); return; }
+    if (!/^\d{2}:\d{2}$/.test(time)) { notify('warn', '请填一个买烟时间'); return; }
     /* 日期只到天，同一天买两包会撞成同一个时刻；加上时分才分得清先后 */
     const at = Math.round(parseD(date).getTime() / 1000) +
       (Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))) * 60;
@@ -11200,7 +11234,7 @@
     const h = quitHabit();
     if (!h) return;
     const left = backfillLeft(h, ds);
-    if (left <= 0) { toast('昨天没有可补的余量'); return; }
+    if (left <= 0) { notify('warn', '昨天没有可补的余量'); return; }
     const have = cravingsOf(h.id).filter(function (e) { return tsDay(e.t) === ds; }).length;
     openModal('<form class="modal-card" id="backfill-form" data-ds="' + ds + '">' +
       '<h3>补记 ' + ds.slice(5) + '</h3>' +
@@ -11225,13 +11259,13 @@
     const h = quitHabit();
     if (!h || !/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
     /* 只补昨天。挡住改 data-ds 的越界调用 */
-    if (ds !== fmt(addDays(new Date(), -1))) { toast('只能补昨天'); return; }
+    if (ds !== fmt(addDays(new Date(), -1))) { notify('warn', '只能补昨天'); return; }
     const left = backfillLeft(h, ds);
     const rawSmoke = parseInt((form.querySelector('[name="smoke"]') || {}).value, 10) || 0;
     const resistN = clamp(parseInt((form.querySelector('[name="resist"]') || {}).value, 10) || 0, 0, 60);
     if (rawSmoke < 0) { notify('warn', '支数不能是负数'); return; }
-    if (rawSmoke > left) { toast('这天最多补 ' + left + ' 支'); return; }
-    if (!rawSmoke && !resistN) { toast('两个都填 0，没有要补的'); return; }
+    if (rawSmoke > left) { notify('warn', '这天最多补 ' + left + ' 支'); return; }
+    if (!rawSmoke && !resistN) { notify('warn', '两个都填 0，没有要补的'); return; }
     const times = backfillSlots(h, ds, rawSmoke + resistN);
     if (!Array.isArray(state.cravings)) state.cravings = [];
     for (let i = 0; i < rawSmoke; i++) {
@@ -11248,7 +11282,7 @@
     const parts = [];
     if (rawSmoke) parts.push(rawSmoke + ' 支');
     if (resistN) parts.push(resistN + ' 次忍');
-    toast('已补记 ' + parts.join(' · '));
+    notify('ok', '已补记 ' + parts.join(' · '));
   }
   /* 末支确认的第二档：用户想改时间才弹这个窗。
      只改「这包抽了多久」的口径，不动打卡记录、不动支数。 */
@@ -11271,14 +11305,14 @@
     const el = form.querySelector('[name="dt"]');
     const v = el ? el.value : '';
     const d = v ? new Date(v) : null;
-    if (!d || isNaN(d.getTime())) { toast('请选一个抽完时间'); return; }
+    if (!d || isNaN(d.getTime())) { notify('warn', '请选一个抽完时间'); return; }
     const pack = (state.packs || []).find(function (x) { return x.id === id; });
     if (!pack) return;
     pack.cf = Math.round(d.getTime() / 1000);
     save();
     render();
     closeModal();
-    toast('已记下抽完时间');
+    notify('ok', '已记下抽完时间');
   }
 
 
@@ -12234,14 +12268,14 @@
     };
     const name = get('name').slice(0, 20);
     const amount = moneyNum(get('amount'));
-    if (!name) { toast('填个名称'); return; }
-    if (!(amount > 0)) { toast('金额要大于 0'); return; }
+    if (!name) { notify('warn', '填个名称'); return; }
+    if (!(amount > 0)) { notify('warn', '金额要大于 0'); return; }
     const m = normalizeMoney(money());
     m.incomes.push({ id: uid(), name: name, amount: amount, u: Date.now() });
     state.money = m;
     state.moneyAt = Date.now();
     save(); render(); closeModal();
-    toast('已加收入：' + name + ' ¥' + moneyFmt(amount));
+    notify('ok', '已加收入：' + name + ' ¥' + moneyFmt(amount));
   }
 
   function moneyCatModal() {
@@ -12275,8 +12309,8 @@
     };
     const name = get('name').slice(0, 20);
     const budget = moneyNum(get('budget'));
-    if (!name) { toast('填个分类名'); return; }
-    if (!(budget > 0)) { toast('额度要大于 0'); return; }
+    if (!name) { notify('warn', '填个分类名'); return; }
+    if (!(budget > 0)) { notify('warn', '额度要大于 0'); return; }
     const m = normalizeMoney(money());
     m.cats.push({
       id: uid(), name: name, kind: get('kind') === 'fixed' ? 'fixed' : 'daily',
@@ -12285,12 +12319,12 @@
     state.money = m;
     state.moneyAt = Date.now();
     save(); render(); closeModal();
-    toast('已加分类：' + name + ' ¥' + moneyFmt(budget) + '/月');
+    notify('ok', '已加分类：' + name + ' ¥' + moneyFmt(budget) + '/月');
   }
 
   function moneySpendModal() {
     const cats = moneyCats();
-    if (!cats.length) { toast('先加一个分类预算'); return; }
+    if (!cats.length) { notify('warn', '先加一个分类预算'); return; }
     openModal('<form class="modal-card" id="money-spend-form">' +
       '<h3>记一笔开销</h3>' +
       '<div class="form-grid">' +
@@ -12320,8 +12354,8 @@
     };
     const date = get('date');
     const amount = moneyNum(get('amount'));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('选个日期'); return; }
-    if (!(amount > 0)) { toast('金额要大于 0'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('warn', '选个日期'); return; }
+    if (!(amount > 0)) { notify('warn', '金额要大于 0'); return; }
     const m = normalizeMoney(money());
     const cat = m.cats.filter(function (c) { return c.id === get('catId'); })[0];
     m.spends.push({
@@ -12333,7 +12367,7 @@
     save(); render(); closeModal();
     moneySpendYM = date.slice(0, 7);   /* 记完跳到那个月，否则记上月的一笔看不见 */
     render();
-    toast('已记：¥' + moneyFmt(amount));
+    notify('ok', '已记：¥' + moneyFmt(amount));
   }
 
   function moneyLogView() {
@@ -12386,19 +12420,19 @@
     };
     const ym = get('ym');
     const amount = moneyNum(get('amount'));
-    if (!/^\d{4}-\d{2}$/.test(ym)) { toast('选一个月份'); return; }
-    if (!(amount > 0)) { toast('金额要大于 0'); return; }
+    if (!/^\d{4}-\d{2}$/.test(ym)) { notify('warn', '选一个月份'); return; }
+    if (!(amount > 0)) { notify('warn', '金额要大于 0'); return; }
     const m = normalizeMoney(money());
     m.snowflakes.push({ id: uid(), ym: ym, amount: amount, note: get('note').slice(0, 60), u: Date.now() });
     state.money = m;
     state.moneyAt = Date.now();
     save(); render(); closeModal();
-    toast('已加：' + ymLabel(ym) + ' 多还 ¥' + moneyFmt(amount));
+    notify('ok', '已加：' + ymLabel(ym) + ' 多还 ¥' + moneyFmt(amount));
   }
 
   function moneyLogModal() {
     const live = moneyLive();
-    if (!live.length) { toast('先记一笔债'); return; }
+    if (!live.length) { notify('warn', '先记一笔债'); return; }
     openModal('<form class="modal-card" id="money-log-form">' +
       '<h3>记一笔还款</h3>' +
       '<div class="form-grid">' +
@@ -12429,11 +12463,11 @@
     const date = get('date');
     const debtId = get('debtId');
     const amount = moneyNum(get('amount'));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('选个日期'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('warn', '选个日期'); return; }
     const m = normalizeMoney(money());
     const d = m.debts.filter(function (x) { return x.id === debtId; })[0];
-    if (!d) { toast('选一笔债'); return; }
-    if (!(amount > 0)) { toast('金额要大于 0'); return; }
+    if (!d) { notify('warn', '选一笔债'); return; }
+    if (!(amount > 0)) { notify('warn', '金额要大于 0'); return; }
     const before = Number(d.balance) || 0;
     const real = Math.min(amount, before);
     d.balance = Math.round((before - real) * 100) / 100;
@@ -12445,7 +12479,7 @@
     state.money = m;
     state.moneyAt = Date.now();
     save(); render(); closeModal();
-    toast(real < amount
+    notify('warn', real < amount
       ? '金额超过余额，已按 ¥' + moneyFmt(real) + ' 记'
       : '已记还款 ¥' + moneyFmt(real));
   }
@@ -12842,8 +12876,8 @@
     };
     const name = get('name');
     const balance = moneyNum(get('balance'));
-    if (!name) { toast('给它起个名字'); return; }
-    if (!(balance > 0) && !form.dataset.id) { toast('剩余欠款要大于 0'); return; }
+    if (!name) { notify('warn', '给它起个名字'); return; }
+    if (!(balance > 0) && !form.dataset.id) { notify('warn', '剩余欠款要大于 0'); return; }
     const rec = {
       name: name.slice(0, 24),
       type: get('type') || 'card',
@@ -14595,20 +14629,28 @@
     if (view === 'settings') render();
   }
 
-  async function icsReset() {
-    if (icsUrl && !confirm('重新生成会让旧链接立刻失效，已经订阅的日历要重新添加一次。继续吗？')) return;
-    try {
-      const r = await cloudApi('ics_reset', {});
-      if (r && r.ok && typeof r.url === 'string' && r.url) {
-        icsUrl = r.url;
-        render();
-        toast('订阅链接已生成 · 复制后去日历里添加');
-      } else {
-        notify('err', '生成失败，请稍后再试');
+  async function icsReset(anchor) {
+    const doReset = async function () {
+      try {
+        const r = await cloudApi('ics_reset', {});
+        if (r && r.ok && typeof r.url === 'string' && r.url) {
+          icsUrl = r.url;
+          render();
+          notify('info', '订阅链接已生成 · 复制后去日历里添加');
+        } else {
+          notify('err', '生成失败，请稍后再试');
+        }
+      } catch (e) {
+        notify('err', '网络连接失败');
       }
-    } catch (e) {
-      notify('err', '网络连接失败');
+    };
+    if (icsUrl) {
+      /* v252：旧链接会立刻失效，先问一声 */
+      openConfirmPop(anchor, function () { doReset(); },
+        { title: '重新生成订阅链接？', desc: '旧链接立刻失效，已经订阅的日历要重新添加一次。', yes: '重新生成' });
+      return;
     }
+    await doReset();
   }
 
   async function icsCopy() {
@@ -14622,7 +14664,7 @@
     if (el) {
       el.focus();
       el.select();
-      toast('已选中，按 Ctrl/⌘ + C 复制');
+      notify('info', '已选中，按 Ctrl/⌘ + C 复制');
     }
   }
 
@@ -14681,7 +14723,7 @@
       ? pushHookInput()
       : String((pushCfg && pushCfg.webhook) || '');
     if (enable && !hook) {
-      toast('先把 webhook 地址填进来');
+      notify('warn', '先把 webhook 地址填进来');
       const el = document.getElementById('push-hook');
       if (el) el.focus();
       return false;
@@ -14693,7 +14735,7 @@
       });
       pushEditing = false;
       render();
-      toast(enable ? '推送已开启 · 到点会发到手机上'
+      notify('ok', enable ? '推送已开启 · 到点会发到手机上'
         : (hook ? '已保存，推送已关闭' : '地址已清空，推送已停用'));
       return true;
     } catch (e) {
@@ -14708,10 +14750,10 @@
     try {
       const saved = await pushSave(true);
       if (!saved) return;
-      toast('正在发送…');
+      notify('info', '正在发送…');
       try {
         await cloudApi('push_test', {});
-        toast('发出去了，看看手机');
+        notify('ok', '发出去了，看看手机');
       } catch (e) {
         notify('err', e && e.message ? e.message : '发送失败');
       }
@@ -14906,7 +14948,7 @@
   async function mailSave(enabled) {
     const v = mailValues();
     const bad = mailCheck(v, !!enabled);
-    if (bad) { toast(bad); return false; }
+    if (bad) { notify('warn', bad); return false; }
     try {
       const r = await cloudApi('mail_save', Object.assign({}, v, { enabled: !!enabled }));
       mailCfg = (r && r.config) ? r.config : null;
@@ -14924,20 +14966,20 @@
     if (mailBusy) return;
     const v = mailValues();
     const bad = mailCheck(v, true);
-    if (bad) { toast(bad); return; }
+    if (bad) { notify('warn', bad); return; }
     mailBusy = true;
     mailTestResult = null;
     const sendingBtn = document.querySelector('[data-act="mail-test"]');
     if (sendingBtn) sendingBtn.disabled = true;
-    toast('正在发送…');
+    notify('info', '正在发送…');
     try {
       const r = await cloudApi('mail_test', v);
       mailTestResult = { ok: true, msg: '测试邮件已发出，收件人：' + ((r && r.to) || mailRecipient || '你的账号邮箱') };
-      toast('发出去了，看看邮箱');
+      notify('ok', '发出去了，看看邮箱');
     } catch (e) {
       const msg = e && e.message ? e.message : '发送失败';
       mailTestResult = { ok: false, msg: msg };
-      toast(msg);
+      notify('err', msg);
     } finally {
       mailBusy = false;
       /* 只更新表单里的结果条，不整页 render —— 否则用户刚填的内容会丢 */
@@ -16071,25 +16113,34 @@
     }
   }
 
-  async function notifyTplResetAll() {
+  async function notifyTplResetAll(anchor) {
     const t = notifyRoute && notifyRoute.templates;
     if (!t || !t.scenes) return;
-    if (!confirm('把所有场景的文案恢复默认？')) return;
-    const scenes = {};
-    NOTIFY_TPL_SCENES.forEach(function (s) {
-      scenes[s[0]] = { title: '{标题}', body: '{正文}', browser: '{浏览器文案}' };
-    });
-    scenes.med.title = '该吃药了';
-    scenes.task.title = '该做这件事了';
-    t.scenes = scenes;
-    try {
-      const r = await cloudApi('notify_templates_save', { templates: t });
-      if (r && r.templates) notifyRoute.templates = r.templates;
-      notify('ok', '已恢复全部默认');
-      render();
-    } catch (e) {
-      notify('err', e && e.message ? e.message : '恢复失败');
-    }
+    const doReset = async function () {
+      const prevScenes = JSON.parse(JSON.stringify(t.scenes));
+      const scenes = {};
+      NOTIFY_TPL_SCENES.forEach(function (s) {
+        scenes[s[0]] = { title: '{标题}', body: '{正文}', browser: '{浏览器文案}' };
+      });
+      scenes.med.title = '该吃药了';
+      scenes.task.title = '该做这件事了';
+      t.scenes = scenes;
+      try {
+        const r = await cloudApi('notify_templates_save', { templates: t });
+        if (r && r.templates) notifyRoute.templates = r.templates;
+        render();
+        /* 撤销 = 把旧文案原样写回（内存副本就是全部自定义内容） */
+        notifyUndoable('已恢复全部默认', '全部自定义文案已被覆盖', async function () {
+          t.scenes = prevScenes;
+          await cloudApi('notify_templates_save', { templates: t });
+          render();
+        }, '自定义文案已找回');
+      } catch (e) {
+        notify('err', e && e.message ? e.message : '恢复失败');
+      }
+    };
+    openConfirmPop(anchor, function () { doReset(); },
+      { title: '把所有场景的文案恢复默认？', desc: '全部自定义文案会被覆盖，5 秒内可撤销。', yes: '恢复默认' });
   }
 
   async function notifyRouteRefreshPlan() {
@@ -16100,7 +16151,7 @@
       notifyPlan = [];
     }
     render();
-    toast('已刷新');
+    notify('info', '已刷新');
   }
 
   /* ---------- 通知表单 ---------- */
@@ -16171,18 +16222,18 @@
   function saveNoticeForm(form) {
     const id = form.dataset.id || '';
     const text = String((form.querySelector('[name="text"]') || {}).value || '').trim();
-    if (!text) { toast('先写点内容'); return; }
-    if (text.length > 500) { toast('内容超过 500 字，精简一下再存'); return; }
+    if (!text) { notify('warn', '先写点内容'); return; }
+    if (text.length > 500) { notify('warn', '内容超过 500 字，精简一下再存'); return; }
     const time = String((form.querySelector('[name="time"]') || {}).value || '');
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { toast('请选一个发送时间'); return; }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) { notify('warn', '请选一个发送时间'); return; }
     const mode = (form.querySelector('[name="mode"]') || {}).value || 'daily';
     const date = String((form.querySelector('[name="date"]') || {}).value || '');
     const monthday = parseInt((form.querySelector('[name="monthday"]') || {}).value, 10) || 1;
     const picked = [].slice.call(form.querySelectorAll('#wk-pick button.on'))
       .map(function (b) { return Number(b.dataset.w); })
       .filter(function (w) { return w >= 0 && w <= 6; });
-    if (mode === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('单次通知要选一天'); return; }
-    if (mode === 'weekly' && !picked.length) { toast('至少选一个星期几'); return; }
+    if (mode === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('warn', '单次通知要选一天'); return; }
+    if (mode === 'weekly' && !picked.length) { notify('warn', '至少选一个星期几'); return; }
 
     if (!Array.isArray(state.notices)) state.notices = [];
     const cur = id ? state.notices.find(function (x) { return x.id === id; }) : null;
@@ -16204,11 +16255,11 @@
   async function noticeSendNow(id) {
     const n = (state.notices || []).find(function (x) { return x.id === id; });
     if (!n) return;
-    if (!cloud.user) { toast('要先登录云端账号'); return; }
-    toast('正在发送…');
+    if (!cloud.user) { notify('warn', '要先登录云端账号'); return; }
+    notify('info', '正在发送…');
     try {
       await cloudApi('push_test', { text: n.text });
-      toast('发出去了，看看手机');
+      notify('ok', '发出去了，看看手机');
     } catch (e) {
       notify('err', e && e.message ? e.message : '发送失败');
     }
@@ -17082,7 +17133,7 @@
     t.archivedAt = new Date().toISOString();
     save();
     render();
-    toast('已归档 · 可在「归档」里找回');
+    notify('ok', '已归档 · 可在「归档」里找回');
   }
 
   function unarchiveTask(id) {
@@ -17280,7 +17331,7 @@
     state.tasks.splice(insertAt, 0, task);
     save();
     render();
-    if (changed && status === 'done') toast('完成 ✓');
+    if (changed && status === 'done') notify('ok', '完成 ✓');
   }
 
   /* ============================================================
@@ -17357,7 +17408,7 @@
         logHabit(h.id, 1);
         setCount(selectedDate, h.id, countOf(selectedDate, h.id) + 1);
         render();
-        toast('478 呼吸 · 一组完成');
+        notify('ok', '478 呼吸 · 一组完成');
       }
     };
 
@@ -18127,6 +18178,8 @@
   /* v249：气泡支持每场景文案（删除类统一走气泡 + 可撤销通知） */
   function openConfirmPop(anchor, fn, opts) {
     const o = opts || {};
+    /* 锚点可能已被重渲染摘除（如导入按钮不在当前视图）——兜底挂到 body，位置居中偏上 */
+    if (!anchor || typeof anchor.getBoundingClientRect !== 'function') anchor = document.body;
     const el = ensurePopEl();
     el.querySelector('.pt').textContent = o.title || '删除这个任务？';
     el.querySelector('.pd').textContent = o.desc || '删除后不可恢复。';
@@ -18312,7 +18365,7 @@
       /* 批 5 约束：戒除类不支持每周 N 次 / 每隔 N 天（弹性配额的戒除没有意义） */
       const tSel = document.querySelector('#habit-form [name="type"]');
       if (tSel && tSel.value === 'quit' && (k === 'weekly' || k === 'interval')) {
-        toast('戒除类不支持「' + pick.textContent.trim() + '」，请选每天或每周固定几天');
+        notify('warn', '戒除类不支持「' + pick.textContent.trim() + '」，请选每天或每周固定几天');
         return;
       }
       schedDraft.kind = k;
@@ -19194,20 +19247,40 @@
     if (id) {
       const h = currentHabit(id);
       /* 小习惯 2.0：节奏变了要先说一声——历史不回算（Q4 拍板） */
-      if (h && document.getElementById('schedKind') && schedDraft &&
-          schedOf(h).kind !== schedDraft.kind) {
-        if (!confirm('修改节奏只影响本周及以后，历史打卡按原规则保留。确定吗？')) return;
+      const schedChanged = h && document.getElementById('schedKind') && schedDraft &&
+          schedOf(h).kind !== schedDraft.kind;
+      const hBefore = h ? JSON.parse(JSON.stringify(h)) : null;
+      const commit = function () {
+        if (h) Object.assign(h, payload);
+        save();
+        closeModal();
+        render();
+        notify('ok', id ? '习惯已更新' : '习惯已添加');
+        if (h && hBefore) {
+          /* 节奏变更确认过的：撤销 = 整个习惯快照回写（Q4 拍板：历史不回算，撤销同理只改配置） */
+          notifyUndoable('节奏已修改', '「' + (h.name || '') + '」只影响本周及以后', function () {
+            Object.assign(h, hBefore);
+            save();
+            render();
+          }, '「' + (h.name || '') + '」的修改已撤销');
+        }
+      };
+      if (schedChanged) {
+        /* v252：节奏变更先说一声（Q4 拍板），气泡确认 */
+        openConfirmPop(form.querySelector('button[type="submit"]') || form, function () { commit(); },
+          { title: '修改节奏？', desc: '只影响本周及以后，历史打卡按原规则保留。', yes: '确定' });
+        return;
       }
-      if (h) Object.assign(h, payload);
+      commit();
     } else {
       payload.id = 'h_' + uid();
       payload.createdAt = new Date().toISOString();
       state.habits.push(payload);
+      save();
+      closeModal();
+      render();
+      notify('ok', '习惯已添加');
     }
-    save();
-    closeModal();
-    render();
-    toast(id ? '习惯已更新' : '习惯已添加');
   }
 
   /* ============================================================
@@ -19367,7 +19440,7 @@
     save();
     closeModal();
     render();
-    toast('已保存 · ' + (next.name || MODULE_LABEL[key]));
+    notify('ok', '已保存 · ' + (next.name || MODULE_LABEL[key]));
   }
 
   /* ============ 喝水页改版（v173）：内联表单交互与保存 ============ */
@@ -19475,7 +19548,7 @@
     state.modules.water = m;
     state.modulesAt = Date.now();
     save(); render();
-    toast('喝水设置已保存');
+    notify('ok', '喝水设置已保存');
   }
 
   function saveWaterNotify(form) {
@@ -19508,10 +19581,10 @@
     save();
     /* 渠道部分更新：成功回填 boards 再重绘（失败则还原为服务端真源并提示） */
     saveModuleNotifyChannels('water', chOn)
-      .then(function () { render(); toast('提醒设置已保存 · 渠道已同步到通知路由'); })
+      .then(function () { render(); notify('ok', '提醒设置已保存 · 渠道已同步到通知路由'); })
       .catch(function (e) {
         render();
-        toast('提醒设置已保存；渠道保存失败：' + (e && e.message ? e.message : '网络错误'));
+        notify('err', '提醒设置已保存；渠道保存失败：' + (e && e.message ? e.message : '网络错误'));
       });
   }
 
@@ -19594,7 +19667,7 @@
     /* render 会用新的 groups 重绘输入框 → 被夹住的值自动回填到界面上（用户看得见改成了几） */
     save(); render();
     /* v204（方案 A）：改组数会让历史达标天数按新目标重判，明说一句，别让人以为数据丢了 */
-    toast(rawG > BREATHE_MAX_GROUPS
+    notify('ok', rawG > BREATHE_MAX_GROUPS
       ? '已保存 · 每天几组按上限改为 ' + BREATHE_MAX_GROUPS + ' 组，历史达标率会按新目标重算'
       : (rawC > 8 ? '已保存 · 每组循环次数按上限改为 8 次'
         : ((rawG < 1 || rawC < 1) ? '已保存 · 数值已按最小 1 修正'
@@ -19634,10 +19707,10 @@
       ? '提醒设置已保存 · 重复的时间已自动错开'
       : (n !== prevGroups ? '提醒设置已保存 · 每天几组同步为 ' + n + ' 组' : '提醒设置已保存');
     saveModuleNotifyChannels('breathe', chOn)
-      .then(function () { render(); toast(baseMsg + ' · 渠道已同步到通知路由'); })
+      .then(function () { render(); notify('ok', baseMsg + ' · 渠道已同步到通知路由'); })
       .catch(function (e) {
         render();
-        toast(baseMsg + '；渠道保存失败：' + (e && e.message ? e.message : '网络错误'));
+        notify('err', baseMsg + '；渠道保存失败：' + (e && e.message ? e.message : '网络错误'));
       });
   }
 
@@ -19994,7 +20067,7 @@
         o.onclick = function () {
           /* v185：编辑时记录方式锁定 —— 点另一种只提示，不切换 */
           if (init && o.dataset.rm !== recMode) {
-            toast('记录方式建好后不能修改。如果想换一种，请新建一个运动。');
+            notify('warn', '记录方式建好后不能修改。如果想换一种，请新建一个运动。');
             return;
           }
           recMode = o.dataset.rm; renderBody();
@@ -20033,7 +20106,7 @@
         /* v183：编辑运动时类型锁定 —— 点别的类型只给提示，不切换。
            陛下定的规矩：类型建好后不能改，要别的运动就新建一个。 */
         if (init && o.dataset.k !== curKey) {
-          toast('运动类型建好后不能改；需要别的运动，请新建一个运动');
+          notify('warn', '运动类型建好后不能改；需要别的运动，请新建一个运动');
           return;
         }
         if (curKey !== o.dataset.k) {
@@ -20135,15 +20208,15 @@
       saveMoveInstance(sportId, st.notifyOn, chOn)
         .then(function () { render(); })
         .catch(function (e) {
-          toast('运动已保存；通知设置保存失败：' + (e && e.message ? e.message : '网络错误'));
+          notify('err', '运动已保存；通知设置保存失败：' + (e && e.message ? e.message : '网络错误'));
         });
     }
     closeModal();
     render();
     if (moved) {
-      toast('已保存修改，' + moved + ' 条历史记录已按「' + T.name + '」重新归档');
+      notify('ok', '已保存修改，' + moved + ' 条历史记录已按「' + T.name + '」重新归档');
     } else {
-      toast(editing ? '已保存修改' : '已添加 ' + T.name);
+      notify('ok', editing ? '已保存修改' : '已添加 ' + T.name);
     }
   }
 
@@ -20601,7 +20674,7 @@
     /* 编辑保留原记录的 key；否则用用户选的模式。
        注意用 prev（原记录）而不是 rec —— rec 在下面才声明，这里取会撞 const 暂时性死区。 */
     const key = prev ? prev.key : (get('key') || (sport ? sport.key : 'steps'));
-    if (!MOVE_TYPES[key]) { toast('请选择运动模式'); return; }
+    if (!MOVE_TYPES[key]) { notify('warn', '请选择运动模式'); return; }
     const num = function (v) { return isFinite(Number(v)) ? Math.max(0, Number(v)) : 0; };
     const d = /^\d{4}-\d{2}-\d{2}$/.test(get('d')) ? get('d') : todayStr();
     const t = /^([01]\d|2[0-3]):[0-5]\d$/.test(get('t')) ? get('t') : '18:00';
@@ -20642,19 +20715,19 @@
         rec[f.k] = num(raw);
       }
     });
-    if (key === 'steps' && !rec.steps && !isAfter) { toast('请填写步数'); return; }
+    if (key === 'steps' && !rec.steps && !isAfter) { notify('warn', '请填写步数'); return; }
     /* v184：空数据不许提交 —— 至少要有一项有效数据。
        运动后数据弹窗看的是「勾选的那些项」；步数本身已经有数了，
        不算作运动后数据，所以补距离时必须真的填一个数。 */
     if (isAfter) {
       const keys = moveDataFields(sport, key);
       if (!moveFieldsFilled(rec, keys)) {
-        toast(keys.length ? '至少填写一项有效数据' : '这个运动没有勾选要记录的数据，请点「跳过不记录」');
+        notify('warn', keys.length ? '至少填写一项有效数据' : '这个运动没有勾选要记录的数据，请点「跳过不记录」');
         return;
       }
     } else if (key !== 'steps') {
       const keys = moveDataFields(sport, key);
-      if (!moveFieldsFilled(rec, keys)) { toast('至少填写一项有效数据'); return; }
+      if (!moveFieldsFilled(rec, keys)) { notify('warn', '至少填写一项有效数据'); return; }
     }
     /* v181：存了数据就说明这一次处理完了，清掉待填/跳过标记 */
     rec.pending = false;
@@ -20694,7 +20767,7 @@
         /* v185：这个运动一个运动后数据都没勾选时，不弹空白补充弹窗
            （否则用户只能点「跳过不记录」，等于白弹一次） */
         if (!dkeys.length) {
-          toast('步数达标了 · ' + p.val + ' / ' + p.target + ' 步');
+          notify('ok', '步数达标了 · ' + p.val + ' / ' + p.target + ' 步');
           return;
         }
         /* 已经在「记录步数」里顺手填了运动后数据（比如距离），就不用再弹一次 */
@@ -20702,11 +20775,11 @@
           markMovePending(rec.id);
           moveRecordModal({ sportId: sport.id, recordId: rec.id, mode: 'after' });
         }
-        toast('步数达标了 · ' + p.val + ' / ' + p.target + ' 步');
+        notify('ok', '步数达标了 · ' + p.val + ' / ' + p.target + ' 步');
         return;
       }
     }
-    toast(recId ? '已更新这条记录' : '已记录');
+    notify('ok', recId ? '已更新这条记录' : '已记录');
   }
 
   function saveMoveNotify(form) {
@@ -20720,7 +20793,7 @@
     state.modules.move = m;
     state.modulesAt = Date.now();
     save(); render();
-    toast('提醒设置已保存');
+    notify('ok', '提醒设置已保存');
   }
 
   /* 每日步数「每次记录固定步数」：点一下直接累加，不弹输入框（v176 陛下指出过） */
@@ -20744,11 +20817,11 @@
       if (last) {
         markMovePending(last.id);
         moveRecordModal({ sportId: s.id, recordId: last.id, mode: 'after' });
-        toast('步数达标了 · ' + p.val + ' / ' + p.target + ' 步');
+        notify('ok', '步数达标了 · ' + p.val + ' / ' + p.target + ' 步');
         return;
       }
     }
-    toast(p.val >= p.target
+    notify('ok', p.val >= p.target
       ? ('已记录 +' + s.fixedSteps + ' 步 · 今日达标 ' + p.val + ' / ' + p.target)
       : ('已记录 +' + s.fixedSteps + ' 步 · 累计 ' + p.val + ' / ' + p.target + ' 步'));
   }
@@ -20756,7 +20829,7 @@
   function moveDoSport(id) {
     const s = moveSportById(id);
     if (!s) return;
-    if (moveIsRest(s)) { toast('今天是这项运动的休息日，按计划休息'); return; }
+    if (moveIsRest(s)) { notify('warn', '今天是这项运动的休息日，按计划休息'); return; }
     /* v181：上一次还没记录数据时，「去运动」直接转成「记录数据」，绝不加次数 */
     const pend = movePendingRec(s);
     if (pend) { moveRecordModal({ sportId: id, recordId: pend.id }); return; }
@@ -20817,7 +20890,7 @@
     save();
     closeModal();
     render();
-    toast('已跳过：这次算完成，统计里没有它的详细数据');
+    notify('warn', '已跳过：这次算完成，统计里没有它的详细数据');
   }
 
   /* 撤销：删当天这条运动的最后一条记录（多次记录时逐条退，不会一次清空整天） */
@@ -20825,7 +20898,7 @@
     const s = moveSportById(id);
     if (!s) return;
     const recs = moveRecsOfSport(s, todayStr());
-    if (!recs.length) { toast('今天还没有记录'); return; }
+    if (!recs.length) { notify('warn', '今天还没有记录'); return; }
     const last = recs[recs.length - 1];
     const m = moveModule();
     /* v198：撤销也走软删除（留墓碑，防止另一台设备同步回来把它复活） */
@@ -20839,7 +20912,7 @@
     state.modulesAt = Date.now();
     save();
     render();
-    toast('已撤销最后一条记录');
+    notify('ok', '已撤销最后一条记录');
   }
 
   function moveDelSport(id, anchor) {
@@ -21046,7 +21119,7 @@
     save();
     closeModal();
     render();
-    toast(id ? '用药已更新' : '用药已添加');
+    notify('ok', id ? '用药已更新' : '用药已添加');
   }
 
   function repairBackup(data) {
@@ -21257,33 +21330,38 @@
         '随笔 ' + n(data.essays) + ' 篇'
       ].join(' · ');
 
-      if (!confirm(
-        '即将导入这份备份：\n' + summary + '\n\n' +
-        '导入会整体替换当前的全部数据，之后无法撤销。\n' +
-        '建议先点「导出备份 JSON」留一份当前数据。\n\n' +
-        '确定继续吗？'
-      )) return;
-
-      try {
-        migrateColors(data);
-        const clean = repairBackup(data);
-        migratePinned(clean);
-        migrateMeds(clean);
-        migrateQuitHabit(clean);
-        ensureBreathingHabit(clean);
-        state = clean;
-        ensureStateMaps();
-        if (Array.isArray(state.events) && state.events.length > 1000) state.events = state.events.slice(-1000);
-        view = 'today';
-        state.view = 'today';
-        try { history.replaceState(null, '', '#today'); } catch (err) { /* file:// */ }
-        selectedDate = todayStr();
-        save();
-        render();
-        toast('导入成功');
-      } catch (err) {
-        alert('导入失败：' + (err && err.message ? err.message : '未知错误'));
-      }
+      /* v252：导入是整体替换，气泡确认（不带撤销）；锚点用设置页的导入按钮 */
+      const importBtn = document.querySelector('[data-act="import-json"]');
+      const beforeImport = JSON.parse(JSON.stringify(state));
+      openConfirmPop(importBtn, function () {
+        try {
+          migrateColors(data);
+          const clean = repairBackup(data);
+          migratePinned(clean);
+          migrateMeds(clean);
+          migrateQuitHabit(clean);
+          ensureBreathingHabit(clean);
+          state = clean;
+          ensureStateMaps();
+          if (Array.isArray(state.events) && state.events.length > 1000) state.events = state.events.slice(-1000);
+          view = 'today';
+          state.view = 'today';
+          try { history.replaceState(null, '', '#today'); } catch (err) { /* file:// */ }
+          selectedDate = todayStr();
+          save();
+          render();
+          notifyUndoable('导入成功', summary, function () {
+            state = beforeImport;
+            ensureStateMaps();
+            view = 'today';
+            state.view = 'today';
+            save();
+            render();
+          }, '导入前的数据已找回');
+        } catch (err) {
+          alert('导入失败：' + (err && err.message ? err.message : '未知错误'));
+        }
+      }, { title: '导入这份备份？', desc: summary + '。导入会整体替换当前的全部数据，导入后 5 秒内可撤销。', yes: '导入' });
     };
     reader.readAsText(file);
   }
@@ -22005,7 +22083,7 @@
       pack.cf = sp.closeAt;
       save();
       render();
-      toast('已确认 · 这包抽了 ' + packSpanTextOf(sp));
+      notify('ok', '已确认 · 这包抽了 ' + packSpanTextOf(sp));
     },
     'pack-cf-edit': el => {
       const pack = (state.packs || []).find(function (x) { return x.id === el.dataset.id; });
@@ -22067,14 +22145,14 @@
             save();
             render();
             const left = list.length - 1;
-            toast(left > 0 ? '已撤销 1 次失守 · 今天还有 ' + left + ' 次'
+            notify('ok', left > 0 ? '已撤销 1 次失守 · 今天还有 ' + left + ' 次'
                            : '已撤销最后一次失守 · 再点打卡');
             return;
           }
         }
         setCount(today, h.id, countOf(today, h.id) >= 1 ? 0 : 1);
         render();
-        toast(countOf(today, h.id) ? '已打卡 · 今天守住了' : '已撤销今天的打卡');
+        notify('ok', countOf(today, h.id) ? '已打卡 · 今天守住了' : '已撤销今天的打卡');
         return;
       }
       if (quitSlips(h, today) > 0) {
@@ -22083,7 +22161,7 @@
         });
         save();
         render();
-        toast('已撤销 · 今天重新算作守住');
+        notify('ok', '已撤销 · 今天重新算作守住');
         return;
       }
       addCraving(h.id, 's');
@@ -22111,7 +22189,7 @@
       save();
       render();
       const left = list.length - 1;
-      toast(left > 0 ? '已撤销 1 次 · 今天还有 ' + left + ' 次' : '已撤销 · 今天重新算作守住');
+      notify('ok', left > 0 ? '已撤销 1 次 · 今天还有 ' + left + ' 次' : '已撤销 · 今天重新算作守住');
     },
     'crave-smoke': el => addCraving(el.dataset.id, 's'),
     'crave-resist': el => addCraving(el.dataset.id, 'r'),
@@ -22141,7 +22219,7 @@
       save();
       render();
       closeModal();
-      toast('已删除这条记录');
+      notify('ok', '已删除这条记录');
     },
     'habit-inc': el => {
       const h = currentHabit(el.dataset.id);
@@ -22149,10 +22227,10 @@
       const c = countOf(selectedDate, h.id);
       logHabit(h.id, 1);
       setCount(selectedDate, h.id, c + 1);
-      if (isQuitSemantics(h)) toast('已记录一次，明天重新开始');
-      else if (c + 1 === Math.max(1, Number(h.target) || 1)) toast('完成：' + h.name + ' 🎉');
+      if (isQuitSemantics(h)) notify('ok', '已记录一次，明天重新开始');
+      else if (c + 1 === Math.max(1, Number(h.target) || 1)) notify('ok', '完成：' + h.name + ' 🎉');
       /* v207：喝水每记一杯给个反馈 —— 原来只有「刚好达标」才说话，中间几杯一声不吭（线上实测） */
-      else if (h.id === 'h_water') toast('已记录一杯 · 今天 ' + Math.round(waterMlOf(h, c + 1)) + ' ml');
+      else if (h.id === 'h_water') notify('ok', '已记录一杯 · 今天 ' + Math.round(waterMlOf(h, c + 1)) + ' ml');
       render();
       habitPulse(h.id, 'on');
     },
@@ -22165,8 +22243,8 @@
       render();
       /* v204：撤销原来一点反馈都没有（数字变了但没提示）。只给 478 补，
          不动其他习惯 —— 它们的撤销已有自己的视觉反馈，加 toast 反而吵。 */
-      if (id === 'h_breathe') toast('已撤销一组');
-      else if (id === 'h_water') toast('已撤销一杯');
+      if (id === 'h_breathe') notify('ok', '已撤销一组');
+      else if (id === 'h_water') notify('ok', '已撤销一杯');
     },
     /* ---- 倒数日（v76） ---- */
     'cd-new': () => countdownModal(null),
@@ -22196,7 +22274,7 @@
       c.on = !c.on;
       save();
       render();
-      toast(c.on ? '已开启提醒' : '已暂停提醒');
+      notify('ok', c.on ? '已开启提醒' : '已暂停提醒');
     },
     'cd-past-more': () => {
       cdPastOpen = !cdPastOpen;
@@ -22208,7 +22286,7 @@
     'card-sort': () => {
       cardSortMode = !cardSortMode;
       render();
-      if (cardSortMode) toast('点卡片右上角的 ↑ ↓ 调整顺序');
+      if (cardSortMode) notify('info', '点卡片右上角的 ↑ ↓ 调整顺序');
     },
     'card-move': el => {
       const id = el.dataset.id || '';
@@ -22233,7 +22311,7 @@
       state.cardOrderAt = Date.now();
       save();
       render();
-      toast('已恢复默认顺序');
+      notify('ok', '已恢复默认顺序');
     },
 
     /* v2 卡片的主按钮：完成 / 未完成。
@@ -22260,7 +22338,7 @@
             save();
             render();
             const left = list.length - 1;
-            toast(left > 0 ? '已撤销 1 次失守 · 今天还有 ' + left + ' 次'
+            notify('ok', left > 0 ? '已撤销 1 次失守 · 今天还有 ' + left + ' 次'
                            : '已撤销最后一次失守 · 再点「完成」打卡');
             return;
           }
@@ -22269,7 +22347,7 @@
         setCount(d, h.id, countOf(d, h.id) >= 1 ? 0 : 1);
         render();
         if (countOf(d, h.id)) habitPulse(h.id, 'on');
-        toast(countOf(d, h.id) ? '已打卡 · 今天守住了' : '已撤销今天的打卡');
+        notify('ok', countOf(d, h.id) ? '已打卡 · 今天守住了' : '已撤销今天的打卡');
         return;
       }
       if (isQuitSemantics(h)) {
@@ -22280,10 +22358,10 @@
             return !(e.h === h.id && e.k === 's' && tsDay(e.t) === d);
           });
           save(); render();
-          toast('已撤销失守 · 今天重新算作守住');
+          notify('ok', '已撤销失守 · 今天重新算作守住');
           return;
         }
-        toast(isSmoke(h) ? '今天已经守住了' : '这一天按老规则：没记失守就算守住');
+        notify('info', isSmoke(h) ? '今天已经守住了' : '这一天按老规则：没记失守就算守住');
         return;
       }
       const target = Math.max(1, Number(h.target) || 1);
@@ -22292,7 +22370,7 @@
       if (wasDone) {
         setCount(d, h.id, 0);
         render();
-        toast('已撤销今天的打卡');
+        notify('ok', '已撤销今天的打卡');
         return;
       }
       /* 多目标：逐次步进而不是一次设满——v2 卡片改版丢了 pips 圆点后，
@@ -22302,7 +22380,7 @@
         setCount(d, h.id, c);
         render();
         habitPulse(h.id, c >= target ? 'on' : 'slip');
-        toast(c >= target ? '今天 ' + target + '/' + target + ' · 完成'
+        notify('warn', c >= target ? '今天 ' + target + '/' + target + ' · 完成'
                           : '已记录 ' + c + '/' + target + ' · 还差 ' + (target - c) + ' 次');
         return;
       }
@@ -22328,20 +22406,20 @@
           return !(e.h === h.id && e.k === 's' && tsDay(e.t) === d);
         });
         save(); render();
-        toast(quitNeedsCheckin(h, d) ? '已撤销失守 · 记得点「完成」打卡' : '已撤销 · 今天重新算作守住');
+        notify('ok', quitNeedsCheckin(h, d) ? '已撤销失守 · 记得点「完成」打卡' : '已撤销 · 今天重新算作守住');
         return;
       }
       if (isSkipped(d, h.id)) {
         setSkipped(d, h.id, false);
         render();
-        toast('已撤销未完成标记');
+        notify('ok', '已撤销未完成标记');
         return;
       }
       const target = Math.max(1, Number(h.target) || 1);
       if (countOf(d, h.id) >= target) setCount(d, h.id, 0);
       setSkipped(d, h.id, true);
       render();
-      toast('已记为今天未完成 · 再点一次撤销');
+      notify('ok', '已记为今天未完成 · 再点一次撤销');
     },
     'habit-set': el => {
       const id = el.dataset.id;
@@ -22366,7 +22444,7 @@
         t.status = 'done';
         t.doneAt = el.dataset.date || todayStr();
         const next = completeRecurringTask(t, t.doneAt);
-        toast(next ? '完成 ✓ 下一次已生成' : '完成 ✓');
+        notify('ok', next ? '完成 ✓ 下一次已生成' : '完成 ✓');
       }
       save();
       render();
@@ -22402,7 +22480,7 @@
       t.doneAt = null;
       save();
       render();
-      toast('已恢复为待办');
+      notify('ok', '已恢复为待办');
     },
     'med-new': () => medFormModal(null),
     'stock-check': () => { openStockCheck(); },
@@ -22411,7 +22489,7 @@
       try {
         window.print();
       } catch (e) {
-        toast('这个浏览器不允许直接打印，请用浏览器菜单里的「分享 → 打印」');
+        notify('warn', '这个浏览器不允许直接打印，请用浏览器菜单里的「分享 → 打印」');
       }
     },
     'stock-check-save': () => { saveStockCheck(); },
@@ -22425,7 +22503,7 @@
       m.status = m.status === 'active' ? 'paused' : 'active';
       save();
       render();
-      toast(m.status === 'active' ? '已恢复用药' : '已暂停用药');
+      notify('ok', m.status === 'active' ? '已恢复用药' : '已暂停用药');
     },
     'med-del': el => {
       const m = medById(el.dataset.id);
@@ -22482,26 +22560,26 @@
       }
       takeDose(selectedDate, nx.med.id, nx.slot);
       render();
-      toast('已记录 ' + nx.med.name + ' ' + nx.slot);
+      notify('ok', '已记录 ' + nx.med.name + ' ' + nx.slot);
     },
     'med-take': el => {
       /* 用药页行内按钮带 data-date（页面固定展示今天），弹层里没有则用 selectedDate */
       if (!takeDose(el.dataset.date || selectedDate, el.dataset.id, el.dataset.slot)) return;
       render();
       refreshMedSheet();
-      toast('已记录');
+      notify('ok', '已记录');
     },
     'med-undo': el => {
       if (!undoDose(el.dataset.date || selectedDate, el.dataset.id, el.dataset.slot)) return;
       render();
       refreshMedSheet();
-      toast('已撤销');
+      notify('ok', '已撤销');
     },
     'med-prn': el => {
       if (!takeDose(el.dataset.date || selectedDate, el.dataset.id, 'prn_' + Date.now())) return;
       render();
       refreshMedSheet();
-      toast('已记录一次');
+      notify('ok', '已记录一次');
     },
     'med-prn-undo': el => {
       const d = el.dataset.date || selectedDate;
@@ -22510,7 +22588,7 @@
       undoDose(d, el.dataset.id, keys[keys.length - 1]);
       render();
       refreshMedSheet();
-      toast('已撤销');
+      notify('ok', '已撤销');
     },
     'task-new': el => {
       taskModal(null, el.dataset.status || 'todo');
@@ -22623,31 +22701,51 @@
     'task-archive-del': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
-      if (!confirm('永久删除「' + t.title + '」？删除后无法恢复。')) return;
-      state.tasks = state.tasks.filter(x => x.id !== t.id);
-      save();
-      render();
-      archiveModal();
-      toast('已永久删除');
+      /* v252：永久类确认走气泡（不可恢复，无撤销） */
+      const delIdx = state.tasks.findIndex(x => x.id === t.id);
+      openConfirmPop(el, function () {
+        state.tasks = state.tasks.filter(x => x.id !== t.id);
+        save();
+        render();
+        archiveModal();
+        /* 撤销是最后一次数据保障（陛下定）：永久类也带 5s 撤销 */
+        notifyUndoable('已永久删除', '「' + (t.title || '') + '」', function () {
+          undoReinsert(state.tasks, delIdx, t);
+          save();
+          render();
+        }, '「' + (t.title || '') + '」已找回');
+      }, { title: '永久删除「' + (t.title || '') + '」？', desc: '删除后 5 秒内可在通知条撤销，超时无法恢复。', yes: '永久删除' });
     },
-    'archive-clear': () => {
+    'archive-clear': el => {
       const n = archivedTasks().length;
       if (!n) return;
-      if (!confirm('永久删除全部 ' + n + ' 条归档任务？删除后无法恢复。')) return;
-      state.tasks = state.tasks.filter(t => !t.archivedAt);
-      save();
-      render();
-      archiveModal();
-      toast('已清空归档');
+      openConfirmPop(el, function () {
+        const removed = state.tasks.filter(t => t.archivedAt);
+        state.tasks = state.tasks.filter(t => !t.archivedAt);
+        save();
+        render();
+        archiveModal();
+        notifyUndoable('已清空归档', n + ' 条归档任务已移除', function () {
+          removed.forEach(function (x) { if (!state.tasks.some(y => y.id === x.id)) state.tasks.push(x); });
+          save();
+          render();
+        }, n + ' 条归档任务已找回');
+      }, { title: '永久删除全部 ' + n + ' 条归档任务？', desc: '删除后 5 秒内可在通知条撤销，超时无法恢复。', yes: '全部删除' });
     },
-    'clear-done': () => {
+    'clear-done': el => {
       const n = state.tasks.filter(t => t.status === 'done').length;
       if (!n) return;
-      if (!confirm('清理 ' + n + ' 条已完成任务？')) return;
-      state.tasks = state.tasks.filter(t => t.status !== 'done');
-      save();
-      render();
-      toast('已清理');
+      openConfirmPop(el, function () {
+        const removed = state.tasks.filter(t => t.status === 'done');
+        state.tasks = state.tasks.filter(t => t.status !== 'done');
+        save();
+        render();
+        notifyUndoable('已清理', n + ' 条已完成任务已从看板移除', function () {
+          removed.forEach(function (x) { if (!state.tasks.some(y => y.id === x.id)) state.tasks.push(x); });
+          save();
+          render();
+        }, n + ' 条已完成任务已找回');
+      }, { title: '清理 ' + n + ' 条已完成任务？', desc: '已完成的任务会从看板移除，5 秒内可撤销。', yes: '清理' });
     },
     'habit-new': () => habitModal(null),
     'module-edit': el => moduleModal(el.dataset.key),
@@ -22693,11 +22791,11 @@
       const next = !isModuleOn(key);
       setModuleOn(key, next);
       render();
-      toast(next ? '已启用 · 数据原样恢复' : '已停用 · 数据已保留，导航入口将隐藏');
+      notify('ok', next ? '已启用 · 数据原样恢复' : '已停用 · 数据已保留，导航入口将隐藏');
     },
     'move-add-rec': () => {
       if (!moveSports().length) {
-        toast('先新建一个运动，再来记录数据');
+        notify('warn', '先新建一个运动，再来记录数据');
         if (typeof moveSportModal === 'function') moveSportModal('');
         return;
       }
@@ -22753,13 +22851,13 @@
       const h = currentHabit(el.dataset.id);
       if (!h) return;
       if (isPinned(h)) {
-        toast('常驻习惯不能归档');
+        notify('warn', '常驻习惯不能归档');
         return;
       }
       h.archivedAt = new Date().toISOString();
       save();
       render();
-      toast('已归档，历史打卡保留');
+      notify('ok', '已归档，历史打卡保留');
     },
     'habit-restore': el => {
       const h = currentHabit(el.dataset.id);
@@ -22767,13 +22865,13 @@
       h.archivedAt = '';
       save();
       render();
-      toast('已恢复习惯');
+      notify('ok', '已恢复习惯');
     },
     'habit-del': el => {
       const h = currentHabit(el.dataset.id);
       if (!h) return;
       if (isPinned(h)) {
-        toast('常驻习惯不能删除，可以在设置里修改目标');
+        notify('warn', '常驻习惯不能删除，可以在设置里修改目标');
         return;
       }
       const hIdx = state.habits.findIndex(x => x.id === h.id);
@@ -22901,21 +22999,21 @@
       }, { title: '删除这篇随笔？', desc: '删除后可撤销恢复。' });
     },
     'export-json': () => {
-      if (cloud.user && !cloud.ready) { toast('云端数据还没加载完成，请稍候'); return; }
+      if (cloud.user && !cloud.ready) { notify('warn', '云端数据还没加载完成，请稍候'); return; }
       const stamp = todayStr().replace(/-/g, '');
       download('明序备份-' + stamp + '.json', JSON.stringify(state, null, 2));
-      toast('备份已导出 · 含隐私，勿传公开链接');
+      notify('info', '备份已导出 · 含隐私，勿传公开链接');
     },
     'import-json': () => {
-      if (cloud.user && !cloud.ready) { toast('云端数据还没加载完成，请稍候'); return; }
+      if (cloud.user && !cloud.ready) { notify('warn', '云端数据还没加载完成，请稍候'); return; }
       const input = document.getElementById('import-file');
-      if (!input) { toast('导入组件未就绪，请刷新页面'); return; }
+      if (!input) { notify('warn', '导入组件未就绪，请刷新页面'); return; }
       input.click();
     },
     'notify-on': () => { notifyEnable(); },
     'notify-off': () => notifyDisable(),
     'ics-copy': () => { icsCopy(); },
-    'ics-reset': () => { icsReset(); },
+    'ics-reset': el => { icsReset(el); },
     /* ---- 配置页：自定义通知 ---- */
     'notice-new': () => noticeModal(null),
     'notice-edit': el => {
@@ -22943,7 +23041,7 @@
       n.on = !n.on;
       save();
       render();
-      toast(n.on ? '已开启' : '已暂停');
+      notify('ok', n.on ? '已开启' : '已暂停');
     },
     /* 单次通知过期后不该只剩「改日期」这一条路，直接重发一次 */
     'notice-send': el => { noticeSendNow(el.dataset.id); },
@@ -22964,11 +23062,27 @@
     },
     /* 编辑态保存：清空 = 真的删掉地址（停用），所以要二次确认。
        不确认的话，误触一下推送就没了。 */
-    'push-save': () => {
+    'push-save': el => {
       const hook = pushHookInput();
       if (!hook) {
-        if (!confirm('清空地址后推送会停用，之后要重新填。确定清空？')) return;
-        pushSave(false, true);
+        const prevHook = String((pushCfg && pushCfg.webhook) || '');
+        const prevEnabled = !!(pushCfg && pushCfg.enabled);
+        /* v252：清空 = 停用推送，气泡确认 + 撤销（旧地址找回） */
+        openConfirmPop(el, async function () {
+          await pushSave(false, true);
+          notifyUndoable('地址已清空', '推送已停用', async function () {
+            try {
+              const r = await cloudApi('push_save', { webhook: prevHook, enabled: prevEnabled });
+              pushCfg = Object.assign({ sentToday: 0, lastSent: '' }, pushCfg || {}, {
+                webhook: prevHook, enabled: !!(r && r.enabled)
+              });
+              pushEditing = false;
+              render();
+            } catch (e) {
+              notify('err', '撤销失败：' + (e && e.message ? e.message : '请稍后重试'));
+            }
+          }, '推送地址已找回');
+        }, { title: '清空推送地址？', desc: '清空后推送会停用，5 秒内可撤销找回。', yes: '清空' });
         return;
       }
       pushSave(true, true);
@@ -22987,7 +23101,7 @@
     },
     'nr-wecom-toggle': () => {
       if (!pushCfg || !pushCfg.webhook) {
-        toast('先去「配置」页填企业微信机器人地址');
+        notify('warn', '先去「配置」页填企业微信机器人地址');
         return;
       }
       pushSave(!pushCfg.enabled, false);
@@ -23005,7 +23119,7 @@
     'notify-hist-refresh': () => {
       notifyHistory = undefined;
       notifyHistoryLoad();
-      toast('正在刷新发送记录…');
+      notify('info', '正在刷新发送记录…');
     },
     'notify-plan-clear': () => {
       nrActiveItem = '';
@@ -23022,7 +23136,7 @@
       const def = NOTIFY_BOARDS.filter(x => x.id === id)[0];
       if (!def) return;
       if (def.module) {
-        toast('这个板块的启停去「功能模块」页调整');
+        notify('info', '这个板块的启停去「功能模块」页调整');
         return;
       }
       if (!notifyRoute || !notifyRoute.boards || !notifyRoute.boards[id]) return;
@@ -23040,7 +23154,7 @@
     'notify-tpl-scene': el => { notifyTplScene = el.dataset.s || 'med'; render(); },
     'notify-tpl-save': () => { notifyTplSave(); },
     'notify-tpl-reset': () => { notifyTplReset(); },
-    'notify-tpl-reset-all': () => { notifyTplResetAll(); },
+    'notify-tpl-reset-all': el => { notifyTplResetAll(el); },
     'notify-tpl-insert': el => {
       const v = el.dataset.v || '';
       const ae = document.activeElement;
@@ -23089,27 +23203,27 @@
       render();
     },
     'ics-export': () => {
-      if (cloud.user && !cloud.ready) { toast('云端数据还没加载完成，请稍候'); return; }
+      if (cloud.user && !cloud.ready) { notify('warn', '云端数据还没加载完成，请稍候'); return; }
       const built = buildICS();
       if (!built.count) {
-        toast('没有可导出的日程：先填好用药时间、任务截止日或习惯建议时间');
+        notify('warn', '没有可导出的日程：先填好用药时间、任务截止日或习惯建议时间');
         return;
       }
       download('明序提醒-' + todayStr().replace(/-/g, '') + '.ics',
         built.text, 'text/calendar;charset=utf-8');
-      toast('已导出 ' + built.count + ' 个日程 · 用手机日历打开导入');
+      notify('ok', '已导出 ' + built.count + ' 个日程 · 用手机日历打开导入');
     },
     'app-install': () => { installApp(); },
     'install-skip': () => {
       try { localStorage.setItem(INSTALL_TIP_KEY, '1'); } catch (e) {}
       render();
-      toast('不再提示。想装的时候去「设置 → 提醒」');
+      notify('info', '不再提示。想装的时候去「设置 → 提醒」');
     },
     'history-open': () => historyModal(),
     'history-preview': el => historyPreviewModal(el.dataset.id),
-    'history-restore': el => restoreHistory(el.dataset.id),
+    'history-restore': el => restoreHistory(el.dataset.id, el),
     'export-csv': () => {
-      if (cloud.user && !cloud.ready) { toast('云端数据还没加载完成，请稍候'); return; }
+      if (cloud.user && !cloud.ready) { notify('warn', '云端数据还没加载完成，请稍候'); return; }
       ensureStateMaps();
       const rows = [['日期', '类型', '名称', '数值', '单位', '标签', '详情']];
       Object.keys(state.checks || {}).sort().forEach(d => {
@@ -23141,19 +23255,30 @@
       const body = rows.slice(1).sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]) || a[2].localeCompare(b[2]));
       const csv = '\ufeff' + [rows[0]].concat(body).map(r => r.map(csvCell).join(',')).join('\r\n');
       download('明序-CSV-' + todayStr().replace(/-/g, '') + '.csv', csv, 'text/csv;charset=utf-8');
-      toast('CSV 已导出');
+      notify('ok', 'CSV 已导出');
     },
-    'reset': () => {
-      if (!confirm('确定清空所有任务、习惯、用药、体重和随笔记录吗？此操作不可撤销。')) return;
-      const fresh = seedState();
-      fresh.tasks = [];
-      fresh.checks = {};
-      state = fresh;
-      view = 'today';
-      selectedDate = todayStr();
-      save();
-      render();
-      toast('已重置');
+    'reset': el => {
+      /* v252：清空全部走气泡（不可恢复，无撤销） */
+      const preReset = JSON.parse(JSON.stringify(state));
+      openConfirmPop(el, function () {
+        const fresh = seedState();
+        fresh.tasks = [];
+        fresh.checks = {};
+        state = fresh;
+        view = 'today';
+        selectedDate = todayStr();
+        save();
+        render();
+        /* 撤销是最后一次数据保障（陛下定）：清空也带 5s 撤销 */
+        notifyUndoable('已重置', '所有记录已清空', function () {
+          state = preReset;
+          ensureStateMaps();
+          view = 'today';
+          state.view = 'today';
+          save();
+          render();
+        }, '重置前的数据已找回');
+      }, { title: '清空所有记录？', desc: '任务、习惯、用药、体重和随笔会全部清空，5 秒内可在通知条撤销。', yes: '全部清空' });
     },
     'theme': () => {
       themeMode = theme === 'dark' ? 'light' : 'dark';
@@ -23174,7 +23299,7 @@
       document.documentElement.setAttribute('data-layout', layout);
       try { localStorage.setItem(LAYOUT_KEY, layout); } catch (e) {}
       render();
-      toast('排版：' + (layout === 'top' ? '顶部导航条' : '左侧菜单栏'));
+      notify('info', '排版：' + (layout === 'top' ? '顶部导航条' : '左侧菜单栏'));
     },
     /* 导航顺序：只在同组内换位。写的是**完整一份 key 数组**，
        合并时才能整份覆盖，不会拼出两端交错的顺序（同 cardOrder）。 */
@@ -23212,7 +23337,7 @@
       state.money = m;
       state.moneyAt = Date.now();
       save(); render();
-      toast('还款策略：' + moneyStrategyLabel(k));
+      notify('info', '还款策略：' + moneyStrategyLabel(k));
     },
     'money-extra-save': () => {
       const el = $('#money-extra');
@@ -23222,7 +23347,7 @@
       state.money = m;
       state.moneyAt = Date.now();
       save(); render();
-      toast('加速钱：每月 ¥' + moneyFmt(m.extra));
+      notify('info', '加速钱：每月 ¥' + moneyFmt(m.extra));
     },
     'money-order-move': el => {
       const id = el.dataset.id || '';
@@ -23245,7 +23370,7 @@
       state.money = m;
       state.moneyAt = Date.now();
       save(); render();
-      toast('已删除');
+      notify('ok', '已删除');
     },
     'money-plan-toggle': () => {
       moneyPlanOpen = !moneyPlanOpen;
@@ -23359,7 +23484,7 @@
       const el = document.getElementById('money-apr');
       if (!el) return;
       const v = Number(el.value);
-      if (!isFinite(v) || v < 0) { toast('填个 0 以上的数'); return; }
+      if (!isFinite(v) || v < 0) { notify('warn', '填个 0 以上的数'); return; }
       moneyRateApr = Math.min(1000, v);
       render();
     },
@@ -23382,7 +23507,7 @@
       state.money = m;
       state.moneyAt = Date.now();
       save(); render();
-      toast(m.notify.on ? '还款提醒已开启' : '还款提醒已关闭');
+      notify('ok', m.notify.on ? '还款提醒已开启' : '还款提醒已关闭');
     },
     'money-notify-day': el => {
       const day = Math.max(0, Math.min(30, Math.round(Number(el.dataset.day) || 0)));
@@ -23391,7 +23516,7 @@
       const i = cur.indexOf(day);
       if (i >= 0) {
         /* 一档都不留就没提醒了，留最后一档 */
-        if (cur.length === 1) { toast('至少留一个提醒档位'); return; }
+        if (cur.length === 1) { notify('warn', '至少留一个提醒档位'); return; }
         cur.splice(i, 1);
       } else {
         cur.push(day);
@@ -23405,13 +23530,13 @@
       const el = document.getElementById('money-notify-time');
       if (!el) return;
       const t = String(el.value || '').trim();
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) { toast('时刻格式不对'); return; }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) { notify('warn', '时刻格式不对'); return; }
       const m = normalizeMoney(money());
       m.notify.time = t;
       state.money = m;
       state.moneyAt = Date.now();
       save(); render();
-      toast('提醒时刻：每天 ' + t);
+      notify('info', '提醒时刻：每天 ' + t);
     },
     'money-debt-edit': el => {
       const d = moneyList('debts').filter(function (x) { return x.id === el.dataset.id; })[0];
@@ -23444,7 +23569,7 @@
       state.navOrderAt = Date.now();
       save();
       render();
-      toast('导航顺序已恢复默认');
+      notify('ok', '导航顺序已恢复默认');
     },
     'sync-dismiss': () => {
       syncDismissed = true;
@@ -23459,7 +23584,7 @@
     'cloud-account': () => cloudAccountModal(),
     'profile-save': () => { const c = document.getElementById('cloud-account-form'); if (c) cloudDoSaveProfile(c); },
     'cloud-change-password': () => { const c = document.getElementById('cloud-account-form'); if (c) cloudDoChangePassword(c); },
-    'cloud-logout': () => cloudLogout(),
+    'cloud-logout': el => cloudLogout(el),
     'cloud-sync': () => cloudManualSync(),
     'cloud-retry': () => cloudInit(true),
     'admin-panel': () => openAdminPanel(),
@@ -23633,7 +23758,7 @@
       render();
       const again = $('#quick-form [name="title"]');
       if (again) again.focus();
-      toast('已添加到待办');
+      notify('info', '已添加到待办');
     }
   }, true);
 
@@ -23757,7 +23882,7 @@
   window.addEventListener('appinstalled', () => {
     deferredInstall = null;
     render();
-    toast('已装到桌面');
+    notify('ok', '已装到桌面');
   });
 
   /* 从通知点进来时，服务线程会把目标页面发过来 */
@@ -23776,7 +23901,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=251', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=252', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

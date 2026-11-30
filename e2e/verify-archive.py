@@ -294,8 +294,9 @@ with sync_playwright() as p:
     # 永久删除
     pg.click('[data-act="archive-open"]')
     pg.wait_for_timeout(600)
-    pg.on('dialog', lambda d: d.accept())
     pg.click('.arch-row [data-act="task-archive-del"]')
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(800)
     m2 = pg.evaluate(MODAL)
     rec('永久删除后归档剩 1 条', m2['rows'] == 1, str(m2.get('titles')))
