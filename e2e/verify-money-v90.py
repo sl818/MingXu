@@ -168,6 +168,8 @@ with sync_playwright() as p:
     pg.click('[data-act="subtab"][data-page="money"][data-tab="budget"]')
     pg.wait_for_timeout(500)
     pg.locator('.mcat', has_text='吃饭').locator('[data-act="money-cat-del"]').click()
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(900)
     chk('分类只剩 1 个', pg.locator('.mcat').count() == 1, '%d' % pg.locator('.mcat').count())
     chk('流水还在（上月的 1 笔）', pg.locator('.mspend').count() == 1,

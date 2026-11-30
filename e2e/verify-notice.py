@@ -195,6 +195,8 @@ with sync_playwright() as p:
     before = len(rows(pg))
     for _ in range(2):
         pg.locator('[data-act="notice-del"]').first.click()
+        pg.wait_for_timeout(300)
+        pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
         pg.wait_for_timeout(500)
     chk('清理后少了两条', len(rows(pg)) == before - 2, '%d -> %d' % (before, len(rows(pg))))
 
@@ -205,6 +207,8 @@ with sync_playwright() as p:
     r = rows(pg)
     chk('暂停后行变灰并写已暂停', r[0]['off'] and '已暂停' in r[0]['when'], r[0]['when'])
     pg.locator('[data-act="notice-del"]').first.click()
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(700)
     chk('删除后少一条', len(rows(pg)) == 2, str(len(rows(pg))))
 

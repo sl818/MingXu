@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-11-30 · 对应代码版本 **v248**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-11-30 · 对应代码版本 **v249**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -458,9 +458,12 @@
 | 2026-11-30 | v246 | 3 / 9.1 / 附 / 14 / 表头 | **S3 发布**：版本号四处同步 bump 到 v246（`?v=`、`APP_VERSION`、SW `CACHE`/`VER`；v245 已被双批次占用故顺延）；重出 `Todo-update.zip`（25 文件，待上传）；HANDOFF 补 v245/v246 流水、销「任务描述支持 Markdown」待办项；LANDING-BRIEF 状态改「已落地」并记录两处有意取舍（无详情态 / 子任务无备注字段） | 会话：通知 S3 发布 |
 | 2026-11-30 | v247 | 9 / 14 | **抽屉头部空白修复**：v230–v232 的 `#task-form` 旧弹窗覆盖块（卡片 16px 内边距 + `#task-form .tk-title` 盒子化 !important）在抽屉里压出头部空白、把标题改成盒子；整块改抽屉口径（去卡片 padding、标题回无边框下划线 17px、field 回 15px）。实测头部→标题 20px。SW → v247 | 会话：抽屉空白修复 |
 | 2026-11-30 | v248 | 3 / 9.1 / 14 | **抽屉详情态默认（陛下定，A6 预览口径）**：点卡片进详情视图（描述块级 Markdown / 状态 pill / 四档徽章 / 子任务勾选就地刷新 / 提醒摘要 / 创建时间戳），底栏 编辑·标为完成·删除·关闭；`task-edit`（✎ 与详情「编辑」）直达编辑表单；保存后回详情视图不关抽屉；详情态 ESC/遮罩/✕ 直接关、编辑态拦截不变；修详情态删除后抽屉不关的 bug（判据 #task-drawer）。新增 `.prio-badge/.pill-st/.meta-list/.sub-list/.rem` 详情样式。测试：verify-task-drawer 47→51、task-subtasks 41→43、board-v2 19→20，archive/backdrop/v15/regression/batch3/batch4/mobile-2a 全绿。**注意**：v248 同批混入并行会话的「用户管理改版」（见 9.6），两批共占一个版本号 | 会话：抽屉详情态 |
+| 2026-11-30 | v249 | 0（铁律不涉）/ 各模块动作 / 附 / 14 | **删除类统一气泡确认 + 5s 撤销（陛下任务二）**：15 处原生 confirm 换 `openConfirmPop`（支持每场景标题/说明/按钮文案）+ `notifyUndoable`（删除成功条带「撤销」，恢复后出「已恢复」信息条）——运动删实例（连带记录整套恢复）、运动删单条（清墓碑）、买烟记录、清空某天忍住记录、倒数日、用药（连 doses）、习惯（连 checks）、体重、随笔、自定义通知、清债撤销还款/删收入（补上缺失的确认）/删分类/删开销/删债。永久类（归档永久删除/清空全部等 12 处警示确认）仍走系统 confirm，不做撤销。新增 `notifyUndoable`/`undoReinsert` 助手；气泡 focus 改 preventScroll + 开启 250ms 内忽略滚动（focus 归位滚动不再误关气泡）。测试：新增 `verify-delete-undo.py`(38)，money v88/89/90、notice、countdown、essay-md 补气泡点击；batch2/3/4 51/60/20、regression 30、v15 35、mobile-nav 44、admin-user 43、api-http 33、notify-route 56、notify-toast 46、task-drawer 51、task-subtasks 43、board-v2、archive 52、import-keep 15、countdown-notify 27、breathe 98 全绿；quit-pack/notice 面板布局/money-v95 配色为基线既坏。SW → v249 | 会话：删除类统一气泡撤销 |
 | 2026-11-30 | 预览 | 14 | **用户管理改版预览稿（陛下点名先看预览）**：新增 `docs/用户管理预览.html`（纯静态假数据 7 账号，令牌对齐 theme-v2）。改版点：①用户行收窄为「信息 + 状态徽标 + 管理」单按钮；②重置密码/停用启用移入单用户管理二级对话框（点遮罩不关，对齐 v244 口径）；③新增重置邮箱（格式+全站唯一校验）与修改用户名（对应 `display_name`，无需加列）。正式落地时 `admin_user_update` 扩 `set_email`/`set_display_name` 两个 action，`tools/local-dev.py` 与 `e2e/verify-register-code.py` 的 mock 同步加路由。纯预览，未动产品代码 | 会话：用户管理改版预览 |
 | 2026-11-30 | v248 | 9.5 / 9.6（新增）/ 12（测试）/ 附 / 14 | **用户管理改版落地（陛下批准预览稿）**：①`adminPanelHtml` 行内收成「信息 + 状态徽标 + 管理」；②新增 `adminUserModal` 单用户管理对话框（五区：账号信息/状态/改名/重置密码/重置邮箱，`data-keep-open`，角色下拉自账号禁用，时间字段只读）；③`api.php` 的 `admin_user_update` 扩 `set_display_name`/`set_email`/`set_admin` 三个 action（含 cannot_demote_self / email_taken 等保护）；④删除 `adminResetModal`/`adminDoReset`/`adminToggleUser` 与 `admin-reset-form` submit 死分支；⑤`local-dev.py` mock 同步；⑥新增 `e2e/verify-admin-user.py`(43) 与 `e2e/shots-admin-user.py`（对比页截图工具）；⑦新增 `docs/用户管理改版对比.html`（注册进 check-doc-anchors DOCS）。测试全绿：admin-user 43、api-http 33、regression 30、register-code 22、backdrop 28、batch2 51、batch3 60、batch4 20、v15 35。**版本顺延**：v247 已被并行会话（抽屉头部修复）占用，本会话从 v248 起。SW → v248 | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
+| 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |
+| 2026-11-30 | v248 | 12（发布）/ 14 | **打包脚本机制化加固（防换会话再犯）**：陛下问「换账号/换对话还会不会出这事」——权限位已机制根治，但「从工作区打包」此前靠人记得 `--head`，换对话即失效（本次事故中第二次打包就没跑三查，实测抓到并行会话中间态）。改为**默认即 HEAD 来源**；`--worktree` 需显式指定且**工作区不干净直接拒绝打包**（`--allow-dirty` 才放行）；`--head` 保留为无操作别名。三模式实测通过。DEPLOY.md 用法同步。完整复盘：`docs/reports/打包事故复盘-2026-11-30.md` | 会话：用户管理改版落地 |
 
 ---
 
@@ -473,7 +476,7 @@
 | 集成 | `verify-ics-subscribe.py` / `verify-api-http.py` | 9 / 33 |
 | 主回归 | `regression-v3.py` / `verify-v15.py` / `verify-mobile-nav.py` | 28 / 35 / 44 |
 | 批次 | `verify-batch2.py` / `verify-batch3.py` / `verify-batch4.py` | 51 / 60 / 20 |
-| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` / `verify-modal-backdrop.py` / `verify-notify-toast.py` / `verify-task-drawer.py` | 56 / 27 / 14 / 21 / 28 / 46 / 47 |
+| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` / `verify-modal-backdrop.py` / `verify-notify-toast.py` / `verify-task-drawer.py` / `verify-delete-undo.py` | 56 / 27 / 14 / 21 / 28 / 46 / 47 / 38 |
 | 视觉 | `audit-contrast-v33.py` / `audit-stock-contrast.py` / `audit-cmd-contrast.py` | 2532 取样 |
 | 文档 | `e2e/check-doc-anchors.py` | — |
 

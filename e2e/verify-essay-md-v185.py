@@ -277,6 +277,8 @@ with sync_playwright() as pw:
     cards.filter(has_text='危险测试').first.click()
     pg.wait_for_timeout(700)
     pg.click('.essay-view [data-act="essay-del"]')
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(1400)
     chk('这篇被删掉了', len(essays()) == n_before - 1, str(len(essays())))
     chk('列表里也没了', pg.locator('.essay-card', has_text='危险测试').count() == 0)

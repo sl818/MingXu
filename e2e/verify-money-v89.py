@@ -160,6 +160,8 @@ with sync_playwright() as p:
     print('\n[8] 撤销')
     tab(pg, 'log')
     pg.click('[data-act="money-log-undo"]')
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(900)
     chk('撤销后记录清空', pg.evaluate("() => document.querySelectorAll('.mlog').length") == 0,
         str(pg.evaluate("() => document.querySelectorAll('.mlog').length")))

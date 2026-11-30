@@ -275,6 +275,8 @@ with sync_playwright() as p:
     chk('行内显示支数和忍的次数', ('12 支' in row_txt and '3 次忍' in row_txt), row_txt)
 
     pg.locator('[data-act="crave-clear-day"]').first.click()
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(900)
     chk('清空后那天从列表消失', pg.locator('.cc-row').count() == 0)
     chk('弹窗提示还没有记录', '还没有任何记录' in (pg.locator('.modal-card').text_content() or ''))

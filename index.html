@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=248">
+<link rel="stylesheet" href="assets/app.css?v=249">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=248">
+<link rel="stylesheet" href="assets/theme-v2.css?v=249">
 </head>
 <body>
 <div class="app landing">
@@ -326,7 +326,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v248';
+  const APP_VERSION = 'v249';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -3088,20 +3088,20 @@
           '</div>' +
           '<h4 style="' + secT + '">修改用户名</h4>' +
           '<div class="btn-row">' +
-            '<input id="admin-user-name" maxlength="40" placeholder="显示名称，1–40 字，留空清空" value="' + esc(u.display_name || '') + '" autocomplete="nickname" style="flex:1;min-width:0">' +
+            '<label class="field" style="flex:1;min-width:0;margin-bottom:0"><input id="admin-user-name" maxlength="40" placeholder="显示名称，1–40 字，留空清空" value="' + esc(u.display_name || '') + '" autocomplete="nickname"></label>' +
             '<button type="button" class="btn sm primary" data-act="admin-user-name-save">保存用户名</button>' +
           '</div>' +
           '<p class="hint" style="' + errS + '" id="admin-user-name-err"></p>' +
           '<h4 style="' + secT + '">重置密码</h4>' +
           '<div class="btn-row">' +
-            '<input id="admin-user-pw" type="password" maxlength="200" placeholder="新密码（至少 8 位）" autocomplete="new-password" style="flex:1;min-width:0">' +
-            '<input id="admin-user-pw2" type="password" maxlength="200" placeholder="确认新密码" autocomplete="new-password" style="flex:1;min-width:0">' +
+            '<label class="field" style="flex:1;min-width:0;margin-bottom:0"><input id="admin-user-pw" type="password" maxlength="200" placeholder="新密码（至少 8 位）" autocomplete="new-password"></label>' +
+            '<label class="field" style="flex:1;min-width:0;margin-bottom:0"><input id="admin-user-pw2" type="password" maxlength="200" placeholder="确认新密码" autocomplete="new-password"></label>' +
             '<button type="button" class="btn sm primary" data-act="admin-user-password">确认重置</button>' +
           '</div>' +
           '<p class="hint" style="' + errS + '" id="admin-user-pw-err"></p>' +
           '<h4 style="' + secT + '">重置邮箱</h4>' +
           '<div class="btn-row">' +
-            '<input id="admin-user-mail" type="email" maxlength="190" placeholder="新邮箱（作为登录账号，须全站唯一）" autocomplete="email" style="flex:1;min-width:0">' +
+            '<label class="field" style="flex:1;min-width:0;margin-bottom:0"><input id="admin-user-mail" type="email" maxlength="190" placeholder="新邮箱（作为登录账号，须全站唯一）" autocomplete="email"></label>' +
             '<button type="button" class="btn sm primary" data-act="admin-user-email">确认重置</button>' +
           '</div>' +
           '<p class="hint" style="' + errS + '" id="admin-user-mail-err"></p>' +
@@ -18084,7 +18084,7 @@
   /* 只跟随「页面级」滚动收起；capture 监听会把抽屉内滚动也算成页面滚动（预览踩过） */
   window.addEventListener('scroll', () => {
     if (dtpEl && dtpEl.classList.contains('on')) closeTaskDtp();
-    if (popEl && popEl.classList.contains('on')) closeConfirmPop();
+    if (popEl && popEl.classList.contains('on') && Date.now() - popOpenedAt > 250) closeConfirmPop();
   }, { passive: true });
   document.addEventListener('mousedown', e => {
     if (dtpEl && dtpEl.classList.contains('on') && !dtpEl.contains(e.target) &&
@@ -18097,6 +18097,7 @@
      .dw 有 transform 会变成定位上下文，气泡放抽屉里到看板就用不了（预览踩过），
      所以挂 body、getBoundingClientRect 定位；上方放不下翻下方，滚动/缩放直接收起。 */
   let popEl = null, popAnchor = null, popFn = null;
+  let popOpenedAt = 0;   /* 开启后 250ms 内忽略滚动——focus 的滚动归位不该把气泡关掉 */
 
   function ensurePopEl() {
     if (popEl) return popEl;
@@ -18123,8 +18124,13 @@
     return !!(popEl && popEl.classList.contains('on'));
   }
 
-  function openConfirmPop(anchor, fn) {
+  /* v249：气泡支持每场景文案（删除类统一走气泡 + 可撤销通知） */
+  function openConfirmPop(anchor, fn, opts) {
+    const o = opts || {};
     const el = ensurePopEl();
+    el.querySelector('.pt').textContent = o.title || '删除这个任务？';
+    el.querySelector('.pd').textContent = o.desc || '删除后不可恢复。';
+    el.querySelector('[data-pop-yes]').textContent = o.yes || '删除';
     popAnchor = anchor;
     popFn = fn || null;
     el.classList.remove('below');
@@ -18144,13 +18150,31 @@
     const ax = r.left + r.width / 2 - left;
     el.style.setProperty('--ax', Math.max(16, Math.min(ax, pw - 16)) + 'px');
     const yes = el.querySelector('[data-pop-yes]');
-    if (yes) yes.focus();
+    if (yes) { try { yes.focus({ preventScroll: true }); } catch (err) { try { yes.focus(); } catch (e2) {} } }
+    popOpenedAt = Date.now();
   }
 
   function closeConfirmPop() {
     if (popEl) popEl.classList.remove('on');
     popAnchor = null;
     popFn = null;
+  }
+
+  /* ===== 通用「删除 + 撤销」通知（v249，陛下定：删除类一律带保险）=====
+     删除成功 → 5s 可撤销条 → 撤销回填 + 「已恢复」信息条。
+     onUndo 由各场景自带（重插记录 / 回滚连带数据 + save + render），幂等自判。 */
+  function notifyUndoable(ok, sub, onUndo, restored) {
+    notify('ok', ok, sub || '', { life: 5000, act: { label: '撤销', fn: function () {
+      try { if (typeof onUndo === 'function') onUndo(); } catch (err) {}
+      notify('info', '已恢复', restored || '');
+    } } });
+  }
+
+  /* 按原位置重插一条；有 id 的做幂等判重，连点撤销不会重复插 */
+  function undoReinsert(list, idx, item) {
+    if (!Array.isArray(list) || !item) return;
+    if (item.id && list.some(x => x && x.id === item.id)) return;
+    list.splice(Math.min(Math.max(idx, 0), list.length), 0, item);
   }
 
   /* 删除 + 撤销：抽屉与看板卡片共用一套（陛下定的 5s 撤销窗口）。
@@ -20289,7 +20313,7 @@
         const rid = b.dataset.recDel;
         /* v185：删完回到**这个列表**。原来 moveDelRecord(keepOpen=true) 会重开
            「补充运动数据」表单，用户在「今日任务记录」里点删除，却掉进一个新记录表单。 */
-        moveDelRecord(rid, false);
+        moveDelRecord(rid, false, b);
         if (!moveRecords().some(function (r) { return r.id === rid; })) {
           moveRecListModal(s, mode);
         }
@@ -20517,7 +20541,7 @@
     f.querySelectorAll('[data-rec-del]').forEach(function (b) {
       b.onclick = function (e) {
         e.preventDefault();
-        moveDelRecord(b.dataset.recDel, true);
+        moveDelRecord(b.dataset.recDel, true, b);
       };
     });
   }
@@ -20818,20 +20842,38 @@
     toast('已撤销最后一条记录');
   }
 
-  function moveDelSport(id) {
+  function moveDelSport(id, anchor) {
     const s = moveSportById(id);
     if (!s) return;
     const n = moveRecords().filter(function (r) { return r && r.sportId === id; }).length;
-    if (!confirm('删除「' + s.name + '」？\n它的 ' + n + ' 条运动记录会一起删除，不能恢复。')) return;
-    const m = moveModule();
-    m.sports = (m.sports || []).filter(function (x) { return x.id !== id; });
-    m.records = (m.records || []).filter(function (r) { return !(r && r.sportId === id); });
-    m.updatedAt = new Date().toISOString();
-    state.modules.move = m;
-    state.modulesAt = Date.now();
-    save();
-    render();
-    toast('已删除 ' + s.name);
+    openConfirmPop(anchor, function () {
+      const m = moveModule();
+      const sportIdx = (m.sports || []).findIndex(function (x) { return x.id === id; });
+      const sportItem = sportIdx >= 0 ? m.sports[sportIdx] : s;
+      const removedRecs = (m.records || []).filter(function (r) { return r && r.sportId === id; });
+      m.sports = (m.sports || []).filter(function (x) { return x.id !== id; });
+      m.records = (m.records || []).filter(function (r) { return !(r && r.sportId === id); });
+      m.updatedAt = new Date().toISOString();
+      state.modules.move = m;
+      state.modulesAt = Date.now();
+      save();
+      render();
+      /* 撤销：把运动实例与全部记录按原位置塞回去 */
+      notifyUndoable('已删除「' + s.name + '」', '连带 ' + n + ' 条运动记录一起移除', function () {
+        const m2 = moveModule();
+        if (!m2.sports.some(function (x) { return x.id === id; })) {
+          m2.sports.splice(Math.min(Math.max(sportIdx, 0), m2.sports.length), 0, sportItem);
+        }
+        removedRecs.forEach(function (r) {
+          if (!m2.records.some(function (x) { return x && x.id === r.id; })) m2.records.push(r);
+        });
+        m2.updatedAt = new Date().toISOString();
+        state.modules.move = m2;
+        state.modulesAt = Date.now();
+        save();
+        render();
+      }, '「' + s.name + '」及其记录已恢复');
+    }, { title: '删除「' + s.name + '」？', desc: '它的 ' + n + ' 条运动记录会一起删除。' });
   }
 
   function moveEditRecord(rid) {
@@ -20840,38 +20882,48 @@
   }
 
   /* 删一条记录。keepOpen=true 时留在「补数据」弹窗里，重新打开它让列表刷新 */
-  function moveDelRecord(rid, keepOpen) {
+  function moveDelRecord(rid, keepOpen, anchor) {
     const rec = moveRecords().find(function (r) { return r.id === rid; });
     if (!rec) return;
-    /* v187：这条记录带着当天的运动后数据（距离）时，删除会把距离一起带走 —— 先说清楚 */
-    let ask = '删除这条记录？\n' + moveRecSummary(rec);
-    if (rec.key === 'steps' && Number(rec.distM) > 0) {
-      ask += '\n\n注意：这条带着今天的运动后数据（距离 ' + rec.distM + ' 米）。' +
-        '删掉它，今天的距离也一起消失。不过「今天已经补过」这件事会保留，当天不能再补第二次距离。';
-    }
-    if (!confirm(ask)) return;
-    const m = moveModule();
-    const sportId = rec.sportId;
-    /* v198：软删除 —— 记录不真删，留个墓碑（deletedAt）。
-       界面上立刻消失（moveRecords 过滤墓碑），但另一台设备的旧数据同步回来时
-       不会把这条「复活」；30 天后墓碑自动清理。 */
-    const delAt = new Date().toISOString();
-    m.records = (m.records || []).map(function (r) {
-      if (!r || r.id !== rid) return r;
-      return Object.assign({}, r, { deletedAt: delAt, updatedAt: delAt });
-    });
-    m.updatedAt = delAt;
-    state.modules.move = m;
-    state.modulesAt = Date.now();
-    save();
-    if (keepOpen && sportId) {
-      moveRecordModal({ sportId: sportId });
-      render();
-    } else {
-      closeModal();
-      render();
-    }
-    toast('已删除该条记录');
+    /* v249：confirm → 气泡；撤销 = 清掉墓碑（记录本体一直在，恢复是安全的） */
+    openConfirmPop(anchor, function () {
+      const m = moveModule();
+      const sportId = rec.sportId;
+      /* v198：软删除 —— 记录不真删，留个墓碑（deletedAt）。
+         界面上立刻消失（moveRecords 过滤墓碑），但另一台设备的旧数据同步回来时
+         不会把这条「复活」；30 天后墓碑自动清理。 */
+      const delAt = new Date().toISOString();
+      m.records = (m.records || []).map(function (r) {
+        if (!r || r.id !== rid) return r;
+        return Object.assign({}, r, { deletedAt: delAt, updatedAt: delAt });
+      });
+      m.updatedAt = delAt;
+      state.modules.move = m;
+      state.modulesAt = Date.now();
+      save();
+      notifyUndoable('记录已删除', moveRecSummary(rec), function () {
+        const m2 = moveModule();
+        m2.records = (m2.records || []).map(function (r) {
+          if (!r || r.id !== rid) return r;
+          const back = Object.assign({}, r);
+          delete back.deletedAt;
+          back.updatedAt = new Date().toISOString();
+          return back;
+        });
+        m2.updatedAt = new Date().toISOString();
+        state.modules.move = m2;
+        state.modulesAt = Date.now();
+        save();
+        render();
+      }, '这条记录已恢复');
+      if (keepOpen && sportId) {
+        moveRecordModal({ sportId: sportId });
+        render();
+      } else {
+        closeModal();
+        render();
+      }
+    }, { title: '删除这条记录？', desc: moveRecSummary(rec) });
   }
 
   function saveMedForm(form) {
@@ -21931,11 +21983,17 @@
       const id = el.dataset.id;
       const p = (state.packs || []).find(function (x) { return x.id === id; });
       if (!p) return;
-      if (!confirm('删除这条买烟记录？对应的「这包」会退到上一包。')) return;
-      state.packs = state.packs.filter(function (x) { return x.id !== id; });
-      save();
-      render();
-      toast('已删除这条买烟记录');
+      const pIdx = state.packs.findIndex(function (x) { return x.id === id; });
+      openConfirmPop(el, function () {
+        state.packs = state.packs.filter(function (x) { return x.id !== id; });
+        save();
+        render();
+        notifyUndoable('买烟记录已删除', '「这包」已退到上一包', function () {
+          undoReinsert(state.packs, pIdx, p);
+          save();
+          render();
+        }, '这条买烟记录已恢复');
+      }, { title: '删除这条买烟记录？', desc: '对应的「这包」会退到上一包。' });
     },
     /* 软确认条上的「对」：把当前算出来的末支时刻落成 pack.cf。
        不写这一下的话，提示条会一直在——它是「用户确认过」的凭据。 */
@@ -21969,15 +22027,22 @@
       const hit = craveList().filter(function (e) { return e.h === h.id && tsDay(e.t) === ds; });
       if (!hit.length) return;
       /* 一天几十条一次性没了，必须二次确认；文案里报条数，别让人盲删 */
-      if (!confirm('清空 ' + ds.slice(5) + ' 的 ' + hit.length + ' 条记录？\n' +
-                   '包含当天的「忍一次」，删除后无法恢复。')) return;
-      state.cravings = craveList().filter(function (e) {
-        return !(e.h === h.id && tsDay(e.t) === ds);
-      });
-      save();
-      render();
-      toast('已清空 ' + ds.slice(5) + ' 的 ' + hit.length + ' 条记录');
-      craveClearModal();   /* 重开一次，删空的那天自动从列表里消失 */
+      openConfirmPop(el, function () {
+        state.cravings = craveList().filter(function (e) {
+          return !(e.h === h.id && tsDay(e.t) === ds);
+        });
+        save();
+        render();
+        notifyUndoable('已清空 ' + ds.slice(5) + ' 的记录', hit.length + ' 条「忍一次」', function () {
+          hit.forEach(function (e) {
+            if (!state.cravings.some(function (x) { return x.id === e.id; })) state.cravings.push(e);
+          });
+          state.cravings.sort(function (a, b) { return a.t - b.t; });
+          save();
+          render();
+        }, hit.length + ' 条记录已恢复');
+        craveClearModal();   /* 重开一次，删空的那天自动从列表里消失 */
+      }, { title: '清空 ' + ds.slice(5) + ' 的 ' + hit.length + ' 条记录？', desc: '包含当天的「忍一次」。' });
     },
 
     'pack-open': el => packModal(null),
@@ -22112,11 +22177,17 @@
     'cd-del': el => {
       const c = (state.countdowns || []).find(function (x) { return x.id === el.dataset.id; });
       if (!c) return;
-      if (!confirm('删除「' + c.title + '」？\n倒数记录会一起删掉，不能恢复。')) return;
-      state.countdowns = state.countdowns.filter(function (x) { return x.id !== c.id; });
-      save();
-      render();
-      toast('已删除');
+      const cIdx = state.countdowns.findIndex(function (x) { return x.id === c.id; });
+      openConfirmPop(el, function () {
+        state.countdowns = state.countdowns.filter(function (x) { return x.id !== c.id; });
+        save();
+        render();
+        notifyUndoable('倒数日已删除', '「' + c.title + '」', function () {
+          undoReinsert(state.countdowns, cIdx, c);
+          save();
+          render();
+        }, '「' + c.title + '」已恢复');
+      }, { title: '删除「' + c.title + '」？', desc: '倒数记录会一起删掉。' });
     },
     /* 暂停只是不发通知，日子照常数着——「还剩几天」是事实，不该被提醒开关影响 */
     'cd-toggle': el => {
@@ -22359,17 +22430,31 @@
     'med-del': el => {
       const m = medById(el.dataset.id);
       if (!m) return;
-      if (!confirm('删除用药「' + m.name + '」？相关记录也会一起删除。')) return;
-      state.meds = (state.meds || []).filter(x => x.id !== m.id);
+      const mIdx = state.meds.findIndex(x => x.id === m.id);
+      const doseBackup = {};
       Object.keys(state.doses || {}).forEach(d => {
-        if (state.doses[d] && state.doses[d][m.id]) {
-          delete state.doses[d][m.id];
-          if (!Object.keys(state.doses[d]).length) delete state.doses[d];
-        }
+        if (state.doses[d] && state.doses[d][m.id]) doseBackup[d] = state.doses[d][m.id];
       });
-      save();
-      render();
-      toast('用药已删除');
+      openConfirmPop(el, function () {
+        state.meds = (state.meds || []).filter(x => x.id !== m.id);
+        Object.keys(state.doses || {}).forEach(d => {
+          if (state.doses[d] && state.doses[d][m.id]) {
+            delete state.doses[d][m.id];
+            if (!Object.keys(state.doses[d]).length) delete state.doses[d];
+          }
+        });
+        save();
+        render();
+        notifyUndoable('用药已删除', '「' + m.name + '」及其服药记录', function () {
+          undoReinsert(state.meds, mIdx, m);
+          Object.keys(doseBackup).forEach(d => {
+            if (!state.doses[d]) state.doses[d] = {};
+            state.doses[d][m.id] = doseBackup[d];
+          });
+          save();
+          render();
+        }, '「' + m.name + '」已恢复');
+      }, { title: '删除用药「' + m.name + '」？', desc: '相关服药记录也会一起删除。' });
     },
     'med-open': () => openModal(medSheetHtml(selectedDate)),
     'med-card-prev': () => { medCardIdx -= 1; render(); },
@@ -22621,7 +22706,7 @@
     'move-edit-rec': el => moveEditRecord(el.dataset.id),
     'move-del-rec': el => moveDelRecord(el.dataset.id, false),
     'move-edit': el => moveSportModal(el.dataset.id),
-    'move-del': el => moveDelSport(el.dataset.id),
+    'move-del': el => moveDelSport(el.dataset.id, el),
     'move-stat-range': el => {
       moveStatRange = el.dataset.v || '30d';
       render();
@@ -22691,17 +22776,31 @@
         toast('常驻习惯不能删除，可以在设置里修改目标');
         return;
       }
-      if (!confirm('删除习惯「' + h.name + '」？相关的打卡记录也会一起删除。')) return;
-      state.habits = state.habits.filter(x => x.id !== h.id);
+      const hIdx = state.habits.findIndex(x => x.id === h.id);
+      const checkBackup = {};
       Object.keys(state.checks).forEach(d => {
-        if (state.checks[d]) {
-          delete state.checks[d][h.id];
-          if (Object.keys(state.checks[d]).length === 0) delete state.checks[d];
-        }
+        if (state.checks[d] && state.checks[d][h.id]) checkBackup[d] = state.checks[d][h.id];
       });
-      save();
-      render();
-      toast('习惯已删除');
+      openConfirmPop(el, function () {
+        state.habits = state.habits.filter(x => x.id !== h.id);
+        Object.keys(state.checks).forEach(d => {
+          if (state.checks[d]) {
+            delete state.checks[d][h.id];
+            if (Object.keys(state.checks[d]).length === 0) delete state.checks[d];
+          }
+        });
+        save();
+        render();
+        notifyUndoable('习惯已删除', '「' + h.name + '」及其打卡记录', function () {
+          undoReinsert(state.habits, hIdx, h);
+          Object.keys(checkBackup).forEach(d => {
+            if (!state.checks[d]) state.checks[d] = {};
+            state.checks[d][h.id] = checkBackup[d];
+          });
+          save();
+          render();
+        }, '「' + h.name + '」已恢复');
+      }, { title: '删除习惯「' + h.name + '」？', desc: '相关的打卡记录也会一起删除。' });
     },
     'weight-new': () => weightModal(null),
     'profile-edit': () => profileModal(),
@@ -22712,12 +22811,18 @@
     'weight-del': el => {
       const w = (state.weights || []).find(x => x.id === el.dataset.id);
       if (!w) return;
-      if (!confirm('删除 ' + w.date + ' 的体重记录？')) return;
-      state.weights = (state.weights || []).filter(x => x.id !== w.id);
-      save();
-      closeModal();
-      render();
-      toast('体重记录已删除');
+      const wIdx = state.weights.findIndex(x => x.id === w.id);
+      openConfirmPop(el, function () {
+        state.weights = (state.weights || []).filter(x => x.id !== w.id);
+        save();
+        closeModal();
+        render();
+        notifyUndoable('体重记录已删除', w.date, function () {
+          undoReinsert(state.weights, wIdx, w);
+          save();
+          render();
+        }, w.date + ' 的记录已恢复');
+      }, { title: '删除 ' + w.date + ' 的体重记录？', desc: '删除后可撤销恢复。' });
     },
     'essay-new': () => essayModal(null),
     'essay-tag-filter': el => {
@@ -22782,12 +22887,18 @@
     'essay-del': el => {
       const e = (state.essays || []).find(x => x.id === el.dataset.id);
       if (!e) return;
-      if (!confirm('删除这篇随笔？')) return;
-      state.essays = (state.essays || []).filter(x => x.id !== e.id);
-      save();
-      closeModal();
-      render();
-      toast('随笔已删除');
+      const eIdx = state.essays.findIndex(x => x.id === e.id);
+      openConfirmPop(el, function () {
+        state.essays = (state.essays || []).filter(x => x.id !== e.id);
+        save();
+        closeModal();
+        render();
+        notifyUndoable('随笔已删除', '「' + (e.title || '无标题') + '」', function () {
+          undoReinsert(state.essays, eIdx, e);
+          save();
+          render();
+        }, '「' + (e.title || '无标题') + '」已恢复');
+      }, { title: '删除这篇随笔？', desc: '删除后可撤销恢复。' });
     },
     'export-json': () => {
       if (cloud.user && !cloud.ready) { toast('云端数据还没加载完成，请稍候'); return; }
@@ -22814,11 +22925,17 @@
     'notice-del': el => {
       const n = (state.notices || []).find(function (x) { return x.id === el.dataset.id; });
       if (!n) return;
-      if (!confirm('删除这条通知？\n' + n.text.slice(0, 40))) return;
-      state.notices = state.notices.filter(function (x) { return x.id !== n.id; });
-      save();
-      render();
-      toast('已删除');
+      const nIdx = state.notices.findIndex(function (x) { return x.id === n.id; });
+      openConfirmPop(el, function () {
+        state.notices = state.notices.filter(function (x) { return x.id !== n.id; });
+        save();
+        render();
+        notifyUndoable('通知已删除', String(n.text || '').slice(0, 40), function () {
+          undoReinsert(state.notices, nIdx, n);
+          save();
+          render();
+        }, '这条通知已恢复');
+      }, { title: '删除这条通知？', desc: String(n.text || '').slice(0, 40) });
     },
     'notice-toggle': el => {
       const n = (state.notices || []).find(function (x) { return x.id === el.dataset.id; });
@@ -23139,50 +23256,95 @@
       const m = normalizeMoney(money());
       const lg = m.log.filter(function (x) { return x.id === el.dataset.id; })[0];
       if (!lg) return;
-      if (!confirm('撤销这笔 ¥' + moneyFmt(lg.amount) + ' 的还款记录？欠款会加回去。')) return;
-      const d = m.debts.filter(function (x) { return x.id === lg.debtId; })[0];
-      if (d) {
-        d.balance = Math.round(((Number(d.balance) || 0) + (Number(lg.amount) || 0)) * 100) / 100;
-        d.u = Date.now();
-      }
-      m.log = m.log.filter(function (x) { return x.id !== lg.id; });
-      state.money = m;
-      state.moneyAt = Date.now();
-      save(); render();
-      toast('已撤销');
+      const lgIdx = m.log.findIndex(function (x) { return x.id === lg.id; });
+      openConfirmPop(el, function () {
+        const m2 = normalizeMoney(money());
+        const d = m2.debts.filter(function (x) { return x.id === lg.debtId; })[0];
+        if (d) {
+          d.balance = Math.round(((Number(d.balance) || 0) + (Number(lg.amount) || 0)) * 100) / 100;
+          d.u = Date.now();
+        }
+        m2.log = m2.log.filter(function (x) { return x.id !== lg.id; });
+        state.money = m2;
+        state.moneyAt = Date.now();
+        save(); render();
+        /* 撤销的撤销：把这笔还款记录塞回去，欠款再扣回来 */
+        notifyUndoable('还款已撤销', '欠款已加回 ¥' + moneyFmt(lg.amount), function () {
+          const m3 = normalizeMoney(money());
+          const d3 = m3.debts.filter(function (x) { return x.id === lg.debtId; })[0];
+          if (d3) {
+            d3.balance = Math.round(((Number(d3.balance) || 0) - (Number(lg.amount) || 0)) * 100) / 100;
+            d3.u = Date.now();
+          }
+          undoReinsert(m3.log, lgIdx, lg);
+          state.money = m3;
+          state.moneyAt = Date.now();
+          save(); render();
+        }, '还款记录已恢复');
+      }, { title: '撤销这笔还款？', desc: '¥' + moneyFmt(lg.amount) + ' 的记录会删掉，欠款加回去。', yes: '撤销' });
     },
     'money-income-new': () => moneyIncomeModal(),
     'money-income-del': el => {
       const m = normalizeMoney(money());
-      m.incomes = m.incomes.filter(function (x) { return x.id !== el.dataset.id; });
-      state.money = m;
-      state.moneyAt = Date.now();
-      save(); render();
-      toast('已删除');
+      const inc = m.incomes.filter(function (x) { return x.id === el.dataset.id; })[0];
+      const incIdx = m.incomes.findIndex(function (x) { return x.id === el.dataset.id; });
+      if (!inc) return;
+      openConfirmPop(el, function () {
+        const m2 = normalizeMoney(money());
+        m2.incomes = m2.incomes.filter(function (x) { return x.id !== inc.id; });
+        state.money = m2;
+        state.moneyAt = Date.now();
+        save(); render();
+        notifyUndoable('收入已删除', inc.name ? '「' + inc.name + '」' : '', function () {
+          const m3 = normalizeMoney(money());
+          undoReinsert(m3.incomes, incIdx, inc);
+          state.money = m3;
+          state.moneyAt = Date.now();
+          save(); render();
+        }, '这笔收入已恢复');
+      }, { title: '删除这笔收入？', desc: '删除后可撤销恢复。' });
     },
     'money-cat-new': () => moneyCatModal(),
     'money-cat-del': el => {
       const c = moneyList('cats').filter(function (x) { return x.id === el.dataset.id; })[0];
       if (!c) return;
-      if (!confirm('删除分类「' + c.name + '」？已经记过的开销不会跟着删。')) return;
       const m = normalizeMoney(money());
-      m.cats = m.cats.filter(function (x) { return x.id !== c.id; });
-      state.money = m;
-      state.moneyAt = Date.now();
-      save(); render();
-      toast('已删除');
+      const cIdx = m.cats.findIndex(function (x) { return x.id === c.id; });
+      openConfirmPop(el, function () {
+        const m2 = normalizeMoney(money());
+        m2.cats = m2.cats.filter(function (x) { return x.id !== c.id; });
+        state.money = m2;
+        state.moneyAt = Date.now();
+        save(); render();
+        notifyUndoable('分类已删除', '「' + c.name + '」', function () {
+          const m3 = normalizeMoney(money());
+          undoReinsert(m3.cats, cIdx, c);
+          state.money = m3;
+          state.moneyAt = Date.now();
+          save(); render();
+        }, '「' + c.name + '」已恢复');
+      }, { title: '删除分类「' + c.name + '」？', desc: '已经记过的开销不会跟着删。' });
     },
     'money-spend-new': () => moneySpendModal(),
     'money-spend-del': el => {
       const sp = moneyList('spends').filter(function (x) { return x.id === el.dataset.id; })[0];
       if (!sp) return;
-      if (!confirm('删除这笔 ¥' + moneyFmt(sp.amount) + ' 的开销？')) return;
       const m = normalizeMoney(money());
-      m.spends = m.spends.filter(function (x) { return x.id !== sp.id; });
-      state.money = m;
-      state.moneyAt = Date.now();
-      save(); render();
-      toast('已删除');
+      const spIdx = m.spends.findIndex(function (x) { return x.id === sp.id; });
+      openConfirmPop(el, function () {
+        const m2 = normalizeMoney(money());
+        m2.spends = m2.spends.filter(function (x) { return x.id !== sp.id; });
+        state.money = m2;
+        state.moneyAt = Date.now();
+        save(); render();
+        notifyUndoable('开销已删除', '¥' + moneyFmt(sp.amount), function () {
+          const m3 = normalizeMoney(money());
+          undoReinsert(m3.spends, spIdx, sp);
+          state.money = m3;
+          state.moneyAt = Date.now();
+          save(); render();
+        }, '这笔开销已恢复');
+      }, { title: '删除这笔开销？', desc: '¥' + moneyFmt(sp.amount) + '，删除后可撤销恢复。' });
     },
     'money-spend-ym': el => {
       const dir = Number(el.dataset.dir) || 0;
@@ -23258,14 +23420,24 @@
     'money-debt-del': el => {
       const d = moneyList('debts').filter(function (x) { return x.id === el.dataset.id; })[0];
       if (!d) return;
-      if (!confirm('删除「' + d.name + '」？这笔债的历史记录不会跟着删。')) return;
       const m = normalizeMoney(money());
-      m.debts = m.debts.filter(function (x) { return x.id !== el.dataset.id; });
-      state.money = m;
-      state.moneyAt = Date.now();
-      save();
-      render();
-      toast('已删除');
+      const dIdx = m.debts.findIndex(function (x) { return x.id === d.id; });
+      openConfirmPop(el, function () {
+        const m2 = normalizeMoney(money());
+        m2.debts = m2.debts.filter(function (x) { return x.id !== d.id; });
+        state.money = m2;
+        state.moneyAt = Date.now();
+        save();
+        render();
+        notifyUndoable('债务已删除', '「' + d.name + '」', function () {
+          const m3 = normalizeMoney(money());
+          undoReinsert(m3.debts, dIdx, d);
+          state.money = m3;
+          state.moneyAt = Date.now();
+          save();
+          render();
+        }, '「' + d.name + '」已恢复');
+      }, { title: '删除「' + d.name + '」？', desc: '这笔债的历史记录不会跟着删。' });
     },
     'nav-reset': () => {
       state.navOrder = [];
@@ -23604,7 +23776,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=248', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=249', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

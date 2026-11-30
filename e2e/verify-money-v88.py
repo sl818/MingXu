@@ -152,6 +152,8 @@ with sync_playwright() as p:
     chk('余额改 0 后归到「已还清」', '已还清' in pg.evaluate("() => document.body.textContent"))
     n0 = pg.locator('.mdebt').count()
     pg.click('.mdebt [data-act="money-debt-del"]')
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(800)
     chk('删除后少一张卡', pg.locator('.mdebt').count() == n0 - 1,
         '%d -> %d' % (n0, pg.locator('.mdebt').count()))

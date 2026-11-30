@@ -211,6 +211,8 @@ with sync_playwright() as p:
             .find(x => (x.querySelector('.cd-main b') || {}).textContent === '今天的事');
         el.querySelector('[data-act="cd-del"]').click();
     }""")
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
     pg.wait_for_timeout(900)
     chk('删掉后不见了', by_title(pg, '今天的事') is None, str(rows(pg)))
 
