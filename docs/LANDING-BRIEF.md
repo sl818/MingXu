@@ -145,6 +145,14 @@
 
 ## 4. 版本与发布
 
+**打包前三查（2026-11-30 补，任一不过不打包）：**
+
+1. `git log -3` 确认 HEAD 是最新已提交版本，并核对其 `APP_VERSION`；
+2. `git status --short` —— 工作区若有未提交改动（说明有会话正在工作），**停下询问**，不从工作区快照打包；
+3. `curl -s https://todo.csl88.top/service-worker.js | grep VER` 核对**线上**当前版本——要打的包必须比线上新，且明确知道会带上哪些改动。
+
+**打包来源一律取 HEAD 已提交内容**（`git show HEAD:<file>`），不从工作区快照、不从历史 commit 挑版本。
+
 1. **四处同步**：`index.html` 的 `?v=NNN`（replace_all）、`index.html` 的 `APP_VERSION`、`service-worker.js` 的 `CACHE`、同文件的 `VER`。
 2. **bump 前先 `git log -3` + `git status --short`**，确认没有并行会话在改同一批文件；撞上就顺延版本号，别覆盖。
 3. 本轮**无** `api/`、`db/migrations/` 改动 → 只传前端文件（`index.html`、`assets/`、`service-worker.js`）。
