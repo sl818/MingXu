@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用户管理改版 · 前后对比</title>
+<style>
+:root{--bg:#fbf3e7;--surface:#fff;--text:#2b2013;--muted:#7a6a55;--line:#e8dcc8;--accent:#dc2626;--good:#2f6f5e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:28px}
+.wrap{max-width:1180px;margin:auto}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.stat{display:flex;gap:22px;margin-bottom:20px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.stat b{color:var(--text)}
+.bar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+button{font:13px inherit;padding:7px 16px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{display:none}
+.panel.on{display:block}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid}
+.tag.before{color:var(--accent);border-color:var(--accent);background:#fdecea}
+.tag.after{color:var(--good);border-color:var(--good);background:#e8f5e9}
+.card img{width:100%;display:block;border:1px solid var(--line);border-radius:8px}
+.card.wide{grid-column:1/-1}
+.note{margin-top:24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.note h3{margin:0 0 10px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;width:170px}
+code{font:12px ui-monospace,Consolas,monospace;background:#f3ead9;padding:1px 5px;border-radius:4px}
+.legend{margin-top:14px;font-size:12px;color:var(--muted)}
+@media (max-width:760px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>用户管理改版 · 前后对比</h1>
+  <div class="sub">设置 → 账号与同步 → 用户管理 · v246 改前 → v248 改后 · 2026-11-30</div>
+  <div class="stat">
+    <span>列表行：<b>两个按钮收成 1 个「管理」</b></span>
+    <span>新增：<b>重置邮箱 / 修改用户名 / 角色下拉</b></span>
+    <span>对话框：<b>点遮罩不关（v244 口径）</b></span>
+    <span>新验证：<b>43 / 43 通过</b></span>
+  </div>
+  <div class="bar">
+    <button class="on" data-p="side">并排对比</button>
+    <button data-p="detail">改后详情</button>
+    <button data-p="table">改动明细</button>
+  </div>
+
+  <div class="panel on" id="side">
+    <div class="cards">
+      <div class="card">
+        <h3>改前 · 列表行挤两个按钮 <span class="tag before">v246</span></h3>
+        <img src="images/admin-user-before-panel.png" alt="改前用户管理">
+      </div>
+      <div class="card">
+        <h3>改后 · 列表行只剩一个「管理」 <span class="tag after">v248</span></h3>
+        <img src="images/admin-user-after-panel.png" alt="改后用户管理列表">
+      </div>
+    </div>
+    <div class="legend">改后行内：信息 + 状态徽标（保留）+「管理」；以后再加功能不会再撑爆行。</div>
+  </div>
+
+  <div class="panel" id="detail">
+    <div class="cards">
+      <div class="card wide">
+        <h3>改后 · 单用户管理对话框（点「管理」弹出） <span class="tag after">v248</span></h3>
+        <img src="images/admin-user-after-detail.png" alt="改后单用户管理对话框">
+      </div>
+      <div class="card wide">
+        <h3>对话框下半部分要点</h3>
+        <table>
+          <tr><th>账号信息</th><td>邮箱只读（去「重置邮箱」改）；<b>角色下拉（普通用户 / 管理员）</b>，切换立即生效；注册时间、最近登录只读标「不可改」</td></tr>
+          <tr><th>账号状态</th><td>停用 / 启用按钮，状态徽标跟随变化；停用带二次确认</td></tr>
+          <tr><th>修改用户名</th><td>1–40 字，留空清空；只改显示名称，登录邮箱不变</td></tr>
+          <tr><th>重置密码</th><td>两遍确认，成功后对方所有设备退出</td></tr>
+          <tr><th>重置邮箱</th><td>格式 + 全站唯一校验；改完对方要用新邮箱登录</td></tr>
+        </table>
+        <div class="legend">自己的账号：角色下拉禁用（不能把自己降级）；停用自己仍被服务端拒绝。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="table">
+    <div class="note">
+      <h3>改动明细</h3>
+      <table>
+        <tr><th>接口（api.php）</th><td><code>admin_user_update</code> 新增三个 action：<code>set_display_name</code>（1–40 字可清空）、<code>set_email</code>（格式 + 全站唯一，统一小写）、<code>set_admin</code>（角色位，不能改自己）。原有 <code>reset_password</code> / <code>set_status</code> 不变</td></tr>
+        <tr><th>前端（index.html）</th><td><code>adminPanelHtml</code> 行内收成「管理」；新增 <code>adminUserModal</code> / <code>adminUserUpdate</code> / <code>adminDoRename</code> / <code>adminDoResetPassword</code> / <code>adminDoResetEmail</code> / <code>adminDoToggleStatus</code>；删除 <code>adminResetModal</code> / <code>adminDoReset</code> / <code>adminToggleUser</code> 与 submit 委托里的死分支</td></tr>
+        <tr><th>对话框防护</th><td><code>data-keep-open="1"</code>：点遮罩不关（v244 口径），防填一半误触丢内容；ESC / ✕ / 返回列表保留</td></tr>
+        <tr><th>mock（local-dev.py）</th><td><code>admin_user_update</code> 同步五个 action 分支，口径与真接口一致</td></tr>
+        <tr><th>隐私边界不变</th><td>管理员接口只返回账号字段，仍无任何读取 / 导出用户看板数据的接口</td></tr>
+        <tr><th>测试</th><td>新增 <code>e2e/verify-admin-user.py</code>（43 项）；回归：api-http 33 / regression 30 / register-code 22 / modal-backdrop 28 / batch2 51 / batch3 60 / batch4 20 / v15 35 全绿；<code>_check_script</code> 无缺失 handler</td></tr>
+        <tr><th>版本</th><td>SW bump v248（四处同步）</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.bar button').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('.bar button').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on');
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on')});
+    document.getElementById(b.dataset.p).classList.add('on');
+  });
+});
+</script>
+</body>
+</html>

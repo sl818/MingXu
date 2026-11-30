@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>预览 · 用户管理改版（行内管理按钮 + 单用户管理对话框）</title>
+<style>
+/* 令牌对齐 assets/theme-v2.css（暖纸底 / 白卡 / 一支红笔），纯静态预览、不连任何接口 */
+:root{
+  --bg:#f6f1e7; --surface:#fffdf8; --surface-2:#f3ede1;
+  --text:#2b2620; --muted:#8a8072; --line:#e7dfd0; --line-strong:#d5c9b4;
+  --accent:#dc2626; --accent-soft:#fdecec; --action:#2C68FF;
+  --good:#15803d; --good-soft:#e8f5ec; --warn:#b45309;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  min-height:100vh;padding:24px 12px}
+.wrap{max-width:880px;margin:0 auto}
+.banner{background:var(--accent-soft);border:1px solid var(--accent);
+  border-radius:10px;padding:8px 14px;margin-bottom:14px;font-size:13px;color:var(--accent)}
+.modal-card{background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:14px;box-shadow:0 18px 50px rgba(43,38,32,.18);overflow:hidden}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;
+  padding:20px 22px 6px}
+.sheet-head h3{font-size:18px}
+.sheet-head .muted-sm{font-size:12px;color:var(--muted);margin-top:2px}
+.icon-btn{border:none;background:none;font-size:16px;color:var(--muted);
+  cursor:pointer;padding:4px 8px;border-radius:8px}
+.icon-btn:hover{background:var(--surface-2)}
+.panel{border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 22px 14px}
+.panel h4{font-size:14px;margin-bottom:10px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid .wide{grid-column:1/-1}
+.field span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.field input,.field select{width:100%;border:1px solid var(--line-strong);
+  border-radius:9px;padding:8px 10px;background:var(--surface);
+  font:inherit;color:var(--text)}
+.btn{border:1px solid var(--line-strong);background:var(--surface);
+  border-radius:9px;padding:6px 14px;font:inherit;cursor:pointer;color:var(--text)}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.blue{background:var(--action);border-color:var(--action);color:#fff}
+.btn.danger{color:var(--accent);border-color:var(--accent)}
+.btn.sm{padding:4px 10px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-row{display:flex;gap:8px;align-items:center}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+/* ---- 用户行：信息左 / 状态与管理按钮右 ---- */
+.u-row{display:flex;align-items:center;gap:12px;padding:12px 0;
+  border-top:1px solid var(--line)}
+.u-row:first-of-type{border-top:none}
+.u-info{flex:1;min-width:0}
+.u-email{font-weight:600}
+.u-meta{font-size:12px;color:var(--muted)}
+.u-side{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.tag{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid;white-space:nowrap}
+.tag.admin{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.tag.ok{color:var(--good);border-color:var(--good);background:var(--good-soft)}
+.tag.off{color:var(--warn);border-color:var(--warn);background:#fdf3e7}
+/* ---- 二级对话框 ---- */
+.backdrop{position:fixed;inset:0;background:rgba(43,38,32,.45);z-index:90;
+  display:none;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}
+.backdrop.show{display:flex}
+.sec{border-top:1px dashed var(--line-strong);padding-top:14px;margin-top:14px}
+.sec:first-of-type{border-top:none;margin-top:0;padding-top:0}
+.sec-t{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.err{color:var(--accent);font-size:12px;min-height:16px;margin-top:6px}
+/* ---- toast ---- */
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);
+  background:var(--text);color:var(--bg);border-radius:10px;padding:9px 18px;
+  font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+#toast.show{opacity:1}
+@media (max-width:640px){
+  .form-grid{grid-template-columns:1fr}
+  .u-row{flex-wrap:wrap}
+  .u-side{width:100%;justify-content:flex-end}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner">预览稿 · 纯静态假数据，不连任何接口。改版点：① 用户行收窄为「信息 + 状态 + 管理」；
+    ② 重置密码 / 停用启用移入单用户管理对话框；③ 新增重置邮箱、修改用户名。</div>
+
+  <!-- ======== 第一层：用户管理（列表） ======== -->
+  <div class="modal-card">
+    <div class="sheet-head">
+      <div>
+        <h3>用户管理</h3>
+        <p class="muted-sm">只管理账号状态和密码，不读取、不导出任何用户数据。</p>
+      </div>
+      <button class="icon-btn" onclick="toast('预览：关闭')">✕</button>
+    </div>
+    <div class="panel">
+      <h4>注册设置</h4>
+      <div class="form-grid">
+        <label class="field"><span>注册方式</span>
+          <select><option>关闭</option><option>需要邀请码</option><option selected>开放（邮箱验证）</option></select>
+        </label>
+        <label class="field"><span>邀请码</span><input value="D6695B5A"></label>
+        <label class="field wide"><span>站点名称</span><input value="明序"></label>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn primary sm" onclick="toast('预览：设置已保存')">保存设置</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h4>用户（<span id="u-count"></span>）<span class="hint" style="display:inline">点右侧「管理」进入单个用户的管理对话框</span></h4>
+      <div id="u-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======== 第二层：单用户管理对话框 ======== -->
+<div class="backdrop" id="detail-backdrop" onclick="if(event.target===this)return;">
+  <div class="modal-card" style="width:min(780px,100%)">
+    <div class="sheet-head">
+      <div>
+        <h3 id="d-title">用户管理</h3>
+        <p class="muted-sm">对此账号的改动立即生效；重置密码与停用会让对方所有设备退出登录。</p>
+      </div>
+      <button class="icon-btn" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="panel">
+
+      <div class="sec">
+        <div class="sec-t">账号信息</div>
+        <div class="form-grid">
+          <div class="field wide"><span>邮箱（登录账号）</span><input id="d-email" readonly style="background:var(--surface-2)"></div>
+          <label class="field"><span>角色</span>
+            <select id="d-role" onchange="changeRole(this.value)">
+              <option value="user">普通用户</option>
+              <option value="admin">管理员</option>
+            </select>
+          </label>
+          <div class="field"><span>注册时间（不可改）</span><input id="d-created" readonly style="background:var(--surface-2)"></div>
+          <div class="field wide"><span>最近登录（不可改）</span><input id="d-last" readonly style="background:var(--surface-2)"></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-t">账号状态 <span class="tag ok" id="d-status-tag">正常</span></div>
+        <div class="btn-row">
+          <button class="btn danger sm" id="d-toggle-btn" onclick="toggleStatus()">停用账号</button>
+        </div>
+        <p class="hint">停用后对方立即退出登录、无法再登录，数据保留；启用后恢复。</p>
+        <div class="err" id="d-status-err"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-t">修改用户名</div>
+        <div class="form-grid">
+          <label class="field wide"><span>显示名称（1–40 字，留空表示清空）</span>
+            <input id="d-name" maxlength="40" placeholder="例如：小明"></label>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn blue sm" onclick="saveName()">保存用户名</button>
+        </div>
+        <p class="hint">只改显示名称，登录邮箱不变；对方下次加载即可看到。</p>
+        <div class="err" id="d-name-err"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-t">重置密码</div>
+        <div class="form-grid">
+          <label class="field"><span>新密码（至少 8 位）</span><input id="d-pw1" type="password" autocomplete="new-password"></label>
+          <label class="field"><span>确认新密码</span><input id="d-pw2" type="password" autocomplete="new-password"></label>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn blue sm" onclick="resetPw()">确认重置</button>
+        </div>
+        <p class="hint">保存后该用户所有已登录设备都会退出。</p>
+        <div class="err" id="d-pw-err"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-t">重置邮箱</div>
+        <div class="form-grid">
+          <label class="field wide"><span>新邮箱（作为登录账号，须全站唯一）</span>
+            <input id="d-mail" type="email" placeholder="new@example.com"></label>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn blue sm" onclick="resetMail()">确认重置邮箱</button>
+        </div>
+        <p class="hint">改动立即生效；之后对方要用新邮箱登录，找回密码邮件也发到新邮箱。建议先通知本人。</p>
+        <div class="err" id="d-mail-err"></div>
+      </div>
+
+    </div>
+    <div class="panel" style="border:none;display:flex;justify-content:flex-end">
+      <button class="btn" onclick="closeDetail()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* 假数据 = 线上截图里的 7 个账号；纯预览，不连接口 */
+var users=[
+ {id:1,email:'admin@sl00.top',    name:'管理员', admin:true,  status:'active',  created:'2026-10-22 23:09:07', last:'2026-11-20 19:05:57'},
+ {id:2,email:'slgzs88@qq.com',    name:'测试用户', admin:false,status:'active',  created:'2026-10-23 00:04:59', last:'2026-10-23 15:51:03'},
+ {id:3,email:'csl@sl00.top',      name:'小明',   admin:false, status:'active',  created:'2026-10-23 13:10:12', last:'2026-10-23 16:32:54'},
+ {id:4,email:'test@sl00.top',     name:'移动测试账号',admin:false,status:'active',created:'2026-10-23 15:55:09', last:'2026-11-28 23:56:03'},
+ {id:5,email:'test2@sl00.top',    name:'测试2',  admin:false, status:'active',  created:'2026-10-23 16:31:29', last:'2026-11-24 02:23:07'},
+ {id:6,email:'sl@sl00.top',       name:'晚风',   admin:true,  status:'active',  created:'2026-10-24 19:51:22', last:'2026-11-30 13:19:40'},
+ {id:7,email:'3337676491@qq.com', name:'li',     admin:false, status:'disabled',created:'2026-11-20 17:59:43', last:'2026-11-28 12:06:22'}
+];
+var cur=null;
+
+function toast(t){var el=document.getElementById('toast');el.textContent=t;
+  el.classList.add('show');clearTimeout(toast._t);
+  toast._t=setTimeout(function(){el.classList.remove('show')},2200)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){
+  return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+function renderList(){
+  document.getElementById('u-count').textContent=users.length;
+  document.getElementById('u-list').innerHTML=users.map(function(u){
+    var tags=(u.admin?'<span class="tag admin">管理员</span>':'')+
+      '<span class="tag '+(u.status==='active'?'ok':'off')+'">'+
+      (u.status==='active'?'正常':'已停用')+'</span>';
+    return '<div class="u-row">'+
+      '<div class="u-info">'+
+        '<div class="u-email">'+esc(u.email)+'</div>'+
+        '<div class="u-meta">'+esc(u.name||'—')+' · 注册 '+esc(u.created)+
+          ' · 最近登录 '+(u.last?esc(u.last):'从未登录')+'</div>'+
+      '</div>'+
+      '<div class="u-side">'+tags+
+        '<button class="btn sm" onclick="openDetail('+u.id+')">管理</button>'+
+      '</div></div>';
+  }).join('');
+}
+
+function openDetail(id){
+  cur=users.find(function(u){return u.id===id});if(!cur)return;
+  document.getElementById('d-title').textContent='用户管理 · '+cur.email;
+  document.getElementById('d-email').value=cur.email;
+  document.getElementById('d-role').value=cur.admin?'admin':'user';
+  document.getElementById('d-created').value=cur.created;
+  document.getElementById('d-last').value=cur.last||'从未登录';
+  document.getElementById('d-name').value=cur.name||'';
+  document.getElementById('d-mail').value='';
+  ['d-pw1','d-pw2'].forEach(function(i){document.getElementById(i).value=''});
+  ['d-status-err','d-pw-err','d-name-err','d-mail-err'].forEach(function(i){
+    document.getElementById(i).textContent=''});
+  syncStatus();
+  document.getElementById('detail-backdrop').classList.add('show');
+}
+function closeDetail(){document.getElementById('detail-backdrop').classList.remove('show');renderList()}
+
+function changeRole(v){
+  var next=(v==='admin');
+  if(next===!!cur.admin)return;
+  cur.admin=next;
+  renderList();   // 列表行的「管理员」徽标同步刷新
+  toast('预览：角色已改为'+(next?'管理员':'普通用户'));
+}
+
+function syncStatus(){
+  var on=cur.status==='active';
+  var tag=document.getElementById('d-status-tag');
+  tag.textContent=on?'正常':'已停用';
+  tag.className='tag '+(on?'ok':'off');
+  var btn=document.getElementById('d-toggle-btn');
+  btn.textContent=on?'停用账号':'启用账号';
+  btn.className='btn sm '+(on?'danger':'blue');
+}
+function toggleStatus(){
+  var next=cur.status==='active'?'disabled':'active';
+  if(next==='disabled'&&!confirm('停用 '+cur.email+'？对方会立即退出登录。'))return;
+  cur.status=next;syncStatus();
+  toast(next==='disabled'?'预览：账号已停用':'预览：账号已启用');
+}
+function resetPw(){
+  var a=document.getElementById('d-pw1').value,b=document.getElementById('d-pw2').value;
+  var err=document.getElementById('d-pw-err');
+  if(a.length<8){err.textContent='新密码至少 8 位';return}
+  if(a!==b){err.textContent='两次输入的新密码不一致';return}
+  err.textContent='';document.getElementById('d-pw1').value='';document.getElementById('d-pw2').value='';
+  toast('预览：密码已重置，对方设备已全部退出');
+}
+function saveName(){
+  var v=document.getElementById('d-name').value.trim();
+  var err=document.getElementById('d-name-err');
+  if(v.length>40){err.textContent='用户名最多 40 个字符';return}
+  err.textContent='';cur.name=v;
+  toast('预览：用户名已保存为「'+(v||'（空）')+'」');
+}
+function resetMail(){
+  var v=document.getElementById('d-mail').value.trim().toLowerCase();
+  var err=document.getElementById('d-mail-err');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){err.textContent='邮箱格式不正确';return}
+  if(users.some(function(u){return u.email===v})){err.textContent='这个邮箱已被其他账号使用';return}
+  err.textContent='';cur.email=v;document.getElementById('d-email').value=v;
+  document.getElementById('d-mail').value='';
+  document.getElementById('d-title').textContent='用户管理 · '+v;
+  toast('预览：邮箱已重置为 '+v);
+}
+
+renderList();
+</script>
+</body>
+</html>
