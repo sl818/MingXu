@@ -4376,22 +4376,30 @@ body.modal-open{overflow:hidden;}
 .nr-chipnote{font-size:10px;color:var(--muted)}
 .nr-err{display:block;font-size:11px;color:var(--text);background:color-mix(in srgb,var(--bad) 12%,transparent);border-radius:6px;padding:4px 8px;margin-top:6px;line-height:1.5}
 
+/* ===== 弹窗共享组件：分组标题 / 双列 / 开关 / 渠道行（P1 收敛） =====
+   原先 #habit-form / #task-form / #med-form / #money-form / #cd-form 各自复制一份，
+   声明逐字相同、只有作用域不同（合计约 67 行）。这里是同一份选择器列表：
+   **每个选择器仍是 (1,1,0)**，特异性未变；等价性由弹窗计算样式对照 + 全量回归保证。
+   新增弹窗直接把自己的 id 加进对应列表即可，不要再抄一份。 */
+#habit-form .gtitle,#task-form .gtitle,#med-form .gtitle,#money-form .gtitle,#cd-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
+#habit-form .gtitle::before,#task-form .gtitle::before,#med-form .gtitle::before,#money-form .gtitle::before,#cd-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
+#habit-form .gtitle .n,#task-form .gtitle .n,#med-form .gtitle .n,#money-form .gtitle .n,#cd-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
+#habit-form .cols2,#task-form .cols2,#med-form .cols2,#cd-form .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+#habit-form .switch-row,#task-form .switch-row,#med-form .switch-row,#money-form .switch-row,#cd-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+#habit-form .switch-row b,#task-form .switch-row b,#med-form .switch-row b,#money-form .switch-row b,#cd-form .switch-row b{font-size:12.5px;display:block}
+#habit-form .switch-row small,#task-form .switch-row small,#med-form .switch-row small,#money-form .switch-row small,#cd-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
+#habit-form .sw,#task-form .sw,#med-form .sw,#money-form .sw,#cd-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
+#habit-form .sw::after,#task-form .sw::after,#med-form .sw::after,#money-form .sw::after,#cd-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+#habit-form .sw.on,#task-form .sw.on,#med-form .sw.on,#money-form .sw.on,#cd-form .sw.on{background:var(--good);border-color:var(--good)}
+#habit-form .sw.on::after,#task-form .sw.on::after,#med-form .sw.on::after,#money-form .sw.on::after,#cd-form .sw.on::after{left:21px}
+#habit-form .chan-row,#task-form .chan-row,#med-form .chan-row,#money-form .chan-row,#cd-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
+#habit-form .chan-row label,#task-form .chan-row label,#med-form .chan-row label,#money-form .chan-row label,#cd-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+@media (max-width:720px){#habit-form .cols2,#task-form .cols2,#med-form .cols2,#cd-form .cols2{grid-template-columns:1fr;gap:0}}
+
 /* ===== 习惯弹窗 2A：分组通栏 840px（v228） ===== */
 #habit-form.modal-card{max-width:840px;width:calc(100vw - 32px)}
-#habit-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
-#habit-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
 #habit-form .gtitle:first-child{margin-top:0}
-#habit-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
 #habit-form .sched-embed{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
-#habit-form .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
-@media (max-width:720px){#habit-form .cols2{grid-template-columns:1fr;gap:0}}
-#habit-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
-#habit-form .switch-row b{font-size:12.5px;display:block}
-#habit-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
-#habit-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
-#habit-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
-#habit-form .sw.on{background:var(--good);border-color:var(--good)}
-#habit-form .sw.on::after{left:21px}
 
 /* 2A 补丁：网格工具类与渠道行（漏了它们双栏不生效，v229） */
 #habit-form .habit-2a{display:block}
@@ -4399,26 +4407,10 @@ body.modal-open{overflow:hidden;}
 #habit-form .g2{grid-template-columns:1fr 1fr}
 #habit-form .g3{grid-template-columns:1fr 1fr 1fr}
 #habit-form .g4{grid-template-columns:repeat(4,1fr)}
-#habit-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
-#habit-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
 @media (max-width:720px){#habit-form .g2,#habit-form .g3,#habit-form .g4{grid-template-columns:1fr}}
 
 /* ===== 任务弹窗 2A 同构（v230）：分组通栏 840 + 提醒折叠 ===== */
 #task-form.modal-card{max-width:840px;width:calc(100vw - 32px)}
-#task-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
-#task-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
-#task-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
-#task-form .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
-@media (max-width:720px){#task-form .cols2{grid-template-columns:1fr;gap:0}}
-#task-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
-#task-form .switch-row b{font-size:12.5px;display:block}
-#task-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
-#task-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
-#task-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
-#task-form .sw.on{background:var(--good);border-color:var(--good)}
-#task-form .sw.on::after{left:21px}
-#task-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
-#task-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
 #task-form .field input,#task-form .field select,#task-form .field textarea{width:100%}
 
 /* ===== 任务弹窗对齐预览稿（v231）：暗色变量覆盖 + 预览间距 ===== */
@@ -4465,25 +4457,12 @@ body.modal-open{overflow:hidden;}
 
 /* ===== 用药弹窗 2A 同构（v235） ===== */
 #med-form.modal-card{max-width:840px;width:calc(100vw - 32px)}
-#med-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
-#med-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
-#med-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
 #med-form .grid{display:grid;gap:0 12px}
 #med-form .g2{grid-template-columns:1fr 1fr}
 #med-form .g3{grid-template-columns:1fr 1fr 1fr}
 #med-form .g4{grid-template-columns:repeat(4,1fr)}
-#med-form .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
-@media (max-width:720px){#med-form .g4,#med-form .g3{grid-template-columns:1fr 1fr}#med-form .cols2{grid-template-columns:1fr;gap:0}}
+@media (max-width:720px){#med-form .g4,#med-form .g3{grid-template-columns:1fr 1fr}}
 #med-form .sep{border-top:1px dashed var(--line);margin:12px 0}
-#med-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
-#med-form .switch-row b{font-size:12.5px;display:block}
-#med-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
-#med-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
-#med-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
-#med-form .sw.on{background:var(--good);border-color:var(--good)}
-#med-form .sw.on::after{left:21px}
-#med-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
-#med-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
 #med-form .prtc{border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:var(--surface-2);display:flex;gap:10px;align-items:center}
 #med-form .prtc .ic{font-size:18px}
 #med-form .prtc b{font-size:12.5px;display:block}
@@ -4496,23 +4475,11 @@ body.modal-open{overflow:hidden;}
 /* ===== 债务弹窗 2A 同构（v237） ===== */
 #money-form.modal-card{max-width:840px;width:calc(100vw - 32px)}
 #money-form .debt-2a{display:block}
-#money-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
-#money-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
-#money-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
 #money-form .grid{display:grid;gap:0 12px}
 #money-form .g3{grid-template-columns:1fr 1fr 1fr}
 #money-form .g4{grid-template-columns:repeat(4,1fr)}
 #money-form .sep{border-top:1px dashed var(--line);margin:12px 0}
-#money-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
-#money-form .switch-row b{font-size:12.5px;display:block}
-#money-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
-#money-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
-#money-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
-#money-form .sw.on{background:var(--good);border-color:var(--good)}
-#money-form .sw.on::after{left:21px}
 #money-form .sw.locked{opacity:.5;cursor:not-allowed}
-#money-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
-#money-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
 @media (max-width:720px){#money-form .g3,#money-form .g4{grid-template-columns:1fr 1fr}}
 /* ===== 运动弹窗 2A 同构（v238）：分组通栏 840 ===== */
 #move-sport-form.modal-card{max-width:840px;width:calc(100vw - 32px)}
@@ -4536,19 +4503,5 @@ body.modal-open{overflow:hidden;}
   color-scheme:inherit}
 
 /* ===== 倒数日弹窗提醒区（v242）：总开关 / 渠道 / 备注，与 debt/med 同构 ===== */
-#cd-form .gtitle{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.06em;margin:14px 0 8px}
-#cd-form .gtitle::before{content:'';width:3px;height:12px;border-radius:2px;background:var(--accent)}
-#cd-form .gtitle .n{font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:auto}
 #cd-form .sep{border-top:1px dashed var(--line);margin:12px 0}
-#cd-form .switch-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
-#cd-form .switch-row b{font-size:12.5px;display:block}
-#cd-form .switch-row small{display:block;font-size:10.5px;color:var(--muted)}
-#cd-form .sw{position:relative;width:42px;height:23px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line);cursor:pointer;flex:none;transition:background .2s}
-#cd-form .sw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
-#cd-form .sw.on{background:var(--good);border-color:var(--good)}
-#cd-form .sw.on::after{left:21px}
-#cd-form .chan-row{display:flex;gap:16px;flex-wrap:wrap;padding:7px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
-#cd-form .chan-row label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap}
-#cd-form .cols2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
 #cd-form .cols2 .field input{display:block;width:100%;font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);color-scheme:inherit}
-@media (max-width:720px){#cd-form .cols2{grid-template-columns:1fr;gap:0}}
