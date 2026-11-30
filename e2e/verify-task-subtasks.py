@@ -162,12 +162,16 @@ with sync_playwright() as p:
     rec('没子任务的卡不显示进度',
         pg.locator('.task[data-id="t2"] .task-subs').count() == 0)
 
-    print('\n=== 单击打开弹窗 ===')
+    print('\n=== 单击打开抽屉（v248 详情默认）===')
     first.click()
     pg.wait_for_timeout(600)
+    rec('单击卡片打开详情抽屉', pg.evaluate("() => !!document.getElementById('task-drawer') && !document.getElementById('task-form')"))
+    rec('详情底栏有「编辑」按钮', pg.locator('#task-drawer [data-act="task-edit"]').count() == 1)
+    pg.click('#task-drawer [data-act="task-edit"]')
+    pg.wait_for_timeout(600)
     form = pg.locator('#task-form')
-    rec('单击卡片就打开弹窗', form.count() == 1, str(form.count()))
-    rec('弹窗带 task-sheet 类', 'task-sheet' in (form.get_attribute('class') or ''))
+    rec('「编辑」进编辑表单', form.count() == 1, str(form.count()))
+    rec('编辑态带 task-sheet 类', 'task-sheet' in (form.get_attribute('class') or ''))
 
     print('\n=== 弹窗结构 ===')
     rec('标题是无边框大输入', pg.locator('.tk-title').count() == 1)
@@ -222,13 +226,19 @@ with sync_playwright() as p:
         str([s.get('done') for s in saved_subs]))
 
     print('\n=== 折叠默认值 ===')
+    # v248：保存后回详情视图，先关掉再开 t2；点卡片进详情，「编辑」进表单
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
     pg.locator('.task[data-id="t2"]').click()
+    pg.wait_for_timeout(600)
+    pg.click('#task-drawer [data-act="task-edit"]')
     pg.wait_for_timeout(600)
     rec('带每日重复的任务，折叠自动展开', pg.locator('.tk-fold').evaluate('e => e.open'))
     pg.keyboard.press('Escape')
     pg.wait_for_timeout(300)
 
     pg.locator('.task[data-id="t3"]').click()
+    pg.wait_for_timeout(600)
+    pg.click('#task-drawer [data-act="task-edit"]')
     pg.wait_for_timeout(600)
     rec('通知关闭的任务，折叠也展开', pg.locator('.tk-fold').evaluate('e => e.open'))
     rec('备注带出来了', '一条备注' in pg.input_value('.tk-note'), pg.input_value('.tk-note'))

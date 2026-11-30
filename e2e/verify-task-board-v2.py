@@ -120,10 +120,13 @@ with sync_playwright() as pw:
     card_by_title(pg, '进行中的事').locator('.task-btns [data-dir="1"]').click(); pg.wait_for_timeout(900)
     rec('→ 移到下一列', pg.locator('.col[data-status="done"] .task').filter(has_text='进行中的事').count() == 1)
 
-    # 6. 单击标题打开编辑弹窗（编辑入口仍在）
+    # 6. 单击标题打开详情抽屉，「编辑」进编辑表单（编辑入口仍在）
     card_by_title(pg, '今天要做的事').locator('h4').click(); pg.wait_for_timeout(600)
+    rec('单击卡片打开详情抽屉',
+        pg.evaluate("() => !!document.getElementById('task-drawer') && !document.getElementById('task-form')"))
+    pg.click('#task-drawer [data-act="task-edit"]'); pg.wait_for_timeout(600)
     sheet = pg.locator('.task-sheet, #task-form').count()
-    rec('单击卡片打开编辑弹窗', sheet > 0, f'编辑弹窗 {sheet}')
+    rec('「编辑」打开编辑表单', sheet > 0, f'编辑表单 {sheet}')
     close = pg.locator('[data-act="close-modal"]').first
     if close.count() > 0:
         try: close.click(timeout=3000)

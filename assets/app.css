@@ -2216,6 +2216,63 @@ body{font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;transiti
 .task-btns .icon-btn.del:hover{color:var(--bad)}
 .task-btns .icon-btn.del:hover svg{opacity:1}
 
+/* ===== 抽屉详情态（v248，按 A6 预览定稿）=====
+   元信息：状态一行 → 优先级+分类一行 → 开始与截止一行 */
+.meta-list{display:flex;flex-direction:column;gap:15px;margin:14px 0 2px}
+.meta-list .k{font-size:11.5px;letter-spacing:.06em;color:var(--muted);margin-bottom:5px;display:block}
+.meta-list .v{font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.meta-list .two{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.meta-list .two .v{min-height:26px;align-items:center}
+.meta-list .row3 .v{gap:10px}
+.meta-list .row3 em{font-style:normal;color:var(--muted);font-weight:400;font-size:13.5px}
+.meta-list .sep-dot{color:var(--line-strong)}
+.pill-st{--pc:var(--action);font-size:12px;padding:2px 10px;border-radius:7px;font-weight:600;border:1px solid;
+  border-color:color-mix(in srgb,var(--pc) 30%,transparent);
+  background:color-mix(in srgb,var(--pc) 9%,transparent);color:var(--pc)}
+.pill-st.doing{--pc:var(--accent)}
+.pill-st.done{--pc:var(--good)}
+.pill-st.off{--pc:var(--muted);border-color:var(--line);background:var(--surface-2)}
+[data-theme="dark"] .pill-st{--pc:#7EA2FF}
+[data-theme="dark"] .pill-st.doing{--pc:#F08A82}
+[data-theme="dark"] .pill-st.done{--pc:#6FD3A5}
+/* 优先级四档徽章：类名 .prio-badge，与卡片 .prio 不撞名（浅/深各一套，A10 实测对比度） */
+.prio-badge{display:inline-flex;align-items:center;font-size:12px;font-weight:600;line-height:1.5;
+  padding:2px 10px;border-radius:7px;border:1px solid;
+  color:var(--pc);border-color:color-mix(in srgb,var(--pc) 32%,transparent);
+  background:color-mix(in srgb,var(--pc) 9%,transparent)}
+.prio-badge.p-normal{--pc:#2C68FF}
+.prio-badge.p-medium{--pc:#2f7d5c}
+.prio-badge.p-urgent{--pc:#96601F}
+.prio-badge.p-critical{--pc:#c0483c}
+[data-theme="dark"] .prio-badge.p-normal{--pc:#7EA2FF}
+[data-theme="dark"] .prio-badge.p-medium{--pc:#6FD3A5}
+[data-theme="dark"] .prio-badge.p-urgent{--pc:#F0B45A}
+[data-theme="dark"] .prio-badge.p-critical{--pc:#F08A82}
+/* 任务描述正文框与子任务列表 */
+.desc-sec{margin-bottom:6px}
+.note-box{font-size:15px;line-height:1.85;color:var(--text);background:var(--surface-2);
+  border:1px solid var(--line);border-radius:10px;padding:11px 13px;white-space:pre-wrap}
+.note-box.md{white-space:normal}
+.dw .note-box{margin-top:10px}
+.sub-list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sub-it{display:flex;align-items:center;gap:9px;padding:10px 12px;font-size:15px;background:var(--surface)}
+.sub-it + .sub-it{border-top:1px solid var(--line)}
+.sub-it .bx{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line-strong);flex:none;
+  display:grid;place-items:center;font-size:11px;color:transparent;cursor:pointer}
+.sub-it.done .bx{background:var(--good);border-color:var(--good);color:#fff}
+.sub-it.done .st-t{text-decoration:line-through;color:var(--muted)}
+.sub-it .st-t{flex:1;min-width:0;word-break:break-word}
+.sub-it:hover{background:var(--surface-2)}
+/* 提醒摘要 */
+.rem{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rem .r{display:grid;grid-template-columns:84px 1fr;gap:10px;padding:9px 12px;font-size:14px;background:var(--surface)}
+.rem .r + .r{border-top:1px solid var(--line)}
+.rem .r i{font-style:normal;color:var(--muted);font-size:12.5px;letter-spacing:.04em}
+.rem .r.off b{color:var(--muted);font-weight:500}
+.ts{font-size:12px;color:var(--muted);margin-top:16px;line-height:1.8}
+.dw-body > .desc-sec:first-child{margin-top:0}
+
+
 
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 12px 26px -16px color-mix(in srgb,var(--accent) 55%,transparent);}
 .vital-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}

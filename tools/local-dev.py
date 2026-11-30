@@ -841,6 +841,32 @@ class Handler(SimpleHTTPRequestHandler):
                 STORE.flush()
                 self._json({'ok': True, 'user': public_user(t)})
                 return
+            if act == 'set_display_name':
+                name = val.strip()
+                if len(name) > 40:
+                    raise ApiError('用户名最多 40 个字符', 400, 'bad_display_name')
+                t['display_name'] = name
+                STORE.flush()
+                self._json({'ok': True, 'user': public_user(t)})
+                return
+            if act == 'set_email':
+                mail = val.strip().lower()
+                if '@' not in mail or '.' not in mail.split('@')[-1]:
+                    raise ApiError('邮箱格式不正确', 400, 'bad_email')
+                if any(int(x['id']) != tid and str(x['email']).lower() == mail
+                       for x in st['users']):
+                    raise ApiError('这个邮箱已被其他账号使用', 400, 'email_taken')
+                t['email'] = mail
+                STORE.flush()
+                self._json({'ok': True, 'user': public_user(t)})
+                return
+            if act == 'set_admin':
+                if int(t['id']) == int(admin['id']) and val != 'admin':
+                    raise ApiError('不能修改自己的管理员角色', 400, 'cannot_demote_self')
+                t['is_admin'] = (val == 'admin')
+                STORE.flush()
+                self._json({'ok': True, 'user': public_user(t)})
+                return
             raise ApiError('未知的用户操作', 400, 'bad_action')
 
         if action == 'admin_settings':

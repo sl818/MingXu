@@ -38,6 +38,8 @@ DOCS = ['docs/ARCHITECTURE.md', 'docs/FRONTEND.md', 'docs/BACKEND.md',
         'docs/两万行单文件对策.md',
         'docs/组件规范与日期控件待办.md',
         'docs/给外部AI的开工提示词.md',
+        # 用户管理改版前后对比页 2026-11-30 起（引用的都是已落地函数名）
+        'docs/用户管理改版对比.html',
         # 设计类文档 2026-11-23 起集中在 docs/design/
         # 只核对「还会指导未来改动」的几份；THEME-SPEC / AI-THEME-GUIDE 是六皮肤时代的存档，
         # 正文必然提到已删除的 themes/*.css，纳进来只会制造固定噪音。

@@ -318,7 +318,7 @@ document.addEventListener('click', e => {
 | 日历订阅 | `ics-copy` `ics-reset` `ics-export` |
 | 手机推送 | `push-edit` `push-cancel` `push-save` `push-test` `push-off` `push-refresh` |
 | 云账号 | `cloud-login` `cloud-register` `forgot-password` `cloud-account` `cloud-logout` `cloud-sync` `cloud-retry` `sync-dismiss` |
-| 管理员 | `admin-panel` `admin-reset` `admin-toggle` |
+| 管理员 | `admin-panel` `admin-manage` `admin-user-close` `admin-user-status` `admin-user-name-save` `admin-user-password` `admin-user-email`（v248 起单用户管理对话框，见 CHANGE-MAP §9.6） |
 | 数据导出 | `export-json` `export-csv` `import-json` `reset` |
 | 版本历史 | `history-open` `history-preview` `history-restore` |
 | 外观 | `theme` `set-mode` `set-layout`（`set-skin` 已删除） |

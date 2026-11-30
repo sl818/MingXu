@@ -165,7 +165,13 @@ with sync_playwright() as p:
     pg.fill('#task-form .tk-note', '先写 **大纲**，再填内容')
     pg.click('#task-form button[type="submit"]')
     pg.wait_for_timeout(1400)
-    rec('保存后抽屉关闭', drawer(pg) is None)
+    detail = pg.evaluate("""() => { const dw = document.getElementById('task-drawer');
+        return dw ? { form: !!document.getElementById('task-form'),
+                      hd: (dw.querySelector('.dw-hd b')||{}).textContent,
+                      md: !!dw.querySelector('.note-box.md'),
+                      ft: Array.from(dw.querySelectorAll('.dw-ft .btn')).map(b => b.textContent.trim()) } : null; }""")
+    rec('保存后回详情视图（预览定稿）', detail and not detail['form'] and detail['hd'] == '【抽屉测试】写季度总结', str(detail))
+    rec('详情底栏是 编辑/标为完成/删除/关闭', detail and detail['ft'] == ['编辑', '标为完成', '删除任务', '关闭'], str(detail and detail['ft']))
     card = pg.locator('.task', has_text='【抽屉测试】写季度总结')
     rec('卡片出现在看板', card.count() == 1, str(card.count()))
     rec('卡片优先级徽章显示「普通」', '普通' in card.first.locator('.prio').inner_text(),
@@ -173,14 +179,15 @@ with sync_playwright() as p:
     rec('卡片备注走行内渲染（strong）', '<strong' in card.first.locator('p').inner_html(),
         card.first.locator('p').inner_html()[:80])
     rec('卡片上有垃圾桶删除键', card.first.locator('.icon-btn.del').count() == 1)
-    # 重新打开抽屉核对落库值（state 在 IIFE 里，evaluate 读不到——查表单回填）
-    card.first.click()
+    rec('详情里任务描述按块级渲染', detail and detail['md'])
+    # 详情底栏「编辑」进表单，核对落库值回填（state 在 IIFE 里读不到——查表单）
+    pg.click('#task-drawer [data-act="task-edit"]')
     pg.wait_for_timeout(600)
     d = drawer(pg)
     rec('落库值回填：优先级 普通 / startDate 已存 / dueTime 未设为空',
         d['prioSel'] == '普通' and bool(d['startDate']) and d['dueTime'] == '',
         str({k: d[k] for k in ('prioSel', 'startDate', 'dueTime')}))
-    rec('备注回填原 Markdown 源文', '大纲' in (d['title'] and pg.locator('#task-form .tk-note').input_value() or ''),
+    rec('备注回填原 Markdown 源文', '大纲' in pg.locator('#task-form .tk-note').input_value(),
         pg.locator('#task-form .tk-note').input_value()[:40])
     pg.keyboard.press('Escape')
     pg.wait_for_timeout(400)
@@ -188,8 +195,12 @@ with sync_playwright() as p:
     print('\n[5] 编辑态：脏拦截与保存')
     pg.locator('.task', has_text='【抽屉测试】写季度总结').first.click()
     pg.wait_for_timeout(600)
+    rec('点卡片默认进详情（不出表单）',
+        pg.evaluate("() => !!document.getElementById('task-drawer') && !document.getElementById('task-form')"))
+    pg.click('#task-drawer [data-act="task-edit"]')
+    pg.wait_for_timeout(600)
     d = drawer(pg)
-    rec('点卡片打开编辑抽屉', d is not None and d['isNew'] == '0', str(d and d['isNew']))
+    rec('详情「编辑」进编辑表单', d is not None and d['isNew'] == '0', str(d and d['isNew']))
     clear_toasts(pg)
     pg.fill('#task-form .tk-title', '【抽屉测试】写季度总结（改）')
     pg.keyboard.press('Escape')
@@ -198,19 +209,30 @@ with sync_playwright() as p:
     rec('脏拦截提示出现', 'warn|有未保存的修改' in last_toast(pg), last_toast(pg))
     pg.click('#task-form button[type="submit"]')
     pg.wait_for_timeout(1400)
-    rec('保存后关闭且标题已改', drawer(pg) is None and
-        pg.locator('.task', has_text='写季度总结（改）').count() == 1)
-    # 干净态 ESC 直接关
+    rec('保存后回详情且标题已改',
+        pg.evaluate("() => { const dw = document.getElementById('task-drawer');"
+                    " return dw && !document.getElementById('task-form') &&"
+                    " (dw.querySelector('.dw-hd b')||{}).textContent === '【抽屉测试】写季度总结（改）'; }"))
+    pg.keyboard.press('Escape')
+    pg.wait_for_timeout(400)
+    # 干净态：详情 ESC 直接关；进编辑不动任何字段再 ESC 也直接关
     pg.locator('.task', has_text='写季度总结（改）').first.click()
     pg.wait_for_timeout(600)
     pg.keyboard.press('Escape')
     pg.wait_for_timeout(400)
-    rec('没改动时 ESC 直接关', drawer(pg) is None)
+    rec('详情态 ESC 直接关', drawer(pg) is None)
+    pg.locator('.task', has_text='写季度总结（改）').first.click()
+    pg.wait_for_timeout(500)
+    pg.click('#task-drawer [data-act="task-edit"]')
+    pg.wait_for_timeout(500)
+    pg.keyboard.press('Escape')
+    pg.wait_for_timeout(400)
+    rec('编辑态没改动时 ESC 直接关', drawer(pg) is None)
 
     print('\n[6] 删除 + 撤销（抽屉内）')
     pg.locator('.task', has_text='写季度总结（改）').first.click()
     pg.wait_for_timeout(600)
-    pg.click('#task-form [data-act="task-del"]')
+    pg.click('#task-drawer [data-act="task-del"]')
     pg.wait_for_timeout(300)
     pop = pg.evaluate("() => { const p = document.querySelector('.pop');"
                       " return p ? {on: p.classList.contains('on'),"

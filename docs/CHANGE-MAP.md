@@ -334,6 +334,22 @@
 
 测试：`verify-profile.py`(20)。
 
+## 9.6 用户管理改版（v248）
+
+| 位置 | 说明 |
+| --- | --- |
+| `adminPanelHtml` | 列表行收窄为「信息 + 状态徽标 + 管理」单按钮；行内不再有 reset/toggle 按钮 |
+| `adminUserModal(id)` | 单用户管理对话框（v248）：**紧凑单列**（陛下定：不要分割卡片、不要滚轮）——账号信息（角色下拉 + 只读时间）/ 账号状态 / 修改用户名 / 重置密码 / 重置邮箱 各一行，小标题行内联状态徽标，720px；`data-keep-open="1"` 点遮罩不关（v244 口径）；自己的角色下拉禁用 |
+| `adminUserUpdate(payload, errId, okText)` | 统一提交：写回 `adminState.users`，失败写进各区的错误行 |
+| `adminDoRename` / `adminDoResetPassword` / `adminDoResetEmail` / `adminDoToggleStatus` | 四个动作 handler；重置邮箱成功后原地更新标题与只读邮箱，状态切换原地刷徽标与按钮 |
+| `api.php` 的 `admin_user_update` | 新增 action：`set_display_name`（trim 后 ≤40 字，留空清空）、`set_email`（格式 + 全站唯一 + 统一小写，对齐 login 口径）、`set_admin`（不能改自己，`cannot_demote_self`）；原 `reset_password` / `set_status` 不变 |
+| `tools/local-dev.py` | mock 的 `admin_user_update` 同步五个 action 分支 |
+
+已删除：`adminResetModal` / `adminDoReset` / `adminToggleUser` 与 submit 委托里的 `admin-reset-form` 分支（先 grep 过 e2e，无选择器引用）。
+预览稿 `docs/用户管理预览.html`（静态假数据）与前后对比页 `docs/用户管理改版对比.html`。
+
+测试：新增 `verify-admin-user.py`(43)；`verify-api-http`(33)、`verify-register-code`(22，含面板入口)、`verify-modal-backdrop`(28) 照跑。
+
 ## 10. 云同步 / 备份
 
 | 位置 | 说明 |
@@ -442,6 +458,8 @@
 | 2026-11-30 | v246 | 3 / 9.1 / 附 / 14 / 表头 | **S3 发布**：版本号四处同步 bump 到 v246（`?v=`、`APP_VERSION`、SW `CACHE`/`VER`；v245 已被双批次占用故顺延）；重出 `Todo-update.zip`（25 文件，待上传）；HANDOFF 补 v245/v246 流水、销「任务描述支持 Markdown」待办项；LANDING-BRIEF 状态改「已落地」并记录两处有意取舍（无详情态 / 子任务无备注字段） | 会话：通知 S3 发布 |
 | 2026-11-30 | v247 | 9 / 14 | **抽屉头部空白修复**：v230–v232 的 `#task-form` 旧弹窗覆盖块（卡片 16px 内边距 + `#task-form .tk-title` 盒子化 !important）在抽屉里压出头部空白、把标题改成盒子；整块改抽屉口径（去卡片 padding、标题回无边框下划线 17px、field 回 15px）。实测头部→标题 20px。SW → v247 | 会话：抽屉空白修复 |
 | 2026-11-30 | 预览 | 14 | **用户管理改版预览稿（陛下点名先看预览）**：新增 `docs/用户管理预览.html`（纯静态假数据 7 账号，令牌对齐 theme-v2）。改版点：①用户行收窄为「信息 + 状态徽标 + 管理」单按钮；②重置密码/停用启用移入单用户管理二级对话框（点遮罩不关，对齐 v244 口径）；③新增重置邮箱（格式+全站唯一校验）与修改用户名（对应 `display_name`，无需加列）。正式落地时 `admin_user_update` 扩 `set_email`/`set_display_name` 两个 action，`tools/local-dev.py` 与 `e2e/verify-register-code.py` 的 mock 同步加路由。纯预览，未动产品代码 | 会话：用户管理改版预览 |
+| 2026-11-30 | v248 | 9.5 / 9.6（新增）/ 12（测试）/ 附 / 14 | **用户管理改版落地（陛下批准预览稿）**：①`adminPanelHtml` 行内收成「信息 + 状态徽标 + 管理」；②新增 `adminUserModal` 单用户管理对话框（五区：账号信息/状态/改名/重置密码/重置邮箱，`data-keep-open`，角色下拉自账号禁用，时间字段只读）；③`api.php` 的 `admin_user_update` 扩 `set_display_name`/`set_email`/`set_admin` 三个 action（含 cannot_demote_self / email_taken 等保护）；④删除 `adminResetModal`/`adminDoReset`/`adminToggleUser` 与 `admin-reset-form` submit 死分支；⑤`local-dev.py` mock 同步；⑥新增 `e2e/verify-admin-user.py`(43) 与 `e2e/shots-admin-user.py`（对比页截图工具）；⑦新增 `docs/用户管理改版对比.html`（注册进 check-doc-anchors DOCS）。测试全绿：admin-user 43、api-http 33、regression 30、register-code 22、backdrop 28、batch2 51、batch3 60、batch4 20、v15 35。**版本顺延**：v247 已被并行会话（抽屉头部修复）占用，本会话从 v248 起。SW → v248 | 会话：用户管理改版落地 |
+| 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 
 ---
 
