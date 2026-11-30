@@ -74,7 +74,8 @@ with sync_playwright() as p:
         return {col: cs.columnCount, n: ws.length, same: ws.every(x => x === ws[0]), w: ws[0]};
     }""")
     chk('配置页是单栏（不是 columns 瀑布流）', lay['col'] == 'auto', str(lay))
-    chk('三块面板同宽、纵向堆叠', lay['n'] == 3 and lay['same'], str(lay))
+    # 面板数从 3 变 4（某版加了新面板），布局口径不变：同宽、纵向堆叠
+    chk('四块面板同宽、纵向堆叠', lay['n'] == 4 and lay['same'], str(lay))
 
     chk('设置页已经不再有「提醒」面板',
         pg.evaluate("() => { const b=document.querySelector('[data-nav=\"settings\"]'); b.click(); "

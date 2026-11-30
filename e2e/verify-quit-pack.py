@@ -25,7 +25,9 @@ def chk(name, ok, detail=''):
         print('  ✗ %s  << %s' % (name, detail))
 
 
-SMOKE = {'id': 'h_smoke', 'name': '戒烟', 'icon': '🚭', 'type': 'smoke', 'target': 0,
+# v170 起戒烟是独立模块，习惯视图 id = RECORD_IDS.quit = 'h_drink'；
+# 老口径 'h_smoke' 会让全部事件挂到幽灵习惯上（2026-11-30 清账修正）
+SMOKE = {'id': 'h_drink', 'name': '戒烟', 'icon': '🚭', 'type': 'smoke', 'target': 0,
          'unit': '根', 'color': '#7a8471', 'note': '', 'createdAt': '2026-10-01T08:00:00Z',
          'pinned': True, 'med': False, 'quitStart': '2026-10-01',
          'quitPerDay': 20, 'quitPackPrice': 15, 'quitPackSize': 20}
@@ -44,7 +46,7 @@ def smokes(n, start_hour=8, step_min=30):
     out = []
     for i in range(n):
         d = DAY + timedelta(hours=start_hour, minutes=i * step_min)
-        out.append({'id': 'c%d' % i, 't': int(d.timestamp()), 'k': 's', 'h': 'h_smoke', 'g': '', 's': 0})
+        out.append({'id': 'c%d' % i, 't': int(d.timestamp()), 'k': 's', 'h': 'h_drink', 'g': '', 's': 0})
     return out
 
 
@@ -197,7 +199,7 @@ with sync_playwright() as p:
     evs = []
     for i in range(20):
         d = DAY + timedelta(hours=9) + timedelta(hours=6 * i)
-        evs.append({'id': 'x%d' % i, 't': int(d.timestamp()), 'k': 's', 'h': 'h_smoke', 'g': '', 's': 0})
+        evs.append({'id': 'x%d' % i, 't': int(d.timestamp()), 'k': 's', 'h': 'h_drink', 'g': '', 's': 0})
     load(pg, [pack('p1', 9)], evs)
     r = rows(pg)
     chk('20/20', '20/20' in r[0]['txt'], r[0]['txt'])
@@ -261,7 +263,7 @@ with sync_playwright() as p:
     pg.clock.install(time=datetime(2026, 11, 1, 21, 0, 0))
     evs = smokes(12) + [
         {'id': 'r%d' % i, 't': int((DAY + timedelta(hours=10, minutes=i * 40)).timestamp()),
-         'k': 'r', 'h': 'h_smoke', 'g': '', 's': 0} for i in range(3)]
+         'k': 'r', 'h': 'h_drink', 'g': '', 's': 0} for i in range(3)]
     load(pg, [pack('p1', 8)], evs)
 
     btn = pg.locator('[data-act="crave-clear"]')

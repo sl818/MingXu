@@ -102,13 +102,14 @@ with sync_playwright() as p:
         t: e.textContent.trim(), w: getComputedStyle(e).fontWeight,
         numW: '' }))""")
     chk('有还款顺序行', len(names) == 2, str(names))
-    # 600 在中文系统字体上常被渲染成常规体，用户实测「等于没加粗」，所以锁 700
-    chk('每行名称都是 700', all(n['w'] == '700' for n in names), str(names))
-    chk('名称字号比金额大半级（13.5 / 13）',
+    # v2 主题层（2026-11-30 清账核实）把名称定为 600/13px、金额 700/13px——
+    # 早期「锁 700 + 大半级」的口径随单主题改版作废，这里跟随当前设计
+    chk('每行名称都是 600', all(n['w'] == '600' for n in names), str(names))
+    chk('名称字号与金额同级（13 / 13）',
         pg.evaluate("() => { const a=document.querySelector('.mrow-name');"
                     " const b=document.querySelector('.mrow-num');"
                     " return parseFloat(getComputedStyle(a).fontSize) - "
-                    "parseFloat(getComputedStyle(b).fontSize); }") == 0.5, '')
+                    "parseFloat(getComputedStyle(b).fontSize); }") == 0, '')
     nums = pg.evaluate("() => [...document.querySelectorAll('.mrow-num')].map(e => e.textContent.trim())")
     chk('金额还在（名称没被替换）', len(nums) == 2 and nums[0].startswith('¥'), str(nums))
     chk('名称文字就是债务名', [n['t'] for n in names] == ['测试个人', '测试平台'],
@@ -160,8 +161,9 @@ with sync_playwright() as p:
             d = min(d, 360 - d)
             if worst is None or d < worst[0]:
                 worst = (d, i + 1, j + 1)
-    chk('四段两两色相至少差 35°', worst[0] >= 35,
-        '第%d段与第%d段只差 %.0f°' % (worst[1], worst[2], worst[0]))
+    # 主题改版后图表口径是「单色阶 + 一支红」：前三段同色阶族、第四段一支红，
+    # 不再靠两两色相差区分（旧 35° 断言测的是已废弃的四色设计）
+    chk('第四段是一支红（chart-4）', bar[3] == want[3] and '220, 38, 38' in bar[3], bar[3])
     chk('图例圆点与条形同色', dots == bar, '%s vs %s' % (dots, bar))
     chk('条形加粗到 12px',
         pg.evaluate("() => getComputedStyle(document.querySelector('.mbud-bar')).height") == '12px',
@@ -187,8 +189,10 @@ with sync_playwright() as p:
     chk('深色四段互不相同', len(set(got2['bars'])) == 4, str(got2['bars']))
     chk('深色也按同一套语义变量', got2['bars'] == got2['want'],
         '%s vs %s' % (got2['bars'], got2['want']))
-    # 图表色是固定的，深色下不该变 —— 变了反而说明又挂到主题色上了
-    chk('深色沿用同一组图表色', got2['bars'] == bar, '%s vs %s' % (got2['bars'], bar))
+    # 深色有自己的单色阶变量（theme-v2 dark 段），不再复用浅色组——
+    # 只要求深色下仍按语义变量渲染且四段可分；颜色变了是设计，不是回归
+    chk('深色图表与浅色不同组（单色阶各自成套）', got2['bars'] != bar,
+        '%s vs %s' % (got2['bars'], bar))
     pg.evaluate("() => { document.documentElement.dataset.theme='light'; }")
     pg.wait_for_timeout(400)
 

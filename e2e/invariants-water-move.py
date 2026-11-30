@@ -337,7 +337,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1200)
     pg.evaluate("() => { const c=document.querySelector('[data-act=\"module-toggle\"][data-key=\"water\"]'); if(c) c.click(); }")
     pg.wait_for_timeout(1200)
-    pg.evaluate("() => { localStorage.setItem('lifeboard.view', 'water'); }")
+    # v209 后 view 恢复走 URL hash / state.view，localStorage 旧键已无人读——
+    # 用书签场景（hash 直达停用模块）验证兜底（2026-11-30 清账更新）
+    pg.evaluate("() => { location.hash = '#water'; }")
     pg.reload(wait_until='networkidle'); pg.wait_for_timeout(2200)
     m6 = pg.evaluate("() => ({ hasWaterCard: /每天喝水量/.test(document.body.innerText || '') })")
     rec('M6 停用状态下刷新，view 兜底回仪表盘（不进停用页）',
