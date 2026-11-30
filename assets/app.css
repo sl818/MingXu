@@ -2271,6 +2271,10 @@ body{font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;transiti
 .rem .r.off b{color:var(--muted);font-weight:500}
 .ts{font-size:12px;color:var(--muted);margin-top:16px;line-height:1.8}
 .dw-body > .desc-sec:first-child{margin-top:0}
+/* v250：预览 A5 定稿——详情态首块描述的 sec-t 上间距会与 .dw-body 内边距叠加，
+   头部下方又压出一条空白（编辑态修过同样的问题）；首块是元信息列表时同理 */
+.dw-body > .desc-sec:first-child > .sec-t:first-child{margin-top:0}
+.dw-body > .meta-list:first-child{margin-top:0}
 
 
 
