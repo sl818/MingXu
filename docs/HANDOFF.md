@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v246（2026-11-30）
+最后更新：v247（2026-11-30）
 
 ---
 
@@ -20,7 +20,7 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | v246（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v246'`；v244 已上线，v246 包已生成待上传——v245 的工作区两批次未单独部署，直接随 v246 上） |
+| 代码版本 | v247（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v247'`；v244 已上线，v247 包已生成待上传——v245/v246 未单独部署，直接随 v247 上） |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
 | 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |
@@ -270,6 +270,7 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v244 | 11-30 | **弹窗关闭口径（陛下定方案二）**：填到一半误点空白不再丢内容。`openModal` 的遮罩 mousedown 改为条件注册——卡片是 `<form class="modal-card">` 或显式 `data-keep-open="1"`（账号资料 `#cloud-account-form`、盘点库存两个 div 型特例）时**点遮罩不关**；账号类 5 个表单（登录/注册/找回/重置/管理员重置）同拦。**ESC 仍可关**（逃生通道保留），取消/×/保存后自动关闭全部不变；信息类弹窗（算法说明/历史版本/搜索/呼吸/更多抽屉）行为不变；运动「补数据」的 `data-must-settle` 强制逻辑不受影响。新增 `verify-modal-backdrop.py` 28 项（六表单点遮罩不关且内容保留 / 两个 div 特例 / 信息类仍关 / ESC 仍关 / 取消仍关）；回归 batch4 20、regression 30、countdown-notify 27、modal-mobile-2a 21 全绿。**包已生成待上传**。SW → v244 |
 | v245 | 11-30 | **通知系统 + 随笔 Markdown（双批次合并提交）**：①右上角通知条 `notify(kind,t1,t2,opts)`——四类语义（成功绿/失败红/警告黄/信息蓝）、右上角队列（top 72/right 16/宽 340，≤720 顶部整宽，z-index 900 压住抽屉）、成功·警告·信息 3.4s / 失败 5s / 带动作 5s、队列 ≤3 同步移除、同文案去重、悬停暂停、失败不加重试、只有删除成功带「撤销」；`toast(msg)` 签名保留转 info，`#toast` 改视觉隐藏 aria-live 镜像（继续带 `.show`），250 处旧调用与 44 处 e2e 断言不断；`LEGACY_TOAST` 一行切回；语义轮第一批 40 处。②`mdRender` 重写（围栏代码块/表格/任务列表/删除线/水平线/嵌套列表/反斜杠转义/多段引用）+ 随笔编辑工具条。新增 `verify-notify-toast.py` 46 项。回滚：`LEGACY_TOAST=true` 一行切回旧 toast。SW → v245 |
 | v246 | 11-30 | **待办弹窗 → 抽屉（S2）**：`taskModal` 换右侧 `.dw` 抽屉（600px / ≤720 全宽 / z 810），`#task-form`、全部 name、全部 data-act 原样保留；新增任务字段 `startDate` / `dueTime`（normalizeState + repairBackup 同步 + 老数据补默认，mergeStates 整单并集天然覆盖）；优先级 3→4 档（低→普通、中→中等、高→非常紧急），**新任务默认「普通」**（陛下定）；`STATUS.todo` 文案改「未开始」；自绘日期时间面板（D0 拍板自绘不引 flatpickr）——今天从严格晚于此刻的整半点起、步长 15 分钟、周一起始，开始时间复用 `startTime` 且通知时间自动跟随照常；删除改气泡确认 + 5s 撤销（`deleteTaskWithUndo`，抽屉与卡片垃圾桶键共用）；卡片备注走行内 Markdown（保两行截断）、归档只读走块级、抽屉任务描述带工具条与预览；关闭拦截 `tryTaskClose`（新建态恒不关，「取消」= 明确放弃强制关）。子任务**不加备注字段**（陛下定）。新增 `verify-task-drawer.py` 47 项；task-subtasks 41 / board-v2 19 / backdrop 28 / v15 35 / regression 30 / mobile-nav 44 / batch2 51 / batch3 60 / batch4 20 / archive 52 / import-keep 15 / countdown 27 / notify-toast 46 / essay-md 37 / notify-route 56 全绿；对比度 0 违规。**包已生成待上传**。SW → v246 |
+| v247 | 11-30 | 9（CSS） | **抽屉头部空白修复（陛下截图点名）**：v230–v232 给旧居中弹窗做的 `#task-form` 覆盖块（卡片自带 16px 内边距 + 标题盒子化 `!important`）在抽屉里压出头部下方一条空白、并把标题改成盒子。整块改成抽屉口径：`#task-form` 去 padding/圆角/底色，标题回 A6 无边框下划线 17px（display:block），`.field` 回 15px/12px。实测头部到标题正好 20px 标准内边距。SW → v247 |
 | v221 | 11-28 | **小习惯 2.0 收尾：本周节奏呈现**：今日页 hero 追加「本周节奏：健身 2/3」（周期型不进分母后的呈现端）；习惯页统计区第四张 KPI 卡「本周节奏 X/Y 项」（无周期型不渲染）；`verify-habit-sched` 扩到 16 项（编辑场景：节奏回填/改节奏确认/保存回填），移除调试钩子。至此 2.0 数据-判定-展示-表单-呈现全链路闭环。SW → v221 |
 | v205 | 11-27 | **戒除类习惯不再每天凌晨自动打卡**（陛下点名：截图里「不喝含糖饮料」零点自动变完成）。根因：戒除（`quit`）与戒烟（`smoke`）共用 `isQuitLike`，而戒烟的语义是「没点一根就算忍住一天」，零点一过没有失守事件 → `met()` 立即判完成，戒除类被连带自动变绿。**按陛下定：戒烟保持原样，戒除必须主动打卡**。代码修复随 v204 落地，v205 补记版本流水并单独出包。①判定分家：新增 `QUIT_CHECKIN_FROM = '2026-11-27'` 与 `quitNeedsCheckin(h,d)`（仅 `quit` 且 d ≥ 生效日）；`met()` / `habitDayMark()` / `streakOn()` / `quitStreak()` / `habitBest()` 五处同步 —— 生效日起戒除类没打卡就是「今日待打卡」+ 周条空圈 + 连续天数不涨。②按钮：`habit-ok` 改为写入 `checks` 打卡（再点撤销）、`habit-no` 记失守并撤掉当天打卡、`quit-mark` 同步 toggle；`addCraving` 的 toast 改口径。③**历史数据零影响**：生效日之前继续走老语义，已有统计与连续纪录不变；复用现有 `checks`，**不新增顶层字段**，`normalizeState` / `mergeStates` / `repairBackup` 零改动。④文案同步：算法弹窗、编辑表单「戒除」选项与提示、卡片节奏文案（新「每天点一次才算守住」/ 老「每天保持 0 次」）、帮助说明。测试：新脚本 `e2e/verify-quit-checkin.py` **15/15**（戒除必须打卡 / 打卡撤销 / 失守清打卡 / 戒烟不受影响 / 历史日走老口径）；`test-ics` / `test-schedule` / `regression-v3` / `verify-v15` / `verify-mobile-nav` / `verify-batch2` / `verify-batch3` / `verify-batch4` / `verify-ics-subscribe` / `verify-api-http` 全绿；`verify-quit-multi` / `verify-habit-btn` / `verify-habit-month` / `verify-algo-modal` 四个既有脚本因找旧骨架 `.pips .pip` / `.habit-done` 失败，**改前版本同样失败**（脚本腐化，已记入 CHANGE-MAP）。对比页 `docs/戒除类打卡-前后对比.html`。**未上传线上**。SW → v205 |
 

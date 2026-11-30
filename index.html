@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=246">
+<link rel="stylesheet" href="assets/app.css?v=247">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=246">
+<link rel="stylesheet" href="assets/theme-v2.css?v=247">
 </head>
 <body>
 <div class="app landing">
@@ -326,7 +326,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v246';
+  const APP_VERSION = 'v247';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -2990,7 +2990,6 @@
         (o[2] ? '' : ' disabled') + '>' + o[1] + (o[2] ? '' : '（先配站点邮件）') + '</option>';
     }).join('');
     const rows = users.map(u => {
-      const self = cloud.user && Number(u.id) === Number(cloud.user.id);
       const adminTag = u.is_admin ? ' <span class="pin-tag">管理员</span>' : '';
       const statusTag = u.status === 'disabled'
         ? ' <span class="state-pill bad">已停用</span>'
@@ -3003,14 +3002,13 @@
           '</small>' +
         '</div>' +
         adminTag + statusTag +
-        '<button class="btn sm" data-act="admin-reset" data-id="' + Number(u.id) + '" data-email="' + esc(u.email) + '">重置密码</button>' +
-        (self ? '' : '<button class="btn sm ' + (u.status === 'disabled' ? '' : 'danger') + '" data-act="admin-toggle" data-id="' + Number(u.id) + '" data-status="' + esc(u.status) + '">' + (u.status === 'disabled' ? '启用' : '停用') + '</button>') +
+        '<button class="btn sm" data-act="admin-manage" data-id="' + Number(u.id) + '">管理</button>' +
         '</div>';
     }).join('');
 
     return '<div class="modal-card" id="admin-panel" style="width:min(860px,100%)">' +
       '<div class="med-sheet-head"><div><h3>用户管理</h3>' +
-        '<p class="muted-sm">只管理账号状态和密码，不读取、不导出任何用户数据。</p></div>' +
+        '<p class="muted-sm">点「管理」对单个账号改名、重置密码 / 邮箱、调角色；不读取、不导出任何用户数据。</p></div>' +
         '<button class="icon-btn" data-act="close-modal" title="关闭">✕</button></div>' +
       '<div class="panel" style="margin:0 0 14px"><h3>注册设置</h3>' +
         '<form id="admin-settings-form">' +
@@ -23356,7 +23354,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=246', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=247', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

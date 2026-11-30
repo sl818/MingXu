@@ -1218,6 +1218,52 @@ try {
                 lb_json(['ok' => true, 'user' => lb_public_user($target)]);
             }
 
+            /* 改显示名称。留空 = 清空（管理员给新账号占位用）；口径对齐 profile_save 的 1–40 字上限 */
+            if ($targetAction === 'set_display_name') {
+                $name = trim($value);
+                if ($name !== '' && lb_strlen($name) > 40) {
+                    lb_fail('用户名最多 40 个字符', 400, 'bad_display_name');
+                }
+                if (strlen($name) > 400) {
+                    lb_fail('用户名过长', 400, 'bad_display_name');
+                }
+                $up = lb_db()->prepare('UPDATE users SET display_name = ? WHERE id = ?');
+                $up->execute([$name, $targetId]);
+                $target['display_name'] = $name;
+                lb_json(['ok' => true, 'user' => lb_public_user($target)]);
+            }
+
+            /* 重置邮箱：email 是登录账号 + 唯一键，改完对方要用新邮箱登录。
+               存储统一小写，和 login / register 的口径一致。 */
+            if ($targetAction === 'set_email') {
+                $email = strtolower(trim($value));
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+                    lb_fail('邮箱格式不正确', 400, 'bad_email');
+                }
+                $dup = lb_db()->prepare('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1');
+                $dup->execute([$email, $targetId]);
+                if ($dup->fetch()) {
+                    lb_fail('这个邮箱已被其他账号使用', 400, 'email_taken');
+                }
+                $up = lb_db()->prepare('UPDATE users SET email = ? WHERE id = ?');
+                $up->execute([$email, $targetId]);
+                $target['email'] = $email;
+                lb_json(['ok' => true, 'user' => lb_public_user($target)]);
+            }
+
+            /* 角色切换（is_admin 位）。不能改自己：管理员把自己降级后，
+               万一站里没有别的管理员就再也进不了用户管理（重置密码也救不回来）。 */
+            if ($targetAction === 'set_admin') {
+                $isAdmin = $value === 'admin' ? 1 : 0;
+                if ($targetId === (int)$admin['id'] && $isAdmin !== 1) {
+                    lb_fail('不能修改自己的管理员角色', 400, 'cannot_demote_self');
+                }
+                $up = lb_db()->prepare('UPDATE users SET is_admin = ? WHERE id = ?');
+                $up->execute([$isAdmin, $targetId]);
+                $target['is_admin'] = $isAdmin;
+                lb_json(['ok' => true, 'user' => lb_public_user($target)]);
+            }
+
             lb_fail('未知的用户操作', 400, 'bad_action');
             break;
 

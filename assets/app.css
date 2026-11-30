@@ -4624,13 +4624,13 @@ body.modal-open{overflow:hidden;}
 #task-form.modal-card{max-width:840px;width:calc(100vw - 32px)}
 #task-form .field input,#task-form .field select,#task-form .field textarea{width:100%}
 
-/* ===== 任务弹窗对齐预览稿（v231）：暗色变量覆盖 + 预览间距 ===== */
-/* v233：颜色回主题（陛下定：待办跟随明暗主题色，与习惯弹窗一致），不再覆盖变量 */
-#task-form{border-radius:16px;padding:16px 18px 14px}
-#task-form .field{margin-bottom:10px;gap:4px}
-#task-form .field>span{font-size:11.5px}
-#task-form .field input,#task-form .field select,#task-form .field textarea{font-size:13px;padding:7px 10px;border-radius:9px}
-#task-form .tk-title{font-size:16px;font-weight:600;border-radius:10px;padding:9px 12px}
+/* ===== 任务抽屉（v246）：旧弹窗的 #task-form 覆盖块全部改成抽屉口径 =====
+   原 v230/v231/v232 是给居中卡片弹窗做的（卡片自带 16px 内边距 + 盒子化标题），
+   换抽屉后这些规则会在头部下方压出一条空白、把标题改成盒子——全部回归 A6 口径。 */
+#task-form{border-radius:0;padding:0;background:none}
+#task-form .field{margin-bottom:12px;gap:5px}
+#task-form .field>span{font-size:12px}
+#task-form .field input,#task-form .field select,#task-form .field textarea{font-size:15px;padding:10px 12px;border-radius:9px}
 #task-form .tk-props{display:grid;grid-template-columns:repeat(4,1fr);gap:0 12px;margin-bottom:6px}
 #task-form .tk-props .tk-p{display:flex;flex-direction:column;gap:4px;margin-bottom:0}
 #task-form .tk-props .tk-p>span{font-size:11.5px;font-weight:600;color:var(--muted)}
@@ -4640,9 +4640,11 @@ body.modal-open{overflow:hidden;}
 #task-form .sep{border-top:1px dashed var(--line);margin:12px 0}
 #task-form .hint{font-size:11px;color:var(--muted);margin-top:4px}
 
-/* ===== v232：预览对齐强制版（!important 压过主题层与浏览器原生样式） ===== */
-/* 标题框：16px 加粗、圆角 10、surface-2 底 */
-#task-form .tk-title{font-size:16px !important;font-weight:600 !important;border-radius:10px !important;padding:9px 12px !important;background:var(--surface-2) !important;border:1px solid var(--line) !important;color:var(--text) !important;width:100% !important}
+/* ===== v232：预览对齐强制版（!important 压过主题层与浏览器原生样式） =====
+   v246 抽屉口径：标题回 A6 的「无边框大输入 + 下划线」，不再是盒子 */
+#task-form .tk-title{display:block !important;font-size:17px !important;font-weight:600 !important;
+  border-radius:0 !important;padding:4px 2px 10px !important;background:transparent !important;
+  border:none !important;border-bottom:1px solid var(--line) !important;color:var(--text) !important;width:100% !important}
 /* 属性行 4 列网格 */
 #task-form .tk-props{display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:0 12px !important}
 #task-form .tk-props .tk-p{display:flex !important;flex-direction:column !important;gap:4px !important;margin:0 !important;background:none !important;border:none !important;padding:0 !important}

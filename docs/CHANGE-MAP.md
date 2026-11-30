@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-11-30 · 对应代码版本 **v246**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-11-30 · 对应代码版本 **v247**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -440,6 +440,7 @@
 | 2026-11-30 | v245 | 附（回归分层）/ 14 | **双批次合并提交（通知 S1 + 随笔 Markdown 增强，后者由并行会话落地）**：①通知条 S1——`notify(kind,t1,t2,opts)` 右上角四类队列（`#toasts` z-index 900 / top72·right16·宽340 / ≤720 顶部整宽）替换 `toast()` 底部提示；`toast(msg)` 签名保留转 info，`#toast` 改为视觉隐藏 aria-live 镜像（继续带 `.show`，兼容 250 处旧调用与 44 处 e2e 断言）；时长 ok/warn/info 3.4s、err 与带动作 5s；队列 ≤3 同步移除、同文案去重、悬停暂停；`LEGACY_TOAST` 一行切回；语义轮第一批 40 处（保存→ok、catch→err、拦截→warn、复制→info）；新增 `verify-notify-toast.py`(46)。②`mdRender` 重写（围栏代码块/表格/任务列表/删除线/水平线/嵌套列表/反斜杠转义/多段引用）+ 随笔编辑工具条 `mdToolbarHtml()/mdApply()`，`verify-essay-md-v185.py` 37/37。css_equiv_check 26 处差异、invariants M6、verify-quit-pack 超时均为基线既有。SW → v245 | 会话：通知 S1 落地 |
 | 2026-11-30 | v245 工作区 | 3 / 9.1 / 附 / 14 | **S2 待办弹窗 → 抽屉**：`taskModal` 换 `.dw` 右侧抽屉（600px / ≤720 全宽 / z 810），`#task-form`、全部 name、全部 data-act 保留；新增任务字段 `startDate` / `dueTime`（normalizeState + repairBackup 两处同步 + 迁移，mergeStates 整单并集天然覆盖）；优先级 3→4 档（低→普通、中→中等、高→非常紧急，`PRIO_RANK` 统一排序），新任务默认「普通」（陛下定）；`STATUS.todo` 文案改「未开始」；自绘日期时间面板 `openTaskDtp`（D0 拍板自绘，今天从下一个整半点起、步长 15 分钟），开始时间复用 `startTime` 且通知时间自动跟随照常；删除改气泡确认 + `deleteTaskWithUndo` 5s 撤销（抽屉与卡片垃圾桶键共用）；卡片备注走 `mdInlineAll` 行内渲染、归档只读走 `mdRender` 块级；关闭拦截 `tryTaskClose`（新建态恒不关，底栏「取消」=`task-cancel` 明确放弃强制关）；顺手接线 `taskFoldOpen`（原是死函数，修掉 2 个基线既有失败）。测试改动：`verify-task-subtasks` 39→41（选择器跟抽屉）、`verify-task-board-v2` 按钮数 +1、`verify-modal-backdrop` / `verify-v15` 清理动作换 task-cancel；新增 `verify-task-drawer.py`(47)。`verify-task-detail` 基线既坏（v127 移除双击后未跟上），不算回归。SW 版本待 S3 统一 bump | 会话：通知 S2 落地 |
 | 2026-11-30 | v246 | 3 / 9.1 / 附 / 14 / 表头 | **S3 发布**：版本号四处同步 bump 到 v246（`?v=`、`APP_VERSION`、SW `CACHE`/`VER`；v245 已被双批次占用故顺延）；重出 `Todo-update.zip`（25 文件，待上传）；HANDOFF 补 v245/v246 流水、销「任务描述支持 Markdown」待办项；LANDING-BRIEF 状态改「已落地」并记录两处有意取舍（无详情态 / 子任务无备注字段） | 会话：通知 S3 发布 |
+| 2026-11-30 | v247 | 9 / 14 | **抽屉头部空白修复**：v230–v232 的 `#task-form` 旧弹窗覆盖块（卡片 16px 内边距 + `#task-form .tk-title` 盒子化 !important）在抽屉里压出头部空白、把标题改成盒子；整块改抽屉口径（去卡片 padding、标题回无边框下划线 17px、field 回 15px）。实测头部→标题 20px。SW → v247 | 会话：抽屉空白修复 |
 | 2026-11-30 | 预览 | 14 | **用户管理改版预览稿（陛下点名先看预览）**：新增 `docs/用户管理预览.html`（纯静态假数据 7 账号，令牌对齐 theme-v2）。改版点：①用户行收窄为「信息 + 状态徽标 + 管理」单按钮；②重置密码/停用启用移入单用户管理二级对话框（点遮罩不关，对齐 v244 口径）；③新增重置邮箱（格式+全站唯一校验）与修改用户名（对应 `display_name`，无需加列）。正式落地时 `admin_user_update` 扩 `set_email`/`set_display_name` 两个 action，`tools/local-dev.py` 与 `e2e/verify-register-code.py` 的 mock 同步加路由。纯预览，未动产品代码 | 会话：用户管理改版预览 |
 
 ---
