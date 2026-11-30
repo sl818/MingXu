@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=243">
+<link rel="stylesheet" href="assets/app.css?v=244">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=243">
+<link rel="stylesheet" href="assets/theme-v2.css?v=244">
 </head>
 <body>
 <div class="app landing">
@@ -319,7 +319,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v243';
+  const APP_VERSION = 'v244';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -2873,7 +2873,7 @@
     }
     const isAdmin = !!cloud.user.is_admin;
     openModal('' +
-      '<div class="modal-card" id="cloud-account-form">' +
+      '<div class="modal-card" id="cloud-account-form" data-keep-open="1">' +
         '<h3>账号资料</h3>' +
         '<label class="field"><span>名称</span>' +
           '<input name="display_name" maxlength="40" placeholder="例如：小明、晚风" value="' + esc(cloud.user.display_name || '') + '" autocomplete="nickname">' +
@@ -3999,7 +3999,7 @@
       '</label>';
     }).join('');
     openModal(
-      '<div class="modal-card">' +
+      '<div class="modal-card" data-keep-open="1">' +
         '<h3>盘点库存</h3>' +
         '<p class="muted-sm" style="margin:0 0 6px">把手里<b>实际还剩多少</b>填进来。' +
         '系统会以此为新的基线，之后的余量从这一刻重新推算。留空的不动。</p>' +
@@ -16994,9 +16994,17 @@
     document.body.classList.add('modal-open');
     const backdrop = $('.modal-backdrop', root);
     if (backdrop) {
-      backdrop.addEventListener('mousedown', e => {
-        if (e.target === backdrop) closeModal();
-      });
+      /* v244：表单类弹窗点遮罩不关（陛下定，方案二）——新建/编辑表单里填到一半，
+         误点旁边空白不该把内容丢掉。表单类 = 卡片本身是 <form>，或显式标了
+         data-keep-open="1"（账号资料、盘点库存这两个 div 型但有输入框的特例）。
+         **ESC 仍然可关**（主动按键，误触概率低），取消/×/保存后自动关闭都不变。
+         已有 data-must-settle 的「补数据」弹窗走 closeModal 里的强制逻辑，与此无关。 */
+      const guarded = !!backdrop.querySelector('form.modal-card, [data-keep-open="1"]');
+      if (!guarded) {
+        backdrop.addEventListener('mousedown', e => {
+          if (e.target === backdrop) closeModal();
+        });
+      }
     }
     bindHabitForm();
     bindTaskForm();
@@ -22598,7 +22606,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=243', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=244', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

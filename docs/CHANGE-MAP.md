@@ -220,7 +220,8 @@
 
 | 位置 | 说明 |
 | --- | --- |
-| `NAV` / `MORE_PAGES` / `orderedNav` | 15 个页面；手机上部分进「更多」抽屉 |
+| `NAV` / `MORE_PAGES` / `orderedNav` | 17 个页面；手机上部分进「更多」抽屉 |
+| 弹窗关闭口径（v244） | `openModal` 里遮罩 mousedown 只在「非表单弹窗」注册：卡片是 `<form class="modal-card">` 或带 `data-keep-open="1"`（账号资料、盘点库存两个 div 型特例）时**点遮罩不关**，防填一半误触丢失；**ESC / 取消 / × / 保存后自动关全保留**。新增表单弹窗默认自动被拦（判据是 `<form>`），div 型有输入的要补 `data-keep-open`。`closeModal` 的 `data-must-settle` 强制逻辑（运动补数据）不变 |
 | 主题 | **只有 1 套**（暖纸 / 白卡 / 一支红笔），分浅色与深色两态；v135 起六套皮肤机制已全部删除 |
 | 明暗切换 | `<html data-theme="light\|dark">`，首屏内联脚本按 localStorage 设置（v2 起**取消按时间自动判断**），防闪白 |
 | 主题样式位置 | `assets/theme-v2.css`（唯一主题，加载在 `app.css` 之后） |
@@ -429,7 +430,8 @@
 ⑤筛选「失败」= 组内任一渠道失败（部分成功也能翻出）。测试：`verify-notify-route.py` 56、`regression-v3` 30、
 `test-push-tick.php` 53、`test-notify-prefs.php` 94 全绿。SW → v224，包已生成未上传 | 会话：记录项改版 |
 | 2026-11-29 | v242 | 7 / 9.4 / 14 | **倒数日通知三件套落地**（陛下点名，参照习惯/运动机制）：①倒数日弹窗加「提醒」折叠区（notify 总开关 switch + 渠道勾选 + notifyNote 备注），`saveCountdownForm` 落库、`normalizeCountdowns` 白名单扩三字段、`sanitizeNotifyPlan` 复用；②浏览器链路补齐——`remindItems` 新增倒数日条目（notify/on/remindDays/时刻四重过滤）、`remindKind` 加 `cd-` 前缀映射（此前倒数日勾「浏览器」永远不弹，v223 notice 同款问题）；③`lb_schedule_countdowns` 加 notify 过滤 + notifyNote 进正文 + channels 下发；④**修复 med 板块交集缺失**——`lb_notify_effective_row` 此前只认 habit/task/debt，med 弹窗渠道勾选实际发送时不生效（专项测试复现后修复），v242 起交集扩为 habit/task/debt/med/countdown；⑤新增 `e2e/test-habit-notify.php` 82 项专项（时间矩阵/交集判定/med 复诊/debt 三层闸/move 多趟/倒数日）+ `e2e/verify-countdown-notify.py` 27 项弹窗自查（真实开窗/回填/落库/计算样式/390px 回落/横幅）；`verify-notify-route.py` 补固定时钟（原依赖真实时间 ≥9 点，凌晨跑必超时——既有环境敏感缺陷）。测试全绿：82+154+76+28+53+27+30+56。SW → v242 | 会话：倒数日通知三件套 |
-| 2026-11-29 | v243 | 13（附录）/ 14 | **文档欠账清偿 + 前端 buildICS 矩阵（同批）**：①HANDOFF 流水表补 v225–v243 十九条、代码版本/最后更新/页面数/行数校正；②FRONTEND isQuitLike 腐化修正（→ isQuitSemantics + isQuit 双函数口径）与最后更新；③通知路由方案汇总 quit 行按批 3 解禁后现状改写；④各分册（ARCHITECTURE/BACKEND/DATA-MODEL/DEPLOY/SMTP/REFACTOR-PLAN/MOVE-OPTIMIZATION）加「主体内容截至」注记（诚实标注而非虚改日期）；⑤docs/README 版本行 v243 + 行数 22,624/4,554；⑥附录回归分层表新增「通知专项」层（notify-route/countdown/ics-export-matrix/modal-mobile-2a 四脚本）；⑦新增 `verify-habit-notify.py` 运行器（专项 PHP 单测的 Python 入口）与 `verify-ics-export-matrix.py`（导出矩阵 14 项）；⑧`verify-ics-ui.py` 导航修正（订阅块 v211 起在配置页——既有腐化，28/28 复绿）。锚点检查全过（isQuitLike 两处腐化清零）。同批代码：buildICS 矩阵对称化（v243，详见上一条） | 会话：文档流水清偿 |
+| 2026-11-29 | v243 | 13（附录）/ 14 | **文档欠账清偿 + 前端 buildICS 矩阵（同批）**①HANDOFF 流水表补 v225–v243 十九条、代码版本/最后更新/页面数/行数校正；②FRONTEND isQuitLike 腐化修正（→ isQuitSemantics + isQuit 双函数口径）与最后更新；③通知路由方案汇总 quit 行按批 3 解禁后现状改写；④各分册（ARCHITECTURE/BACKEND/DATA-MODEL/DEPLOY/SMTP/REFACTOR-PLAN/MOVE-OPTIMIZATION）加「主体内容截至」注记（诚实标注而非虚改日期）；⑤docs/README 版本行 v243 + 行数 22,624/4,554；⑥附录回归分层表新增「通知专项」层（notify-route/countdown/ics-export-matrix/modal-mobile-2a 四脚本）；⑦新增 `verify-habit-notify.py` 运行器（专项 PHP 单测的 Python 入口）与 `verify-ics-export-matrix.py`（导出矩阵 14 项）；⑧`verify-ics-ui.py` 导航修正（订阅块 v211 起在配置页——既有腐化，28/28 复绿）。锚点检查全过（isQuitLike 两处腐化清零）。同批代码：buildICS 矩阵对称化（v243，详见上一条） | 会话：文档流水清偿 |
+| 2026-11-30 | v244 | 9 / 14 | **弹窗关闭口径（陛下定方案二）**：`openModal` 遮罩 mousedown 改为条件注册——含 `<form class="modal-card">` 或 `data-keep-open="1"`（账号资料 `#cloud-account-form`、盘点库存两处 div 型特例）的弹窗**点空白不再关闭**，防填一半误触丢内容；ESC/取消/×/保存后自动关全保留；账号类 5 个表单（登录/注册/找回/重置/管理员重置）同拦（陛下确认）。信息类弹窗（算法说明/历史版本/搜索/呼吸/更多抽屉等）行为不变。新增 `verify-modal-backdrop.py` 28 项（六表单不关且内容保留 / 两个 div 特例 / 信息类仍关 / ESC 仍关 / 取消仍关）。回归：batch4 20、regression 30、countdown-notify 27、modal-mobile-2a 21 全绿。SW → v244 | 会话：弹窗遮罩关闭口径 |
 
 ---
 
@@ -442,7 +444,7 @@
 | 集成 | `verify-ics-subscribe.py` / `verify-api-http.py` | 9 / 33 |
 | 主回归 | `regression-v3.py` / `verify-v15.py` / `verify-mobile-nav.py` | 28 / 35 / 44 |
 | 批次 | `verify-batch2.py` / `verify-batch3.py` / `verify-batch4.py` | 51 / 60 / 20 |
-| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` | 56 / 27 / 14 / 21 |
+| 通知专项 | `verify-notify-route.py` / `verify-countdown-notify.py` / `verify-ics-export-matrix.py` / `verify-modal-mobile-2a.py` / `verify-modal-backdrop.py` | 56 / 27 / 14 / 21 / 28 |
 | 视觉 | `audit-contrast-v33.py` / `audit-stock-contrast.py` / `audit-cmd-contrast.py` | 2532 取样 |
 | 文档 | `e2e/check-doc-anchors.py` | — |
 

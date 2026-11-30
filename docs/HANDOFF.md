@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v243（2026-11-29）
+最后更新：v244（2026-11-30）
 
 ---
 
@@ -20,7 +20,7 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | v243（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v243'`；v242 已上线，v243 包已生成待上传；v216-v221 是并行会话的小习惯 2.0） |
+| 代码版本 | v244（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v244'`；v243 已上线，v244 包已生成待上传） |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
 | 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |
@@ -267,6 +267,7 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v241 | 11-29 | **运动备注框样式对齐**：field 结构包装 + input 主题化 CSS（border/9px/主题底），计算样式实测通过。**2A 清单再补一项：弹窗内所有 input/select 必须走 .field 结构 + 主题化 CSS**。SW → v241 |
 | v242 | 11-29 | **倒数日通知三件套（陛下点名）**：①倒数日弹窗加「提醒」折叠区（notify 总开关/渠道勾选/notifyNote 备注），saveCountdownForm 落库、normalizeCountdowns 白名单扩三字段；②浏览器链路补齐——remindItems 新增倒数日条目（此前勾「浏览器」永远不弹，v223 notice 同款问题）、remindKind 加 cd- 前缀映射；③lb_schedule_countdowns 加 notify 过滤 + 备注进正文 + 渠道下发；④**修复 med 板块交集缺失**——lb_notify_effective_row 只认 habit/task/debt，med 弹窗渠道实际发送不生效（专项测试复现后修复），交集扩为 habit/task/debt/med/countdown。新测试：test-habit-notify.php 82 项专项 + verify-countdown-notify.py 27 项弹窗自查；verify-notify-route 补固定时钟（原依赖真实时间 ≥9 点，凌晨跑必超时）。测试全绿：82+154+76+28+53+27+30+56。**包已生成待上传**。SW → v242 |
 | v243 | 11-29 | **前端 buildICS 矩阵对称化**：导出日历（配置页下载 .ics）习惯段对称 ics.php 批 6——有 notifyPlan 按 sched 生成多 VEVENT（daily 多时间 id 带 -HH:MM 后缀 / weekdays 每日独立 BYDAY / interval INTERVAL=N），weekly 弹性不进日历，quit 带 notifyPlan 解禁；旧路径行为零变化。**导出与订阅日历口径自此一致**。新测试 verify-ics-export-matrix.py 14/14（真实下载 .ics 解析）；verify-ics-ui 28/28（修导航：订阅块 v211 起在配置页不在设置页——既有腐化顺手修正）；test-habit-notify 82、regression 30、ics-subscribe 9 全绿。**包已生成待上传**。SW → v243 |
+| v244 | 11-30 | **弹窗关闭口径（陛下定方案二）**：填到一半误点空白不再丢内容。`openModal` 的遮罩 mousedown 改为条件注册——卡片是 `<form class="modal-card">` 或显式 `data-keep-open="1"`（账号资料 `#cloud-account-form`、盘点库存两个 div 型特例）时**点遮罩不关**；账号类 5 个表单（登录/注册/找回/重置/管理员重置）同拦。**ESC 仍可关**（逃生通道保留），取消/×/保存后自动关闭全部不变；信息类弹窗（算法说明/历史版本/搜索/呼吸/更多抽屉）行为不变；运动「补数据」的 `data-must-settle` 强制逻辑不受影响。新增 `verify-modal-backdrop.py` 28 项（六表单点遮罩不关且内容保留 / 两个 div 特例 / 信息类仍关 / ESC 仍关 / 取消仍关）；回归 batch4 20、regression 30、countdown-notify 27、modal-mobile-2a 21 全绿。**包已生成待上传**。SW → v244 |
 | v221 | 11-28 | **小习惯 2.0 收尾：本周节奏呈现**：今日页 hero 追加「本周节奏：健身 2/3」（周期型不进分母后的呈现端）；习惯页统计区第四张 KPI 卡「本周节奏 X/Y 项」（无周期型不渲染）；`verify-habit-sched` 扩到 16 项（编辑场景：节奏回填/改节奏确认/保存回填），移除调试钩子。至此 2.0 数据-判定-展示-表单-呈现全链路闭环。SW → v221 |
 | v205 | 11-27 | **戒除类习惯不再每天凌晨自动打卡**（陛下点名：截图里「不喝含糖饮料」零点自动变完成）。根因：戒除（`quit`）与戒烟（`smoke`）共用 `isQuitLike`，而戒烟的语义是「没点一根就算忍住一天」，零点一过没有失守事件 → `met()` 立即判完成，戒除类被连带自动变绿。**按陛下定：戒烟保持原样，戒除必须主动打卡**。代码修复随 v204 落地，v205 补记版本流水并单独出包。①判定分家：新增 `QUIT_CHECKIN_FROM = '2026-11-27'` 与 `quitNeedsCheckin(h,d)`（仅 `quit` 且 d ≥ 生效日）；`met()` / `habitDayMark()` / `streakOn()` / `quitStreak()` / `habitBest()` 五处同步 —— 生效日起戒除类没打卡就是「今日待打卡」+ 周条空圈 + 连续天数不涨。②按钮：`habit-ok` 改为写入 `checks` 打卡（再点撤销）、`habit-no` 记失守并撤掉当天打卡、`quit-mark` 同步 toggle；`addCraving` 的 toast 改口径。③**历史数据零影响**：生效日之前继续走老语义，已有统计与连续纪录不变；复用现有 `checks`，**不新增顶层字段**，`normalizeState` / `mergeStates` / `repairBackup` 零改动。④文案同步：算法弹窗、编辑表单「戒除」选项与提示、卡片节奏文案（新「每天点一次才算守住」/ 老「每天保持 0 次」）、帮助说明。测试：新脚本 `e2e/verify-quit-checkin.py` **15/15**（戒除必须打卡 / 打卡撤销 / 失守清打卡 / 戒烟不受影响 / 历史日走老口径）；`test-ics` / `test-schedule` / `regression-v3` / `verify-v15` / `verify-mobile-nav` / `verify-batch2` / `verify-batch3` / `verify-batch4` / `verify-ics-subscribe` / `verify-api-http` 全绿；`verify-quit-multi` / `verify-habit-btn` / `verify-habit-month` / `verify-algo-modal` 四个既有脚本因找旧骨架 `.pips .pip` / `.habit-done` 失败，**改前版本同样失败**（脚本腐化，已记入 CHANGE-MAP）。对比页 `docs/戒除类打卡-前后对比.html`。**未上传线上**。SW → v205 |
 
