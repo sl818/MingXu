@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v244（2026-11-30）
+最后更新：v246（2026-11-30）
 
 ---
 
@@ -20,7 +20,7 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | v244（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v244'`；v243 已上线，v244 包已生成待上传） |
+| 代码版本 | v246（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v246'`；v244 已上线，v246 包已生成待上传——v245 的工作区两批次未单独部署，直接随 v246 上） |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
 | 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |
@@ -268,6 +268,8 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v242 | 11-29 | **倒数日通知三件套（陛下点名）**：①倒数日弹窗加「提醒」折叠区（notify 总开关/渠道勾选/notifyNote 备注），saveCountdownForm 落库、normalizeCountdowns 白名单扩三字段；②浏览器链路补齐——remindItems 新增倒数日条目（此前勾「浏览器」永远不弹，v223 notice 同款问题）、remindKind 加 cd- 前缀映射；③lb_schedule_countdowns 加 notify 过滤 + 备注进正文 + 渠道下发；④**修复 med 板块交集缺失**——lb_notify_effective_row 只认 habit/task/debt，med 弹窗渠道实际发送不生效（专项测试复现后修复），交集扩为 habit/task/debt/med/countdown。新测试：test-habit-notify.php 82 项专项 + verify-countdown-notify.py 27 项弹窗自查；verify-notify-route 补固定时钟（原依赖真实时间 ≥9 点，凌晨跑必超时）。测试全绿：82+154+76+28+53+27+30+56。**包已生成待上传**。SW → v242 |
 | v243 | 11-29 | **前端 buildICS 矩阵对称化**：导出日历（配置页下载 .ics）习惯段对称 ics.php 批 6——有 notifyPlan 按 sched 生成多 VEVENT（daily 多时间 id 带 -HH:MM 后缀 / weekdays 每日独立 BYDAY / interval INTERVAL=N），weekly 弹性不进日历，quit 带 notifyPlan 解禁；旧路径行为零变化。**导出与订阅日历口径自此一致**。新测试 verify-ics-export-matrix.py 14/14（真实下载 .ics 解析）；verify-ics-ui 28/28（修导航：订阅块 v211 起在配置页不在设置页——既有腐化顺手修正）；test-habit-notify 82、regression 30、ics-subscribe 9 全绿。**包已生成待上传**。SW → v243 |
 | v244 | 11-30 | **弹窗关闭口径（陛下定方案二）**：填到一半误点空白不再丢内容。`openModal` 的遮罩 mousedown 改为条件注册——卡片是 `<form class="modal-card">` 或显式 `data-keep-open="1"`（账号资料 `#cloud-account-form`、盘点库存两个 div 型特例）时**点遮罩不关**；账号类 5 个表单（登录/注册/找回/重置/管理员重置）同拦。**ESC 仍可关**（逃生通道保留），取消/×/保存后自动关闭全部不变；信息类弹窗（算法说明/历史版本/搜索/呼吸/更多抽屉）行为不变；运动「补数据」的 `data-must-settle` 强制逻辑不受影响。新增 `verify-modal-backdrop.py` 28 项（六表单点遮罩不关且内容保留 / 两个 div 特例 / 信息类仍关 / ESC 仍关 / 取消仍关）；回归 batch4 20、regression 30、countdown-notify 27、modal-mobile-2a 21 全绿。**包已生成待上传**。SW → v244 |
+| v245 | 11-30 | **通知系统 + 随笔 Markdown（双批次合并提交）**：①右上角通知条 `notify(kind,t1,t2,opts)`——四类语义（成功绿/失败红/警告黄/信息蓝）、右上角队列（top 72/right 16/宽 340，≤720 顶部整宽，z-index 900 压住抽屉）、成功·警告·信息 3.4s / 失败 5s / 带动作 5s、队列 ≤3 同步移除、同文案去重、悬停暂停、失败不加重试、只有删除成功带「撤销」；`toast(msg)` 签名保留转 info，`#toast` 改视觉隐藏 aria-live 镜像（继续带 `.show`），250 处旧调用与 44 处 e2e 断言不断；`LEGACY_TOAST` 一行切回；语义轮第一批 40 处。②`mdRender` 重写（围栏代码块/表格/任务列表/删除线/水平线/嵌套列表/反斜杠转义/多段引用）+ 随笔编辑工具条。新增 `verify-notify-toast.py` 46 项。回滚：`LEGACY_TOAST=true` 一行切回旧 toast。SW → v245 |
+| v246 | 11-30 | **待办弹窗 → 抽屉（S2）**：`taskModal` 换右侧 `.dw` 抽屉（600px / ≤720 全宽 / z 810），`#task-form`、全部 name、全部 data-act 原样保留；新增任务字段 `startDate` / `dueTime`（normalizeState + repairBackup 同步 + 老数据补默认，mergeStates 整单并集天然覆盖）；优先级 3→4 档（低→普通、中→中等、高→非常紧急），**新任务默认「普通」**（陛下定）；`STATUS.todo` 文案改「未开始」；自绘日期时间面板（D0 拍板自绘不引 flatpickr）——今天从严格晚于此刻的整半点起、步长 15 分钟、周一起始，开始时间复用 `startTime` 且通知时间自动跟随照常；删除改气泡确认 + 5s 撤销（`deleteTaskWithUndo`，抽屉与卡片垃圾桶键共用）；卡片备注走行内 Markdown（保两行截断）、归档只读走块级、抽屉任务描述带工具条与预览；关闭拦截 `tryTaskClose`（新建态恒不关，「取消」= 明确放弃强制关）。子任务**不加备注字段**（陛下定）。新增 `verify-task-drawer.py` 47 项；task-subtasks 41 / board-v2 19 / backdrop 28 / v15 35 / regression 30 / mobile-nav 44 / batch2 51 / batch3 60 / batch4 20 / archive 52 / import-keep 15 / countdown 27 / notify-toast 46 / essay-md 37 / notify-route 56 全绿；对比度 0 违规。**包已生成待上传**。SW → v246 |
 | v221 | 11-28 | **小习惯 2.0 收尾：本周节奏呈现**：今日页 hero 追加「本周节奏：健身 2/3」（周期型不进分母后的呈现端）；习惯页统计区第四张 KPI 卡「本周节奏 X/Y 项」（无周期型不渲染）；`verify-habit-sched` 扩到 16 项（编辑场景：节奏回填/改节奏确认/保存回填），移除调试钩子。至此 2.0 数据-判定-展示-表单-呈现全链路闭环。SW → v221 |
 | v205 | 11-27 | **戒除类习惯不再每天凌晨自动打卡**（陛下点名：截图里「不喝含糖饮料」零点自动变完成）。根因：戒除（`quit`）与戒烟（`smoke`）共用 `isQuitLike`，而戒烟的语义是「没点一根就算忍住一天」，零点一过没有失守事件 → `met()` 立即判完成，戒除类被连带自动变绿。**按陛下定：戒烟保持原样，戒除必须主动打卡**。代码修复随 v204 落地，v205 补记版本流水并单独出包。①判定分家：新增 `QUIT_CHECKIN_FROM = '2026-11-27'` 与 `quitNeedsCheckin(h,d)`（仅 `quit` 且 d ≥ 生效日）；`met()` / `habitDayMark()` / `streakOn()` / `quitStreak()` / `habitBest()` 五处同步 —— 生效日起戒除类没打卡就是「今日待打卡」+ 周条空圈 + 连续天数不涨。②按钮：`habit-ok` 改为写入 `checks` 打卡（再点撤销）、`habit-no` 记失守并撤掉当天打卡、`quit-mark` 同步 toggle；`addCraving` 的 toast 改口径。③**历史数据零影响**：生效日之前继续走老语义，已有统计与连续纪录不变；复用现有 `checks`，**不新增顶层字段**，`normalizeState` / `mergeStates` / `repairBackup` 零改动。④文案同步：算法弹窗、编辑表单「戒除」选项与提示、卡片节奏文案（新「每天点一次才算守住」/ 老「每天保持 0 次」）、帮助说明。测试：新脚本 `e2e/verify-quit-checkin.py` **15/15**（戒除必须打卡 / 打卡撤销 / 失守清打卡 / 戒烟不受影响 / 历史日走老口径）；`test-ics` / `test-schedule` / `regression-v3` / `verify-v15` / `verify-mobile-nav` / `verify-batch2` / `verify-batch3` / `verify-batch4` / `verify-ics-subscribe` / `verify-api-http` 全绿；`verify-quit-multi` / `verify-habit-btn` / `verify-habit-month` / `verify-algo-modal` 四个既有脚本因找旧骨架 `.pips .pip` / `.habit-done` 失败，**改前版本同样失败**（脚本腐化，已记入 CHANGE-MAP）。对比页 `docs/戒除类打卡-前后对比.html`。**未上传线上**。SW → v205 |
 
@@ -387,7 +389,7 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 
 > **工作区状态（2026-11-30 18:00 前后）**：`index.html` / `assets/app.css` / `service-worker.js` 当前**同时**含两批未提交改动——
 > ① 本会话的「随笔 Markdown 增强」（渲染器重写 + 编辑工具条）；② 并行会话的「通知系统 S1」（`notify()` / `#toasts` / `LEGACY_TOAST`）。
-> 版本号已同升 **v245**。`verify-essay-md-v185.py` 37/37 通过，两批改动互不干扰。**合并提交交给 S1/S2 落地的那个会话**，不要各自提交一半。
+> 版本号已同升 **v245**。`verify-essay-md-v185.py` 37/37 通过，两批改动互不干扰。~~合并提交交给 S1/S2 落地的那个会话~~ **已处理**：双批次合并提交 `06d7702`（S1）+ `20e5fce`（S2），版本 bump 到 v246。
 > ①② 两批在同一个文件上就地编辑、不会整文件覆盖；落地会话请**避开**「随笔 Markdown」的改动区（`mdRender` 渲染块、`essayModal` 工具条、`md-ins` 动作、`app.css` 的 `.md-*` 与 `.md-bar` 段），那批已完成并测过（37/37）。
 
 ## 已记下、未开工（别重复开工）
@@ -395,7 +397,7 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 | 项 | 记下 | 现状与做法 |
 |---|---|---|
 | **随笔分页器** | 2026-11-30 | `viewEssays()` 现在是一次 `all.map(...)` 把所有卡片塞进 `.essay-grid`，没有分页也没有「加载更多」。做的时候：只改**渲染层**（`state.essays` 仍全量，分页不进 state）；与标签筛选 `essayTag`、全局搜索（搜到直接开全文）共存，切标签重置页码；页码/每页条数用**模块级变量**（跟 `essayTag` 同一层）；样式复用 `.tag-chip` / `.btn`。**陛下 2026-11-30 说「先等等」，别主动动。** |
-| **任务描述支持 Markdown** | 2026-11-30 | **预览已完成**（`_preview-task-drawer.html`）：详情出块级、卡片只走行内（`mdFlat` 压平，保住两行截断）、编辑态有工具条 + 预览切换。**待落地**到 `index.html`：`taskModal` 的 note、卡片 `<p>`、归档只读弹窗三处接入；渲染器与随笔共用一套（先 `esc()` 再解析，链接只放行 http/https/mailto）。 |
+| ~~任务描述支持 Markdown~~ | 2026-11-30 | **已落地（v246 抽屉）**：抽屉编辑态带工具条 + 预览切换；卡片备注走 `mdInlineAll` 行内（保住两行截断）；归档只读弹窗走 `mdRender` 块级。渲染器与随笔共用一套（先 `esc()` 再解析，链接只放行 http/https/mailto）。子任务不加备注字段（陛下定）。 |
 | ~~Markdown 语法补全~~ | 2026-11-30 | **已落地（v245 工作区）**：渲染器重写，新增围栏代码块、表格、有序列表、任务列表 `- [ ]/- [x]`、删除线、水平线、嵌套列表、反斜杠转义、多段引用；卡片摘要全部压成行内。渲染器与任务描述共用，任务描述落地后自动获得。 |
 | **Markdown 图片语法** | 2026-11-30 | **本阶段不做**（陛下定）。图片要牵动上传/存储/鉴权/同步体积/导出备份/渲染安全，成本远大于语法。记档备查，以后可能做。注意 `![alt](url)` 现在会被当普通链接渲染。 |
 | **站内搜索重做（Ctrl+K + 自动补全）** | 2026-11-30 | 现在搜索是页面内输入框、提交后出结果。要改成 Ctrl+K 面板 + 边打边补全，覆盖待办/随笔/药名/习惯/设置。保留「搜到随笔直接开全文」，补齐键盘上下选与 Esc。 |
