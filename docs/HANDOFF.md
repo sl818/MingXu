@@ -20,7 +20,7 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | v247（`service-worker.js` 的 `CACHE = 'lifeboard-shell-v247'`；v244 已上线，v247 包已生成待上传——v245/v246 未单独部署，直接随 v247 上） |
+| 代码版本 | 仓库 HEAD v251（详情态间距修复）；**线上 v250**（陛下 2026-11-30 22:3x 部署，v249/v250 未单独在线上停留）；v251 包已生成待上传。线上判版本用 `tools/smoke_test.py` 或比 md5 |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
 | 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |

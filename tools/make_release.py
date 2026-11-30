@@ -7,13 +7,29 @@
     （它在 require 之前就返回）以外，**所有接口 500**。
     所以这里改成：固定清单 + 自动收集 + 依赖核对，缺文件直接拒绝打包。
 
-用法：python tools/make_release.py [输出路径]
+用法（v248 事故后，2026-11-30）：
+    python tools/make_release.py [输出路径] [--worktree] [--allow-dirty]
+
+    默认从已提交的 HEAD 打包——工作区可能有并行会话的半成品，不保证是
+    「能上线的完整版本」（2026-11-30 事故：从工作区打包抓到并行会话中间态，
+    且 Windows 下 zipfile 会把权限位写成 0600，Linux root 解压后 www 读不了
+    api/ → 除 status 外全部接口 500）。--head 保留为无操作别名。
+
+    --worktree       改从工作区打包。工作区不干净（git status 非空）时拒绝，
+                     需再加 --allow-dirty 强行打包——确认改动就是要上线的才用。
+    --allow-dirty    仅与 --worktree 连用有效。
+
+所有文件在包内一律 644 权限位（显式写入，Linux 解压无需先修权限；
+上线后仍建议 chown -R www:www 站点目录，见 DEPLOY.md）。
 """
+import fnmatch
 import glob
 import io
 import os
 import re
+import subprocess
 import sys
+import time
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,25 +59,69 @@ def rel(p):
     return os.path.relpath(p, ROOT).replace('\\', '/')
 
 
+def read_source(rel_path, from_head):
+    """读文件内容：默认从已提交的 HEAD 读（打包来源一律 HEAD，防并行会话的
+    工作区中间态混进包——2026-11-30 事故）；--worktree 才从工作区读。
+    返回 bytes 或 None（不存在）。"""
+    if from_head:
+        r = subprocess.run(['git', 'show', 'HEAD:' + rel_path], cwd=ROOT,
+                           capture_output=True)
+        return r.stdout if r.returncode == 0 else None
+    try:
+        with io.open(os.path.join(ROOT, rel_path), 'rb') as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def worktree_dirty():
+    r = subprocess.run(['git', 'status', '--porcelain'], cwd=ROOT,
+                       capture_output=True)
+    return r.returncode == 0 and r.stdout.strip() != b''
+
+
 def main():
+    argv = sys.argv[1:]
+    # v248 事故（2026-11-30）后的默认口径：来源一律 HEAD。
+    # 想从工作区打包必须显式 --worktree；工作区不干净（有并行会话在改）一律拒绝，
+    # 除非 --allow-dirty。--head 保留为无操作别名，旧命令行不受影响。
+    from_head = '--worktree' not in argv
+    allow_dirty = '--allow-dirty' in argv
+    out_arg = [a for a in argv if not a.startswith('--')]
     files = list(FIXED)
 
-    for pat in AUTO:
-        for p in glob.glob(os.path.join(ROOT, pat)):
-            if os.path.isfile(p):
-                r = rel(p)
-                if r not in AUTO_EXCLUDE and r not in files:
-                    files.append(r)
+    if from_head:
+        # HEAD 模式：清单用 git ls-tree + 与工作区相同的 pattern 匹配
+        # （避免把未提交的新文件带进包，也避免误收子目录文件）
+        r = subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'HEAD'],
+                           cwd=ROOT, capture_output=True)
+        head_files = r.stdout.decode('utf-8').splitlines()
+        for pat in AUTO:
+            for hf in head_files:
+                if fnmatch.fnmatch(hf, pat) and hf not in AUTO_EXCLUDE and hf not in files:
+                    files.append(hf)
+    else:
+        if worktree_dirty() and not allow_dirty:
+            print('拒绝打包：工作区有未提交改动（可能有并行会话在改同一批文件）。')
+            print('  按铁律应从 HEAD 打包：python tools/make_release.py')
+            print('  确认这些改动就是要上线的，可加 --allow-dirty 强行从工作区打包。')
+            return 1
+        for pat in AUTO:
+            for p in glob.glob(os.path.join(ROOT, pat)):
+                if os.path.isfile(p):
+                    r = rel(p)
+                    if r not in AUTO_EXCLUDE and r not in files:
+                        files.append(r)
 
     # 依赖核对：api.php 里 require 的每个文件都必须在包里
-    api_src = io.open(os.path.join(ROOT, 'api.php'), encoding='utf-8', newline='').read()
+    api_src = read_source('api.php', from_head).decode('utf-8')
     required = set(re.findall(r"require(?:_once)?\s+__DIR__\s*\.\s*'/([^']+)'", api_src))
     missing = [r for r in required if r not in files]
 
     # 版本一致性：index.html 的 ?v= 必须与 service-worker.js 的 VER / CACHE 对齐。
     # 这三处不同步的话，样式会在某些浏览器上「发版了但没生效」——v127 踩过一次。
-    html = io.open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-    sw = io.open(os.path.join(ROOT, 'service-worker.js'), encoding='utf-8').read()
+    html = read_source('index.html', from_head).decode('utf-8')
+    sw = read_source('service-worker.js', from_head).decode('utf-8')
     m_cache = re.search(r"CACHE = 'lifeboard-shell-(v\d+)'", sw)
     m_ver = re.search(r"VER = '(v\d+)'", sw)
     html_vers = set(re.findall(r'\?v=(\d+)', html))
@@ -78,7 +138,7 @@ def main():
         print('  把 index.html 里所有 ?v=NNN 改成 ?v=%s' % want)
         return 1
 
-    absent = [f for f in files if not os.path.exists(os.path.join(ROOT, f))]
+    absent = [f for f in files if read_source(f, from_head) is None]
     if absent:
         print('缺文件，拒绝打包：')
         for f in absent:
@@ -90,18 +150,43 @@ def main():
             print('  -', f)
         return 1
 
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'Todo-update.zip')
+    out = out_arg[0] if out_arg else os.path.join(ROOT, 'Todo-update.zip')
     tmp = out + '.tmp'
     zo = zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED)
     for f in sorted(files):
-        zo.write(os.path.join(ROOT, f), f)
+        # 显式写 644 权限位。v248 事故（2026-11-30）：Windows 上 zo.write() 会把权限位
+        # 存成 0600，Linux 上 root 解压后 www 读不了 → require 全 Permission denied →
+        # 除 status 外所有接口 500。这里不用 zo.write()，改用 writestr + 明确 ZipInfo。
+        zi = zipfile.ZipInfo(f, date_time=time.localtime()[:6])
+        zi.external_attr = 0o100644 << 16   # 常规文件 rw-r--r--
+        zo.writestr(zi, read_source(f, from_head))
     zo.close()
+
+    # 自检回读：重新打开刚写的包，断言权限位全是 644。防未来有人改打包逻辑时
+    # 把权限写入改坏（v248 事故就是包内 0600 引发的，见 docs/reports/打包事故复盘-2026-11-30.md）
+    bad_perm = []
+    zc = zipfile.ZipFile(tmp)
+    for zi in zc.infolist():
+        if ((zi.external_attr >> 16) & 0o777) != 0o644:
+            bad_perm.append('%s -> %s' % (zi.filename, oct((zi.external_attr >> 16) & 0o777)))
+    zc.close()
+    if bad_perm:
+        os.remove(tmp)
+        print('自检失败：包内权限位不是 644，拒绝出包：')
+        for b in bad_perm:
+            print('  -', b)
+        return 1
+
     os.replace(tmp, out)
 
     php = [f for f in files if f.endswith('.php')]
     print('打包完成：%s' % out)
+    print('  来源：%s' % ('HEAD 已提交内容（默认）' if from_head else '工作区（显式指定）'))
     print('  共 %d 个文件，其中 PHP %d 个' % (len(files), len(php)))
     print('  依赖核对：api.php 要求 %d 个文件，全部在包内' % len(required))
+    print('  权限自检：回读全部 %d 个文件，权限位均为 644' % len(files))
+    print('  权限位：全部 644（Linux 解压后仍建议 chown -R www:www 站点目录）')
+    print('  出包后请跑冒烟：python tools/smoke_test.py')
     return 0
 
 

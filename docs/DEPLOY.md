@@ -598,9 +598,26 @@ cp -p index.html service-worker.js .bak/$STAMP/
 
 上传前先核对（2026-11-30 补）：**包内** `index.html` 的 `APP_VERSION` 必须比线上当前版本新
 （线上版本看 `service-worker.js` 的 `VER`，或登录后看「设置 → 系统版本」）；且打包来源应是
-**已提交的 HEAD**，工作区有未完成改动时不要打包上传。
+**已提交的 HEAD**——`make_release.py` 默认即从 HEAD 打包，想从工作区打包必须显式
+`--worktree`（工作区不干净会拒绝，`--allow-dirty` 才放行），防止并行会话的半成品混进包。
 
 只覆盖这两个文件，其余不动。
+
+**凡包内含 `api.php` / `api/`：解压后必须补权限 + 冒烟**（2026-11-30 事故，见下）：
+
+```bash
+cd /www/wwwroot/todo.csl88.top
+chown -R www:www api && chmod 755 api && chmod 644 api/*.php
+curl -s "https://todo.csl88.top/api.php?action=me" | head -c 80   # 出 JSON 才算通
+```
+
+> 事故复盘（v248，2026-11-30）：Windows 上 `zipfile` 打包会把权限位写成 0600，
+> 宝塔以 root 解压后 api/ 内文件变成 root:root 0600，PHP 的 www 用户读不了，
+> `require api/bootstrap.php` 全部 Permission denied → **除 status（不 require）外
+> 所有接口 500**；随后按 .bak 回滚 index.html / service-worker.js，api/ 没有 .bak
+> 不回滚，形成「v245 前端 + v248 后端」混搭。修复：`chown`+`chmod`；根治：打包脚本
+> 显式写 644 权限位。同时注意 assets/ 目录也可能被同样的包覆盖，症状是硬刷新后
+> CSS 全 403——权限修复要跑全站而不是只修出问题的目录。
 
 ### 3. 部署后：核对线上与本地是否一致
 
@@ -614,6 +631,16 @@ curl -s https://your-domain.example/service-worker.js | sha256sum
 
 两边哈希一致 = 文件已生效。`service-worker.js` 里的 `CACHE` 常量必须比上一版大，
 否则老客户端不会拉新资源。
+
+### 3.1 发布冒烟（必跑，2026-11-30 事故后新增）
+
+```bash
+python tools/smoke_test.py --expect v248     # --expect 填本次发布的版本号
+```
+
+三条全绿才算发布完成：①status 200（PHP 入口活着）②me 出 JSON（**api/ 可加载 + 数据库可连**——
+status 幸存不代表服务正常，本次事故正是漏在这）③首页 APP_VERSION = 线上 SW VER（版本发对了）。
+失败时按输出逐项回查：status 挂查文件权限/语法，me 挂查 DB 与 api/ 权限，版本不对查上传是否漏文件。
 
 ### 4. 出问题：回滚
 
