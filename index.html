@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=244">
+<link rel="stylesheet" href="assets/app.css?v=245">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=244">
+<link rel="stylesheet" href="assets/theme-v2.css?v=245">
 </head>
 <body>
 <div class="app landing">
@@ -93,7 +93,9 @@
 <!-- 手机没有 Ctrl+K，给搜索一个悬浮入口（仅窄屏显示） -->
 <button type="button" class="search-fab" data-act="search-open" aria-label="搜索">🔍</button>
 <button type="button" class="sync-indicator" id="sync-indicator" data-act="cloud-sync" aria-live="polite" hidden></button>
-<div class="toast" id="toast"></div>
+<!-- 通知条：右上角队列是真身；#toast 保留为隐藏的 aria-live 镜像（旧调用与 e2e 断言都读它） -->
+<div class="toasts" id="toasts" aria-live="off"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
 
@@ -319,7 +321,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v244';
+  const APP_VERSION = 'v245';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -2091,7 +2093,7 @@
       cloud.ready = true;
       if (cloud.dirtySeq === seq) cloud.pending = false;
       persistCloudMeta();
-      if (manual) toast('已保存到云端');
+      if (manual) notify('ok', '已保存到云端');
       return true;
     } catch (e) {
       // 乐观锁冲突：云端已有更新，自动合并后重存一次
@@ -2635,7 +2637,7 @@
     const needInvite = mode === 'invite';
     const needCode = mode === 'email';
     if (needCode && !cloud.codeReady) {
-      toast('站点还没配好发信服务，暂时不能注册，请联系管理员');
+      notify('warn', '站点还没配好发信服务，暂时不能注册，请联系管理员');
       return;
     }
     openModal('' +
@@ -2750,7 +2752,7 @@
       if (view === 'settings') render();
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '登录失败';
-      else toast(e.message || '登录失败');
+      else notify('err', e.message || '登录失败');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -2825,7 +2827,7 @@
       if (view === 'settings') render();
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '注册失败';
-      else toast(e.message || '注册失败');
+      else notify('err', e.message || '注册失败');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -2840,7 +2842,7 @@
       if (cloud.user) await cloudApi('logout', {});
     } catch (e) {
       if (e.status !== 401) {
-        toast('退出失败：' + e.message);
+        notify('err', '退出失败：' + e.message);
         return;
       }
     }
@@ -2919,7 +2921,7 @@
       const res = await cloudApi('profile_save', { display_name: name, email: email });
       if (res && res.user) cloud.user = res.user;
       closeModal();
-      toast('资料已保存');
+      notify('ok', '资料已保存');
       render();
     } catch (e) {
       if (msg) msg.textContent = e.message || '保存失败';
@@ -3026,7 +3028,7 @@
       adminState.settings = settings.settings || {};
       openModal(adminPanelHtml());
     } catch (e) {
-      toast(e.message || '加载用户列表失败');
+      notify('err', e.message || '加载用户列表失败');
       closeModal();
     }
   }
@@ -3083,7 +3085,7 @@
       toast(next === 'disabled' ? '账号已停用' : '账号已启用');
       await openAdminPanel();
     } catch (e) {
-      toast(e.message || '操作失败');
+      notify('err', e.message || '操作失败');
     }
   }
 
@@ -3110,7 +3112,7 @@
       cloud.codeReady = !!(res.settings && res.settings.site_mail_ready);
       cloud.siteName = site || cloud.siteName;
       cloudRefreshUI();
-      toast('设置已保存');
+      notify('ok', '设置已保存');
       await openAdminPanel();
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '保存失败';
@@ -3249,9 +3251,9 @@
       const res = await cloudApi('restore', { id: Number(id) });
       cloudApplyRemote(res.data, res.rev, res.updated_at, true);
       closeModal();
-      toast('已恢复历史版本');
+      notify('ok', '已恢复历史版本');
     } catch (e) {
-      toast('恢复失败：' + (e.message || '请稍后重试'));
+      notify('err', '恢复失败：' + (e.message || '请稍后重试'));
     }
   }
 
@@ -4039,7 +4041,7 @@
     closeModal();
     save();
     render();
-    toast('已更新 ' + n + ' 种药的库存');
+    notify('ok', '已更新 ' + n + ' 种药的库存');
   }
 
   function medCourseLabelOn(med, d) {
@@ -5381,14 +5383,155 @@
     try { return localStorage.getItem(INSTALL_TIP_KEY) === '1'; } catch (e) { return true; }
   }
 
-  function toast(msg) {
+  /* ============================================================
+     通知条（v245 · S1）
+     ------------------------------------------------------------
+     真身是右上角的 #toasts 队列；#toast 保留为视觉隐藏的 aria-live
+     镜像，写入同一段文本，250 处旧调用与 44 处 e2e 断言继续有效。
+     兼容优先：LEGACY_TOAST = true 可一行切回旧版底部居中 toast。
+     时长：成功/警告/信息 3.4s，失败 5s，带动作的条 5s。
+     队列：最多 3 条、同文案去重；**移除必须同步**（异步 remove 会让
+     while 死循环，预览里踩过）。
+     ============================================================ */
+  const LEGACY_TOAST = false;
+  const TOAST_LIFE = { ok: 3400, err: 5000, warn: 3400, info: 3400 };
+  const TOAST_MAX = 3;
+  const NBAR_ICON = {
+    ok: '<svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+    err: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 7v6"/><path d="M12 17.2v.1"/></svg>',
+    info: '<svg viewBox="0 0 24 24"><path d="M12 10.5v6"/><path d="M12 7.2v.1"/></svg>'
+  };
+
+  /* 旧实现整块保留，仅由 LEGACY_TOAST 使用 */
+  function legacyToast(msg) {
     const el = $('#toast');
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
-    clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => el.classList.remove('show'), 2200);
+    clearTimeout(legacyToast._timer);
+    legacyToast._timer = setTimeout(() => el.classList.remove('show'), 2200);
   }
+
+  function toastHM() {
+    const d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
+  function notify(kind, t1, t2, opts) {
+    const k = TOAST_LIFE[kind] ? kind : 'info';
+    const text = String(t1 == null ? '' : t1);
+    const sub = String(t2 == null ? '' : t2);
+    const o = opts || {};
+    if (LEGACY_TOAST) return legacyToast(text);
+
+    const host = $('#toasts');
+    const life = Number(o.life) > 0 ? Number(o.life) : TOAST_LIFE[k];
+
+    /* 镜像：无论新层是否渲染成功，文本都写进 #toast（兼容旧断言与读屏） */
+    const mir = $('#toast');
+    if (mir) {
+      mir.textContent = text + (sub ? ' ' + sub : '');
+      mir.classList.add('show');
+      clearTimeout(legacyToast._mirror);
+      legacyToast._mirror = setTimeout(() => mir.classList.remove('show'), life);
+    }
+    if (!host) return;
+
+    const key = k + '|' + text + '|' + sub;
+    let exist = null;
+    for (let i = 0; i < host.children.length; i++) {
+      if (!host.children[i]._dead && host.children[i].dataset.key === key) { exist = host.children[i]; break; }
+    }
+    if (exist) { restartNbar(exist); return; }
+
+    /* 超限腾位：同步 remove，不能等动画 */
+    while (host.children.length >= TOAST_MAX) host.firstElementChild.remove();
+
+    const el = document.createElement('div');
+    el.className = 'nbar ' + k + ' progress in';
+    el.dataset.key = key;
+    el.style.setProperty('--life', (life / 1000) + 's');
+    el.innerHTML = '<span class="ic">' + NBAR_ICON[k] + '</span>' +
+      '<span class="txt"><div class="t1">' + esc(text) + '</div>' +
+      (sub ? '<div class="t2">' + esc(sub) + '</div>' : '') + '</span>' +
+      (o.act ? '<button class="act" type="button">' + esc(o.act.label || '撤销') + '</button>'
+             : ((k === 'ok' || k === 'err') ? '<span class="tm">' + toastHM() + '</span>' : ''));
+
+    if (o.act) {
+      const btn = el.querySelector('.act');
+      if (btn) btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        removeNbar(el);
+        try { if (typeof o.act.fn === 'function') o.act.fn(); } catch (err) {}
+      });
+    }
+    el.addEventListener('mouseenter', () => pauseNbar(el));
+    el.addEventListener('mouseleave', () => resumeNbar(el));
+    host.appendChild(el);
+    startNbar(el, life);
+  }
+
+  function startNbar(el, life) {
+    el._life = life || 3400;
+    el._start = Date.now();
+    clearTimeout(el._t);
+    el._t = setTimeout(() => removeNbar(el), el._life);
+  }
+
+  function pauseNbar(el) {
+    if (el._paused || el._dead) return;
+    el._paused = true;
+    el._left = Math.max(120, el._life - (Date.now() - el._start));
+    clearTimeout(el._t);
+    el.classList.add('paused');
+  }
+
+  function resumeNbar(el) {
+    if (!el._paused || el._dead) return;
+    el._paused = false;
+    el.classList.remove('paused');
+    el._start = Date.now();
+    clearTimeout(el._t);
+    el._t = setTimeout(() => removeNbar(el), el._left);
+  }
+
+  function restartNbar(el) {
+    clearTimeout(el._t);
+    el._paused = false;
+    el.classList.remove('paused');
+    el.classList.remove('out');
+    el.classList.remove('progress');
+    void el.offsetWidth;
+    el.classList.add('progress');
+    startNbar(el, el._life);
+  }
+
+  /* 退场动画只用于自然超时 / 主动撤销；队列腾位走同步 remove */
+  function removeNbar(el) {
+    if (!el || el._dead) return;
+    el._dead = true;
+    clearTimeout(el._t);
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 190);
+  }
+
+  function toast(msg) {
+    if (LEGACY_TOAST) return legacyToast(msg);
+    notify('info', msg);
+  }
+
+  (function initToastMirror() {
+    if (LEGACY_TOAST) return;
+    const mir = $('#toast');
+    if (mir) mir.classList.add('mirror');
+  })();
+
+  /* e2e 钩子：通知条要能按四类/时长/队列逐项驱动，靠真实点击凑不齐这些组合。
+     只挂两个函数引用，不参与产品逻辑，也不改变任何默认行为。 */
+  window.__lbNotify = notify;
+  window.__lbToast = toast;
+
 
   /* ============================================================
      今日视图
@@ -7964,7 +8107,7 @@
     save();
     render();
     closeModal();
-    toast(id ? '已保存' : '记下了 · ' + cdSub(cdDiff(date)));
+    notify('ok', id ? '已保存' : '记下了 · ' + cdSub(cdDiff(date)));
   }
 
   function viewWeek() {
@@ -10914,7 +11057,7 @@
     save();
     render();
     closeModal();
-    toast('买烟记录已保存');
+    notify('ok', '买烟记录已保存');
   }
 
   /* 补记昨天：填数量，不是一支一支地点。
@@ -10952,7 +11095,7 @@
     const left = backfillLeft(h, ds);
     const rawSmoke = parseInt((form.querySelector('[name="smoke"]') || {}).value, 10) || 0;
     const resistN = clamp(parseInt((form.querySelector('[name="resist"]') || {}).value, 10) || 0, 0, 60);
-    if (rawSmoke < 0) { toast('支数不能是负数'); return; }
+    if (rawSmoke < 0) { notify('warn', '支数不能是负数'); return; }
     if (rawSmoke > left) { toast('这天最多补 ' + left + ' 支'); return; }
     if (!rawSmoke && !resistN) { toast('两个都填 0，没有要补的'); return; }
     const times = backfillSlots(h, ds, rawSmoke + resistN);
@@ -12611,7 +12754,7 @@
     save();
     render();
     closeModal();
-    toast(id ? '债务已更新' : '债务已记下');
+    notify('ok', id ? '债务已更新' : '债务已记下');
   }
 
   function viewStats() {
@@ -13925,6 +14068,7 @@
            - 列表、> 引用、[文字](链接)、空行分段、单换行软换行。
      ============================================================ */
   const MD_CODE_MARK = '\u0001mdc';
+  const MD_ESC_MARK = '\u0001mde';
 
   /* 链接地址只放行 http / https / mailto；
      javascript:、data:、vbscript: 一律丢掉（否则点一下就跑脚本）。
@@ -13935,15 +14079,20 @@
     return s;
   }
 
-  /* 行内语法：代码 → 粗体 → 斜体 → 链接。
-     代码先摘出来占位，免得 ** 落在反引号里被当成粗体。 */
+  /* 行内语法：反斜杠转义 → 行内代码 → 删除线 → 粗体 → 斜体 → 链接。
+     转义和代码先摘出来占位，免得 \* 与 ** 互相干扰。 */
   function mdInline(text) {
-    const codes = [];
+    const codes = [], escs = [];
     let s = String(text == null ? '' : text);
+    s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~>])/g, function (_, c) {
+      escs.push(c);
+      return MD_ESC_MARK + (escs.length - 1) + '\u0003';
+    });
     s = s.replace(/`([^`\n]+)`/g, function (_, c) {
       codes.push(c);
       return MD_CODE_MARK + (codes.length - 1) + '\u0002';
     });
+    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
     s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^\w*])\*([^*\n]+)\*(?![\w*])/g, '$1<em>$2</em>');
     s = s.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/g, function (_, t, u) {
@@ -13954,69 +14103,196 @@
     s = s.replace(new RegExp(MD_CODE_MARK + '(\\d+)\\u0002', 'g'), function (_, i) {
       return '<code>' + codes[Number(i)] + '</code>';
     });
+    s = s.replace(new RegExp(MD_ESC_MARK + '(\\d+)\\u0003', 'g'), function (_, i) {
+      return escs[Number(i)];
+    });
     return s;
   }
 
-  /* 块级语法：按行切，标题 / 列表 / 引用 / 段落。
-     先按原文判断这一行是标题还是列表还是引用，再把行内内容交给 esc()——
-     这样「> 引用」不会被转义成 &gt; 之后认不出来。 */
+  /* 表格：| 单元格 | 单元格 | 的内容行拆成数组 */
+  function mdCells(line) {
+    let t = line.trim();
+    if (t.indexOf('|') === 0) t = t.slice(1);
+    if (t.length && t.lastIndexOf('|') === t.length - 1) t = t.slice(0, -1);
+    return t.split('|').map(x => x.trim());
+  }
+  function mdTableSep(line) {
+    return /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(line);
+  }
+
+  /* 列表建树：主列表 + 缩进挂到上一项的子列表（缩进 2 空格或 1 个 Tab 算一级） */
+  function mdList(rows) {
+    const groups = [];
+    let cur = null;
+    rows.forEach(function (r) {
+      if (!cur || r.ordered !== cur.ordered) {
+        cur = { ordered: r.ordered, items: [] };
+        groups.push(cur);
+        cur.items.push(r);
+        return;
+      }
+      if (r.level > 0 && cur.items.length) {
+        const parent = cur.items[cur.items.length - 1];
+        if (!parent.children) parent.children = { ordered: r.ordered, items: [] };
+        parent.children.items.push(r);
+        return;
+      }
+      cur.items.push(r);
+    });
+    return groups.map(function (g) {
+      const tag = g.ordered ? 'ol' : 'ul';
+      return '<' + tag + '>' + g.items.map(function (it) {
+        let inner = it.html;
+        if (it.task !== null && it.task !== undefined) {
+          inner = '<span class="md-task' + (it.task ? ' done' : '') + '"><span class="md-box"></span>' + inner + '</span>';
+        }
+        if (it.children) {
+          const ctag = it.children.ordered ? 'ol' : 'ul';
+          inner += '<' + ctag + '>' + it.children.items.map(c => '<li>' + c.html + '</li>').join('') + '</' + ctag + '>';
+        }
+        return '<li>' + inner + '</li>';
+      }).join('') + '</' + tag + '>';
+    }).join('');
+  }
+
+  /* 块级语法：围栏代码块、水平线、标题、表格、列表（含任务项与嵌套）、引用、段落。
+     仍然逐行交给 esc()，只有围栏代码块整段转义。 */
   function mdRender(src) {
     const lines = String(src == null ? '' : src).replace(/\r\n?/g, '\n').split('\n');
     let html = '';
-    let para = [];
-    let list = null;
-    let quote = null;
-    function flushPara() { if (para.length) { html += '<p>' + para.join('<br>') + '</p>'; para = []; } }
-    function flushList() { if (list) { html += '<ul>' + list.map(i => '<li>' + i + '</li>').join('') + '</ul>'; list = null; } }
-    function flushQuote() { if (quote) { html += '<blockquote>' + quote.join('<br>') + '</blockquote>'; quote = null; } }
-    function flushAll() { flushPara(); flushList(); flushQuote(); }
-    lines.forEach(function (line) {
-      const t = line.trim();
-      if (!t) { flushAll(); return; }
+    let para = [], quote = [], rows = [];
+    let inFence = false, fenceLang = '', fenceBuf = [];
+
+    const flushPara = () => { if (para.length) { html += '<p>' + para.join('<br>') + '</p>'; para = []; } };
+    const flushList = () => { if (rows.length) { html += mdList(rows); rows = []; } };
+    const flushQuote = () => { if (quote.length) { html += '<blockquote>' + quote.join('<br>') + '</blockquote>'; quote = []; } };
+    const flushAll = () => { flushPara(); flushList(); flushQuote(); };
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i], t = raw.trim();
+
+      /* 围栏代码块：``` 开始到下一个 ```，内容整段转义、不做任何行内解析 */
+      if (t.indexOf('```') === 0) {
+        if (!inFence) {
+          flushAll();
+          inFence = true;
+          fenceLang = t.slice(3).trim();
+          fenceBuf = [];
+        } else {
+          html += '<pre class="md-pre"' + (fenceLang ? ' data-lang="' + esc(fenceLang) + '"' : '') +
+            '><code>' + esc(fenceBuf.join('\n')) + '</code></pre>';
+          inFence = false;
+          fenceLang = '';
+          fenceBuf = [];
+        }
+        continue;
+      }
+      if (inFence) { fenceBuf.push(raw); continue; }
+
+      if (!t) { flushAll(); continue; }
+
+      /* 水平线：--- / *** / ___（至少三个） */
+      if (/^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(t)) {
+        flushAll();
+        html += '<hr class="md-hr">';
+        continue;
+      }
+
+      /* 标题 */
       const h = /^(#{1,4})\s+(.*)$/.exec(t);
       if (h) {
         flushAll();
         const lv = h[1].length;
         html += '<h' + lv + '>' + mdInline(esc(h[2])) + '</h' + lv + '>';
-        return;
+        continue;
       }
-      const li = /^[-*+]\s+(.+)$/.exec(t);
+
+      /* 表格：当前行含竖线且下一行是 |---|---| 分隔行 */
+      if (t.indexOf('|') >= 0 && i + 1 < lines.length && mdTableSep(lines[i + 1])) {
+        flushAll();
+        const head = mdCells(t), body = [];
+        i += 2;
+        while (i < lines.length && lines[i].indexOf('|') >= 0 && lines[i].trim()) {
+          body.push(mdCells(lines[i]));
+          i++;
+        }
+        i--;
+        html += '<table class="md-table"><thead><tr>' +
+          head.map(c => '<th>' + mdInline(esc(c)) + '</th>').join('') + '</tr></thead><tbody>' +
+          body.map(r => '<tr>' + head.map((_, k) =>
+            '<td>' + mdInline(esc(r[k] == null ? '' : r[k])) + '</td>').join('') + '</tr>').join('') +
+          '</tbody></table>';
+        continue;
+      }
+
+      /* 列表：无序 - * +、有序 1. 1)、任务项 - [ ] / - [x]、缩进算子列表 */
+      const li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(raw);
       if (li) {
         flushPara(); flushQuote();
-        if (!list) list = [];
-        list.push(mdInline(esc(li[1])));
-        return;
+        let text = li[3], task = null;
+        const tk = /^\[( |x|X)\]\s+(.*)$/.exec(text);
+        if (tk) { task = tk[1].toLowerCase() === 'x'; text = tk[2]; }
+        rows.push({
+          level: li[1].replace(/\t/g, '    ').length >= 2 ? 1 : 0,
+          ordered: /\d/.test(li[2]),
+          html: mdInline(esc(text)),
+          task: task
+        });
+        continue;
       }
+
+      /* 引用：> 开头；空引用行算段内换行 */
       const q = /^>\s?(.*)$/.exec(t);
       if (q) {
         flushPara(); flushList();
-        if (!quote) quote = [];
-        quote.push(mdInline(esc(q[1])));
-        return;
+        quote.push(q[1] ? mdInline(esc(q[1])) : '');
+        continue;
       }
+
       flushList(); flushQuote();
       para.push(mdInline(esc(t)));
-    });
+    }
+    if (inFence) html += '<pre class="md-pre"><code>' + esc(fenceBuf.join('\n')) + '</code></pre>';
     flushAll();
     return html;
   }
 
-  /* 卡片摘要用：只出行内标签（段落用 <br> 隔开），
+  /* 卡片摘要：全部压成行内（列表变「·」、表格变「a · b」、代码块变行内码），
      这样 .essay-text 的四行截断还能按原来的样子工作。 */
   function mdInlineAll(src) {
     const lines = String(src == null ? '' : src).replace(/\r\n?/g, '\n').split('\n');
     const out = [];
-    lines.forEach(function (line) {
-      const t = line.trim();
-      if (!t) return;
+    let inFence = false, fenceBuf = [];
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i], t = raw.trim();
+      if (t.indexOf('```') === 0 || inFence) {
+        if (inFence && t.indexOf('```') === 0) {
+          if (fenceBuf.length) out.push('<code class="md-code-flat">' + mdInline(esc(fenceBuf.join(' · '))) + '</code>');
+          inFence = false; fenceBuf = [];
+        } else { inFence = true; if (t.indexOf('```') !== 0) fenceBuf.push(t); }
+        continue;
+      }
+      if (!t) continue;
+      if (/^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(t)) continue;
+      if (t.indexOf('|') >= 0 && i + 1 < lines.length && mdTableSep(lines[i + 1])) {
+        out.push('<span class="md-tbl">' + mdCells(t).map(c => mdInline(esc(c))).join(' · ') + '</span>');
+        continue;
+      }
       const h = /^(#{1,4})\s+(.*)$/.exec(t);
-      if (h) { out.push('<strong class="md-h">' + mdInline(esc(h[2])) + '</strong>'); return; }
-      const li = /^[-*+]\s+(.+)$/.exec(t);
-      if (li) { out.push('<span class="md-li">' + mdInline(esc(li[1])) + '</span>'); return; }
+      if (h) { out.push('<strong class="md-h">' + mdInline(esc(h[2])) + '</strong>'); continue; }
+      const li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(raw);
+      if (li) {
+        let text = li[3];
+        const tk = /^\[( |x|X)\]\s+(.*)$/.exec(text);
+        if (tk) text = (tk[1].toLowerCase() === 'x' ? '☑ ' : '☐ ') + tk[2];
+        out.push('<span class="md-li">' + mdInline(esc(text)) + '</span>');
+        continue;
+      }
       const q = /^>\s?(.*)$/.exec(t);
-      if (q) { out.push('<span class="md-quote">' + mdInline(esc(q[1])) + '</span>'); return; }
+      if (q) { out.push('<span class="md-quote">' + mdInline(esc(q[1])) + '</span>'); continue; }
       out.push(mdInline(esc(t)));
-    });
+    }
+    if (inFence && fenceBuf.length) out.push('<code class="md-code-flat">' + mdInline(esc(fenceBuf.join(' · '))) + '</code>');
     return out.join('<br>');
   }
 
@@ -14194,10 +14470,10 @@
         render();
         toast('订阅链接已生成 · 复制后去日历里添加');
       } else {
-        toast('生成失败，请稍后再试');
+        notify('err', '生成失败，请稍后再试');
       }
     } catch (e) {
-      toast('网络连接失败');
+      notify('err', '网络连接失败');
     }
   }
 
@@ -14205,7 +14481,7 @@
     if (!icsUrl) return;
     try {
       await navigator.clipboard.writeText(icsUrl);
-      toast('已复制，去日历里粘贴');
+      notify('info', '已复制，去日历里粘贴');
       return;
     } catch (e) { /* 没有剪贴板权限时退到选中 */ }
     const el = document.getElementById('ics-url');
@@ -14287,7 +14563,7 @@
         : (hook ? '已保存，推送已关闭' : '地址已清空，推送已停用'));
       return true;
     } catch (e) {
-      toast(e && e.message ? e.message : '保存失败');
+      notify('err', e && e.message ? e.message : '保存失败');
       return false;
     }
   }
@@ -14303,7 +14579,7 @@
         await cloudApi('push_test', {});
         toast('发出去了，看看手机');
       } catch (e) {
-        toast(e && e.message ? e.message : '发送失败');
+        notify('err', e && e.message ? e.message : '发送失败');
       }
     } finally {
       pushBusy = false;
@@ -14502,10 +14778,10 @@
       mailCfg = (r && r.config) ? r.config : null;
       mailTestResult = null;
       render();
-      toast(enabled ? '邮件提醒已保存并开启' : '已保存，邮件提醒已暂停');
+      notify('ok', enabled ? '邮件提醒已保存并开启' : '已保存，邮件提醒已暂停');
       return true;
     } catch (e) {
-      toast(e && e.message ? e.message : '保存失败');
+      notify('err', e && e.message ? e.message : '保存失败');
       return false;
     }
   }
@@ -14623,11 +14899,11 @@
       const r = await cloudApi('site_mail_save', body);
       if (r && r.config) siteMailCfg = r.config;
       siteMailReady = !!(r && r.ready);
-      toast('站点邮件已保存');
+      notify('ok', '站点邮件已保存');
       render();
     } catch (e) {
       if (box) { box.hidden = false; box.className = 'mail-result bad'; box.textContent = e.message || '保存失败'; }
-      else toast(e.message || '保存失败');
+      else notify('err', e.message || '保存失败');
     }
   }
 
@@ -15616,10 +15892,10 @@
       if (r && r.quietCfg) notifyRoute.quiet = r.quietCfg;
       if (r && r.report) notifyRoute.report = r.report;
       if (r && typeof r.global === 'boolean') notifyRoute.global = r.global;
-      toast('通知设置已保存');
+      notify('ok', '通知设置已保存');
       render();
     } catch (e) {
-      toast(e && e.message ? e.message : '保存失败');
+      notify('err', e && e.message ? e.message : '保存失败');
     }
   }
 
@@ -15640,10 +15916,10 @@
     try {
       const r = await cloudApi('notify_templates_save', { templates: t });
       if (r && r.templates) notifyRoute.templates = r.templates;
-      toast('模板已保存');
+      notify('ok', '模板已保存');
       render();
     } catch (e) {
-      toast(e && e.message ? e.message : '保存失败');
+      notify('err', e && e.message ? e.message : '保存失败');
     }
   }
 
@@ -15654,10 +15930,10 @@
     try {
       const r = await cloudApi('notify_templates_save', { templates: t });
       if (r && r.templates) notifyRoute.templates = r.templates;
-      toast('已恢复默认');
+      notify('ok', '已恢复默认');
       render();
     } catch (e) {
-      toast(e && e.message ? e.message : '恢复失败');
+      notify('err', e && e.message ? e.message : '恢复失败');
     }
   }
 
@@ -15675,10 +15951,10 @@
     try {
       const r = await cloudApi('notify_templates_save', { templates: t });
       if (r && r.templates) notifyRoute.templates = r.templates;
-      toast('已恢复全部默认');
+      notify('ok', '已恢复全部默认');
       render();
     } catch (e) {
-      toast(e && e.message ? e.message : '恢复失败');
+      notify('err', e && e.message ? e.message : '恢复失败');
     }
   }
 
@@ -15787,7 +16063,7 @@
     save();
     render();
     closeModal();
-    toast(id ? '通知已更新' : '通知已添加');
+    notify('ok', id ? '通知已更新' : '通知已添加');
   }
 
   /* 单次的过期了可以直接再发一遍，不用改日期再等 */
@@ -15800,7 +16076,7 @@
       await cloudApi('push_test', { text: n.text });
       toast('发出去了，看看手机');
     } catch (e) {
-      toast(e && e.message ? e.message : '发送失败');
+      notify('err', e && e.message ? e.message : '发送失败');
     }
   }
 
@@ -16682,7 +16958,7 @@
     save();
     render();
     if ($('#modal-root') && $('#modal-root').innerHTML.trim()) archiveModal();
-    toast('已恢复到看板');
+    notify('ok', '已恢复到看板');
   }
 
   function archiveModal() {
@@ -17025,7 +17301,7 @@
         return r && r.id === rid && r.pending && !r.skipped;
       });
       if (stillPending) {
-        toast('先填数据，或选「跳过不记录」');
+        notify('warn', '先填数据，或选「跳过不记录」');
         return;
       }
     }
@@ -17850,7 +18126,7 @@
     save();
     closeModal();
     render();
-    toast('身体档案已保存');
+    notify('ok', '身体档案已保存');
     if (after === 'weight') setTimeout(() => weightModal(null), 80);
   }
 
@@ -17952,7 +18228,62 @@
     save();
     closeModal();
     render();
-    toast(isUpdate ? '体重已更新' : '体重已记录');
+    notify('ok', isUpdate ? '体重已更新' : '体重已记录');
+  }
+
+  /* ===== Markdown 工具条（随笔编辑 / 待办任务描述共用） =====
+     与 mdRender 的语法一一对应；按钮把标记写进 textarea，尽量保住光标与选区。 */
+  function mdToolbarHtml() {
+    const btns = [
+      ['h1', 'H1', '一级标题'], ['h2', 'H2', '二级标题'],
+      ['h3', 'H3', '三级标题'], ['h4', 'H4', '四级标题'],
+      ['b', '粗体', '粗体 **文本**'], ['i', '斜体', '斜体 *文本*'],
+      ['code', '代码', '行内代码 `文本`'], ['ul', '· 列表', '无序列表'],
+      ['ol', '1. 列表', '有序列表'], ['quote', '引用', '引用 > 文本'],
+      ['link', '链接', '链接 [文字](网址)']
+    ];
+    return '<div class="md-bar">' + btns.map(b =>
+      '<button type="button" data-act="md-ins" data-md="' + b[0] + '" title="' + b[2] + '">' + b[1] + '</button>'
+    ).join('') + '</div>';
+  }
+
+  /* 行级标记：取光标所在整行（跨行逐行），已带同款标记则取消 */
+  function mdApply(ta, kind) {
+    const v = ta.value, s0 = ta.selectionStart, e0 = ta.selectionEnd;
+    const commit = (text, a, b) => { ta.value = text; ta.focus(); try { ta.setSelectionRange(a, b); } catch (err) {} };
+    const LINE = {
+      h1: { pre: '# ', re: /^#\s+/ }, h2: { pre: '## ', re: /^##\s+/ },
+      h3: { pre: '### ', re: /^###\s+/ }, h4: { pre: '#### ', re: /^####\s+/ },
+      ul: { pre: '- ', re: /^[-*]\s+/ }, ol: { pre: '1. ', re: /^\d+[.)]\s+/ },
+      quote: { pre: '> ', re: /^>\s?/ }
+    };
+    if (LINE[kind]) {
+      const cfg = LINE[kind];
+      const ls = v.lastIndexOf('\n', s0 - 1) + 1;
+      let le = v.indexOf('\n', e0);
+      if (le < 0) le = v.length;
+      const lines = v.slice(ls, le).split('\n');
+      const stripRe = /^(#{1,4}\s+|[-*+]\s+|\d+[.)]\s+|>\s?)/;
+      const hasAll = lines.every(l => cfg.re.test(l));
+      const out = lines.map(l => (hasAll ? l.replace(stripRe, '') : cfg.pre + l.replace(stripRe, ''))).join('\n');
+      commit(v.slice(0, ls) + out + v.slice(le), ls, ls + out.length);
+      return;
+    }
+    const sel = v.slice(s0, e0);
+    if (kind === 'b' || kind === 'i' || kind === 'code') {
+      const m = { b: '**', i: '*', code: '`' }[kind];
+      if (sel) commit(v.slice(0, s0) + m + sel + m + v.slice(e0), s0 + m.length, e0 + m.length);
+      else commit(v.slice(0, s0) + m + m + v.slice(e0), s0 + m.length, s0 + m.length);
+      return;
+    }
+    if (kind === 'link') {
+      if (sel) {
+        const at = s0 + sel.length + 3;
+        commit(v.slice(0, s0) + '[' + sel + '](https://)' + v.slice(e0), at, at + 8);
+      } else {
+        commit(v.slice(0, s0) + '[文字](https://)' + v.slice(e0), s0 + 1, s0 + 3);
+      }
+    }
   }
 
   /* 随笔全文弹窗：只读，正文按 Markdown 渲染。
@@ -17987,9 +18318,10 @@
           '<label class="field"><span>标题（可选）</span><input name="title" maxlength="60" value="' + esc(base.title || '') + '" placeholder="给这段文字起个名字"></label>' +
         '</div>' +
         '<label class="field"><span>标签（可选，最多 5 个，用逗号分隔）</span><input name="tags" maxlength="80" value="' + esc(tagValue) + '" placeholder="例如：健康，生活"></label>' +
-        '<label class="field"><span>内容</span><textarea name="text" rows="10" maxlength="5000" required placeholder="随便写点什么……">' + esc(base.text || '') + '</textarea></label>' +
-        '<div class="md-preview" id="essay-md-preview" hidden></div>' +
-        '<p class="hint">支持 Markdown：# 标题、**粗体**、*斜体*、`代码`、- 列表、&gt; 引用、[文字](链接)。随笔会跟着账号同步；最多 5000 字。</p>' +
+        '<label class="field"><span>内容</span>' + mdToolbarHtml() +
+          '<textarea name="text" rows="10" maxlength="5000" required placeholder="随便写点什么……">' + esc(base.text || '') + '</textarea></label>' +
+        '<div class="md-preview essay-body" id="essay-md-preview" hidden></div>' +
+        '<p class="hint">支持 Markdown：# 标题、**粗体**、*斜体*、~~删除线~~、`代码`、- 列表、1. 有序列表、- [ ] 任务、&gt; 引用、[文字](链接)、--- 水平线、``` 代码块。随笔会跟着账号同步；最多 5000 字。</p>' +
         '<div class="form-error"></div>' +
         '<div class="modal-actions">' +
           (essay ? '<button type="button" class="btn danger" data-act="essay-del" data-id="' + essay.id + '">删除</button>' : '') +
@@ -18035,7 +18367,7 @@
     save();
     closeModal();
     render();
-    toast(id ? '随笔已更新' : '随笔已保存');
+    notify('ok', id ? '随笔已更新' : '随笔已保存');
   }
 
 
@@ -21781,6 +22113,11 @@
       const e = (state.essays || []).find(x => x.id === el.dataset.id);
       if (e) essayModal(e);
     },
+    'md-ins': el => {
+      const form = el.closest('form');
+      const ta = form && form.querySelector('textarea');
+      if (ta) mdApply(ta, el.dataset.md);
+    },
     'essay-md-toggle': el => {
       const form = document.getElementById('essay-form');
       if (!form) return;
@@ -21789,6 +22126,7 @@
       if (!ta || !pv) return;
       if (pv.hasAttribute('hidden')) {
         pv.innerHTML = mdRender(ta.value);
+        pv.classList.add('essay-body');
         pv.removeAttribute('hidden');
         ta.setAttribute('hidden', 'hidden');
         el.textContent = '继续编辑';
@@ -22606,7 +22944,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=244', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=245', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

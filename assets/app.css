@@ -2028,6 +2028,70 @@ body{font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;transiti
 [data-theme="dark"] .vital-card.is-done{background:linear-gradient(180deg,color-mix(in srgb,var(--hc) 16%,var(--card-top)) 0%,var(--surface) 66%);}
 
 .toast{position:fixed;left:50%;bottom:26px;z-index:100;transform:translate(-50%,16px);border-radius:99px;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;max-width:calc(100vw - 40px);text-align:center;border:1px solid rgba(216,178,95,.28);font-size:12px;padding:11px 18px;box-shadow:0 22px 44px -20px rgba(0,0,0,.65);background:var(--toast-bg);color:var(--toast-text);border-color:color-mix(in srgb,var(--gold) 32%,transparent);}
+
+/* ============================================================
+   右上角通知条（v245 · S1）
+   ------------------------------------------------------------
+   #toasts 是真身：右侧浮层、四类语义、最多 3 条、悬停暂停。
+   #toast 保留为视觉隐藏的 aria-live 镜像（.mirror 由 JS 挂上），
+   250 处旧 toast() 调用与 44 处 e2e 断言（含 #toast.show）继续有效。
+   旧 .toast 整块保留，LEGACY_TOAST 开关切回时使用。
+   层级：900 > 遮罩 80、也 > 抽屉 810（通知条要压住抽屉，陛下定）。
+   ============================================================ */
+.toasts{position:fixed;top:72px;right:16px;width:min(340px,calc(100vw - 32px));
+  display:flex;flex-direction:column;gap:8px;z-index:900;pointer-events:none}
+.toasts .nbar{pointer-events:auto}
+@media (max-width:720px){.toasts{top:12px;left:12px;right:12px;width:auto}}
+
+.nbar{--c:#2f80ed;--ci:#1d5bb8;position:relative;display:flex;align-items:flex-start;gap:10px;
+  width:100%;padding:11px 13px 14px 11px;border-radius:10px;overflow:hidden;
+  background:color-mix(in srgb,var(--c) 7%,var(--surface));color:var(--text);
+  border:1px solid color-mix(in srgb,var(--c) 24%,var(--line));
+  box-shadow:0 12px 28px -20px rgba(70,50,30,.4)}
+[data-theme="dark"] .nbar{background:#242a33;color:#e9edf2;border-color:rgba(255,255,255,.12);
+  box-shadow:0 12px 30px -16px rgba(0,0,0,.6)}
+.nbar .ic{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:var(--c);color:#fff;margin-top:1px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.nbar .ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;
+  stroke-linecap:round;stroke-linejoin:round}
+.nbar .txt{flex:1;min-width:0}
+.nbar .t1{font-size:12.8px;font-weight:500;line-height:1.5;letter-spacing:.01em}
+.nbar .t2{font-size:11px;font-weight:400;line-height:1.55;margin-top:2px;
+  color:color-mix(in srgb,var(--text) 76%,transparent)}
+[data-theme="dark"] .nbar .t2{color:rgba(233,237,242,.66)}
+.nbar .act{flex:none;align-self:center;font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+  color:var(--ci);background:transparent;border:1px solid color-mix(in srgb,var(--c) 38%,transparent);
+  border-radius:7px;padding:3px 10px;line-height:1.5;white-space:nowrap}
+.nbar .act:hover{background:color-mix(in srgb,var(--c) 10%,transparent)}
+.nbar .tm{flex:none;font-size:10.5px;line-height:1.6;margin-top:1px;font-variant-numeric:tabular-nums;
+  color:color-mix(in srgb,var(--text) 72%,transparent)}
+[data-theme="dark"] .nbar .tm{color:rgba(233,237,242,.58)}
+.nbar::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--c);opacity:.95}
+.nbar.progress::after{transform-origin:left;animation:barDrain var(--life,3.4s) linear forwards}
+@keyframes barDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.nbar.paused::after{animation-play-state:paused}
+.nbar.out{animation:barOut .18s ease forwards}
+@keyframes barOut{to{opacity:0;transform:translateX(8px)}}
+.nbar.in{animation:barIn .2s cubic-bezier(.2,.8,.3,1)}
+@keyframes barIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+.nbar.ok{--c:#22a35c;--ci:#146c3c}
+.nbar.err{--c:#e5484d;--ci:#a3231f}
+.nbar.warn{--c:#f0a92a;--ci:#7a5200}
+.nbar.info{--c:#2f80ed;--ci:#1d5bb8}
+/* 琥珀底上的白图标只有 2:1，改用深棕描边图标 */
+.nbar.warn .ic{color:#3a2a00}
+
+/* #toast 镜像：1px 视觉隐藏，仍留在无障碍树里播报；不能用 display:none */
+#toast.mirror{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;margin:0;
+  background:transparent;box-shadow:none;border-radius:0;transform:none;opacity:1;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none;z-index:-1}
+#toast.mirror.show{opacity:1;transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  .nbar.in,.nbar.out{animation:none}
+  .nbar.progress::after{animation-duration:var(--life,3.4s);animation-timing-function:linear}
+}
+
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 12px 26px -16px color-mix(in srgb,var(--accent) 55%,transparent);}
 .vital-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
 .pin-tag{flex:none;font-size:9px;font-weight:600;letter-spacing:.08em;background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);padding:2px 7px;border-radius:99px;color:color-mix(in srgb,var(--gold-ink) 68%,var(--text));}
@@ -2504,6 +2568,28 @@ body.modal-open{overflow:hidden;}
 /* 编辑器里的实时预览 */
 .md-preview{margin-top:10px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);max-height:46vh;overflow:auto}
 .md-preview:empty{display:none}
+/* Markdown 新增元素（v245）：围栏代码块 / 表格 / 水平线 / 任务列表 / 工具条 */
+.essay-body pre.md-pre,.md-preview pre.md-pre{margin:0 0 12px;padding:12px 14px;background:var(--surface-3);border:1px solid var(--line);border-radius:10px;overflow:auto}
+.essay-body pre.md-pre code,.md-preview pre.md-pre code{background:none;border:none;padding:0;font-size:12.5px;line-height:1.7;white-space:pre}
+.essay-body table.md-table,.md-preview table.md-table{margin:0 0 12px;border-collapse:collapse;font-size:13px;width:100%}
+.essay-body .md-table th,.essay-body .md-table td,.md-preview .md-table th,.md-preview .md-table td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.essay-body .md-table th,.md-preview .md-table th{background:var(--surface-2);font-weight:600}
+.essay-body .md-hr,.md-preview .md-hr{border:none;border-top:1px solid var(--line-strong);margin:16px 0}
+.essay-body li:has(> .md-task),.md-preview li:has(> .md-task){list-style:none;margin-left:-20px}
+.md-task{display:flex;align-items:flex-start;gap:8px}
+.md-task .md-box{width:15px;height:15px;border:1.5px solid var(--line-strong);border-radius:4px;margin-top:4px;flex:none;display:grid;place-items:center;font-size:10px;line-height:1;color:transparent;text-decoration:none}
+.md-task.done .md-box{background:var(--good);border-color:var(--good);color:#fff}
+.md-task.done .md-box::after{content:"✓"}
+.md-task.done{color:var(--muted);text-decoration:line-through}
+.md-task.done .md-box{text-decoration:none}
+/* 编辑器工具条 */
+.md-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 0 8px}
+.md-bar button{font:inherit;font-size:11.5px;line-height:1;padding:5px 9px;border-radius:7px;cursor:pointer;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);transition:color .15s,border-color .15s}
+.md-bar button:hover{color:var(--text);border-color:var(--line-strong)}
+.md-bar .md-sep{width:1px;height:16px;background:var(--line);margin:0 2px;flex:none}
+/* 卡片摘要里的表格 / 代码块压平形态 */
+.essay-text .md-tbl{color:var(--muted)}
+.essay-text .md-code-flat{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;font-size:11.5px;background:var(--surface-3);border-radius:4px;padding:1px 4px}
 .cal-weight-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);margin-right:4px;flex:none}
 .weight-month b{font-size:26px}
 .weight-month span{font-size:10px}
