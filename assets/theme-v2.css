@@ -431,6 +431,14 @@ body{
 :root[data-layout="wide"] .main{
   width:100%;max-width:none;margin:0;padding:20px 28px 32px;
 }
+/* v256：页脚贴底的前提是先让主列撑满行高。
+   app.css 里 `:root[data-layout="wide"] .app{align-items:start}` 是 v116 从内联样式
+   原样搬过来的，服务的是当年「左栏 228 + 主列 + 右栏 280」三区布局；右栏早已作废
+   （.rail 被 display:none 干掉），这条只剩副作用：主列不拉伸 → 高度等于内容 →
+   .site-footer 的 margin-top:auto 没有剩余空间可用（实测解析成 0px），页脚跟着内容
+   停在中段。改成 stretch 后主列撑满行高，页脚自然落到底。
+   .sidebar 自带 height:100vh，拉伸对它没有影响。 */
+:root[data-layout="wide"] .app{align-items:stretch;}
 
 /* 主列填满后：网格允许更多列，避免每行只有两张大卡显得空 */
 .habit-grid{grid-auto-rows:minmax(0,auto);}
@@ -1076,6 +1084,57 @@ body{
 }
 .board-tools .tag-chip:hover{border-color:var(--line-strong);color:var(--text);}
 .board-tools .tag-chip.active:hover{color:var(--text);}
+
+/* ============================================================
+   v256 · 列内滚动（陛下需求一）
+   ------------------------------------------------------------
+   病根：.col-body 只有 min-height:200px 与 flex:1，没有高度约束。
+   卡片有几条就撑多高，四列被 align-items:stretch 拉成等高，
+   30 条任务时列高 1650、文档 2239，归档条与统计被推到两屏之外。
+
+   上限按视口算。实测 1440×900 竖向固定开销约 589px：
+   页面头 208（顶栏 82 + 页头 62 + 工具条 28 + 间隙）+ 归档 90
+   + 统计 217 + 页脚 24 + 主列内距 52。取 -470 是有意的取舍——
+   看板与归档条稳定落在首屏，统计面板底部略低于折叠线；
+   若要连统计一起塞进 900 高，列只剩 310（一屏两张卡），不划算。
+   ≤960px 单列堆叠时不套内部滚动：滚动套滚动在手机上更难用。
+   ============================================================ */
+.board{--col-max:clamp(340px,calc(100vh - 470px),780px);}
+.col{max-height:var(--col-max);}
+.col-body{
+  flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;
+}
+/* 滚动条：8px、轨道透明、滑块用发丝线的实色，hover 才提到次级色。
+   注意别再写 scrollbar-width / scrollbar-color——Chrome 一旦看到这两个标准属性，
+   就会整段忽略 ::-webkit-scrollbar 定制，滑块退回系统观感（实测几乎看不见）。 */
+.col-body::-webkit-scrollbar{width:8px;height:8px;}
+.col-body::-webkit-scrollbar-track{background:transparent;}
+.col-body::-webkit-scrollbar-thumb{
+  background:color-mix(in srgb,var(--line-strong) 88%,transparent);
+  border-radius:99px;
+}
+.col-body:hover::-webkit-scrollbar-thumb{
+  background:color-mix(in srgb,var(--muted) 62%,transparent);
+}
+@media (max-width:960px){
+  .col{max-height:none;}
+  .col-body{overflow:visible;overscroll-behavior:auto;}
+}
+/* 只在桌面/平板四列并排时把 min-height 压到 0：flex 子项默认 min-height:auto
+   等于内容高度，不归零的话 max-height 只会把卡片裁到列外，不会出滚动条。
+   空列仍保留 200px 的原有高度（上限最小 340，扣掉列头 54 后还有 286 可用）。 */
+@media (min-width:961px){
+  .col-body{min-height:200px;}
+}
+@media (pointer:coarse){
+  .col-body{-webkit-overflow-scrolling:touch;}
+  .col-body::-webkit-scrollbar{width:12px;}
+}
+
+/* 打印时页脚不贴底：margin-top:auto 会把空白撑成一整张空白页 */
+@media print{
+  .site-footer{margin-top:0;}
+}
 
 /* ============================================================
    P2 · 第四页：清债（总览 / 债务 / 计划）

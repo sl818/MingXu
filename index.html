@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=255">
+<link rel="stylesheet" href="assets/app.css?v=256">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=255">
+<link rel="stylesheet" href="assets/theme-v2.css?v=256">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v255';
+  const APP_VERSION = 'v256';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -17267,6 +17267,23 @@
       '</div>');
   }
 
+  /* v256：列内可滚动之后，原生 HTML5 拖拽不会自己滚到可视区外——
+     卡片从第 12 条往列底拖就得先手动滚。指针进入列表上下 44px 边带时，
+     按偏离量线性加速滚动。dragover 一秒触发几十次，直接累加 scrollTop 即可，
+     不必再套 rAF 循环（多一层时序反而难停）。 */
+  function dragAutoScroll(e) {
+    if (!dragId) return;
+    const body = e.target && e.target.closest ? e.target.closest('.col-body') : null;
+    if (!body) return;
+    if (body.scrollHeight <= body.clientHeight + 2) return; /* 没溢出就别碰 */
+    const r = body.getBoundingClientRect(), EDGE = 44;
+    if (e.clientY < r.top + EDGE) {
+      body.scrollTop -= Math.ceil((r.top + EDGE - e.clientY) / 3);
+    } else if (e.clientY > r.bottom - EDGE) {
+      body.scrollTop += Math.ceil((e.clientY - (r.bottom - EDGE)) / 3);
+    }
+  }
+
   function bindBoard() {
     $$('.task').forEach(card => {
       card.addEventListener('dragstart', e => {
@@ -17299,6 +17316,7 @@
         if (!dragId) return;
         e.preventDefault();
         e.stopPropagation();
+        dragAutoScroll(e);
         clearDropMarks();
         const rect = card.getBoundingClientRect();
         const after = e.clientY > rect.top + rect.height / 2;
@@ -17344,7 +17362,11 @@
     }
 
     $$('.col-body').forEach(body => {
-      body.addEventListener('dragover', e => { if (dragId) e.preventDefault(); });
+      body.addEventListener('dragover', e => {
+        if (!dragId) return;
+        e.preventDefault();
+        dragAutoScroll(e);
+      });
       body.addEventListener('drop', e => {
         if (!dragId) return;
         e.preventDefault();
@@ -23949,7 +23971,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=255', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=256', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

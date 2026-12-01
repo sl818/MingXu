@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待办列内滚动 + 页脚贴底 · 前后对比</title>
+<style>
+:root{--bg:#fbf3e7;--surface:#fff;--text:#2b2013;--muted:#7a6a55;--line:#e8dcc8;--accent:#dc2626;--good:#2f6f5e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:28px}
+.wrap{max-width:1180px;margin:auto}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.stat{display:flex;gap:22px;margin-bottom:20px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.stat b{color:var(--text)}
+.bar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+button{font:13px inherit;padding:7px 16px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{display:none}
+.panel.on{display:block}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid}
+.tag.before{color:var(--accent);border-color:var(--accent);background:#fdecea}
+.tag.after{color:var(--good);border-color:var(--good);background:#e8f5e9}
+.card img{width:100%;display:block;border:1px solid var(--line);border-radius:8px}
+.card.wide{grid-column:1/-1}
+.cap{margin:9px 0 0;font-size:12px;color:var(--muted);line-height:1.7}
+.note{margin-top:24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.note h3{margin:0 0 10px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;width:150px}
+code{font:12px ui-monospace,Consolas,monospace;background:#f3ead9;padding:1px 5px;border-radius:4px}
+.legend{margin-top:14px;font-size:12px;color:var(--muted)}
+@media (max-width:760px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>待办列内滚动 + 页脚贴底 · 前后对比</h1>
+  <div class="sub">待办看板四列 / 全站页脚 · v254 改前 → v256 改后 · 2026-12-01 · 截图环境 1440×900、33 条测试任务</div>
+  <div class="stat">
+    <span>待办页文档高：<b>2239px → 1019px</b></span>
+    <span>列高：<b>1650px → 430px（随视口算）</b></span>
+    <span>功能模块页页脚：<b>距视口底约 220px → 32px</b></span>
+    <span>回归：<b>20＋51＋43＋52＋30＋44＋60＋35 项全绿</b></span>
+  </div>
+  <div class="bar">
+    <button class="on" data-p="side">并排对比</button>
+    <button data-p="dark">深色态</button>
+    <button data-p="table">改动明细</button>
+  </div>
+
+  <div class="panel on" id="side">
+    <div class="cards">
+      <div class="card">
+        <h3>待办 · 改前<span class="tag before">多任务</span></h3>
+        <img src="images/before-board-many.png" alt="改前：任务多时四列把页面撑到 2239px">
+        <p class="cap">四列没有高度约束，卡片有几条就撑多高。30 条任务时列高 1650，归档条与统计被推到两屏之外，页脚跟在 2183px。</p>
+      </div>
+      <div class="card">
+        <h3>待办 · 改后<span class="tag after">列内滚动</span></h3>
+        <img src="images/after-board-many.png" alt="改后：列高封顶 430px，列表在列内滚动">
+        <p class="cap">列高封顶 <code>clamp(340px, 100vh − 470px, 780px)</code>，列表在列内滚动，列头固定不滚；归档条与统计面板回到首屏附近。</p>
+      </div>
+
+      <div class="card">
+        <h3>待办 · 改前<span class="tag before">少任务</span></h3>
+        <img src="images/before-board-few.png" alt="改前：任务少时页脚仍不贴底">
+        <p class="cap">任务少时列高跟着内容缩，但页脚不会落到视口底部。</p>
+      </div>
+      <div class="card">
+        <h3>待办 · 改后<span class="tag after">四列等高</span></h3>
+        <img src="images/after-board-few.png" alt="改后：四列等高，页脚贴底">
+        <p class="cap">列高一致（同一行内 grid stretch），页脚贴视口底；滚动条只在内容溢出时出现。</p>
+      </div>
+
+      <div class="card wide">
+        <h3>页脚 · 全站（以「功能模块」页为例）<span class="tag before">改前不贴底</span></h3>
+        <img src="images/before-modules.png" alt="改前：页脚停在内容末尾，下方大片空白">
+        <p class="cap">根因不是样式丢了：<code>.site-footer{margin-top:auto}</code> 一直在，但 <code>:root[data-layout="wide"] .app{align-items:start}</code> 让主列不拉伸到行高，<code>auto</code> 没有剩余空间可吃（实测解析为 0px）。页脚只能跟在内容末尾。</p>
+      </div>
+      <div class="card wide">
+        <h3>页脚 · 改后<span class="tag after">全站贴底</span></h3>
+        <img src="images/after-modules.png" alt="改后：页脚固定在页面最下方">
+        <p class="cap">主列改为 <code>align-items:stretch</code> 撑满行高，页脚落到底部内边距之上（32px）。内容超过一屏时，页脚仍然跟在文档末尾，不会遮住内容。</p>
+      </div>
+    </div>
+    <div class="legend">截图均为 1440×900 真实渲染（Playwright + Chrome，测试数据：未开始 6 / 进行中 4 / 已完成 14 / 已取消 5）。</div>
+  </div>
+
+  <div class="panel" id="dark">
+    <div class="cards">
+      <div class="card wide">
+        <h3>待办 · 改后（深色态）<span class="tag after">列高封顶</span></h3>
+        <img src="images/after-board-dark.png" alt="深色态：列高封顶，卡片列表内部滚动">
+        <p class="cap">深色态沿用同一套令牌：滚动条滑块取 <code>--line-strong</code>，hover 提到 <code>--muted</code>，不引入新色相。三套对比度审计实测 0 处低于 WCAG AA。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="table">
+    <div class="note">
+      <h3>改了什么</h3>
+      <table>
+        <tr><th>问题一</th><td>四列没有高度约束，任务一多就把整页撑长，归档条与统计被推到两屏之外。</td></tr>
+        <tr><th>改法</th><td><code>.board</code> 定义 <code>--col-max: clamp(340px, 100vh − 470px, 780px)</code>；<code>.col</code> 加 <code>max-height</code>；<code>.col-body</code> 加 <code>flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain</code>。列头在滚动容器之外，天然固定。</td></tr>
+        <tr><th>为什么不是 <code>min-height:0</code> 一刀切</th><td>手机单列堆叠（≤960px）不套内部滚动——滚动套滚动在手机上更难用；桌面单独把 <code>min-height</code> 压到 0，否则 flex 子项的 <code>min-height:auto</code> 只会让卡片溢到列外、不出滚动条。</td></tr>
+        <tr><th>配套</th><td>原生 HTML5 拖拽不会自动滚到可视区外，新增 <code>dragAutoScroll()</code>：指针进入列表上下 44px 边带按偏离量线性加速。实测 12 次 dragover 后 <code>scrollTop</code> 0 → 132。</td></tr>
+        <tr><th>问题二</th><td>页脚在短内容页停在中段（功能模块页距视口底约 220px）。</td></tr>
+        <tr><th>改法</th><td><code>:root[data-layout="wide"] .app</code> 的 <code>align-items:start</code> → <code>stretch</code>。这条 <code>start</code> 是 v116 从内联样式搬来的，服务的是当年「左栏 + 主列 + 右栏」三区布局，右栏早已作废，只剩副作用。</td></tr>
+        <tr><th>边界</th><td>内容超一屏时页脚仍随文档末尾（不做 <code>fixed</code>，避免遮内容、与手机 tabbar 抢位）；打印时 <code>margin-top</code> 归零，避免多出一张空白页。</td></tr>
+        <tr><th>没动的</th><td>数据结构、<code>data-act</code> 动作名、卡片与抽屉的 DOM 结构、移动端单列布局；<code>assets/app.css</code> 一行未改，避免与 <code>theme-v2.css</code> 双写打架。</td></tr>
+        <tr><th>版本</th><td>v256（v255 被并行会话的戒烟补卡修复占用，按规矩顺延）。</td></tr>
+      </table>
+      <div class="legend">改动文件：<code>assets/theme-v2.css</code>（新增 60 行，含两段注释）、<code>index.html</code>（新增 <code>dragAutoScroll</code> 与两处调用、版本号）。</div>
+    </div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.bar button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('.bar button').forEach(function (x) { x.classList.remove('on'); });
+    document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('on'); });
+    b.classList.add('on');
+    document.getElementById(b.dataset.p).classList.add('on');
+  });
+});
+</script>
+</body>
+</html>
