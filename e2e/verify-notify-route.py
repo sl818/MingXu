@@ -94,10 +94,11 @@ class H(SimpleHTTPRequestHandler):
             self._j({'ok': True, 'config': {'enabled': False, 'hasSecret': False}})
         elif a == 'push_preview':
             self._j({'ok': True, 'date': '2026-11-27', 'items': [
+                # v261：条目级渠道随预览一起下发（数组 = 该条实际勾的；[] = 一个都不走）
                 {'id': 'm1', 'time': '08:00', 'kind': 'med', 'source': 'med', 'priority': '紧急',
-                 'title': '该吃药了', 'body': '阿莫西林 1片'},
+                 'title': '该吃药了', 'body': '阿莫西林 1片', 'channels': ['wecom']},
                 {'id': 't1', 'time': '09:00', 'kind': 'task', 'source': 'task', 'priority': '当日',
-                 'title': '该做这件事了', 'body': '交周报'},
+                 'title': '该做这件事了', 'body': '交周报', 'channels': []},
                 {'id': 'h_water', 'time': '10:30', 'kind': 'habit', 'source': 'water', 'priority': '日常',
                  'title': '喝水', 'body': '今天还差 4 杯'},
                 {'id': 'c1', 'time': '12:00', 'kind': 'countdown', 'source': 'countdown', 'priority': '当日',
@@ -315,8 +316,13 @@ with sync_playwright() as pw:
     # v224：渠道行——勾的亮（实色）、没勾的灰虚
     chk('v224 卡片带渠道行', '渠道' in body and ('企微 ●' in body or '企微' in body), body[:60])
     med_row = pg.locator('#nr-grid [data-id="m1"]').inner_text()
-    chk('用药卡三渠道都亮（mock 全勾）',
-        med_row.count('●') >= 3, med_row[:200])
+    # v261：卡片画的是「实际会走的渠道」（条目 ∩ 板块），不再一律画板块三格
+    chk('用药卡只亮条目勾的企微', med_row.count('●') == 1 and '企微 ●' in med_row, med_row[:200])
+    chk('用药卡标明已按条目取交集', '取交集' in med_row, med_row[:200])
+    task_row = pg.locator('#nr-grid [data-id="t1"]').inner_text()
+    chk('条目没选渠道的卡片三格全灰', task_row.count('●') == 0, task_row[:200])
+    chk('条目没选渠道的卡片标「条目未选渠道」', '条目未选渠道' in task_row, task_row[:200])
+    chk('条目没选渠道的卡片写明不会推送', '不会推送' in task_row, task_row[:200])
     # v223：自定义提醒有浏览器本地通知了——remindItems 的 notice 条目进列表
     chk('v223 自定义提醒出现在列表（本地条目）',
         pg.locator('#nr-grid [data-id="local-notice-nt1"]').count() == 1,
@@ -336,6 +342,13 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(400)
     chk('按优先级筛出 3 张', pg.locator('#nr-grid .nr-card').count() == 3, str(pg.locator('#nr-grid .nr-card').count()))
     pg.select_option('#nr-f-pri', '')
+    pg.wait_for_timeout(300)
+    # v261：状态筛选要能筛出新增的两档
+    pg.select_option('#nr-f-st', '条目未选渠道')
+    pg.wait_for_timeout(400)
+    chk('按状态筛出「条目未选渠道」1 张', pg.locator('#nr-grid .nr-card').count() == 1,
+        str(pg.locator('#nr-grid .nr-card').count()))
+    pg.select_option('#nr-f-st', '')
     pg.wait_for_timeout(300)
     chk('清理筛选后回到初始数量', pg.locator('#nr-grid .nr-card').count() == n0,
         '%d vs %d' % (pg.locator('#nr-grid .nr-card').count(), n0))

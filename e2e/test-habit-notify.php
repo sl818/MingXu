@@ -388,6 +388,39 @@ chk('板块总闸关：习惯级勾了也不发', $eff['on'] === false);
 $eff = lb_notify_effective_row(['habit' => boardRow($all)], ['kind' => 'habit', 'source' => 'habit']);
 chk('无事件级渠道回落板块默认', $eff['level'] === 'board' && $eff['channels']['wecom'] === true);
 
+/* v261：条目级渠道是**空数组** = 「此条一个渠道都不走」，不再回落板块默认 */
+$eff = lb_notify_effective_row(['habit' => boardRow($all)],
+    ['kind' => 'habit', 'source' => 'habit', 'channels' => []]);
+chk('条目渠道为空：三个渠道全关（此条不推送）',
+    $eff['channels']['wecom'] === false && $eff['channels']['mail'] === false && $eff['channels']['browser'] === false,
+    json_encode($eff, JSON_UNESCAPED_UNICODE));
+chk('条目渠道为空：仍算 level=habit（不是回落）', $eff['level'] === 'habit');
+
+/* v261：排程要原样下发空数组（区别于「键不存在＝回落板块」） */
+$planEmpty = lb_schedule_day(['meds' => [medCh(['notifyPlan' => ['channels' => []]])]], D);
+chk('排程下发空数组（不是 null）',
+    isset($planEmpty[0]) && is_array($planEmpty[0]['channels']) && count($planEmpty[0]['channels']) === 0,
+    json_encode($planEmpty[0]['channels'] ?? null));
+$planNone = lb_schedule_day(['meds' => [medCh()]], D);
+chk('没有 notifyPlan 时才下发 null（回落板块）',
+    isset($planNone[0]) && array_key_exists('channels', $planNone[0]) && $planNone[0]['channels'] === null,
+    json_encode($planNone[0]['channels'] ?? null));
+
+/* v261：同一时刻多种药合并时，渠道取交集 */
+$mrg2 = lb_notify_merge_med([
+    ['time' => '08:00', 'kind' => 'med', 'id' => 'm1', 'title' => 't', 'body' => 'A', 'channels' => ['wecom']],
+    ['time' => '08:00', 'kind' => 'med', 'id' => 'm2', 'title' => 't', 'body' => 'B', 'channels' => ['wecom', 'mail']],
+]);
+chk('合并后渠道取交集', json_encode($mrg2[0]['channels'] ?? null) === json_encode(['wecom']),
+    json_encode($mrg2[0]['channels'] ?? null));
+$mrg3 = lb_notify_merge_med([
+    ['time' => '08:00', 'kind' => 'med', 'id' => 'm3', 'title' => 't', 'body' => 'C', 'channels' => []],
+    ['time' => '08:00', 'kind' => 'med', 'id' => 'm4', 'title' => 't', 'body' => 'D', 'channels' => ['wecom']],
+]);
+chk('合并里有空选渠道 → 整条不推送',
+    is_array($mrg3[0]['channels'] ?? null) && count($mrg3[0]['channels']) === 0,
+    json_encode($mrg3[0]['channels'] ?? null));
+
 /* task / debt / med 同一套交集 */
 foreach (['task' => ['kind' => 'task', 'source' => 'task'], 'debt' => ['kind' => 'debt', 'source' => 'debt']] as $bid => $ev) {
     $eff = lb_notify_effective_row([$bid => boardRow($all)], array_merge($ev, ['channels' => ['mail']]));

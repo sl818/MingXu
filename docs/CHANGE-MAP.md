@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-01 · 对应代码版本 **v264**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-01 · 对应代码版本 **v265**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -320,12 +320,12 @@
 | `tools/push_tick.php` | cron 入口，传两个通道；输出带通道标记 |
 | `lb_notify_boards_load` / `_save`（v211） | 11 板块 × 3 渠道，存 `{"boards":{...}}`；模块五板块不存 on；旧 7 类扁平读取时原地迁移（habit 渠道继承给 water/move/breathe）。`lb_notify_prefs_load/_save` 保留为旧 7 类兼容层 |
 | `lb_notify_kinds()` | 七种事件类型，**必须与 `schedule.php` 产出的 kind 一致**（notice / debt 容易写错） |
-| `lb_notify_merge_med()` | 同时刻的用药合并成一条；只动 `med`，合并后 id 为 `batch_<time>`；v211 起合并结果保留 source/priority；v257 起另带 `medName`（各味药名用「、」拼接，供 `{药品名称}` 变量） |
+| `lb_notify_merge_med()` | 同时刻的用药合并成一条；只动 `med`，合并后 id 为 `batch_<time>`；v211 起合并结果保留 source/priority；v257 起另带 `medName`（各味药名用「、」拼接，供 `{药品名称}` 变量）；**v265 起合并结果带 `channels`＝各条渠道的交集**（否则「A 只发企微、B 只发邮件」合并成一条会把两边都发出去） |
 | `lb_notify_quiet_cfg` / `_save`（v211） | 免打扰 `{on,start,end}`，默认关 + 23:00–07:00；旧 `'1'/'0'` 兼容；`lb_notify_in_quiet($hm,$start,$end)` 支持跨夜 |
 | `lb_notify_tpl_load` / `_save`（v211） | 文案模板存 `notify_tpl_<uid>`：`{scenes:{…}, mail:{color,footer}}`，11 场景白名单，零迁移 |
 | `lb_notify_text_render`（v211 / v257） | 模板渲染：**11 个变量**（v257 加 `{药品名称}`），source 优先、kind 兜底；**不做转义**（转义只在邮件 HTML 分支）。v257 的 `{药品名称}` 只给药名本身——值来自排程条目新增的 `medName`（`api/schedule.php` 用药段两处产出：时段条 + 复诊条；同刻多药合并后由 `lb_notify_merge_med` 用「、」拼接）。不要拿 `{正文}` 代替它：正文带剂量、单位与服药时刻 |
 | `lb_notify_board_of`（v211） | 事件 → 板块 id；habit 三兄弟靠 source 区分 |
-| `lb_notify_effective_row`（v216 实例优先 / 批 4 交集） | 事件生效配置：move 板块带 sport 时实例优先；**habit/task/debt/med/countdown 五板块走「事件自带渠道 × 板块渠道」交集**（v242 起补齐 med/countdown——此前 med 弹窗勾渠道不生效），交集空则全关；level=board/instance/habit |
+| `lb_notify_effective_row`（v216 实例优先 / 批 4 交集 / v265 空数组语义） | 事件生效配置：move 板块带 sport 时实例优先（实例渠道**替换**板块，不是交集）；**habit/task/debt/med/countdown 五板块走「事件自带渠道 × 板块渠道」交集**（v242 起补齐 med/countdown），交集空则全关；level=board/instance/habit。**v265：事件渠道是空数组 = 「此条一个渠道都不走」，不再回落板块默认**；只有键不存在（老数据）才回落 |
 | 弹窗通知三件套（v242） | habit/task/med/debt/countdown 五弹窗统一「notify 总开关（`data-role="notify-switch"`，document 级 click 委托）+ `notifyPlan.channels` 渠道勾选 + `notifyNote` 备注」；倒数日弹窗（`countdownModal`/`saveCountdownForm`/`normalizeCountdowns` 白名单 + `remindItems` 倒数日本地条目 + `remindKind` 的 `cd-` 前缀映射）为 v242 补齐 |
 | `lb_mail_smtp_send` / `lb_notify_mail_card`（v211） | 邮件支持 `multipart/alternative`：纯文本 + HTML 卡片两个 part；卡片内联样式，配色/页脚取模板；旧 5 参调用不变，第 6 参可选 HTML |
 | `lb_notify_report_load` / `_save` | 每日小结三个时刻，空串 = 不发；非法值拒绝写入 |
@@ -481,6 +481,7 @@
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包脚本机制化加固（防换会话再犯）**：陛下问「换账号/换对话还会不会出这事」——权限位已机制根治，但「从工作区打包」此前靠人记得 `--head`，换对话即失效（本次事故中第二次打包就没跑三查，实测抓到并行会话中间态）。改为**默认即 HEAD 来源**；`--worktree` 需显式指定且**工作区不干净直接拒绝打包**（`--allow-dirty` 才放行）；`--head` 保留为无操作别名。三模式实测通过。DEPLOY.md 用法同步。完整复盘：`docs/reports/打包事故复盘-2026-11-30.md` | 会话：用户管理改版落地 |
 | 2026-11-30 | 工具 | 12（发布）/ 14 | **冒烟三连脚本化（陛下批准后落地）**：新增 `tools/smoke_test.py`——status（PHP 入口）/ me（api/ 可加载 + DB 可连）/ 首页 APP_VERSION=线上 SW VER 三条全绿 exit 0，`--expect vNNN` 可选断言期望版本。配套 make_release.py 出包后自检回读全部权限位（非 644 拒绝出包）。DEPLOY.md 发布流程新增「3.1 发布冒烟（必跑）」。线上真跑 6/6 全绿。至此事故三项防再犯全部机制化：权限位根治 / 默认 HEAD 来源 / 冒烟自动化 | 会话：用户管理改版落地 |
+| 2026-12-01 | v265 | 9.4 / 附 | **通知渠道口径与显示（通知路由整改 · 批 1/2）**：陛下实测「用药页勾的渠道与通知路由显示的不一致」——根因是条目级 `notifyPlan.channels` 只在推送时参与交集，路由页的「用户通知数据列表」一律按板块矩阵画三格（`notifyCardChanRow` / `notifyRowState`），而 `push_preview` 根本没下发条目渠道，前端无从知道。改：①`api.php` 的 `push_preview` 补 `channels`（空数组＝此条不推送，缺省＝回落板块）；②`api/schedule.php` 五处产出保留空数组（原来空数组被当成 null，于是一条都不勾反而回落板块默认＝三渠道全发）；③`api/push.php` 的 `lb_notify_effective_row` 把空数组当「此条不推送」，`lb_notify_merge_med` 合并同刻多药时渠道取交集；④前端五处保存（用药/待办/习惯/倒数日/还款）空勾也写入 `{channels: []}`，习惯不再偷偷补默认 wecom+browser；⑤列表按「条目 ∩ 板块」画渠道行，新增两档状态「条目未选渠道」「渠道被板块拦下」，筛选下拉同步；⑥`save()` 打脏标记，进入通知路由页自动重拉今日排程（以前只能手点「刷新」）。**批 2 待做**：三道门（①渠道已配置 → ②板块已启用 → ③该渠道已开）+ 提示文案带「去开启」按钮 + 打开旧条目时取消勾选并标黄「被板块拦下，需配置」+ 路由页开关走同一道配置门 + 关闭渠道时提示「影响 N 条提醒」。**喝水/478 按运动口径改造已记档，本轮不做。** SW → v265，包已生成待上传 | 会话：通知渠道整改批 1 |
 | 2026-12-01 | v264 | 1 / 附 / 14 | **今日页列出全部习惯（陛下定，临时口径）**：习惯页没有独立入口，卡片只长在今日页，按节奏筛选会让人以为习惯丢了（陛下报「12 个回今天只剩 8 个」，复现 = `todayVisible` 隐藏周一三五型，非补卡导致）。改：`todayVisible` 除归档/删除外一律返回 true；非当日周几型徽标「今日无需打卡」、两按钮置灰（记了也画不出勾）；统计分母不变。**后续要改回「只显示今天要做的」**，改动点就在 `todayVisible` 的 return，已在 §1 条目里写明。`verify-habit-sched` 的旧断言（今日页不含非当日习惯）改写为新口径，18/1（剩项为既有 weekly 回填腐化）；daytip(42)、batch4(20)、quit-checkin(21)、regression-v3(30) 全绿。SW → v264 | 会话：习惯日结 |
 | 2026-12-01 | v263 | 1 / 附 / 14 | **气泡补回「完成 c/target」（陛下报）**：手动标记过「未完成」的日子，气泡只剩一句「标记为未完成」，把当时做到几次丢了——改成先给「完成 2 / 5 次」「还差 3 次」再补状态行。`verify-habit-daytip` 扩到 42（新增标记未完成日、未标记过去日两条视线）。**另修**：无——同日收到的「12 个习惯回今天只剩 8 个」经复现为 `todayVisible()` 按节奏隐藏周几型（v219 e42e117 的设计），不是补卡导致，待陛下定是否改为灰显 | 会话：习惯日结 |
 | 2026-12-01 | v262 | 1 / 附 / 14 | **历史日期徽标改「当日…」（陛下点名）**：戒除类切到昨天仍写「今日待打卡」。`habitCardV2` 的徽标前缀改成按选中日切换——今天「今日待打卡/未完成/已完成」，历史「当日待打卡/未完成/已完成」（用药同享这一套）；养成型历史日的「未完成/无需打卡」判定不变。`verify-quit-backfill` 三条断言同步改文案，18/0；quit-checkin(21)、habit-daytip(37) 全绿。SW → v262 | 会话：习惯日结 |

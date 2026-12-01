@@ -97,7 +97,8 @@ function lb_schedule_day(array $state, string $date): array
             $mealText = ($mealTiming === 'before' ? '饭前' : '饭后') . $offText;
         }
         $notifyNote = trim((string)($m['notifyNote'] ?? ''));
-        $npCh = (isset($m['notifyPlan']['channels']) && is_array($m['notifyPlan']['channels']) && $m['notifyPlan']['channels'])
+        /* v261：空数组是有效值 = 此条不推送；只有键不存在（isset=false）才回落板块 */
+        $npCh = (isset($m['notifyPlan']['channels']) && is_array($m['notifyPlan']['channels']))
             ? array_values($m['notifyPlan']['channels']) : null;
         $times = isset($m['times']) && is_array($m['times']) ? $m['times'] : [];
         $times = array_values(array_filter($times, static function ($t) {
@@ -227,7 +228,7 @@ function lb_schedule_day(array $state, string $date): array
             'tag' => (string)($t['tag'] ?? ''),
             'taskPriority' => (string)($t['priority'] ?? ''),
             /* v230：任务级渠道随事件下发（push.php effective_row 与 task 板块取交集） */
-            'channels' => (isset($t['notifyPlan']['channels']) && is_array($t['notifyPlan']['channels']) && $t['notifyPlan']['channels'])
+            'channels' => (isset($t['notifyPlan']['channels']) && is_array($t['notifyPlan']['channels']))
                 ? array_values($t['notifyPlan']['channels']) : null,
         ];
     }
@@ -408,7 +409,7 @@ function lb_schedule_day(array $state, string $date): array
                 'habitType' => (string)($h['type'] ?? 'build'),
                 /* 批 4：习惯级渠道随事件下发，push.php 的 effective_row 与板块矩阵取交集；
                    无配置时不带该字段（回落板块默认） */
-                'channels' => (isset($np['channels']) && is_array($np['channels']) && $np['channels'])
+                'channels' => (isset($np['channels']) && is_array($np['channels']))
                     ? array_values($np['channels']) : null,
             ];
         }
@@ -923,7 +924,7 @@ function lb_schedule_countdowns(array $state, string $date): array
             'source' => 'countdown',
             'priority' => '当日',
             /* v242：倒数日级渠道随事件下发（push.php 与 countdown 板块取交集） */
-            'channels' => (isset($c['notifyPlan']['channels']) && is_array($c['notifyPlan']['channels']) && $c['notifyPlan']['channels'])
+            'channels' => (isset($c['notifyPlan']['channels']) && is_array($c['notifyPlan']['channels']))
                 ? array_values($c['notifyPlan']['channels']) : null,
         ];
     }
@@ -1019,7 +1020,7 @@ function lb_schedule_debts(array $state, string $date): array
             'source' => 'debt',
             'priority' => '紧急',
             /* v237：债务级渠道随事件下发（push.php 与 debt 板块取交集） */
-            'channels' => (isset($d['notifyPlan']['channels']) && is_array($d['notifyPlan']['channels']) && $d['notifyPlan']['channels'])
+            'channels' => (isset($d['notifyPlan']['channels']) && is_array($d['notifyPlan']['channels']))
                 ? array_values($d['notifyPlan']['channels']) : null,
             /* 本次提醒对应的还款日（不是每月的号数） */
             'due' => $dueDay,

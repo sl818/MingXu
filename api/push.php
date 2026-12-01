@@ -990,9 +990,11 @@ function lb_notify_effective_row(array $boards, array $item): array
     /* 小习惯 2.0：事件自带模块级渠道（notifyPlan.channels）→ 与板块渠道取交集，
        交集空则全关。板块是账号级总闸，模块级是单条微调，两者都开才发。
        v242：med（用药弹窗渠道此前没接交集，弹窗勾选不生效）与 countdown（倒数日）
-       一并纳入——四模块 + 倒数日共用同一套口径。 */
+       一并纳入——四模块 + 倒数日共用同一套口径。
+       v261：**空数组是有效值**——表示「这条一个渠道都不走」，不再回落板块。
+       只有 channels 键不存在（isset=false，老数据）才走板块默认。 */
     if (in_array($bid, ['habit', 'task', 'debt', 'med', 'countdown'], true)
-        && isset($item['channels']) && is_array($item['channels']) && $item['channels']) {
+        && isset($item['channels']) && is_array($item['channels'])) {
         foreach (['wecom', 'mail', 'browser'] as $chName) {
             if (!empty($ch[$chName]) && in_array($chName, array_map('strval', $item['channels']), true)) {
                 continue;
@@ -1109,10 +1111,23 @@ function lb_notify_merge_med(array $due): array
             $lines[] = '· ' . $g['body'];
         }
         $names = [];
+        $chSets = [];
         foreach ($group as $g) {
             $nm = (string)($g['medName'] ?? '');
             if ($nm !== '') {
                 $names[] = $nm;
+            }
+            /* v261：合并后渠道取交集——多种药同一时刻时，按最严的那个走，
+               否则「A 只发企微、B 只发邮件」合并成一条会把两边都发出去 */
+            if (isset($g['channels']) && is_array($g['channels'])) {
+                $chSets[] = $g['channels'];
+            }
+        }
+        $mergedCh = null;
+        if ($chSets) {
+            $mergedCh = array_values($chSets[0]);
+            foreach ($chSets as $set) {
+                $mergedCh = array_values(array_intersect($mergedCh, $set));
             }
         }
         $out[] = [
@@ -1124,6 +1139,7 @@ function lb_notify_merge_med(array $due): array
             'merged' => count($group),
             /* v258：合并后 {药品名称} 仍是纯药名列表（顿号分隔），不带剂量时刻 */
             'medName' => implode('、', $names),
+            'channels' => $mergedCh,
             /* v211：合并后仍要带来源/优先级，否则模板渲染成空白 */
             'source' => (string)($group[0]['source'] ?? 'med'),
             'priority' => (string)($group[0]['priority'] ?? '紧急'),

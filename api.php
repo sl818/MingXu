@@ -606,6 +606,10 @@ try {
                     'habitType' => (string)($it['habitType'] ?? ''),
                     'sport' => (string)($it['sport'] ?? ''),
                     'medName' => (string)($it['medName'] ?? ''),
+                    /* v261：条目级渠道原样下发（空数组 = 此条不推送；null/缺省 = 回落板块）。
+                       通知路由页要靠它把「条目实际渠道」画出来，以前一律按板块显示。 */
+                    'channels' => (isset($it['channels']) && is_array($it['channels']))
+                        ? array_values($it['channels']) : null,
                     'due' => (string)($it['due'] ?? ''),
                 ];
             }

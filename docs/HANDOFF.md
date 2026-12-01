@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v260（2026-12-01）
+最后更新：v265（2026-12-01）
 
 ---
 
@@ -281,6 +281,7 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v257 | 12-01 | **周条失守次数 + 日结气泡（陛下点名，两轮修订后落地）**：①多次模式失守日，✕ 右上角加 14px 次数角标（≥2 次才出现；「数字进圈」被否——卡面必须留 ✕）。②周条格子可点/可聚焦（Tab+Enter，触屏热区加高），点开 `.dt` 日结气泡：日期+星期+状态、失守次数与当天时刻（最多 3 条 + 「还有 N 条」）、养成完成 c/target、无需打卡给「节奏 + 下次应打卡日」；底部「查看这一天」只切 `selectedDate`，不写 checks/cravings。③文案口径按陛下定：**有失守记录 = 未完成**，不再写「打卡 未打卡」；「未打卡」只给一整天没有任何操作的日子（并提示可点「完成」补卡）；无需打卡原来写「不欠账」。④副行「今日失守 N 次」在历史日期改为「11-30 失守 N 次」。⑤顺手修：`habitDayMark` 的未来基准日改传 `todayStr()`——原来传选中日，切到 11-25 看这一周时，11-26 之后的过去格子全被画成「还没到」，记录被藏掉。新增 `verify-habit-daytip.py`(28)；`verify-quit-checkin`(21) / `verify-quit-backfill`(18) / `regression-v3`(30) / `verify-mobile-nav`(44) 全绿，`verify-habit-sched` 15/1 与改前基线一致（既有腐化）。对比页 `docs/habit-daytip-preview.html`。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v257`。SW → v257 |
 | v258 | 12-01 | **通知路由新增 `{药品名称}` 模板变量（陛下点名）**：用药模板多一个只输出药名的变量，值 = 用户填的药名，不带剂量 / 单位 / 服药时刻（那些仍在 `{正文}`）。`api/schedule.php` 用药段（时段条 + 复诊条）补 `medName`；`lb_notify_merge_med` 同刻多药合并用「、」拼药名；`lb_notify_text_render` 变量表 10→11、`push_preview` 下发 `medName`；前端变量条 + `notifyTplVars` 取值，`notifyBrowserTpl` 显式置空（本地通知按类目聚合，拿不到单味药名）。测试：`test-habit-notify.php` 86（+4）、`verify-notify-route.py` 58（+2）、`test-schedule.php` 154、`test-push.php` 28、`test-push-tick.php` 53、`test-ics.php` 76、`verify-habit-notify.py` 86 全绿。v257 被并行会话占用故顺延。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v258`。SW → v258 |
 | v260 | 12-01 | **提醒邮件收件人修正（陛下实测）**：邮件渠道配好后提醒不进账号邮箱、进了发件邮箱。根因 `lb_mail_send_to_user()` 收件人写死 `$cfg['user']`（SMTP 登录账号），SMTP 层又强制 `from === user`，提醒全被投回发件箱；`mail_test` 用的是 `users.email`，两条路径口径从 v121 起不一致。新增 `lb_mail_recipient()` 取 `users.email`，账号邮箱缺失/非法才回落 SMTP 账号；配置页文案改成「测试邮件与到点提醒都只发到你的账号邮箱」。测试：`test-mailer.php` 56（新增 7 项）、`test-push-tick.php` 53、`test-notify-prefs.php` 94、`test-notify-channel.php` 27 全绿。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v260`。SW → v260 |
+| v265 | 12-01 | **通知渠道口径与显示（通知路由整改 · 批 1/2）**：陛下实测「用药页勾的渠道与通知路由显示的不一致」。根因：条目级 `notifyPlan.channels` 只在推送时参与交集，路由页「用户通知数据列表」一律按板块矩阵画三格，且 `push_preview` 根本没下发条目渠道。改：`push_preview` 补 `channels`（空数组＝此条不推送，缺省＝回落板块）；`schedule.php` 五处产出保留空数组；`lb_notify_effective_row` 空数组＝此条不推送（不再回落），`lb_notify_merge_med` 合并同刻多药渠道取交集；前端五处保存空勾也写入，习惯不再偷补默认渠道；列表按「条目 ∩ 板块」画，新增状态「条目未选渠道」「渠道被板块拦下」；`save()` 打脏标记，进通知路由页自动重拉今日排程（以前要手点刷新）。测试：test-habit-notify 92（+6）、verify-notify-route 63（+5）、test-schedule 154、test-push 28、test-push-tick 53、test-notify-prefs 94、test-notify-channel 27、regression-v3 30 全绿。**批 2 待做**：三道门 + 提示带「去开启」按钮 + 历史条目标黄 + 路由页配置门 + 影响 N 条提示。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v265`。SW → v265 |
 | v264 | 12-01 | **今日页列出全部习惯（陛下定，临时口径）**：陛下反馈「进昨日补卡后回今天，12 个习惯只剩 8 个」。复现确认与补卡无关——是 `todayVisible()` 按节奏隐藏周一三五型（v219 设计）；但习惯页没有独立入口、卡片只长在今日页，隐藏等于让人以为习惯丢了。改：除归档/删除外一律列出；非当日周几型徽标「今日无需打卡」、两按钮置灰（记了也画不出勾）；统计分母不变。**陛下明确：以后要把今日页改成「只显示今天要做的，不做的收起来」**，改动点已写进 CHANGE-MAP §1 的 `todayVisible` 条目，别在别处加第二套过滤。`verify-habit-sched` 旧断言改写（18/1，剩项为既有 weekly 回填腐化）；daytip(42)/batch4(20)/quit-checkin(21)/regression-v3(30) 全绿。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v264`。SW → v264 |
 | v263 | 12-01 | **气泡补回「完成 c/target」（陛下报）**：手动标记过「未完成」的日子，气泡只剩一句「标记为未完成」，把当时做到几次丢了——改为先给「完成 2 / 5 次」「还差 3 次」再补状态行；未标记但没做满的过去日同样给次数。`verify-habit-daytip` 扩到 42 全绿。**同日另一报（未修，待定）**：「进昨日补卡后回今天，12 个习惯只剩 8 个」——复现确认是 `todayVisible()` 按节奏隐藏周几型（v219 e42e117 的设计，周一三五在周二不出现），与补卡无关。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v263`。SW → v263 |
 | v262 | 12-01 | **历史日期徽标改「当日…」（陛下点名）**：戒除类切到昨天仍写「今日待打卡」。`habitCardV2` 徽标前缀按选中日切换（今天「今日…」/ 历史「当日…」，用药同享）；养成型历史日的「未完成 / 无需打卡」判定不变。`verify-quit-backfill` 三条断言同步文案（18/0），quit-checkin(21)、habit-daytip(37) 全绿。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v262`。SW → v262 |
@@ -432,6 +433,7 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 
 | 项 | 记下 | 现状与做法 |
 |---|---|---|
+| **喝水 / 478 通知按「运动」的口径改造** | 2026-12-01 | 陛下点名：把喝水、478 的提醒渠道从「模块页 = 板块」改造成运动那一套——**入口在功能页、真源仍指向板块矩阵，但要有渠道配置检测 + 保存后回读**（运动是 `move.instances` + `moveChanState()` 三段判定）。落地时先看 `notify-board-ch`/`saveModuleNotifyChannels` 与 `moveSportModal` 的差异；`api/schedule.php` 里这两者没有条目级 `channels`，不需要改推送交集。**陛下 2026-12-01 说「现在先不做」**，等通知渠道判定那批落地后再动。 |
 | **随笔分页器** | 2026-11-30 | `viewEssays()` 现在是一次 `all.map(...)` 把所有卡片塞进 `.essay-grid`，没有分页也没有「加载更多」。做的时候：只改**渲染层**（`state.essays` 仍全量，分页不进 state）；与标签筛选 `essayTag`、全局搜索（搜到直接开全文）共存，切标签重置页码；页码/每页条数用**模块级变量**（跟 `essayTag` 同一层）；样式复用 `.tag-chip` / `.btn`。**陛下 2026-11-30 说「先等等」，别主动动。** |
 | ~~任务描述支持 Markdown~~ | 2026-11-30 | **已落地（v246 抽屉）**：抽屉编辑态带工具条 + 预览切换；卡片备注走 `mdInlineAll` 行内（保住两行截断）；归档只读弹窗走 `mdRender` 块级。渲染器与随笔共用一套（先 `esc()` 再解析，链接只放行 http/https/mailto）。子任务不加备注字段（陛下定）。 |
 | ~~Markdown 语法补全~~ | 2026-11-30 | **已落地（v245 工作区）**：渲染器重写，新增围栏代码块、表格、有序列表、任务列表 `- [ ]/- [x]`、删除线、水平线、嵌套列表、反斜杠转义、多段引用；卡片摘要全部压成行内。渲染器与任务描述共用，任务描述落地后自动获得。 |

@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=264">
+<link rel="stylesheet" href="assets/app.css?v=265">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=264">
+<link rel="stylesheet" href="assets/theme-v2.css?v=265">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v264';
+  const APP_VERSION = 'v265';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1475,7 +1475,8 @@
         notifyNote: String(n.notifyNote || '').slice(0, 60)
       });
       const cdNp = sanitizeNotifyPlan(n.notifyPlan);
-      if (cdNp && cdNp.channels && cdNp.channels.length) out[out.length - 1].notifyPlan = { channels: cdNp.channels };
+      /* v261：空数组也留（= 不推送），只有整个 notifyPlan 不存在才不写 */
+      if (cdNp && cdNp.channels) out[out.length - 1].notifyPlan = { channels: cdNp.channels };
     });
     out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
     return out;
@@ -1789,6 +1790,8 @@
   }
 
   function save() {
+    /* v261：任何一次保存都可能改掉提醒的渠道/时间，排程预览随之过期 */
+    notifyPlanStale = true;
     if (!cloud.user) { console.log('[save] no-user'); return; }
     if (!cloud.ready) { console.log('[save] not-ready'); notify('warn', '云端数据还没加载完成，请刷新页面重试'); return; }
     console.log('[save] go');
@@ -8361,11 +8364,13 @@
         const sw = form.querySelector('[data-role="notify-switch"]');
         return sw ? sw.classList.contains('on') : true;
       })(),
+      /* v261：空勾也写进去——空数组 = 「此条一个渠道都不走」（陛下定），
+         不写这个键会被当成「没设置」而回落板块默认，等于全渠道都发。 */
       notifyPlan: (function () {
         const cs = [].slice.call(form.querySelectorAll('[data-channel]'))
           .filter(function (c) { return c.checked; })
           .map(function (c) { return c.dataset.channel; });
-        return cs.length ? { channels: cs } : undefined;
+        return { channels: cs };
       })(),
       notifyNote: get('notifyNote').trim().slice(0, 60)
     };
@@ -13004,9 +13009,10 @@
         if (!hasDue) return false;   /* 没有还款日强制关闭 */
         return sw ? sw.classList.contains('on') : true;
       })(),
+      /* v261：空勾也写进去——空数组 = 「此条一个渠道都不走」（陛下定） */
       notifyPlan: (function () {
         const cs = [...form.querySelectorAll('[data-channel]')].filter(c => c.checked).map(c => c.dataset.channel);
-        return cs.length ? { channels: cs } : undefined;
+        return { channels: cs };
       })(),
       notifyNote: get('notifyNote').slice(0, 60),
       u: Date.now()
@@ -14936,6 +14942,8 @@
      页面内状态（场景选择、展开项）一律用模块级变量，不进 state。 */
   let notifyRoute;
   let notifyPlan = null;
+  /* v261：数据变了就标脏，下次进通知路由页自动重拉——以前只能手点「刷新」 */
+  let notifyPlanStale = false;
   let notifyRouteLoading = false;
   let notifyTplScene = 'med';
   /* v216：模块页（喝水/478/运动）的渠道 = 通知路由板块矩阵的另一个入口。
@@ -15884,6 +15892,25 @@
     return s < e ? (hm >= s && hm < e) : (hm >= s || hm < e);
   }
 
+  /* v261：这条提醒实际会走哪些渠道。
+     与后端 lb_notify_effective_row 同一套口径——
+     运动实例的 channels 直接顶替板块（后端也是替换不是交集）；
+     其余板块：条目存了渠道就与板块取交集；条目没存（老数据 / 模块类）＝ 走板块；
+     条目存了空数组＝ 一个渠道都不走。 */
+  function notifyRowChannels(r) {
+    if (r.board === 'move' && r.sport) {
+      const inst = notifyMoveInstance(r.sport);
+      if (inst && inst.channels) return { ch: inst.channels, scope: 'instance', item: null };
+    }
+    const board = notifyBoardChannels(r.board).ch;
+    if (!r.channels) return { ch: board, scope: 'board', item: null };
+    const eff = {};
+    ['wecom', 'mail', 'browser'].forEach(function (c) {
+      eff[c] = !!board[c] && r.channels.indexOf(c) >= 0;
+    });
+    return { ch: eff, scope: 'item', item: r.channels };
+  }
+
   function notifyRowState(r) {
     if (notifyRoute && notifyRoute.global === false) return '总开关关闭';
     const row = (notifyRoute && notifyRoute.boards) ? notifyRoute.boards[r.board] : null;
@@ -15898,8 +15925,14 @@
       if (inst && inst.on === false) return '已关闭';
     }
     if (row && row.on === false) return '板块停用';
-    const ch = (row && row.channels) || null;
-    if (ch && ch.wecom === false && ch.mail === false) return '渠道留空';
+    /* v261：按「实际会走的渠道」判，而不是只看板块 */
+    const eff = notifyRowChannels(r);
+    const anyOn = !!(eff.ch.wecom || eff.ch.mail || eff.ch.browser);
+    if (!anyOn) {
+      if (eff.scope === 'item' && eff.item && eff.item.length === 0) return '条目未选渠道';
+      if (eff.scope === 'item') return '渠道被板块拦下';
+      return '渠道留空';
+    }
     if (notifyInQuietNow(notifyRoute && notifyRoute.quiet)) return '免打扰';
     return '会发送';
   }
@@ -15953,6 +15986,8 @@
         priority: String(it.priority || '日常'),
         title: String(it.title || ''),
         body: String(it.body || ''),
+        /* v261：条目级渠道原样带上来。null = 没设置（走板块）；[] = 一个都不走 */
+        channels: Array.isArray(it.channels) ? it.channels : null,
         local: false
       });
     });
@@ -16021,17 +16056,19 @@
       return '<span class="nr-cchan"><span class="nr-chiplabel">渠道</span>' +
         '<span class="nr-chipnote">这个运动的通知已关闭，不会走任何渠道</span></span>';
     }
-    let ch = null;
-    if (r.board === 'move' && r.sport) {
-      const inst = notifyMoveInstance(r.sport);
-      if (inst && inst.channels) ch = inst.channels;
-    }
-    if (!ch) ch = notifyBoardChannels(r.board).ch;
+    /* v261：画「实际会走的渠道」（条目 ∩ 板块），不是只画板块那三格 */
+    const eff = notifyRowChannels(r);
+    const ch = eff.ch;
     const mk = function (name, on) {
       return '<span class="nr-chip' + (on ? ' on' : ' off') + '">' + name + ' ' + (on ? '●' : '○') + '</span>';
     };
+    const note = eff.scope === 'item'
+      ? (eff.item && eff.item.length === 0
+        ? '<span class="nr-chipnote">这条没选任何渠道，不会推送</span>'
+        : '<span class="nr-chipnote">已按条目选的渠道取交集</span>')
+      : '';
     return '<span class="nr-cchan"><span class="nr-chiplabel">渠道</span>' +
-      mk('企微', !!ch.wecom) + mk('邮件', !!ch.mail) + mk('浏览器', !!ch.browser) + '</span>';
+      mk('企微', !!ch.wecom) + mk('邮件', !!ch.mail) + mk('浏览器', !!ch.browser) + note + '</span>';
   }
 
   function notifyPlanCardsHtml(list) {
@@ -16050,7 +16087,7 @@
       }
       const st = notifyRowState(r);
       const off = (st === '板块停用' || st === '免打扰' || st === '总开关关闭' ||
-        st === '渠道留空' || st === '渠道停用');
+        st === '渠道留空' || st === '渠道停用' || st === '条目未选渠道' || st === '渠道被板块拦下');
       html += '<button type="button" class="nr-card' + (off ? ' off' : '') +
           (nrActiveItem && nrActiveItem === r.id ? ' on' : '') +
           '" data-act="notify-plan-item" data-id="' + esc(r.id) + '">' +
@@ -16099,7 +16136,8 @@
       return '<option value="' + v + '"' + (nrFilter.pri === v ? ' selected' : '') + '>' +
         (v || '全部') + '</option>';
     }).join('');
-    const stOpt = ['', '会发送', '本地', '板块停用', '渠道留空', '免打扰', '总开关关闭', '渠道停用']
+    const stOpt = ['', '会发送', '本地', '板块停用', '渠道留空', '条目未选渠道', '渠道被板块拦下',
+      '免打扰', '总开关关闭', '渠道停用']
       .map(function (v) {
         return '<option value="' + v + '"' + (nrFilter.st === v ? ' selected' : '') + '>' +
           (v || '全部') + '</option>';
@@ -16133,6 +16171,9 @@
     if (pushCfg === undefined) pushLoad();
     if (mailCfg === undefined) mailLoad();
     notifyRouteLoad();
+    /* v261：保存过（改了任务/用药/习惯的通知）就自动重拉一次今日排程，
+       列表立刻反映新渠道，不用再手点「刷新」 */
+    if (notifyPlanStale && notifyRoute !== undefined) notifyRouteRefreshPlan();
     if (notifyRoute === undefined) {
       return '<div class="config-wrap"><header class="page-head"><h2>通知路由</h2>' +
         '<p class="sub">板块开关、渠道矩阵、免打扰与文案模板。</p></header>' +
@@ -16253,6 +16294,7 @@
   }
 
   async function notifyRouteRefreshPlan() {
+    notifyPlanStale = false;
     try {
       const p = await cloudApi('push_preview');
       notifyPlan = (p && Array.isArray(p.items)) ? p.items : [];
@@ -19477,10 +19519,11 @@
         const sw = document.querySelector('#task-form [data-role="notify-switch"]');
         return sw ? sw.classList.contains('on') : true;
       })(),
+      /* v261：空勾也写进去——空数组 = 「此条一个渠道都不走」（陛下定） */
       notifyPlan: (function () {
         const form = document.getElementById('task-form');
         const cs = form ? [...form.querySelectorAll('[data-channel]')].filter(c => c.checked).map(c => c.dataset.channel) : [];
-        return cs.length ? { channels: cs } : undefined;
+        return { channels: cs };
       })(),
       notifyTime: notifyTime,
       notifyNote: get('notifyNote'),
@@ -19557,8 +19600,9 @@
           while (x.length < tgt) x.push('07:00');
           return x;
         };
-        const np = { channels: (Array.isArray(schedDraft.channels) && schedDraft.channels.length)
-          ? schedDraft.channels.slice() : ['wecom', 'browser'] };
+        /* v261：不再偷偷补默认渠道。空数组 = 「此条一个渠道都不走」；
+           没勾任何渠道还想收到提醒，只能去通知路由把板块开着。 */
+        const np = { channels: Array.isArray(schedDraft.channels) ? schedDraft.channels.slice() : [] };
         if (schedDraft.kind === 'daily') np.daily = align(schedDraft.timesDaily);
         if (schedDraft.kind === 'weekdays') {
           const wd = {};
@@ -21452,10 +21496,11 @@
         return sw ? sw.classList.contains('on') : true;
       })(),
       notifyNote: get('notifyNote'),
+      /* v261：空勾也写进去——空数组 = 「此条一个渠道都不走」（陛下定） */
       notifyPlan: (function () {
         const f = document.getElementById('med-form');
         const cs = f ? [...f.querySelectorAll('[data-channel]')].filter(c => c.checked).map(c => c.dataset.channel) : [];
-        return cs.length ? { channels: cs } : undefined;
+        return { channels: cs };
       })(),
       stockBase: stockBase,
       stockBaseAt: stockBaseAt,
@@ -24298,7 +24343,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=264', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=265', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
