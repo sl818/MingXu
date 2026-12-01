@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=254">
+<link rel="stylesheet" href="assets/app.css?v=255">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=254">
+<link rel="stylesheet" href="assets/theme-v2.css?v=255">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v254';
+  const APP_VERSION = 'v255';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -3873,7 +3873,10 @@
     return { days: next, left: next - streak, pct: pct };
   }
 
-  function addCraving(hid, kind) {
+  /* day：补记哪一天（可选）。不传 = 记「现在」，与老行为完全一致。
+     v255 修：以前这里无条件写 Date.now()，戒除类切到昨天补记失守时，
+     事件全落到今天——昨天白记、今天被误标未完成，补卡等于失效。 */
+  function addCraving(hid, kind, day) {
     const h = habitById(hid);
     if (!isQuitSemantics(h)) return;
     if (kind !== 's' && kind !== 'r') return;
@@ -3884,13 +3887,26 @@
       return;
     }
     if (!Array.isArray(state.cravings)) state.cravings = [];
-    const now = Math.round(Date.now() / 1000);
+    /* 补记取该日 12:00（与 migrateQuitCravings 回写历史记录同一约定），
+       同日多条按秒顺延：既不撞 1 秒防抖，也不会出现两条同秒记录。
+       仍用 t 而不新增日期字段——normalizeCravings 是白名单，新字段会被剥掉；
+       mergeStates 也按 id 并集 + t 排序，回写 t 是唯一不用动合并口径的做法。 */
+    const backfill = !!day && day !== todayStr();
+    let now = Math.round(Date.now() / 1000);
+    if (backfill) {
+      const base = parseD(day);
+      base.setHours(12, 0, 0, 0);
+      now = Math.round(base.getTime() / 1000) + state.cravings.filter(function (e) {
+        return e.h === hid && tsDay(e.t) === day;
+      }).length;
+    }
     const last = state.cravings[state.cravings.length - 1];
     /* 手抖双击挡掉，但别挡「补记今天抽了几支」——那种是一分钟连点几次的。
        1 秒以内才算误触；有撤销兜底，漏记比错记更难忍。
        **多次破戒模式不挡**：一天两杯奶茶就是两次，用户可能一秒内连点，
-       挡掉等于记不进去；误点有旁边的「撤销」兜底。 */
-    if (!isMultiSlip(h) && last && last.h === hid && last.k === kind && now - last.t < 1) {
+       挡掉等于记不进去；误点有旁边的「撤销」兜底。
+       补记的时间戳是固定值，套这条会把「昨天第 2 次」判成误触，故跳过。 */
+    if (!backfill && !isMultiSlip(h) && last && last.h === hid && last.k === kind && now - last.t < 1) {
       notify('warn', '刚刚已经记过了');
       return;
     }
@@ -3900,6 +3916,8 @@
     const doneBefore = watchPack ? packSpans(h).filter(function (x) { return x.done; }).length : 0;
     const orphBefore = watchPack ? packOrphans(h) : 0;
     state.cravings.push({ id: uid(), t: now, k: kind, h: hid, g: '', s: 0 });
+    /* lastSmokeTs / undoCraving 都取数组末尾当「最新一条」，补记插进历史里要重排 */
+    if (backfill) state.cravings.sort(function (a, b) { return a.t - b.t; });
     save();
     render();
     if (watchPack) {
@@ -3915,6 +3933,10 @@
     }
     if (isSmoke(h)) {
       notify('ok', kind === 's' ? '已记一次 · 连续天数从今天重新算' : '扛住了 💪 已记一次');
+    } else if (backfill) {
+      notify('ok', kind === 's'
+        ? '已补记 ' + day.slice(5) + ' · 这天失守 ' + quitSlips(h, day) + ' 次'
+        : '已补记 ' + day.slice(5) + ' · 这天守住了');
     } else {
       notify('ok', kind === 's'
         ? (isMultiSlip(h)
@@ -22422,7 +22444,9 @@
            v204：记失守时顺手撤掉当天的打卡，免得「已打卡」和「已失守」同时成立。 */
         if (isMultiSlip(h) || quitSlips(h, d) === 0) {
           if (quitNeedsCheckin(h, d) && countOf(d, h.id) >= 1) setCount(d, h.id, 0);
-          addCraving(h.id, 's');
+          /* v255：必须带上选中日期。以前只传 id，addCraving 一律盖「现在」，
+             切到昨天补记的失守就全落到今天（补卡等于失效）。 */
+          addCraving(h.id, 's', d);
           habitPulse(h.id, 'slip');
           return;
         }
@@ -23925,7 +23949,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=254', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=255', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

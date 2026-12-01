@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-11-30 · 对应代码版本 **v249**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-01 · 对应代码版本 **v255**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -56,14 +56,15 @@
   改通知相关跑 `test-ics.php` / `test-schedule.php` / `test-push.php` / `test-push-tick.php` / `verify-notify-route.py`。| `viewHabits` / `habitManageRows` | 习惯管理页 |
 | `habitMonthOverview` / `habitDueOn` / `habitMonthRow` | 本月概览；统计页「本月」分段也调同一个函数 |
 | `met(h,d)` / `dayStats` / `rateOver` / `habitDayAcc` | 达标与完成率口径 |
-| `QUIT_CHECKIN_FROM` / `quitNeedsCheckin(h,d)` | v204 起戒除类（quit）必须主动打卡：生效日 2026-11-27 起写 `checks` 才算守住；戒烟（smoke）与生效日前历史走老口径。改动要同步 `habitDayMark` / `streakOn` / `quitStreak` / `habitBest` / 三个按钮 handler。**v214 起**：当天有失守时 `habit-ok` / `quit-mark` 先逐次撤销失守（一次一条），撤完再点才写 `checks`——因为 `met()` 对 quit 先判失守短路，不撤失守就永远不达标（v204 漏了这条，多次模式会卡死） |
+| `QUIT_CHECKIN_FROM` / `quitNeedsCheckin(h,d)` | v204 起戒除类（quit）必须主动打卡：生效日 2026-11-27 起写 `checks` 才算守住；戒烟（smoke）与生效日前历史走老口径。改动要同步 `habitDayMark` / `streakOn` / `quitStreak` / `habitBest` / 三个按钮 handler。**v214 起**：当天有失守时 `habit-ok` / `quit-mark` 先逐次撤销失守（一次一条），撤完再点才写 `checks`——因为 `met()` 对 quit 先判失守短路，不撤失守就永远不达标（v204 漏了这条，多次模式会卡死）。**v255 起**：`addCraving(hid,kind,day)` 多了第三个可选参数——补记某天时事件写该日 12:00（不是 `Date.now()`），`habit-no` 必须传 `selectedDate`；同日多条按秒顺延并重排 `cravings`（`lastSmokeTs`/`undoCraving` 依赖 t 升序）。不传 `day` = 实时记录，行为不变；时间戳而非新日期字段，是因为 `normalizeCravings` 是白名单、`mergeStates` 按 id+t 并集 |
 | `normalizeState` | 习惯清洗**就在它内部**（约 1384 行起）：频率、截止时刻、目标数；没有单独的 `normalizeHabits` |
 
 **改判定必须同步** `algoModal`（考核算法弹窗是代码镜像，不同步就等于文档在撒谎）。
 
 测试：`verify-habit-btn`(31)、`verify-quit-multi`(32)、`verify-habit-month`(38)、
 `verify-habit-deadline`(16)、`verify-habit-feedback`(16)、`verify-quit-checkin`(21，v204 主动打卡 + v214 多次模式逐次撤销)、
-`verify-habit-sched`(13，v219 节奏 sched：四选一表单/weekdays off/老数据 notifyFreq 兼容)。
+`verify-habit-sched`(13，v219 节奏 sched：四选一表单/weekdays off/老数据 notifyFreq 兼容)、
+`verify-quit-backfill`(18，v255 补卡：戒除失守必须落在选中日期，含多次模式与撤销)。
 注：前四个脚本里找 `.pips .pip` / `.habit-done` 的断言在 v2 卡片改版后已腐化，改前版本同样失败，不算回归信号；
 `verify-habit-month` 的 14 项失败同为模块化改版后的既有腐化（基线对照已确认），不计入回归信号。
 
@@ -470,6 +471,7 @@
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包脚本机制化加固（防换会话再犯）**：陛下问「换账号/换对话还会不会出这事」——权限位已机制根治，但「从工作区打包」此前靠人记得 `--head`，换对话即失效（本次事故中第二次打包就没跑三查，实测抓到并行会话中间态）。改为**默认即 HEAD 来源**；`--worktree` 需显式指定且**工作区不干净直接拒绝打包**（`--allow-dirty` 才放行）；`--head` 保留为无操作别名。三模式实测通过。DEPLOY.md 用法同步。完整复盘：`docs/reports/打包事故复盘-2026-11-30.md` | 会话：用户管理改版落地 |
 | 2026-11-30 | 工具 | 12（发布）/ 14 | **冒烟三连脚本化（陛下批准后落地）**：新增 `tools/smoke_test.py`——status（PHP 入口）/ me（api/ 可加载 + DB 可连）/ 首页 APP_VERSION=线上 SW VER 三条全绿 exit 0，`--expect vNNN` 可选断言期望版本。配套 make_release.py 出包后自检回读全部权限位（非 644 拒绝出包）。DEPLOY.md 发布流程新增「3.1 发布冒烟（必跑）」。线上真跑 6/6 全绿。至此事故三项防再犯全部机制化：权限位根治 / 默认 HEAD 来源 / 冒烟自动化 | 会话：用户管理改版落地 |
+| 2026-12-01 | v255 | 1 / 附 / 14 | **戒除类补卡失守落到今天（陛下报，v255 修）**：切昨日点「完成」正常，再点「未完成」记失守时不显示在昨日、反而记到了今天。根因——`addCraving(hid,kind)` 无日期参数、一律 `Date.now()`，而 `habit-no` 只传了 `h.id`；`setCount(d,0)` 清的是昨日打卡，失守却写今天，于是「昨日补卡被清 + 今日被误标未完成」双错，月报/趋势/时段分布连带错位。修法：`addCraving` 加可选 `day`，补记写该日 12:00（同日多条秒级顺延）并按 t 重排，1 秒防抖只对实时记录生效，文案改「已补记 MM-DD · 这天失守 N 次」；`habit-no` 传 `selectedDate`。新增 `verify-quit-backfill`(18)，`verify-quit-checkin`(21) 全绿；`verify-quit-sum` 17/6 为既有腐化（stash 基线对照确认）。SW → v255，包已生成待上传 | 会话：戒除补卡 |
 | 2026-11-30 | v250 | 9.6 / 14 | **v250 补丁包（陛下点名）**：输入框皮肤修复（4 处 label.field 包装，见 22:18 前记录）已随并行会话 v249 提交入库；本版仅版本号 bump v249→v250（四处，diff 核验仅版本号）。内容 = v249 全量 + 修复。`make_release.py --worktree --allow-dirty` 打包（工作区含本轮收尾文档），包内验证：版本 v250 / 修复 4 处 / 权限全 644 / 25 文件依赖核对过。**上传后必跑** `python tools/smoke_test.py --expect v250`。SW → v250 | 会话：用户管理改版落地 |
 
 ---
