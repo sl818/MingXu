@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=253">
+<link rel="stylesheet" href="assets/app.css?v=254">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=253">
+<link rel="stylesheet" href="assets/theme-v2.css?v=254">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v253';
+  const APP_VERSION = 'v254';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -4780,8 +4780,17 @@
     /* 配置页 = 通知的地盘，用铃铛而不是第二个齿轮 */
     config: '<path d="M6.2 8.6a5.8 5.8 0 0 1 11.6 0c0 4 1.6 5.6 2.2 6.2H4c.6-.6 2.2-2.2 2.2-6.2z"/><path d="M9.8 18.4a2.2 2.2 0 0 0 4.4 0"/>'
   };
+  /* P3：图标雪碧图。ICONS 仍是唯一来源——启动时把全部图标注入一次 <symbol>，
+     icon() 只发 <use> 引用，重复渲染不再复制路径串。
+     注意：路径串里不要写 stroke-width 之类的覆盖属性（more 的 2.4 是允许的例外），
+     样式一律走外层 svg 的继承（fill:none / stroke:currentColor 由上下文 CSS 提供）。 */
+  function iconSpriteHtml() {
+    return '<svg aria-hidden="true" style="display:none">' + Object.keys(ICONS).map(function (k) {
+      return '<symbol id="ic-' + k + '" viewBox="0 0 24 24">' + ICONS[k] + '</symbol>';
+    }).join('') + '</svg>';
+  }
   function icon(name) {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-' + name + '"/></svg>';
   }
   function ring(ratio, size, stroke, color, track) {
     const r = (size - stroke) / 2;
@@ -23916,7 +23925,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=253', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=254', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
@@ -23932,6 +23941,8 @@
     view = 'today';
     state.view = 'today';
   }
+  /* P3：图标雪碧图注入一次（必须在首次 render 之前，<use> 才有引用目标） */
+  document.body.insertAdjacentHTML('afterbegin', iconSpriteHtml());
   render();
   cloudInit();
   checkResetToken();
