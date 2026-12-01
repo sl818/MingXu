@@ -45,7 +45,7 @@ def ts(d, hh=12, mm=0):
 def build(pack_count=26, base=9, now=3):
     """造一份「早期每天 9 支、最近 3 支」的记录，凑够减量对比的样本。"""
     board['data']['habits'] = [{
-        'id': 'h_smoke', 'name': '戒烟', 'icon': '🚭', 'type': 'quit', 'quitKind': 'smoke',
+        'id': 'h_drink', 'name': '戒烟', 'icon': '🚭', 'type': 'quit', 'quitKind': 'smoke',
         'target': 1, 'unit': '支', 'color': '#7a8a6f', 'note': '',
         'createdAt': '2026-08-20T00:00:00Z',
     }]
@@ -59,9 +59,9 @@ def build(pack_count=26, base=9, now=3):
         d = TODAY - timedelta(days=i)
         n = base if i > 40 else (7 if i > 20 else (5 if i > 7 else now))
         for k in range(n):
-            crav.append({'id': 'c%s_%s' % (i, k), 'h': 'h_smoke', 'k': 's', 't': ts(d, 8 + k, 15)})
+            crav.append({'id': 'c%s_%s' % (i, k), 'h': 'h_drink', 'k': 's', 't': ts(d, 8 + k, 15)})
         for k in range(1 if i % 2 else 2):
-            crav.append({'id': 'r%s_%s' % (i, k), 'h': 'h_smoke', 'k': 'r', 't': ts(d, 20, k * 10)})
+            crav.append({'id': 'r%s_%s' % (i, k), 'h': 'h_drink', 'k': 'r', 't': ts(d, 20, k * 10)})
     board['data']['cravings'] = crav
 
 
