@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=256">
+<link rel="stylesheet" href="assets/app.css?v=257">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=256">
+<link rel="stylesheet" href="assets/theme-v2.css?v=257">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v256';
+  const APP_VERSION = 'v257';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -4559,18 +4559,29 @@
     for (let i = 0; i < 7; i++) {
       const ds = shiftDay(mon, i);
       const dt = parseD(ds);
-      const st = habitDayMark(h, ds, d);
+      /* v257：未来只由「今天」判定，不能拿选中日判定——切到 11-25 看这一周时，
+         11-26 之后的格子明明是过去（有记录），却被画成「还没到」，记录等于被藏了。 */
+      const st = habitDayMark(h, ds, todayStr());
+      const c = countOf(ds, h.id);
+      /* v257：多次模式的失守日补一个次数角标。
+         单次模式一天最多 1 次，标「1」是噪音；养成型没有次数概念，都不加。 */
+      const slips = (st === 'fail' && q) ? quitSlips(h, ds) : 0;
+      const badge = (slips >= 2 && isMultiSlip(h)) ? '<span class="hw-n">' + slips + '</span>' : '';
       let tip = ds.slice(5) + ' · ';
       if (st === 'future') tip += '还没到';
       else if (st === 'off') tip += '今天不需要做';
-      else if (st === 'fail') tip += (q ? '失守' : '记为未完成');
-      else if (st === 'done') tip += (q ? '守住了' : '完成 ' + countOf(ds, h.id) + '/' + target);
-      else if (st === 'part') tip += '完成 ' + countOf(ds, h.id) + '/' + target;
-      else tip += (q ? '还没开始' : '没记录');
+      else if (st === 'fail') tip += (q ? ('失守' + (slips > 1 ? ' ' + slips + ' 次' : '')) : '记为未完成');
+      else if (st === 'done') tip += (q ? '守住了' : '完成 ' + c + '/' + target);
+      else if (st === 'part') tip += '完成 ' + c + '/' + target;
+      else tip += (q ? '没打卡' : '没记录');
+      /* v257：格子可点开日结气泡。原 title 撤掉——原生提示延迟 1 秒出现，
+         会和自绘气泡叠成两层；无障碍信息改挂 aria-label。 */
       out.push('<div class="hw-cell is-' + st + (ds === d ? ' is-today' : '') +
-        (st === 'future' ? ' is-future' : '') + '" title="' + esc(tip) + '">' +
+        (st === 'future' ? ' is-future' : '') + '" role="button" tabindex="0"' +
+        ' data-act="day-tip" data-hid="' + esc(h.id) + '" data-ds="' + ds + '"' +
+        ' aria-label="' + esc(tip) + '">' +
         '<b>' + WD[dt.getDay()] + '</b>' +
-        '<i>' + (st === 'done' ? HC_TICK : (st === 'fail' ? HC_CROSS : '')) + '</i></div>');
+        '<i>' + (st === 'done' ? HC_TICK : (st === 'fail' ? HC_CROSS : '')) + badge + '</i></div>');
     }
     return out.join('');
   }
@@ -4580,7 +4591,7 @@
     const mon = weekMonday(d);
     let n = 0;
     for (let i = 0; i < 7; i++) {
-      if (habitDayMark(h, shiftDay(mon, i), d) === 'done') n++;
+      if (habitDayMark(h, shiftDay(mon, i), todayStr()) === 'done') n++;
     }
     return n;
   }
@@ -5818,7 +5829,9 @@
         const cap = Math.min(slips, 5);
         let dots = '';
         for (let i = 0; i < cap; i++) dots += '<i></i>';
-        sub += '<span class="hc-tally bad">今日失守<b>' + slips + '</b>次' +
+        /* v257：切到历史日期时副行跟着说那一天，不能一律写「今日」 */
+        const lead = d === todayStr() ? '今日' : d.slice(5) + ' ';
+        sub += '<span class="hc-tally bad">' + lead + '失守<b>' + slips + '</b>次' +
           '<span class="hc-dots">' + dots +
           (slips > 5 ? '<em>+' + (slips - 5) + '</em>' : '') + '</span></span>';
       }
@@ -17000,6 +17013,8 @@
       try { localStorage.setItem('lifeboard.view', 'today'); } catch (e) {}
     }
     dragId = null;
+    /* 重渲染会把气泡的锚点摘掉，先收（v257） */
+    closeDayTip();
     if (view !== 'board' && boardFilterDay) boardFilterDay = '';
     if (view !== 'board') { boardQuick = 'all'; boardTag = ''; }
     if (view !== 'stats' && statsLogOpen) statsLogOpen = false;
@@ -18206,12 +18221,15 @@
   window.addEventListener('scroll', () => {
     if (dtpEl && dtpEl.classList.contains('on')) closeTaskDtp();
     if (popEl && popEl.classList.contains('on') && Date.now() - popOpenedAt > 250) closeConfirmPop();
+    if (dayTipOpen() && Date.now() - dayTipOpenedAt > 250) closeDayTip();
   }, { passive: true });
   document.addEventListener('mousedown', e => {
     if (dtpEl && dtpEl.classList.contains('on') && !dtpEl.contains(e.target) &&
         !(dtpAnchor && dtpAnchor.contains(e.target))) closeTaskDtp();
     if (popEl && popEl.classList.contains('on') && !popEl.contains(e.target) &&
         !(popAnchor && popAnchor.contains(e.target))) closeConfirmPop();
+    /* 点别的格子交给 click 分支换内容；点空白才收 */
+    if (dayTipOpen() && !e.target.closest('.hw-cell[data-ds]') && !dayTipEl.contains(e.target)) closeDayTip();
   });
 
   /* ===== 删除确认气泡（body 级 fixed）=====
@@ -18276,6 +18294,164 @@
     if (yes) { try { yes.focus({ preventScroll: true }); } catch (err) { try { yes.focus(); } catch (e2) {} } }
     popOpenedAt = Date.now();
   }
+
+  /* ===== 习惯周条 · 日结气泡（v257） =====
+     取代原生 title：后者延迟 1 秒、没样式、触屏不触发、键盘到不了。
+     必须挂 body —— .hcard-v2 有 overflow:hidden，放卡片里会被裁掉。
+     内容全部现算（habitDayMark / quitSlips / countOf / dayCravings），不存任何字段，
+     所以导出、多端合并、备份都不受影响。 */
+  let dayTipEl = null, dayTipAnchor = null, dayTipHideT = 0, dayTipShowT = 0, dayTipOpenedAt = 0;
+  const DT_WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  function ensureDayTipEl() {
+    if (dayTipEl) return dayTipEl;
+    dayTipEl = document.createElement('div');
+    dayTipEl.className = 'dt';
+    dayTipEl.setAttribute('role', 'tooltip');
+    /* 指针停在气泡上是想看内容，不能因为离开格子就收 */
+    dayTipEl.addEventListener('mouseenter', function () { clearTimeout(dayTipHideT); });
+    dayTipEl.addEventListener('mouseleave', scheduleDayTipHide);
+    document.body.appendChild(dayTipEl);
+    return dayTipEl;
+  }
+
+  /* 这一天之后的下一次应打卡日（「无需打卡」时给个去处，别让人以为欠账） */
+  function dayTipNextDue(h, ds) {
+    for (let i = 1; i <= 31; i++) {
+      const nd = shiftDay(ds, i);
+      if (!habitDueOn(h, nd)) continue;
+      return DT_WD[parseD(nd).getDay()] + ' ' + nd.slice(5);
+    }
+    return '';
+  }
+
+  function dayTipHtml(h, ds) {
+    /* 未来只由「今天」判定：切到历史日期时，选中日之后的格子仍是过去，要照实显示 */
+    const st = habitDayMark(h, ds, todayStr());
+    const q = isQuitSemantics(h);
+    const c = countOf(ds, h.id);
+    const target = Math.max(1, Number(h.target) || 1);
+    const unit = h.unit || '次';
+    const dt = parseD(ds);
+    let badge = '', rows = [], times = '';
+
+    if (st === 'future') {
+      badge = '<em class="wait">还没到</em>';
+      rows.push(['说明', '这一天还没到']);
+    } else if (st === 'off') {
+      badge = '<em class="wait">无需打卡</em>';
+      const sc = schedOf(h);
+      if (sc.kind === 'weekdays') rows.push(['节奏', schedDaysText(sc.days)]);
+      const nd = dayTipNextDue(h, ds);
+      if (nd) rows.push(['下次', nd]);
+    } else if (q) {
+      const slips = quitSlips(h, ds);
+      if (st === 'fail') {
+        /* 有失守记录 = 这天操作过但没守住 = 未完成。
+           「未打卡」只留给一整天没有任何操作的日子，两者不能混。 */
+        badge = '<em>未完成</em>';
+        rows.push(['失守', slips + ' 次', 'bad']);
+        const evs = dayCravings(h.id, ds);
+        if (evs.length) {
+          times = '<div class="dt-times">' + evs.slice(0, 3).map(function (e) {
+            return '<i>' + tsHHMM(e.t) + '</i>';
+          }).join('') + (evs.length > 3 ? '<i>还有 ' + (evs.length - 3) + ' 条</i>' : '') + '</div>';
+        }
+      } else if (st === 'done') {
+        badge = '<em class="ok">已守住</em>';
+        /* checks 只存次数不存时刻，这里不编时间 */
+        rows.push(['打卡', '已打卡']);
+        rows.push(['失守', '0 次']);
+      } else {
+        badge = '<em class="wait">未打卡</em>';
+        rows.push(['记录', '这天没有操作']);
+        rows.push(['补卡', '可点「完成」']);
+      }
+    } else if (st === 'fail') {
+      badge = '<em>未完成</em>';
+      rows.push(['状态', '标记为未完成']);
+    } else if (st === 'done') {
+      badge = '<em class="ok">已完成</em>';
+      rows.push(['完成', c + ' / ' + target + ' ' + unit]);
+    } else if (st === 'part') {
+      badge = '<em class="wait">进行中</em>';
+      rows.push(['完成', c + ' / ' + target + ' ' + unit]);
+      rows.push(['还差', Math.max(0, target - c) + ' ' + unit]);
+    } else {
+      badge = '<em class="wait">没记录</em>';
+      rows.push(['记录', '这天没有记录']);
+    }
+
+    const head = '<div class="dt-h"><b>' + ds.slice(5) + '</b><span>' +
+      (ds === todayStr() ? '今天 · ' : '') + DT_WD[dt.getDay()] + '</span>' + badge + '</div>';
+    const body = rows.map(function (r) {
+      return '<div class="dt-r"><span>' + esc(r[0]) + '</span><b class="' + (r[2] || '') + '">' +
+        esc(r[1]) + '</b></div>';
+    }).join('') + times;
+    const go = st === 'future'
+      ? '<button type="button" class="dt-go" disabled>还没到这一天</button>'
+      : '<button type="button" class="dt-go" data-act="day-tip-go" data-ds="' + ds + '">查看这一天 →</button>';
+    return head + body + go;
+  }
+
+  function openDayTip(anchor, h, ds) {
+    if (!anchor || !h || !ds) return;
+    const el = ensureDayTipEl();
+    clearTimeout(dayTipShowT);
+    clearTimeout(dayTipHideT);
+    dayTipAnchor = anchor;
+    el.innerHTML = dayTipHtml(h, ds);
+    el.classList.remove('below');
+    el.classList.add('on');
+    const r = anchor.getBoundingClientRect();
+    const pw = el.offsetWidth || 216, ph = el.offsetHeight || 120;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let left = r.left + r.width / 2 - pw / 2;
+    left = Math.max(8, Math.min(left, vw - pw - 8));
+    let top = r.top - ph - 10;
+    if (top < 8) { top = r.bottom + 10; el.classList.add('below'); }
+    if (top + ph > vh - 8) top = Math.max(8, vh - ph - 8);
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+    /* 箭头对着格子中心，不跟气泡中心——贴边时两者会错开 */
+    const ax = r.left + r.width / 2 - left;
+    el.style.setProperty('--ax', Math.max(16, Math.min(ax, pw - 16)) + 'px');
+    dayTipOpenedAt = Date.now();
+  }
+
+  function closeDayTip() {
+    clearTimeout(dayTipShowT);
+    clearTimeout(dayTipHideT);
+    if (dayTipEl) dayTipEl.classList.remove('on');
+    dayTipAnchor = null;
+  }
+
+  function dayTipOpen() {
+    return !!(dayTipEl && dayTipEl.classList.contains('on'));
+  }
+
+  function scheduleDayTipHide() {
+    clearTimeout(dayTipHideT);
+    dayTipHideT = setTimeout(closeDayTip, 120);
+  }
+
+  /* 悬停 180ms 才开：扫过一排格子时不闪；移进气泡本身不关 */
+  document.addEventListener('mouseover', function (e) {
+    const cell = e.target && e.target.closest ? e.target.closest('.hw-cell[data-ds]') : null;
+    if (!cell) return;
+    const h = habitById(cell.dataset.hid);
+    if (!h) return;
+    clearTimeout(dayTipShowT);
+    clearTimeout(dayTipHideT);
+    dayTipShowT = setTimeout(function () { openDayTip(cell, h, cell.dataset.ds); }, 180);
+  });
+  document.addEventListener('mouseout', function (e) {
+    const cell = e.target && e.target.closest ? e.target.closest('.hw-cell[data-ds]') : null;
+    if (!cell) return;
+    clearTimeout(dayTipShowT);
+    if (dayTipEl && e.relatedTarget && dayTipEl.contains(e.relatedTarget)) return;
+    scheduleDayTipHide();
+  });
 
   function closeConfirmPop() {
     if (popEl) popEl.classList.remove('on');
@@ -22289,6 +22465,22 @@
       closeModal();
       notify('ok', '已删除这条记录');
     },
+    /* 周条格子（v257）：点一下开当天的日结气泡，再点同一个收起。
+       内容只读，不代表打卡；要改记录还是走卡片上的两个按钮。 */
+    'day-tip': el => {
+      const h = habitById(el.dataset.hid);
+      if (!h || !el.dataset.ds) return;
+      if (dayTipOpen() && dayTipAnchor === el) { closeDayTip(); return; }
+      openDayTip(el, h, el.dataset.ds);
+    },
+    /* 气泡底部「查看这一天」：只切选中日期，不写任何数据 */
+    'day-tip-go': el => {
+      const ds = el.dataset.ds;
+      closeDayTip();
+      if (!ds || ds > todayStr()) return;
+      selectedDate = ds;
+      render();
+    },
     'habit-inc': el => {
       const h = currentHabit(el.dataset.id);
       if (!h) return;
@@ -23836,12 +24028,25 @@
     if (e.key === 'Escape') {
       /* 气泡确认最上层：先收气泡，不动抽屉/弹窗 */
       if (confirmPopOpen()) { closeConfirmPop(); return; }
+      if (dayTipOpen()) { closeDayTip(); return; }
       if ($('#modal-root').children.length) {
         if (isSearchOpen()) closeSearch();
         else if ($('#task-form')) tryTaskClose();   /* 抽屉：新建态恒不关，脏态先拦 */
         else closeModal();
       }
       return;
+    }
+    /* 周条格子是 div + role=button，Enter/空格不会自己变成 click，补一手（v257） */
+    if (e.key === 'Enter' || e.key === ' ') {
+      const act = document.activeElement;
+      const cell = act && act.classList && act.classList.contains('hw-cell') ? act : null;
+      if (cell && cell.dataset.ds) {
+        const h = habitById(cell.dataset.hid);
+        if (h) {
+          e.preventDefault();
+          openDayTip(cell, h, cell.dataset.ds);
+        }
+      }
     }
     /* Cmd/Ctrl + K：全局搜索 */
     if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
@@ -23971,7 +24176,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=256', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=257', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-01 · 对应代码版本 **v256**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-01 · 对应代码版本 **v257**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -48,6 +48,7 @@
 | 位置 | 说明 |
 | --- | --- |
 | `viewToday` / `habitCard(h,d,compact)` | 今日页卡片；`compact` 分支是常驻区窄卡，改卡片结构要保住它 |
+| `habitWeekLabelled` / `habitWeekDone` / `dayTipHtml` | 周条七格。**v257 起格子可点可聚焦，点开 `.dt` 日结气泡**（挂 body，卡片有 overflow:hidden）。角标 `.hw-n` 只在「多次模式 + 当天 ≥2 次」输出。`habitDayMark(h,ds,d)` 的第三参是**未来基准日，必须传 `todayStr()`**——传选中日会把选中日之后的过去格子画成「还没到」，记录等于被藏起来（v257 修）。气泡内容全部现算，不存字段 |
 
 - **一切新通知必须并入通知路由（2026-11-28 陛下定）**：新增/改动任何提醒，一律走路由链路——
   kind+source 映射到 `lb_notify_boards` 板块（`api/push.php` 的 board_for()），过板块渠道开关、
@@ -64,7 +65,8 @@
 测试：`verify-habit-btn`(31)、`verify-quit-multi`(32)、`verify-habit-month`(38)、
 `verify-habit-deadline`(16)、`verify-habit-feedback`(16)、`verify-quit-checkin`(21，v204 主动打卡 + v214 多次模式逐次撤销)、
 `verify-habit-sched`(13，v219 节奏 sched：四选一表单/weekdays off/老数据 notifyFreq 兼容)、
-`verify-quit-backfill`(18，v255 补卡：戒除失守必须落在选中日期，含多次模式与撤销)。
+`verify-quit-backfill`(18，v255 补卡：戒除失守必须落在选中日期，含多次模式与撤销)、
+`verify-habit-daytip`(28，v257 周条角标 + 日结气泡：≥2 次才长角标、四态文案、副行跟日期、只切视图不写数据)。
 注：前四个脚本里找 `.pips .pip` / `.habit-done` 的断言在 v2 卡片改版后已腐化，改前版本同样失败，不算回归信号；
 `verify-habit-month` 的 14 项失败同为模块化改版后的既有腐化（基线对照已确认），不计入回归信号。
 
@@ -475,6 +477,7 @@
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包脚本机制化加固（防换会话再犯）**：陛下问「换账号/换对话还会不会出这事」——权限位已机制根治，但「从工作区打包」此前靠人记得 `--head`，换对话即失效（本次事故中第二次打包就没跑三查，实测抓到并行会话中间态）。改为**默认即 HEAD 来源**；`--worktree` 需显式指定且**工作区不干净直接拒绝打包**（`--allow-dirty` 才放行）；`--head` 保留为无操作别名。三模式实测通过。DEPLOY.md 用法同步。完整复盘：`docs/reports/打包事故复盘-2026-11-30.md` | 会话：用户管理改版落地 |
 | 2026-11-30 | 工具 | 12（发布）/ 14 | **冒烟三连脚本化（陛下批准后落地）**：新增 `tools/smoke_test.py`——status（PHP 入口）/ me（api/ 可加载 + DB 可连）/ 首页 APP_VERSION=线上 SW VER 三条全绿 exit 0，`--expect vNNN` 可选断言期望版本。配套 make_release.py 出包后自检回读全部权限位（非 644 拒绝出包）。DEPLOY.md 发布流程新增「3.1 发布冒烟（必跑）」。线上真跑 6/6 全绿。至此事故三项防再犯全部机制化：权限位根治 / 默认 HEAD 来源 / 冒烟自动化 | 会话：用户管理改版落地 |
 | 2026-12-01 | v255 | 1 / 附 / 14 | **戒除类补卡失守落到今天（陛下报，v255 修）**：切昨日点「完成」正常，再点「未完成」记失守时不显示在昨日、反而记到了今天。根因——`addCraving(hid,kind)` 无日期参数、一律 `Date.now()`，而 `habit-no` 只传了 `h.id`；`setCount(d,0)` 清的是昨日打卡，失守却写今天，于是「昨日补卡被清 + 今日被误标未完成」双错，月报/趋势/时段分布连带错位。修法：`addCraving` 加可选 `day`，补记写该日 12:00（同日多条秒级顺延）并按 t 重排，1 秒防抖只对实时记录生效，文案改「已补记 MM-DD · 这天失守 N 次」；`habit-no` 传 `selectedDate`。新增 `verify-quit-backfill`(18)，`verify-quit-checkin`(21) 全绿；`verify-quit-sum` 17/6 为既有腐化（stash 基线对照确认）。SW → v255，包已生成待上传 | 会话：戒除补卡 |
+| 2026-12-01 | v257 | 1 / 附 / 14 | **周条失守次数 + 日结气泡（陛下点名两轮修订）**：①多次模式的失守日，✕ 右上角加 14px 次数角标（≥2 次才显示；数字进圈方案被否，卡面必须保留 ✕）。②周条格子改为可点/可聚焦，点开 `.dt` 日结气泡：日期+星期+状态、失守次数与当天时刻（最多 3 条）、养成完成 c/target、无需打卡给节奏+下次；底部「查看这一天」只切 `selectedDate`。③文案口径：有失守记录 = **未完成**（不是「未打卡」），「未打卡」只给一整天没操作的日子；无需打卡原来写「不欠账」。④副行「今日失守」在历史日期改说日期。⑤顺手修：`habitDayMark` 的未来基准日改为 `todayStr()`，否则切历史日期时同周后面的过去格子被画成「还没到」。新增 `verify-habit-daytip`(28)；`verify-quit-checkin`(21) / `verify-quit-backfill`(18) / `regression-v3`(30) / `verify-mobile-nav`(44) 全绿；`verify-habit-sched` 15/1 与改前基线一致（既有）。SW → v257，包已生成待上传 | 会话：习惯日结 |
 | 2026-11-30 | v250 | 9.6 / 14 | **v250 补丁包（陛下点名）**：输入框皮肤修复（4 处 label.field 包装，见 22:18 前记录）已随并行会话 v249 提交入库；本版仅版本号 bump v249→v250（四处，diff 核验仅版本号）。内容 = v249 全量 + 修复。`make_release.py --worktree --allow-dirty` 打包（工作区含本轮收尾文档），包内验证：版本 v250 / 修复 4 处 / 权限全 644 / 25 文件依赖核对过。**上传后必跑** `python tools/smoke_test.py --expect v250`。SW → v250 | 会话：用户管理改版落地 |
 | 2026-12-01 | v256 | 3 / 9 / 附 | **待办列内滚动 + 全站页脚贴底（陛下两项需求）**：①四列高度封顶、卡片列表在列内滚动——`.board` 新增 `--col-max:clamp(340px,100vh−470px,780px)`、`.col` 加 `max-height`、`.col-body` 加 `flex:1 1 auto/overflow-y:auto/overscroll-behavior:contain`，列头在滚动容器外天然固定；`≤960px` 单列堆叠不套内部滚动。实测 27 条任务 1440×900：列高 1650→430、文档 2239→1019。**坑：`scrollbar-width`/`scrollbar-color` 与 `::-webkit-scrollbar` 不能混写**——Chrome 见到标准属性就整段忽略伪元素定制，滑块退回系统观感（几乎看不见）。②页脚贴底——根因是 `:root[data-layout="wide"] .app{align-items:start}`（v116 从内联样式搬来，服务已作废的「左栏+主列+右栏」三区）让主列不拉伸，`.site-footer{margin-top:auto}` 没有剩余空间可吃（实测解析 0px）；改 `stretch` 后全站生效，功能模块页页脚距视口底 220px→32px；打印时 `margin-top` 归零防空白页。③配套 `dragAutoScroll()`：原生 HTML5 拖拽不会自己滚，指针进入 `.col-body` 上下 44px 边带按偏离量线性加速（卡片与容器两处 dragover 都要调，卡片那条 `stopPropagation`）。测试：board-v2 20、task-drawer 51、task-subtasks 43、archive 52、regression 30、mobile-nav 44、batch3 60、v15 35 全绿；三套对比度审计 0 处低于 AA（34 个 `.habit-done` 元素缺失为既有）。截图与对比页：`docs/待办列内滚动-前后对比.html` + `docs/images/{before,after}-board-*.png`。**v255 被并行会话（戒烟补卡修复 `254820a`）占用，按规矩顺延 v256**。SW → v256，**已上线 v256**（冒烟 6/6，四文件 md5 与 HEAD 相符） | 会话：待办列内滚动 + 页脚贴底 |
 
