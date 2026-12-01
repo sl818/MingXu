@@ -1030,6 +1030,8 @@ function lb_notify_text_render(array $tpl, array $ev): string
         '{优先级}' => (string)($ev['priority'] ?? ''),
         '{浏览器文案}' => (string)($ev['browser'] ?? ''),
         '{服药方式}' => (string)($ev['mealText'] ?? ''),
+        /* v258：只给药名本身——不带剂量、单位、服药时刻（{正文} 才带那些） */
+        '{药品名称}' => (string)($ev['medName'] ?? ''),
     ];
     $title = trim(strtr((string)($scene['title'] ?? '{标题}'), $vars));
     $body = trim(strtr((string)($scene['body'] ?? '{正文}'), $vars));
@@ -1106,6 +1108,13 @@ function lb_notify_merge_med(array $due): array
         foreach ($group as $g) {
             $lines[] = '· ' . $g['body'];
         }
+        $names = [];
+        foreach ($group as $g) {
+            $nm = (string)($g['medName'] ?? '');
+            if ($nm !== '') {
+                $names[] = $nm;
+            }
+        }
         $out[] = [
             'kind' => 'med',
             'id' => 'batch_' . $time,
@@ -1113,6 +1122,8 @@ function lb_notify_merge_med(array $due): array
             'title' => '该吃药了（' . count($group) . ' 种）',
             'body' => implode("\n", $lines),
             'merged' => count($group),
+            /* v258：合并后 {药品名称} 仍是纯药名列表（顿号分隔），不带剂量时刻 */
+            'medName' => implode('、', $names),
             /* v211：合并后仍要带来源/优先级，否则模板渲染成空白 */
             'source' => (string)($group[0]['source'] ?? 'med'),
             'priority' => (string)($group[0]['priority'] ?? '紧急'),

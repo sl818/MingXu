@@ -605,6 +605,7 @@ try {
                     'taskPriority' => (string)($it['taskPriority'] ?? ''),
                     'habitType' => (string)($it['habitType'] ?? ''),
                     'sport' => (string)($it['sport'] ?? ''),
+                    'medName' => (string)($it['medName'] ?? ''),
                     'due' => (string)($it['due'] ?? ''),
                 ];
             }

@@ -269,6 +269,18 @@ with sync_playwright() as pw:
         json.dumps(SAVED['templates'], ensure_ascii=False)[:200])
     chk('模板默认值仍可恢复', before in ('该吃药了', '{标题}'), before)
 
+    # v257：{药品名称} 变量（值只含药名，用户填什么就是什么）
+    body_before = pg.locator('#nr-tpl-body').input_value()
+    chk('模板变量含「药品名称」',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{药品名称}"]').count() == 1)
+    pg.fill('#nr-tpl-body', 'X')
+    pg.click('[data-act="notify-tpl-insert"][data-v="{药品名称}"]')
+    pg.wait_for_timeout(250)
+    chk('点变量插入光标处（{药品名称}）',
+        '{药品名称}' in pg.locator('#nr-tpl-body').input_value(),
+        pg.locator('#nr-tpl-body').input_value())
+    pg.fill('#nr-tpl-body', body_before)
+
     pg.click('[data-act="notify-tpl-mailmode"][data-m="plain"]')
     pg.wait_for_timeout(300)
     chk('切纯文本后预览同步', '邮件（纯文本）' in pg.locator('#nr-tpl-preview').inner_text())

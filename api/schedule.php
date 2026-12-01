@@ -140,6 +140,8 @@ function lb_schedule_day(array $state, string $date): array
                 'priority' => '紧急',
                 /* v235：{服药方式} 模板变量 + 任务级同款渠道交集 */
                 'mealText' => $mealText,
+                /* v258：{药品名称} 模板变量——只给药名，不拼剂量/单位/时刻 */
+                'medName' => $name,
                 'channels' => $npCh,
             ];
         }
@@ -156,6 +158,7 @@ function lb_schedule_day(array $state, string $date): array
                     'source' => 'med',
                     'priority' => '紧急',
                     'mealText' => $mealText,
+                    'medName' => $name,
                     'channels' => $npCh,
                 ];
             }

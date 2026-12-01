@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=257">
+<link rel="stylesheet" href="assets/app.css?v=258">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=257">
+<link rel="stylesheet" href="assets/theme-v2.css?v=258">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v257';
+  const APP_VERSION = 'v258';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5529,7 +5529,9 @@
       '{功能}': notifyBoardName(kind),
       '{优先级}': '',
       '{浏览器文案}': String(it.text || ''),
-      '{服药方式}': String(it.mealText || '')
+      '{服药方式}': String(it.mealText || ''),
+      /* v258：浏览器本地通知是按类目聚合的（「N 次用药待服」），拿不到单味药名，留空 */
+      '{药品名称}': ''
     };
     const apply = function (s) {
       return String(s || '').replace(/\{[^{}]+\}/g, function (m) {
@@ -15698,7 +15700,7 @@
       return '<button type="button" class="nr-chip' + (s[0] === notifyTplScene ? ' on' : '') +
         '" data-act="notify-tpl-scene" data-s="' + s[0] + '">' + s[1] + '</button>';
     }).join('');
-    const vars = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}', '{服药方式}'];
+    const vars = ['{标题}', '{正文}', '{药品名称}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}', '{服药方式}'];
     const vv = notifyTplVars();
     const varRows = vars.map(function (v) {
       return '<div class="nr-varrow"><code>' + v + '</code><span>' +
@@ -15756,6 +15758,8 @@
     return {
       '{标题}': sample ? String(sample.title || '') : '标题示例',
       '{正文}': sample ? String(sample.body || '') : '正文示例',
+      /* v258：用药场景的纯药名（后端 medName）；别的场景没有这个字段，留空 */
+      '{药品名称}': sample ? String(sample.medName || '') : '',
       '{时间}': sample && sample.time ? String(sample.time) : '08:00',
       '{类目}': NOTIFY_KIND_CN[kind] || ((notifyRoute && notifyRoute.kinds && notifyRoute.kinds[kind]) || '类目'),
       '{场景}': NOTIFY_KIND_CN[kind] || notifyBoardName(notifyTplScene),
@@ -24176,7 +24180,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=257', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=258', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

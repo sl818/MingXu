@@ -214,6 +214,19 @@ $p = $plan[0] ?? null;
 chk('服药方式进正文（饭后30分钟）', $p !== null && strpos($p['body'], '饭后30分钟') !== false, (string)($p['body'] ?? ''));
 chk('mealText 字段随事件下发（{服药方式} 变量）', $p !== null && ($p['mealText'] ?? '') === '饭后30分钟');
 
+/* v257：{药品名称} —— 值必须是纯药名，不带剂量 / 单位 / 时刻 */
+chk('medName 字段随事件下发（{药品名称} 变量）', $p !== null && ($p['medName'] ?? '') === '阿莫西林',
+    (string)($p['medName'] ?? ''));
+$tplName = ['scenes' => ['med' => ['title' => '该吃药了', 'body' => '{药品名称}']]];
+$rendered = lb_notify_text_render($tplName, (array)$p);
+chk('{药品名称} 渲染结果只有药名', $rendered === "该吃药了\n阿莫西林", $rendered);
+chk('{药品名称} 不带剂量时刻', strpos($rendered, '片') === false && strpos($rendered, '08:00') === false, $rendered);
+$mrg = lb_notify_merge_med([
+    ['time' => '08:00', 'kind' => 'med', 'id' => 'm1', 'title' => '该吃药了', 'body' => 'A 1片', 'medName' => 'A'],
+    ['time' => '08:00', 'kind' => 'med', 'id' => 'm2', 'title' => '该吃药了', 'body' => 'B 2片', 'medName' => 'B'],
+]);
+chk('同刻多药合并后 {药品名称} 是顿号分隔的药名', ($mrg[0]['medName'] ?? '') === 'A、B', (string)($mrg[0]['medName'] ?? ''));
+
 $mealNow = medCh(['mealTiming' => 'before', 'mealOffset' => 0]);
 $plan = lb_schedule_day(['meds' => [$mealNow]], D);
 chk('饭前立即的写法', strpos($plan[0]['body'], '饭前立即') !== false, $plan[0]['body']);
