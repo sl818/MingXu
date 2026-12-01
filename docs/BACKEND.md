@@ -91,6 +91,13 @@ php -r "define('LIFEBOARD_API',1); require 'api/bootstrap.php'; require 'api/bac
 | `mail_save` | POST | auth | ✓ | 保存 SMTP 配置；`secret` 留空保留原授权码 | `host` `port` `secure` `user` `from` `name` `secret` `enabled` |
 | `mail_test` | POST | auth | ✓ | 试发一封；可带未保存的表单值；收件人固定为登录邮箱 | 同 `mail_save`（不带 `enabled`） |
 | `mail_off` | POST | auth | ✓ | 只关 `enabled`，保留配置 | — |
+| `site_mail_status` | GET | admin | — | 站点发信配置（注册 / 找回密码专用） | — |
+| `site_mail_save` | POST | admin | ✓ | 保存站点发信配置 | `host` `port` `secure` `user` `from` `name` `secret` |
+| `site_mail_test` | POST | admin | ✓ | 试发一封站点邮件（收件人=管理员自己） | — |
+| `site_mail_tpl` | GET | admin | — | 站点邮件模板（注册验证码 / 找回密码链接） | — |
+| `site_mail_tpl_save` | POST | admin | ✓ | 保存站点邮件模板；**关键变量缺失会拒绝** | `scenes` `mail` |
+| `site_mail_tpl_reset` | POST | admin | ✓ | 恢复默认文案 | — |
+| `site_mail_tpl_test` | POST | admin | ✓ | 用**假值**渲染试发一封到管理员自己 | — |
 
 邮件层详见 [SMTP.md](SMTP.md)：`api/secret_box.php` 负责授权码加解密，
 `api/mailer.php` 负责 SMTP 会话与错误翻译，通知调用入口是 `lb_mail_send_to_user()`。

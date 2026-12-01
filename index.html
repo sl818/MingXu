@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=267">
+<link rel="stylesheet" href="assets/app.css?v=268">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=267">
+<link rel="stylesheet" href="assets/theme-v2.css?v=268">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v267';
+  const APP_VERSION = 'v268';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -14942,6 +14942,13 @@
      页面内状态（场景选择、展开项）一律用模块级变量，不进 state。 */
   let notifyRoute;
   let notifyPlan = null;
+  /* v268：站点邮件模板（管理员专属）。注册验证码 / 找回密码链接两封邮件的文案，
+     全站一份，存在服务端 site_mail_tpl；普通用户既看不到也改不了。 */
+  let siteMailTpl = null;
+  let siteMailTplScenes = [];
+  let siteMailTplVars = [];
+  let siteMailTplScene = 'register_code';
+  let siteMailTplTab = 'user';
   /* v261：数据变了就标脏，下次进通知路由页自动重拉——以前只能手点「刷新」 */
   let notifyPlanStale = false;
   let notifyRouteLoading = false;
@@ -15748,6 +15755,17 @@
       } catch (e) {
         notifyPlan = [];
       }
+      /* v268：站点邮件模板只有管理员能拉（服务端接口还有 lb_admin 兜底） */
+      if (cloud.user && cloud.user.is_admin) {
+        try {
+          const st = await cloudApi('site_mail_tpl');
+          siteMailTpl = (st && st.tpl) ? st.tpl : null;
+          siteMailTplScenes = (st && Array.isArray(st.scenes)) ? st.scenes : [];
+          siteMailTplVars = (st && Array.isArray(st.vars)) ? st.vars : [];
+        } catch (e) {
+          siteMailTpl = null;
+        }
+      }
     } catch (e) {
       notifyRoute = null;
       notifyPlan = [];
@@ -15963,7 +15981,9 @@
       '<div class="nr-actions"><button type="button" class="btn primary" data-act="notify-route-save">保存通知设置</button></div>');
   }
 
-  function notifyRouteTplHtml() {
+  /* v268：用户提醒文案模板的正文部分（分类切换在 notifyRouteTplHtml 里） */
+  function notifyRouteTplUserBodyHtml() {
+
     const t = notifyRoute && notifyRoute.templates;
     if (!t || !t.scenes) {
       return notifyRoutePanel('文案模板', '', '<p class="muted-sm">正在加载…</p>');
@@ -15981,8 +16001,7 @@
         esc(String(vv[v] === undefined ? '' : vv[v])) + '</span></div>';
     }).join('');
     const colors = [['blue', '蓝'], ['green', '绿'], ['amber', '金'], ['red', '红']];
-    return notifyRoutePanel('文案模板', '改完点保存；变量只读，值由真实数据填充',
-      '<div class="nr-chips">' + chips + '</div>' +
+    return       '<div class="nr-chips">' + chips + '</div>' +
       '<div class="nr-tpl-grid">' +
         '<div class="nr-tpl-form">' +
           '<label>标题<textarea id="nr-tpl-title" rows="2">' + esc(row.title) + '</textarea></label>' +
@@ -16013,8 +16032,37 @@
           '</div>' +
         '</div>' +
         '<div class="nr-tpl-preview" id="nr-tpl-preview"></div>' +
-      '</div>');
+      '</div>';
   }
+
+  function notifyRouteTplHtml() {
+    /* v268：管理员多一个「站点邮件」分类（注册验证码 / 找回密码链接）。
+       普通用户整个分类都不渲染——这两封邮件是全站一份的。 */
+    const isAdmin = !!(cloud.user && cloud.user.is_admin);
+    if (!isAdmin) {
+      const t = notifyRoute && notifyRoute.templates;
+      if (!t || !t.scenes) {
+        return notifyRoutePanel('文案模板', '', '<p class="muted-sm">正在加载…</p>');
+      }
+      return notifyRoutePanel('文案模板', '改完点保存；变量只读，值由真实数据填充',
+        notifyRouteTplUserBodyHtml());
+    }
+    const tabBar = '<div class="nr-chips">' +
+      '<button type="button" class="nr-chip' + (siteMailTplTab === 'user' ? ' on' : '') +
+      '" data-act="notify-tpl-tab" data-t="user">提醒文案</button>' +
+      '<button type="button" class="nr-chip' + (siteMailTplTab === 'site' ? ' on' : '') +
+      '" data-act="notify-tpl-tab" data-t="site">站点邮件（管理员）</button></div>';
+    if (siteMailTplTab === 'site') {
+      return notifyRoutePanel('文案模板', '站点邮件 · 全站一份', tabBar + notifySiteTplHtml());
+    }
+    const t = notifyRoute && notifyRoute.templates;
+    if (!t || !t.scenes) {
+      return notifyRoutePanel('文案模板', '', tabBar + '<p class="muted-sm">正在加载…</p>');
+    }
+    return notifyRoutePanel('文案模板', '改完点保存；变量只读，值由真实数据填充',
+      tabBar + notifyRouteTplUserBodyHtml());
+  }
+
 
   function notifyTplVars() {
     /* v214：优先用「数据列表」里点中的那一条，让模板预览能对照真实内容 */
@@ -16051,11 +16099,11 @@
   }
 
   /* 与后端 lb_notify_mail_card 同款（内联样式）；两边改一处必须同步另一处 */
-  function notifyMailCardHtml(title, body, footer, color) {
+  function notifyMailCardHtml(title, body, footer, color, bodyIsHtml) {
     const palette = { blue: '#2C68FF', green: '#0c6e42', amber: '#8a5808', red: '#b3261e' };
     const c = palette[color] || palette.blue;
     const t = esc(title);
-    const b = esc(body).replace(/\n/g, '<br>');
+    const b = bodyIsHtml ? body : esc(body).replace(/\n/g, '<br>');
     const f = esc(footer || '');
     const foot = f !== ''
       ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' + f + '</div>'
@@ -16344,6 +16392,150 @@
       all.forEach(function (r) { cats[r.kind] = true; });
       stat.textContent = all.length + ' 条 · ' + Object.keys(cats).length +
         ' 个类目 · 当前显示 ' + list.length + ' 条';
+    }
+  }
+
+
+  /* ===== v268 站点邮件模板（管理员专属） ===== */
+
+  const SITE_TPL_FAKE = {
+    '{验证码}': '123456',
+    '{重置链接}': 'https://todo.csl88.top/?reset=1&token=预览占位',
+    '{有效期}': '10 分钟',
+    '{站点名}': '明序',
+    '{用户邮箱}': 'you@example.com'
+  };
+
+  function siteTplVarsFor(scene) {
+    const v = {};
+    Object.keys(SITE_TPL_FAKE).forEach(function (k) { v[k] = SITE_TPL_FAKE[k]; });
+    if (scene === 'password_reset') v['{有效期}'] = '30 分钟';
+    return v;
+  }
+
+  /** 站点模板正文 → HTML（与后端 lb_site_mail_tpl_html_body 同口径：文本转义、重置链接可点） */
+  function siteTplHtmlBody(bodyTpl, vars) {
+    const parts = String(bodyTpl || '').split(/(\{[^{}]+\})/);
+    let out = '';
+    parts.forEach(function (p) {
+      if (!p) return;
+      if (p.charAt(0) === '{' && p.charAt(p.length - 1) === '}') {
+        if (p === '{重置链接}') {
+          const url = String(vars[p] || '');
+          if (/^https?:\/\//i.test(url)) {
+            const e = esc(url);
+            out += '<a href="' + e + '" style="color:#2C68FF;text-decoration:underline;">' + e + '</a>';
+          } else {
+            out += esc(url);
+          }
+          return;
+        }
+        out += esc(String(vars[p] || '')).replace(/\n/g, '<br>');
+        return;
+      }
+      out += esc(p).replace(/\n/g, '<br>');
+    });
+    return out;
+  }
+
+  function notifySiteTplHtml() {
+    if (!siteMailTpl) {
+      return '<p class="muted-sm">正在加载…</p>';
+    }
+    const scenes = siteMailTplScenes.length
+      ? siteMailTplScenes
+      : [['register_code', '注册验证码'], ['password_reset', '找回密码链接']];
+    const row = (siteMailTpl.scenes && siteMailTpl.scenes[siteMailTplScene]) || { title: '', body: '' };
+    const mail = siteMailTpl.mail || { color: 'blue', footer: '', mode: 'html' };
+    const chips = scenes.map(function (sc) {
+      const name = Array.isArray(sc) ? sc[1] : sc;
+      const id = Array.isArray(sc) ? sc[0] : sc;
+      return '<button type="button" class="nr-chip' + (id === siteMailTplScene ? ' on' : '') +
+        '" data-act="notify-site-scene" data-s="' + id + '">' + esc(name) + '</button>';
+    }).join('');
+    const vars = siteMailTplVars.length ? siteMailTplVars : Object.keys(SITE_TPL_FAKE);
+    const colors = [['blue', '蓝'], ['green', '绿'], ['amber', '金'], ['red', '红']];
+    const v = siteTplVarsFor(siteMailTplScene);
+    const title = String(row.title || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
+    const body = String(row.body || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
+    const card = mail.mode !== 'plain'
+      ? notifyMailCardHtml(title, siteTplHtmlBody(row.body || '', v), mail.footer || '', mail.color || 'blue', true)
+      : '';
+    return '<div class="nr-chips">' + chips + '</div>' +
+      '<p class="nr-note">这两封邮件<b>全站一份</b>，普通用户看不到也改不了。' +
+      '验证码正文必须含 <code>{验证码}</code>，重置链接正文必须含 <code>{重置链接}</code>，否则保存会被拦下。</p>' +
+      '<div class="nr-tpl-grid">' +
+        '<div class="nr-tpl-form">' +
+          '<label>邮件主题<input type="text" id="nr-st-title" maxlength="120" value="' + esc(row.title || '') + '"></label>' +
+          '<label>正文<textarea id="nr-st-body" rows="7">' + esc(row.body || '') + '</textarea></label>' +
+          '<div class="nr-varlabel">点变量插入光标处</div>' +
+          '<div class="nr-vars">' + vars.map(function (x) {
+            return '<button type="button" class="nr-var" data-act="notify-site-var" data-v="' + x + '">' + x + '</button>';
+          }).join('') + '</div>' +
+          '<div class="nr-mailrow">' +
+            '<span class="nr-gl">邮件样式</span>' +
+            '<button type="button" class="nr-chip' + (mail.mode !== 'plain' ? ' on' : '') +
+              '" data-act="notify-site-mailmode" data-m="html">HTML 卡片</button>' +
+            '<button type="button" class="nr-chip' + (mail.mode === 'plain' ? ' on' : '') +
+              '" data-act="notify-site-mailmode" data-m="plain">纯文本</button>' +
+            colors.map(function (c) {
+              return '<button type="button" class="nr-color c-' + c[0] + (mail.color === c[0] ? ' on' : '') +
+                '" data-act="notify-site-color" data-c="' + c[0] + '" title="主题色：' + c[1] + '"></button>';
+            }).join('') +
+            '<label class="nr-foot">页脚 <input type="text" id="nr-st-footer" maxlength="60" value="' +
+              esc(mail.footer || '') + '"></label>' +
+          '</div>' +
+          '<div class="nr-actions">' +
+            '<button type="button" class="btn primary" data-act="notify-site-save">保存站点邮件模板</button>' +
+            '<button type="button" class="btn ghost" data-act="notify-site-test">试发一封到我的邮箱</button>' +
+            '<button type="button" class="btn ghost" data-act="notify-site-reset">恢复默认</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="nr-tpl-preview" id="nr-st-preview">' +
+          '<div class="nr-prev-label">主题</div><div class="nr-prev-t">' + esc(title) + '</div>' +
+          '<div class="nr-prev-label">正文（预览用假值）</div>' +
+          '<div class="nr-prev-b">' + esc(body).replace(/\n/g, '<br>') + '</div>' +
+          (card ? '<div class="nr-prev-label">HTML 卡片</div><div class="nr-mailprev">' + card + '</div>' : '') +
+        '</div>' +
+      '</div>';
+  }
+
+  async function notifySiteTplSave() {
+    if (!siteMailTpl) return;
+    const title = (document.getElementById('nr-st-title') || {}).value || '';
+    const body = (document.getElementById('nr-st-body') || {}).value || '';
+    const footer = (document.getElementById('nr-st-footer') || {}).value || '';
+    siteMailTpl.scenes = siteMailTpl.scenes || {};
+    siteMailTpl.scenes[siteMailTplScene] = { title: title, body: body };
+    siteMailTpl.mail = siteMailTpl.mail || {};
+    siteMailTpl.mail.footer = footer;
+    try {
+      const r = await cloudApi('site_mail_tpl_save', { scenes: siteMailTpl.scenes, mail: siteMailTpl.mail });
+      if (r && r.tpl) siteMailTpl = r.tpl;
+      notify('ok', '站点邮件模板已保存（全站生效）');
+      render();
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '保存失败');
+    }
+  }
+
+  async function notifySiteTplReset() {
+    try {
+      const r = await cloudApi('site_mail_tpl_reset', {});
+      if (r && r.tpl) siteMailTpl = r.tpl;
+      notify('ok', '已恢复默认文案');
+      render();
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '恢复失败');
+    }
+  }
+
+  async function notifySiteTplTest() {
+    try {
+      const r = await cloudApi('site_mail_tpl_test', {});
+      notify('ok', '已试发到 ' + ((r && r.to) || '你的邮箱'));
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '试发失败');
     }
   }
 
@@ -23838,6 +24030,37 @@
       render();
     },
     'notify-tpl-scene': el => { notifyTplScene = el.dataset.s || 'med'; render(); },
+    /* v268：站点邮件分类（管理员专属） */
+    'notify-tpl-tab': el => { siteMailTplTab = el.dataset.t || 'user'; render(); },
+    'notify-site-scene': el => { siteMailTplScene = el.dataset.s || 'register_code'; render(); },
+    'notify-site-var': el => {
+      const ae = document.activeElement;
+      const target = (ae && ae.tagName === 'TEXTAREA' && String(ae.id) === 'nr-st-body')
+        ? ae : document.getElementById('nr-st-body');
+      if (!target) return;
+      const v = el.dataset.v || '';
+      const st = target.selectionStart || 0;
+      const en = target.selectionEnd || 0;
+      target.value = target.value.slice(0, st) + v + target.value.slice(en);
+      target.focus();
+      try { target.setSelectionRange(st + v.length, st + v.length); } catch (err) {}
+      render();
+    },
+    'notify-site-mailmode': el => {
+      if (!siteMailTpl) return;
+      siteMailTpl.mail = siteMailTpl.mail || {};
+      siteMailTpl.mail.mode = el.dataset.m === 'plain' ? 'plain' : 'html';
+      render();
+    },
+    'notify-site-color': el => {
+      if (!siteMailTpl) return;
+      siteMailTpl.mail = siteMailTpl.mail || {};
+      siteMailTpl.mail.color = el.dataset.c || 'blue';
+      render();
+    },
+    'notify-site-save': () => { notifySiteTplSave(); },
+    'notify-site-reset': () => { notifySiteTplReset(); },
+    'notify-site-test': () => { notifySiteTplTest(); },
     'notify-tpl-save': () => { notifyTplSave(); },
     'notify-tpl-reset': () => { notifyTplReset(); },
     'notify-tpl-reset-all': el => { notifyTplResetAll(el); },
@@ -24600,7 +24823,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=267', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=268', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

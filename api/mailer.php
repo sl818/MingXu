@@ -616,12 +616,15 @@ function lb_mail_recipient(PDO $pdo, int $uid): string
 }
 
 /** 通知邮件的 HTML 卡片：内联样式为主，客户端兼容性优先；调用方传入的 title/body/footer 会先转义 */
-function lb_notify_mail_card(string $title, string $body, string $footer = '', string $color = 'blue'): string
+function lb_notify_mail_card(string $title, string $body, string $footer = '', string $color = 'blue',
+                             bool $bodyIsHtml = false): string
 {
     $palette = ['blue' => '#2C68FF', 'green' => '#0c6e42', 'amber' => '#8a5808', 'red' => '#b3261e'];
     $c = $palette[$color] ?? $palette['blue'];
     $t = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
-    $b = nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8'));
+    /* v268：$bodyIsHtml = true 时正文已是调用方拼好的安全 HTML（站点邮件模板要把
+       重置链接变成可点的 <a>），不再二次转义——否则链接与换行都会坏掉。 */
+    $b = $bodyIsHtml ? $body : nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8'));
     $f = htmlspecialchars($footer, ENT_QUOTES, 'UTF-8');
     $foot = $f !== ''
         ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' . $f . '</div>'
@@ -634,6 +637,221 @@ function lb_notify_mail_card(string $title, string $body, string $footer = '', s
         . '<div style="font-size:14px;line-height:1.7;color:#333b48">' . $b . '</div>'
         . $foot
         . '</div></div></div>';
+}
+
+/* ===== 站点邮件模板（v268）=====
+ *
+ * 注册验证码 / 找回密码链接这两封邮件的文案，**管理员一份、全站共用**：
+ * 存 app_settings 的 site_mail_tpl，接口层用 lb_admin() 守卫——普通用户看不到也改不了。
+ * 提醒通知的模板是每个用户一份（notify_tpl_<uid>），两者不要混。
+ *
+ * 模板里可用的变量：{验证码} {重置链接} {有效期} {站点名} {用户邮箱}。
+ * 「关键变量」必须在正文里出现，缺了就拒绝保存——否则全站都收不到验证码。
+ */
+
+function lb_site_mail_tpl_scenes(): array
+{
+    return ['register_code' => '注册验证码', 'password_reset' => '找回密码链接'];
+}
+
+/** 模板里可用的变量（前端变量条也用这一份） */
+function lb_site_mail_tpl_vars(): array
+{
+    return ['{验证码}', '{重置链接}', '{有效期}', '{站点名}', '{用户邮箱}'];
+}
+
+/** 每个场景必须出现的关键变量 */
+function lb_site_mail_tpl_required(): array
+{
+    return ['register_code' => '{验证码}', 'password_reset' => '{重置链接}'];
+}
+
+function lb_site_mail_tpl_defaults(): array
+{
+    return [
+        'scenes' => [
+            'register_code' => [
+                'title' => '【{站点名}】注册验证码',
+                'body' => "你的注册验证码是：{验证码}\n\n{有效期}内有效，只能用一次。\n"
+                    . '如果不是你本人操作，忽略这封邮件即可。',
+            ],
+            'password_reset' => [
+                'title' => '【{站点名}】重置密码',
+                'body' => "有人在{站点名}上申请重置这个账号的密码。\n\n"
+                    . "点下面的链接设置新密码，链接 {有效期}内有效、只能用一次：\n{重置链接}\n\n"
+                    . '如果不是你本人操作，忽略这封邮件即可，密码不会被改动。',
+            ],
+        ],
+        'mail' => ['color' => 'blue', 'footer' => '', 'mode' => 'html'],
+    ];
+}
+
+/** 本文件的限长工具（mailer 可能被单独 require，不保证 push.php 的助手在场） */
+function lb_site_mail_clip(string $s, int $limit): string
+{
+    if (function_exists('lb_notify_clip')) {
+        return lb_notify_clip($s, $limit);
+    }
+    return function_exists('mb_substr') ? mb_substr($s, 0, $limit, 'UTF-8') : substr($s, 0, $limit);
+}
+
+function lb_site_mail_tpl_load(): array
+{
+    $out = lb_site_mail_tpl_defaults();
+    $raw = '';
+    try {
+        $st = lb_db()->prepare('SELECT v FROM app_settings WHERE k = ? LIMIT 1');
+        $st->execute(['site_mail_tpl']);
+        $raw = (string)$st->fetchColumn();
+    } catch (PDOException $e) {
+        return $out;
+    }
+    if ($raw === '') {
+        return $out;
+    }
+    $j = json_decode($raw, true);
+    if (!is_array($j)) {
+        return $out;
+    }
+    $sc = isset($j['scenes']) && is_array($j['scenes']) ? $j['scenes'] : [];
+    foreach ($out['scenes'] as $id => $row) {
+        if (!isset($sc[$id]) || !is_array($sc[$id])) {
+            continue;
+        }
+        foreach (['title', 'body'] as $k) {
+            if (array_key_exists($k, $sc[$id])) {
+                $out['scenes'][$id][$k] = lb_site_mail_clip((string)$sc[$id][$k], $k === 'title' ? 120 : 2000);
+            }
+        }
+    }
+    $mail = isset($j['mail']) && is_array($j['mail']) ? $j['mail'] : [];
+    if (isset($mail['color']) && preg_match('/^[a-z]{1,16}$/', (string)$mail['color']) === 1) {
+        $out['mail']['color'] = (string)$mail['color'];
+    }
+    if (isset($mail['footer'])) {
+        $out['mail']['footer'] = lb_site_mail_clip((string)$mail['footer'], 60);
+    }
+    if (isset($mail['mode']) && in_array((string)$mail['mode'], ['plain', 'html'], true)) {
+        $out['mail']['mode'] = (string)$mail['mode'];
+    }
+    return $out;
+}
+
+/** 存模板。关键变量缺失直接拒绝——模板坏了 = 全站收不到验证码。 */
+function lb_site_mail_tpl_save(array $in): array
+{
+    $cur = lb_site_mail_tpl_load();
+    $sc = isset($in['scenes']) && is_array($in['scenes']) ? $in['scenes'] : [];
+    $req = lb_site_mail_tpl_required();
+    $names = lb_site_mail_tpl_scenes();
+    foreach ($cur['scenes'] as $id => $row) {
+        if (!isset($sc[$id]) || !is_array($sc[$id])) {
+            continue;
+        }
+        $body = array_key_exists('body', $sc[$id]) ? (string)$sc[$id]['body'] : (string)$row['body'];
+        $need = (string)($req[$id] ?? '');
+        if ($need !== '' && strpos($body, $need) === false) {
+            return ['ok' => false, 'error' => ($names[$id] ?? $id) . '的正文必须包含 ' . $need
+                . '（少了它这封信就失效了）'];
+        }
+        foreach (['title', 'body'] as $k) {
+            if (array_key_exists($k, $sc[$id])) {
+                $cur['scenes'][$id][$k] = lb_site_mail_clip((string)$sc[$id][$k], $k === 'title' ? 120 : 2000);
+            }
+        }
+    }
+    $mail = isset($in['mail']) && is_array($in['mail']) ? $in['mail'] : [];
+    if (isset($mail['color']) && preg_match('/^[a-z]{1,16}$/', (string)$mail['color']) === 1) {
+        $cur['mail']['color'] = (string)$mail['color'];
+    }
+    if (isset($mail['footer'])) {
+        $cur['mail']['footer'] = lb_site_mail_clip((string)$mail['footer'], 60);
+    }
+    if (isset($mail['mode']) && in_array((string)$mail['mode'], ['plain', 'html'], true)) {
+        $cur['mail']['mode'] = (string)$mail['mode'];
+    }
+    $sql = lb_db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+        ? 'INSERT INTO app_settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v'
+        : 'INSERT INTO app_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)';
+    try {
+        lb_db()->prepare($sql)->execute(['site_mail_tpl', json_encode($cur, JSON_UNESCAPED_UNICODE)]);
+    } catch (PDOException $e) {
+        return ['ok' => false, 'error' => '保存失败：' . $e->getMessage()];
+    }
+    return ['ok' => true, 'tpl' => $cur];
+}
+
+/** 恢复默认 */
+function lb_site_mail_tpl_reset(): array
+{
+    $sql = lb_db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+        ? 'DELETE FROM app_settings WHERE k = ?'
+        : 'DELETE FROM app_settings WHERE k = ?';
+    try {
+        lb_db()->prepare($sql)->execute(['site_mail_tpl']);
+    } catch (PDOException $e) {
+        return ['ok' => false, 'error' => '恢复失败：' . $e->getMessage()];
+    }
+    return ['ok' => true, 'tpl' => lb_site_mail_tpl_defaults()];
+}
+
+/** 拼 HTML 正文：文本转义、{重置链接} 变成可点链接（其余变量按文本插值） */
+function lb_site_mail_tpl_html_body(string $bodyTpl, array $vars): string
+{
+    $parts = preg_split('/(\{[^{}]+\})/u', $bodyTpl, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $out = '';
+    foreach ((array)$parts as $p) {
+        if ($p === '') {
+            continue;
+        }
+        if ($p[0] === '{' && substr($p, -1) === '}') {
+            if ($p === '{重置链接}') {
+                $url = (string)($vars[$p] ?? '');
+                if (preg_match('#^https?://#i', $url) === 1) {
+                    $esc = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+                    $out .= '<a href="' . $esc . '" style="color:#2C68FF;text-decoration:underline;">' . $esc . '</a>';
+                } else {
+                    $out .= htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+                }
+                continue;
+            }
+            $out .= nl2br(htmlspecialchars((string)($vars[$p] ?? ''), ENT_QUOTES, 'UTF-8'));
+            continue;
+        }
+        $out .= nl2br(htmlspecialchars($p, ENT_QUOTES, 'UTF-8'));
+    }
+    return $out;
+}
+
+/**
+ * 渲染一个站点邮件场景。
+ * 返回 ['title' => 主题, 'body' => 纯文本正文, 'html' => HTML 卡片（mode=plain 时为空）]
+ */
+function lb_site_mail_tpl_render(string $sceneId, array $vars, ?array $tpl = null): array
+{
+    $tpl = is_array($tpl) ? $tpl : lb_site_mail_tpl_load();
+    $def = lb_site_mail_tpl_defaults();
+    $row = (isset($tpl['scenes'][$sceneId]) && is_array($tpl['scenes'][$sceneId]))
+        ? $tpl['scenes'][$sceneId]
+        : ($def['scenes'][$sceneId] ?? null);
+    if (!is_array($row)) {
+        return ['title' => '明序', 'body' => '', 'html' => ''];
+    }
+    $titleTpl = (string)($row['title'] ?? '');
+    $bodyTpl = (string)($row['body'] ?? '');
+    $title = strtr($titleTpl, $vars);
+    $body = strtr($bodyTpl, $vars);
+    $html = '';
+    if ((string)($tpl['mail']['mode'] ?? 'html') === 'html') {
+        $html = lb_notify_mail_card(
+            $title,
+            lb_site_mail_tpl_html_body($bodyTpl, $vars),
+            (string)($tpl['mail']['footer'] ?? ''),
+            (string)($tpl['mail']['color'] ?? 'blue'),
+            true
+        );
+    }
+    return ['title' => $title, 'body' => $body, 'html' => $html];
 }
 
 /* ===== 站点邮件（v125）=====
@@ -742,7 +960,7 @@ function lb_site_mail_cfg_save(array $in): array
 }
 
 /** 用站点配置发一封。仅供注册确认与找回密码调用，别接到提醒调度里。 */
-function lb_site_mail_send(string $to, string $subject, string $body, ?string &$err): bool
+function lb_site_mail_send(string $to, string $subject, string $body, ?string &$err, string $html = ''): bool
 {
     $cfg = lb_site_mail_cfg_load();
     if (!$cfg['hasSecret']) {
@@ -753,7 +971,8 @@ function lb_site_mail_send(string $to, string $subject, string $body, ?string &$
         $err = '站点邮件授权码无法解密，请在设置里重新填一次';
         return false;
     }
-    return lb_mail_send($cfg, $to, $subject, $body, $err);
+    /* v268：$html 非空时走 multipart（纯文本 part 仍在，客户端自己挑） */
+    return lb_mail_send($cfg, $to, $subject, $body, $err, $html);
 }
 
 /** 站点根地址：优先用设置里的 site_url，否则按请求头拼 */

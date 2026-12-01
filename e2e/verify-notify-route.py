@@ -30,7 +30,16 @@ def chk(name, ok, detail=''):
         print('  ✗ %s  << %s' % (name, detail))
 
 
-USER = {'id': 1, 'email': 'test@example.com', 'name': '测试'}
+USER = {'id': 1, 'email': 'test@example.com', 'name': '测试', 'is_admin': 1}
+SITE_TPL = {
+    'scenes': {
+        'register_code': {'title': '【{站点名}】注册验证码',
+                          'body': '你的注册验证码是：{验证码}\n\n{有效期}内有效，只能用一次。'},
+        'password_reset': {'title': '【{站点名}】重置密码',
+                           'body': '请点链接重置：{重置链接}'},
+    },
+    'mail': {'color': 'blue', 'footer': '', 'mode': 'html'},
+}
 sessions = {}
 board = {
     'data': {
@@ -108,6 +117,19 @@ class H(SimpleHTTPRequestHandler):
                 {'id': 'r1', 'time': '20:00', 'kind': 'report', 'source': 'report', 'priority': '日常',
                  'title': '今日小结', 'body': '今日完成 2 项'},
             ]})
+        elif a == 'site_mail_tpl':
+            self._j({'ok': True, 'tpl': SITE_TPL,
+                     'scenes': [['register_code', '注册验证码'], ['password_reset', '找回密码链接']],
+                     'vars': ['{验证码}', '{重置链接}', '{有效期}', '{站点名}', '{用户邮箱}'],
+                     'required': {'register_code': '{验证码}', 'password_reset': '{重置链接}'}})
+        elif a == 'site_mail_tpl_save':
+            SITE_TPL['scenes'] = (body.get('scenes') or SITE_TPL['scenes'])
+            SITE_TPL['mail'] = (body.get('mail') or SITE_TPL['mail'])
+            self._j({'ok': True, 'tpl': SITE_TPL})
+        elif a == 'site_mail_tpl_reset':
+            self._j({'ok': True, 'tpl': SITE_TPL})
+        elif a == 'site_mail_tpl_test':
+            self._j({'ok': True, 'to': 'test@example.com', 'subject': '【明序】注册验证码'})
         elif a == 'push_history':
             self._j({'ok': True, 'items': [
                 {'key': '2026-11-27|med|m1|08:00', 'at': '2026-11-27 08:00:00',
@@ -498,6 +520,54 @@ with sync_playwright() as pw:
     warn2 = pg.locator('#task-form .chan-warn').first.text_content() if pg.locator('#task-form .chan-warn').count() else ''
     chk('板块通知关掉时，条目渠道被拦并说明原因',
         '未开启通知' in (warn2 or ''), (warn2 or '没有黄条')[:120])
+
+    print('\n[8] v268 站点邮件模板（管理员专属）')
+    # 上一段可能留着抽屉遮罩，重新载入最稳
+    pg.reload(wait_until='networkidle')
+    pg.wait_for_timeout(2000)
+    pg.click('[data-nav="notifyroute"]')
+    pg.wait_for_timeout(1800)
+    chk('管理员能看到「站点邮件」分类',
+        pg.locator('[data-act="notify-tpl-tab"][data-t="site"]').count() == 1,
+        str(pg.locator('[data-act="notify-tpl-tab"][data-t="site"]').count()))
+    pg.click('[data-act="notify-tpl-tab"][data-t="site"]')
+    pg.wait_for_timeout(900)
+    chk('站点邮件面板有「注册验证码」场景',
+        pg.locator('[data-act="notify-site-scene"][data-s="register_code"]').count() == 1)
+    chk('站点邮件面板有「找回密码链接」场景',
+        pg.locator('[data-act="notify-site-scene"][data-s="password_reset"]').count() == 1)
+    chk('变量条里有 {验证码}',
+        pg.locator('[data-act="notify-site-var"][data-v="{验证码}"]').count() == 1)
+    chk('变量条里有 {重置链接}',
+        pg.locator('[data-act="notify-site-var"][data-v="{重置链接}"]').count() == 1)
+    chk('有保存 / 试发 / 恢复默认三个按钮',
+        pg.locator('[data-act="notify-site-save"]').count() == 1
+        and pg.locator('[data-act="notify-site-test"]').count() == 1
+        and pg.locator('[data-act="notify-site-reset"]').count() == 1)
+    site_txt = pg.inner_text('#nr-st-preview') if pg.locator('#nr-st-preview').count() else ''
+    chk('预览用假值渲染（能看到 123456）', '123456' in site_txt, site_txt[:160])
+    chk('预览里有 HTML 卡片', pg.locator('#nr-st-preview .nr-mailprev').count() == 1,
+        str(pg.locator('#nr-st-preview .nr-mailprev').count()))
+    pg.click('[data-act="notify-site-scene"][data-s="password_reset"]')
+    pg.wait_for_timeout(700)
+    chk('切到找回密码场景后变量变了',
+        '{重置链接}' in (pg.locator('#nr-st-body').input_value() or ''),
+        (pg.locator('#nr-st-body').input_value() or '')[:120])
+    pg.click('[data-act="notify-tpl-tab"][data-t="user"]')
+    pg.wait_for_timeout(700)
+    chk('切回提醒文案分类正常',
+        pg.locator('[data-act="notify-tpl-scene"][data-s="med"]').count() == 1)
+
+    # 普通用户不该看到站点邮件分类
+    USER['is_admin'] = 0
+    pg.reload(wait_until='networkidle')
+    pg.wait_for_timeout(2200)
+    pg.click('[data-nav="notifyroute"]')
+    pg.wait_for_timeout(1600)
+    chk('普通用户看不到站点邮件分类',
+        pg.locator('[data-act="notify-tpl-tab"][data-t="site"]').count() == 0,
+        str(pg.locator('[data-act="notify-tpl-tab"][data-t="site"]').count()))
+    USER['is_admin'] = 1
 
     chk('无 JS 运行时异常', len(errs) == 0, json.dumps(errs[:3], ensure_ascii=False))
     br.close()

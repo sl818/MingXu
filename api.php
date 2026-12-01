@@ -229,10 +229,15 @@ try {
                 ->execute([$emailC, 'register', hash('sha256', $codeC),
                            date('Y-m-d H:i:s', $nowC + 600), $ipC, date('Y-m-d H:i:s')]);
 
+            /* v268：文案走站点邮件模板（管理员可在「文案编辑器 → 站点邮件」里改） */
+            $tplC = lb_site_mail_tpl_render('register_code', [
+                '{验证码}' => $codeC,
+                '{有效期}' => '10 分钟',
+                '{站点名}' => lb_setting('site_name', '明序'),
+                '{用户邮箱}' => $emailC,
+            ]);
             $errC = '';
-            $okC = lb_site_mail_send($emailC, '【明序】注册验证码',
-                "你的注册验证码是：{$codeC}\n\n10 分钟内有效，只能用一次。\n"
-                . '如果不是你本人操作，忽略这封邮件即可。', $errC);
+            $okC = lb_site_mail_send($emailC, $tplC['title'], $tplC['body'], $errC, $tplC['html']);
             if (!$okC) {
                 lb_fail('验证码发送失败：' . $errC, 400, 'send_failed');
             }
@@ -731,6 +736,60 @@ try {
             lb_json(['ok' => true, 'config' => $res['cfg'], 'ready' => lb_site_mail_ready()]);
             break;
 
+        /* 站点邮件模板（v268）：注册验证码 / 找回密码链接。
+           只有管理员能看能改——改坏了全站都收不到验证码。 */
+        case 'site_mail_tpl':
+            lb_admin();
+            lb_json(['ok' => true, 'tpl' => lb_site_mail_tpl_load(),
+                     'scenes' => lb_site_mail_tpl_scenes(),
+                     'vars' => lb_site_mail_tpl_vars(),
+                     'required' => lb_site_mail_tpl_required()]);
+            break;
+
+        case 'site_mail_tpl_save':
+            lb_require_post();
+            lb_admin();
+            lb_require_csrf();
+            $resTpl = lb_site_mail_tpl_save((array)lb_body());
+            if (empty($resTpl['ok'])) {
+                lb_fail((string)($resTpl['error'] ?? '保存失败'), 400, 'site_mail_tpl_failed');
+            }
+            lb_json(['ok' => true, 'tpl' => $resTpl['tpl']]);
+            break;
+
+        case 'site_mail_tpl_reset':
+            lb_require_post();
+            lb_admin();
+            lb_require_csrf();
+            $resReset = lb_site_mail_tpl_reset();
+            if (empty($resReset['ok'])) {
+                lb_fail((string)($resReset['error'] ?? '恢复失败'), 400, 'site_mail_tpl_reset_failed');
+            }
+            lb_json(['ok' => true, 'tpl' => $resReset['tpl']]);
+            break;
+
+        case 'site_mail_tpl_test':
+            lb_require_post();
+            $adminT = lb_admin();
+            lb_require_csrf();
+            if (!lb_site_mail_ready()) {
+                lb_fail('站点邮件还没配完整（服务器 / 账号 / 授权码 / 发件人）', 400, 'site_mail_not_ready');
+            }
+            /* 用假值渲染：管理员试发不该生成真验证码或真重置令牌 */
+            $tplTest = lb_site_mail_tpl_render('register_code', [
+                '{验证码}' => '123456',
+                '{有效期}' => '10 分钟',
+                '{站点名}' => lb_setting('site_name', '明序'),
+                '{用户邮箱}' => (string)$adminT['email'],
+            ]);
+            $errT = '';
+            $okT = lb_site_mail_send((string)$adminT['email'], $tplTest['title'], $tplTest['body'], $errT, $tplTest['html']);
+            if (!$okT) {
+                lb_fail('没发出去：' . $errT, 400, 'site_mail_tpl_test_failed');
+            }
+            lb_json(['ok' => true, 'to' => (string)$adminT['email'], 'subject' => $tplTest['title']]);
+            break;
+
         case 'site_mail_test':
             lb_require_post();
             $admin = lb_admin();
@@ -781,11 +840,15 @@ try {
             $insR = lb_db()->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)');
             $insR->execute([$uid2, hash('sha256', $token), date('Y-m-d H:i:s', time() + 1800), date('Y-m-d H:i:s')]);
             $link = lb_site_url() . '/?reset=1&token=' . $token;
+            /* v268：文案走站点邮件模板（{重置链接} 在 HTML 卡片里是可点链接） */
+            $tpl2 = lb_site_mail_tpl_render('password_reset', [
+                '{重置链接}' => $link,
+                '{有效期}' => '30 分钟',
+                '{站点名}' => lb_setting('site_name', '明序'),
+                '{用户邮箱}' => $email2,
+            ]);
             $err2 = '';
-            $ok2 = lb_site_mail_send($email2, '【明序】重置密码',
-                "有人在明序上申请重置这个账号的密码。\n\n"
-                . "点下面的链接设置新密码，链接 30 分钟内有效、只能用一次：\n" . $link . "\n\n"
-                . "如果不是你本人操作，忽略这封邮件即可，密码不会被改动。", $err2);
+            $ok2 = lb_site_mail_send($email2, $tpl2['title'], $tpl2['body'], $err2, $tpl2['html']);
             if (!$ok2) {
                 lb_fail('邮件发送失败：' . $err2, 400, 'send_failed');
             }
