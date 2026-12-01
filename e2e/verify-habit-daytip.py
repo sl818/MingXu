@@ -66,6 +66,14 @@ def cell_info(pg, hid, ds):
     }""", [hid, ds])
 
 
+def badge(pg, hid):
+    return pg.evaluate('''(hid) => {
+        const c = document.querySelector('.habit-card[data-hid="' + hid + '"]');
+        const b = c && c.querySelector('.habit-state');
+        return b ? (b.textContent || '').trim() : '';
+    }''', hid)
+
+
 def tip(pg):
     return pg.evaluate("""() => {
         const t = document.querySelector('.dt');
@@ -113,9 +121,14 @@ def main():
             habit('h_qm', '不喝含糖饮料', 'quit', {'slipMode': 'multi'}),
             habit('h_q1', '不熬夜', 'quit'),
             habit('h_q3', '不喝酒', 'quit'),
+            habit('h_read', '读书', 'build', {'target': 3, 'unit': '页'}),
             habit('h_bd', '健身', 'build', {'target': 1, 'unit': '次', 'sched': {'kind': 'weekdays', 'days': [1, 3, 5]}}),
         ]
-        board['data']['checks'] = {YDAY: {'h_bd': 1}, TODAY: {'h_q1': 1}}
+        board['data']['checks'] = {
+            YDAY: {'h_bd': 1, 'h_read': 1},        # 昨天读书只做了 1/3
+            '2026-11-29': {},                      # 前天一条没记
+            TODAY: {'h_q1': 1, 'h_read': 1},       # 今天读书 1/3（还能继续做）
+        }
         board['data']['cravings'] = [
             {'id': 'c1', 'h': 'h_qm', 'k': 's', 't': ts(2026, 11, 30, 10, 5)},
             {'id': 'c2', 'h': 'h_qm', 'k': 's', 't': ts(2026, 11, 30, 20, 41)},
@@ -179,7 +192,31 @@ def main():
         chk('状态「无需打卡」', t and '无需打卡' in t['text'], t['text'] if t else '')
         chk('给出下次应打卡日', t and '下次' in t['text'] and '周三' in t['text'], t['text'] if t else '')
 
-        print('[7] 「查看这一天」只切日期，不写数据')
+        print('[7] 养成型：过去日没做满 = 未完成，0 条也是；今天 = 进行中')
+        # 此时选中日 = 11-30（上一节切过）
+        open_cell(pg, 'h_read', YDAY)
+        t = tip(pg)
+        chk('昨天 1/3 气泡徽标「未完成」', t and '未完成' in t['text'], t['text'] if t else '')
+        chk('气泡给出 1 / 3 页', t and '1 / 3' in t['text'], t['text'] if t else '')
+        chk('气泡给出还差 2 页', t and '还差' in t['text'] and '2 页' in t['text'], t['text'] if t else '')
+        chk('卡片徽标也是「未完成」', badge(pg, 'h_read') == '未完成', badge(pg, 'h_read'))
+        open_cell(pg, 'h_read', TODAY)
+        t = tip(pg)
+        chk('今天 1/3 仍是「进行中」', t and '进行中' in t['text'], t['text'] if t else '')
+        # 卡片徽标跟的是「选中日」：此刻还停在 11-30，所以下面这一节不再断言「今天的徽标」——
+        # 先看过去日 0 条，最后切回今天再验「今日待打卡」没被历史判定污染。
+        pg.evaluate("() => document.querySelector('[data-act=\"date-shift\"][data-delta=\"-1\"]').click()")
+        pg.wait_for_timeout(650)
+        open_cell(pg, 'h_read', '2026-11-29')
+        t = tip(pg)
+        chk('过去日 0 条也判「未完成」', t and '未完成' in t['text'], t['text'] if t else '')
+        chk('明细写「当天没有记录」', t and '当天没有记录' in t['text'], t['text'] if t else '')
+        chk('卡片徽标「未完成」', badge(pg, 'h_read') == '未完成', badge(pg, 'h_read'))
+        pg.evaluate("() => document.querySelector('[data-act=\"date-today\"]').click()")
+        pg.wait_for_timeout(650)
+        chk('切回今天徽标是「今日待打卡」', badge(pg, 'h_read') == '今日待打卡', badge(pg, 'h_read'))
+
+        print('[8] 「查看这一天」只切日期，不写数据')
         open_cell(pg, 'h_qm', YDAY)
         t = tip(pg)
         pg.click('.dt .dt-go')
@@ -195,7 +232,7 @@ def main():
         chk('未写入 checks', not (saved.get('checks') or {}).get('h_qm'), str((saved.get('checks') or {}).get('h_qm')))
         chk('未新增 cravings', len(saved.get('cravings') or []) == 6, str(len(saved.get('cravings') or [])))
 
-        print('[8] Esc 关闭')
+        print('[9] Esc 关闭')
         open_cell(pg, 'h_qm', YDAY)
         chk('重新打开', tip(pg) is not None, 'not open')
         pg.keyboard.press('Escape')

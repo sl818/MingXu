@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-01 · 对应代码版本 **v260**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-01 · 对应代码版本 **v261**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -49,6 +49,7 @@
 | --- | --- |
 | `viewToday` / `habitCard(h,d,compact)` | 今日页卡片；`compact` 分支是常驻区窄卡，改卡片结构要保住它 |
 | `habitWeekLabelled` / `habitWeekDone` / `dayTipHtml` | 周条七格。**v257 起格子可点可聚焦，点开 `.dt` 日结气泡**（挂 body，卡片有 overflow:hidden）。角标 `.hw-n` 只在「多次模式 + 当天 ≥2 次」输出。`habitDayMark(h,ds,d)` 的第三参是**未来基准日，必须传 `todayStr()`**——传选中日会把选中日之后的过去格子画成「还没到」，记录等于被藏起来（v257 修）。气泡内容全部现算，不存字段 |
+| `dayIsOverdue(h, ds)` | **v261 判定助手**：这一格「过去了、而且本该做」才判「未完成」。只覆盖 `daily` / `weekdays` 型且非戒除/戒烟/用药——`weekly`（一周凑够 N 次）、`interval`（轮内做一次）、`monthly` 单日没做不等于没完成，套上去会冤枉人。气泡与卡片徽标都调它：今天 1/5 = 进行中，昨天 1/5 或 0/5 = 未完成 |
 
 - **一切新通知必须并入通知路由（2026-11-28 陛下定）**：新增/改动任何提醒，一律走路由链路——
   kind+source 映射到 `lb_notify_boards` 板块（`api/push.php` 的 board_for()），过板块渠道开关、
@@ -66,7 +67,8 @@
 `verify-habit-deadline`(16)、`verify-habit-feedback`(16)、`verify-quit-checkin`(21，v204 主动打卡 + v214 多次模式逐次撤销)、
 `verify-habit-sched`(13，v219 节奏 sched：四选一表单/weekdays off/老数据 notifyFreq 兼容)、
 `verify-quit-backfill`(18，v255 补卡：戒除失守必须落在选中日期，含多次模式与撤销)、
-`verify-habit-daytip`(28，v257 周条角标 + 日结气泡：≥2 次才长角标、四态文案、副行跟日期、只切视图不写数据)。
+`verify-habit-daytip`(37，v257 周条角标 + 日结气泡；v261 起含「过去日 1/5 与 0/5 判未完成、今天仍进行中」)、
+`verify-quit-cal-daytip`(33，v259 戒烟月历气泡：抽烟/忍住/买烟、格子零改动、未来日不可点)。
 注：前四个脚本里找 `.pips .pip` / `.habit-done` 的断言在 v2 卡片改版后已腐化，改前版本同样失败，不算回归信号；
 `verify-habit-month` 的 14 项失败同为模块化改版后的既有腐化（基线对照已确认），不计入回归信号。
 
@@ -77,6 +79,7 @@
 | 位置 | 说明 |
 | --- | --- |
 | `viewQuit` / `quitCard` | 页面与卡片；汇总 12 格的数据全现算 |
+| `quitCalPanel` / `dayTipQuitHtml` | 月历格子。**v259 起格子可点**（`data-act="quit-day-tip" data-ds`，未来日不绑），气泡给当天抽烟数 / 忍住次数 / 买烟记录。格子类名、尺寸、图例一律没改——改这块时别给 `.qc-day` 加样式。**v261 口径**：养成型过去日没做满判未完成，见 §1 的 `dayIsOverdue` |
 | `normalizePacks` | `packs` 只有 `{id,at,name,price,size,cf}`，**加字段必须同步这个白名单** |
 | `packSpans` / `openAt` | 库存与当前包，全是派生量，一个字段都不存 |
 | `quitStartAvg` / `quitNowAvg` / `quitWeekAvgs` | 减量进度与近 4 周 |
@@ -476,6 +479,8 @@
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包脚本机制化加固（防换会话再犯）**：陛下问「换账号/换对话还会不会出这事」——权限位已机制根治，但「从工作区打包」此前靠人记得 `--head`，换对话即失效（本次事故中第二次打包就没跑三查，实测抓到并行会话中间态）。改为**默认即 HEAD 来源**；`--worktree` 需显式指定且**工作区不干净直接拒绝打包**（`--allow-dirty` 才放行）；`--head` 保留为无操作别名。三模式实测通过。DEPLOY.md 用法同步。完整复盘：`docs/reports/打包事故复盘-2026-11-30.md` | 会话：用户管理改版落地 |
 | 2026-11-30 | 工具 | 12（发布）/ 14 | **冒烟三连脚本化（陛下批准后落地）**：新增 `tools/smoke_test.py`——status（PHP 入口）/ me（api/ 可加载 + DB 可连）/ 首页 APP_VERSION=线上 SW VER 三条全绿 exit 0，`--expect vNNN` 可选断言期望版本。配套 make_release.py 出包后自检回读全部权限位（非 644 拒绝出包）。DEPLOY.md 发布流程新增「3.1 发布冒烟（必跑）」。线上真跑 6/6 全绿。至此事故三项防再犯全部机制化：权限位根治 / 默认 HEAD 来源 / 冒烟自动化 | 会话：用户管理改版落地 |
+| 2026-12-01 | v261 | 1 / 2 / 附 / 14 | **养成型「过去日没做满」判未完成（陛下报）**：11-30 只做 1/5，气泡却写「进行中」、卡片写「今日待打卡」——判定层 `met()` 是二元的（1/5 就是未达标），是表述层替它说了好话。新增 `dayIsOverdue(h,ds)`：只覆盖 daily/weekdays 型且非戒除/戒烟/用药（weekly/interval/monthly 单日没做不算没完成）；气泡与卡片徽标都按它判——今天 1/5 = 进行中，过去 1/5 与 0/5 = 未完成（0/5 另加一行「当天没有记录」）。`verify-habit-daytip` 扩到 37 项全绿；quit-checkin(21)/quit-backfill(18)/regression-v3(30)/batch4(20) 全绿。SW → v261 | 会话：习惯日结 |
+| 2026-12-01 | v259 | 2 / 附 / 14 | **戒烟月历日结气泡（陛下点名）**：戒烟页月历格子可点，气泡给「当天抽烟数量 / 忍住次数 / 买烟信息」。陛下强调格子已有元素一个都不许改——`quitCalPanel` 只加 `data-act`/`data-ds` 两个属性，**零 `.qc-day` 样式覆盖**；新增 `dayTipQuitHtml`，`openDayTip` 加第 4 参复用 `.dt` 外壳（无底部按钮，走 `.dt.no-foot`）。买烟多笔写「另一笔 ¥X · 时刻」，没买写「无」，整天无记录只说「这天没有记录」。新增 `verify-quit-cal-daytip`(33)；quit-pack(57)、habit-daytip 全绿。**`verify-quit-page` 25/7 为既有夹具失配**（脚本用 `h_smoke`，真实记录 id 是 `h_drink`）。SW → v259 | 会话：戒烟月历 |
 | 2026-12-01 | v255 | 1 / 附 / 14 | **戒除类补卡失守落到今天（陛下报，v255 修）**：切昨日点「完成」正常，再点「未完成」记失守时不显示在昨日、反而记到了今天。根因——`addCraving(hid,kind)` 无日期参数、一律 `Date.now()`，而 `habit-no` 只传了 `h.id`；`setCount(d,0)` 清的是昨日打卡，失守却写今天，于是「昨日补卡被清 + 今日被误标未完成」双错，月报/趋势/时段分布连带错位。修法：`addCraving` 加可选 `day`，补记写该日 12:00（同日多条秒级顺延）并按 t 重排，1 秒防抖只对实时记录生效，文案改「已补记 MM-DD · 这天失守 N 次」；`habit-no` 传 `selectedDate`。新增 `verify-quit-backfill`(18)，`verify-quit-checkin`(21) 全绿；`verify-quit-sum` 17/6 为既有腐化（stash 基线对照确认）。SW → v255，包已生成待上传 | 会话：戒除补卡 |
 | 2026-12-01 | v257 | 1 / 附 / 14 | **周条失守次数 + 日结气泡（陛下点名两轮修订）**：①多次模式的失守日，✕ 右上角加 14px 次数角标（≥2 次才显示；数字进圈方案被否，卡面必须保留 ✕）。②周条格子改为可点/可聚焦，点开 `.dt` 日结气泡：日期+星期+状态、失守次数与当天时刻（最多 3 条）、养成完成 c/target、无需打卡给节奏+下次；底部「查看这一天」只切 `selectedDate`。③文案口径：有失守记录 = **未完成**（不是「未打卡」），「未打卡」只给一整天没操作的日子；无需打卡原来写「不欠账」。④副行「今日失守」在历史日期改说日期。⑤顺手修：`habitDayMark` 的未来基准日改为 `todayStr()`，否则切历史日期时同周后面的过去格子被画成「还没到」。新增 `verify-habit-daytip`(28)；`verify-quit-checkin`(21) / `verify-quit-backfill`(18) / `regression-v3`(30) / `verify-mobile-nav`(44) 全绿；`verify-habit-sched` 15/1 与改前基线一致（既有）。SW → v257，包已生成待上传 | 会话：习惯日结 |
 | 2026-12-01 | v258 | 9.4 / 附 | **通知路由新增 `{药品名称}` 模板变量（陛下点名）**：用药场景的文案模板多一个只输出药名的变量，值 = 用户填的药名本身，**不带剂量、单位、服药时刻**（那些仍在 `{正文}` 里）。链路四处：①`api/schedule.php` 用药段两处产出（每个时段条 + 长期疗程复诊条）补 `medName`；②`lb_notify_merge_med` 同刻多药合并时用「、」拼接药名，合并条也有这个变量；③`lb_notify_text_render` 变量表 +1（11 个），`push_preview` 下发 `medName` 供前端取值；④前端 `notifyRouteTplHtml` 变量条插入 `{药品名称}`、`notifyTplVars` 从选中条目取 `sample.medName`、`notifyBrowserTpl` 显式置空（浏览器本地通知按类目聚合，拿不到单味药名，留空比留占位符好）。测试：`test-habit-notify.php` 86（新增 4 项：字段下发 / 只给药名 / 不含剂量时刻 / 合并顿号）、`verify-notify-route.py` 58（新增 2 项：变量条存在 / 点变量插入光标处）、`test-schedule.php` 154、`test-push.php` 28、`test-push-tick.php` 53、`test-ics.php` 76、`verify-habit-notify.py` 86 全绿。**v257 被并行会话（周条角标 `0329dfb`）占用，顺延 v258**。SW → v258，包已生成待上传 | 会话：通知模板变量 |

@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=260">
+<link rel="stylesheet" href="assets/app.css?v=261">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=260">
+<link rel="stylesheet" href="assets/theme-v2.css?v=261">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v260';
+  const APP_VERSION = 'v261';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -4550,6 +4550,21 @@
     return 'none';
   }
 
+  /* 这一格「已经过去了、而且本该做」——只有这种日子才配判「未完成」（v260 陛下定）。
+     为什么要单列一个函数：
+       · 今天 1/5 是「进行中」，还能继续做；昨天 1/5 就只能是没完成；
+       · 过去日 0 条也判未完成（陛下：那天过完了，0/5 就是没做到）；
+       · 但周期型不能套：weekly 是一周凑够 N 次、interval 是轮内做一次，
+         单日没做不等于没完成，套上去会冤枉人；monthly 同理。
+     戒除/戒烟/用药也不走这里——它们的「没打卡」是另一套语义（v204）。 */
+  function dayIsOverdue(h, ds) {
+    if (ds >= todayStr()) return false;
+    if (isQuitSemantics(h) || isSmoke(h) || h.med) return false;
+    const k = schedOf(h).kind;
+    if (k !== 'daily' && k !== 'weekdays') return false;
+    return schedDueRaw(h, ds);
+  }
+
   function habitWeekLabelled(h, d) {
     const target = Math.max(1, Number(h.target) || 1);
     const q = isQuitSemantics(h);
@@ -5791,6 +5806,19 @@
     else if (done) { badge = '今日已完成'; badgeCls = 'ok'; }
     else if (schedOf(h).kind === 'interval' && intervalDone(h, d) && !met(h, d)) {
       badge = '未到打卡时间'; badgeCls = 'wait';
+    }
+    /* v260：切到历史日期时，养成型（每天 / 每周几）按「这一天过完了没有」判——
+       没做满就是未完成（0 条也算），不该再挂「今日待打卡」；
+       这一天本来就不需要做的（周一三五型看周二）写「无需打卡」。
+       周期型（weekly / interval / monthly）不在此列，见 dayIsOverdue 的注释。 */
+    if (d < todayStr() && !isQuitSemantics(h) && !isSmoke(h) && !h.med) {
+      const k = schedOf(h).kind;
+      if (k === 'weekdays' && !schedDueRaw(h, d)) {
+        badge = '无需打卡'; badgeCls = 'wait';
+      } else if (k === 'daily' || k === 'weekdays') {
+        badge = done ? '已完成' : '未完成';
+        badgeCls = done ? 'ok' : 'bad';
+      }
     }
 
     /* 节奏：一句话说清「多久做一次、做到多少」 */
@@ -18339,6 +18367,8 @@
     const target = Math.max(1, Number(h.target) || 1);
     const unit = h.unit || '次';
     const dt = parseD(ds);
+    /* 过完且本该做的日子 → 没做满就是未完成（今天做一半仍算进行中） */
+    const overdue = dayIsOverdue(h, ds);
     let badge = '', rows = [], times = '';
 
     if (st === 'future') {
@@ -18380,12 +18410,15 @@
       badge = '<em class="ok">已完成</em>';
       rows.push(['完成', c + ' / ' + target + ' ' + unit]);
     } else if (st === 'part') {
-      badge = '<em class="wait">进行中</em>';
+      /* 今天做了一半还能接着做，叫「进行中」；过完的日子只剩「未完成」 */
+      badge = overdue ? '<em>未完成</em>' : '<em class="wait">进行中</em>';
       rows.push(['完成', c + ' / ' + target + ' ' + unit]);
       rows.push(['还差', Math.max(0, target - c) + ' ' + unit]);
     } else {
-      badge = '<em class="wait">没记录</em>';
-      rows.push(['记录', '这天没有记录']);
+      /* 0 条也不是「没记录」了事：这天过去了就是没做到（陛下 v260 定） */
+      badge = overdue ? '<em>未完成</em>' : '<em class="wait">还没开始</em>';
+      rows.push(['完成', '0 / ' + target + ' ' + unit]);
+      if (overdue) rows.push(['记录', '当天没有记录', '']);
     }
 
     const head = '<div class="dt-h"><b>' + ds.slice(5) + '</b><span>' +
@@ -24248,7 +24281,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=260', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=261', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
