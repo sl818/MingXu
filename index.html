@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=262">
+<link rel="stylesheet" href="assets/app.css?v=263">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=262">
+<link rel="stylesheet" href="assets/theme-v2.css?v=263">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v262';
+  const APP_VERSION = 'v263';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -18409,7 +18409,11 @@
         rows.push(['补卡', '可点「完成」']);
       }
     } else if (st === 'fail') {
+      /* 手动点过「未完成」的日子也要交代当时做到几次——
+         只剩一句「标记为未完成」，气泡就白做了（陛下 v263 指出的退化）。 */
       badge = '<em>未完成</em>';
+      rows.push(['完成', c + ' / ' + target + ' ' + unit]);
+      if (c < target) rows.push(['还差', (target - c) + ' ' + unit]);
       rows.push(['状态', '标记为未完成']);
     } else if (st === 'done') {
       badge = '<em class="ok">已完成</em>';
@@ -24286,7 +24290,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=262', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=263', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

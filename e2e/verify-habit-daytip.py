@@ -122,10 +122,11 @@ def main():
             habit('h_q1', '不熬夜', 'quit'),
             habit('h_q3', '不喝酒', 'quit'),
             habit('h_read', '读书', 'build', {'target': 3, 'unit': '页'}),
+            habit('h_pg', '背单词', 'build', {'target': 2, 'unit': '次'}),
             habit('h_bd', '健身', 'build', {'target': 1, 'unit': '次', 'sched': {'kind': 'weekdays', 'days': [1, 3, 5]}}),
         ]
         board['data']['checks'] = {
-            YDAY: {'h_bd': 1, 'h_read': 1},        # 昨天读书只做了 1/3
+            YDAY: {'h_bd': 1, 'h_read': 1, 'h_pg': 1},   # 昨天读书 1/3（且被标记未完成）、背单词 1/2
             '2026-11-29': {},                      # 前天一条没记
             TODAY: {'h_q1': 1, 'h_read': 1},       # 今天读书 1/3（还能继续做）
         }
@@ -137,7 +138,8 @@ def main():
             {'id': 'c5', 'h': 'h_qm', 'k': 's', 't': ts(2026, 12, 1, 21, 40)},
             {'id': 'c9', 'h': 'h_q1', 'k': 's', 't': ts(2026, 11, 30, 0, 42)},
         ]
-        board['data']['skips'] = {}
+        # 11-30 手动标记过「未完成」的多次习惯（有 2/5 的记录）——气泡必须交代次数
+        board['data']['skips'] = {YDAY: {'h_read': 1}}
         pg.reload(wait_until='networkidle')
         pg.wait_for_timeout(2400)
 
@@ -200,6 +202,18 @@ def main():
         chk('气泡给出 1 / 3 页', t and '1 / 3' in t['text'], t['text'] if t else '')
         chk('气泡给出还差 2 页', t and '还差' in t['text'] and '2 页' in t['text'], t['text'] if t else '')
         chk('卡片徽标也是「未完成」', badge(pg, 'h_read') == '未完成', badge(pg, 'h_read'))
+        # 没被标记、只是没做满的历史日（走 part 分支）
+        open_cell(pg, 'h_pg', YDAY)
+        t = tip(pg)
+        chk('未标记的过去日 1/2 也判「未完成」', t and '未完成' in t['text'], t['text'] if t else '')
+        chk('并给出 1 / 2', t and '1 / 2' in t['text'], t['text'] if t else '')
+        open_cell(pg, 'h_qm', YDAY)   # 换个格子再回来，确保是重新算的
+        open_cell(pg, 'h_read', YDAY)
+        t = tip(pg)
+        chk('手动标记未完成的日子仍给出「完成 1 / 3」',
+            t and '完成' in t['text'] and '1 / 3' in t['text'], t['text'] if t else '')
+        chk('并给出还差 2 页', t and '还差' in t['text'] and '2 页' in t['text'], t['text'] if t else '')
+        chk('同时保留「标记为未完成」', t and '标记为未完成' in t['text'], t['text'] if t else '')
         open_cell(pg, 'h_read', TODAY)
         t = tip(pg)
         chk('今天 1/3 仍是「进行中」', t and '进行中' in t['text'], t['text'] if t else '')
