@@ -119,12 +119,12 @@ def main():
         print('[1] 切到昨日 %s' % YDAY)
         shift(pg, -1)
         c = card(pg, '不喝含糖饮料')
-        chk('昨日卡片初始为「今日待打卡」', c and c['state'] == '今日待打卡', c['state'] if c else 'missing')
+        chk('昨日卡片初始为「当日待打卡」', c and c['state'] == '当日待打卡', c['state'] if c else 'missing')
 
         print('[2] 昨日点「完成」')
         click(pg, '不喝含糖饮料', 'habit-ok')
         c = card(pg, '不喝含糖饮料')
-        chk('昨日变为「今日已完成」', c and c['state'] == '今日已完成', c['state'] if c else '')
+        chk('昨日变为「当日已完成」', c and c['state'] == '当日已完成', c['state'] if c else '')
         checks, _ = dump(pg, 'after-ok')
         chk('checks 写入昨日 %s' % YDAY, checks.get(YDAY, {}).get('h_q') == 1, str(checks))
         chk('今日 checks 未被写', not (checks.get(TODAY) or {}).get('h_q'), str(checks))
@@ -135,7 +135,7 @@ def main():
         checks, cravings = dump(pg, 'after-no')
         days = [datetime.fromtimestamp(e['t']).strftime('%Y-%m-%d') for e in cravings]
         chk('cravings 落在昨日 %s' % YDAY, days == [YDAY], '实际 %s' % days)
-        chk('昨日卡片显示「今日未完成」', c and c['state'] == '今日未完成',
+        chk('昨日卡片显示「当日未完成」', c and c['state'] == '当日未完成',
             (c['state'] if c else 'missing'))
         chk('昨日 checks 的打卡被清掉', not (checks.get(YDAY) or {}).get('h_q'), str(checks))
 

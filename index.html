@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=261">
+<link rel="stylesheet" href="assets/app.css?v=262">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=261">
+<link rel="stylesheet" href="assets/theme-v2.css?v=262">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v261';
+  const APP_VERSION = 'v262';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5802,16 +5802,21 @@
        v204：戒除生效日起没打卡就是「今日待打卡」（走 badge 初值），
        与周条空圈、连续天数断掉保持一致；戒烟与历史仍按「没记失守即守住」。 */
     let badge = '今日待打卡', badgeCls = 'wait';
-    if (skip || broken) { badge = '今日未完成'; badgeCls = 'bad'; }
-    else if (done) { badge = '今日已完成'; badgeCls = 'ok'; }
+    /* v262：切到历史日期时前缀换「当日」——11-30 那天说「今日待打卡」是错的。
+       养成型下面另有更硬的判定（未完成 / 无需打卡），这里先给戒除、用药和默认态用。 */
+    const pastDay = d < todayStr();
+    const pre = pastDay ? '当日' : '今日';
+    badge = pre + '待打卡';
+    if (skip || broken) { badge = pre + '未完成'; badgeCls = 'bad'; }
+    else if (done) { badge = pre + '已完成'; badgeCls = 'ok'; }
     else if (schedOf(h).kind === 'interval' && intervalDone(h, d) && !met(h, d)) {
       badge = '未到打卡时间'; badgeCls = 'wait';
     }
-    /* v260：切到历史日期时，养成型（每天 / 每周几）按「这一天过完了没有」判——
-       没做满就是未完成（0 条也算），不该再挂「今日待打卡」；
+    /* v261：切到历史日期时，养成型（每天 / 每周几）按「这一天过完了没有」判——
+       没做满就是未完成（0 条也算），不该再挂「待打卡」；
        这一天本来就不需要做的（周一三五型看周二）写「无需打卡」。
        周期型（weekly / interval / monthly）不在此列，见 dayIsOverdue 的注释。 */
-    if (d < todayStr() && !isQuitSemantics(h) && !isSmoke(h) && !h.med) {
+    if (pastDay && !isQuitSemantics(h) && !isSmoke(h) && !h.med) {
       const k = schedOf(h).kind;
       if (k === 'weekdays' && !schedDueRaw(h, d)) {
         badge = '无需打卡'; badgeCls = 'wait';
@@ -24281,7 +24286,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=261', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=262', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
