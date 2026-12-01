@@ -405,6 +405,93 @@ with sync_playwright() as pw:
     chk('配置页没有今日推送计划', pg.locator('text=今日推送计划').count() == 0)
     chk('配置页仍有最近发送', pg.locator('text=最近发送').count() >= 1)
 
+    print('\n[7] v266 三道门：配置门 / 关闭影响数 / 历史态标黄')
+
+    # 7a. 路由页开关：渠道没配置就不许开（开关不翻转）
+    pg.click('[data-nav="notifyroute"]')
+    pg.wait_for_timeout(900)
+    mail_chip = '[data-act="notify-board-ch"][data-b="task"][data-ch="mail"]'
+    # 先确保它是关着的，再点「开」——未配置的渠道应该开不了
+    if 'on' in (pg.locator(mail_chip).get_attribute('class') or ''):
+        pg.click(mail_chip)
+        pg.wait_for_timeout(600)
+    pg.click(mail_chip)
+    pg.wait_for_timeout(900)
+    chk('未配置的渠道开不了：开关保持原状',
+        'on' not in (pg.locator(mail_chip).get_attribute('class') or ''),
+        pg.locator(mail_chip).get_attribute('class') or '')
+    toast_txt = pg.locator('#toasts .nbar').last.inner_text() if pg.locator('#toasts .nbar').count() else ''
+    chk('拦截时给出「还未进行相关渠道配置」的提示',
+        '相关渠道配置' in toast_txt or '还没配置' in toast_txt, toast_txt[:120])
+    chk('拦截提示带「去开启」按钮', pg.locator('#toasts .nbar .act').count() >= 1,
+        toast_txt[:120])
+
+    # 7b. 关掉一个正在用的渠道要说清影响多少条
+    wecom_chip = '[data-act="notify-board-ch"][data-b="med"][data-ch="wecom"]'
+    pg.click(wecom_chip)
+    pg.wait_for_timeout(800)
+    toast_txt = pg.locator('#toasts .nbar').last.inner_text() if pg.locator('#toasts .nbar').count() else ''
+    chk('关闭渠道时提示影响条数', '条提醒将不再走该渠道' in toast_txt, toast_txt[:120])
+
+    # 7c. 历史态：条目里存着的渠道被板块关掉 → 取消勾选 + 标黄说明
+    BOARDS['task']['channels']['mail'] = False
+    board['data']['tasks'] = [{
+        'id': 't9', 'title': '历史渠道被拦的任务', 'note': '', 'tag': '工作', 'priority': '中',
+        'status': 'todo', 'due': '2026-11-27', 'createdAt': '2026-11-26T08:00:00Z',
+        'notify': True, 'notifyPlan': {'channels': ['mail', 'wecom']},
+    }]
+    board['rev'] += 1
+    pg.reload(wait_until='networkidle')
+    pg.wait_for_timeout(2000)
+    pg.click('.nav-item[data-nav="board"]')
+    pg.wait_for_timeout(1200)
+    pg.click('.board .task')
+    pg.wait_for_timeout(1000)
+    # 抽屉默认是详情态，编辑表单要再点一次「编辑」
+    if pg.locator('#task-form').count() == 0:
+        pg.click('#modal-root [data-act="task-edit"]')
+        pg.wait_for_timeout(1000)
+    chk('抽屉里有渠道勾选框', pg.locator('#task-form [data-channel]').count() == 3,
+        str(pg.locator('#task-form [data-channel]').count()))
+    mail_box = pg.locator('#task-form [data-channel="mail"]')
+    chk('被板块拦下的渠道自动取消勾选', mail_box.count() == 1 and not mail_box.is_checked(),
+        str(mail_box.is_checked() if mail_box.count() else 'missing'))
+    chk('给出标黄说明', pg.locator('#task-form .chan-warn').count() >= 1,
+        str(pg.locator('#task-form .chan-warn').count()))
+    if pg.locator('#task-form .chan-warn').count():
+        warn_txt = pg.locator('#task-form .chan-warn').first.text_content() or ''
+        chk('黄条写明是邮件被拦下', '邮件' in warn_txt, warn_txt[:120])
+
+    # 7d. 在弹窗里勾一个没配置的渠道 → 立刻被取消 + 提示
+    wecom_box = pg.locator('#task-form [data-channel="wecom"]')
+    if wecom_box.count():
+        # 折叠区里的复选框不可见，直接派发 change 事件走同一套门检
+        pg.evaluate("() => { const el = document.querySelector('#task-form [data-channel=\"wecom\"]');"
+                    " if (el) { el.checked = true; el.dispatchEvent(new Event('change', {bubbles: true})); } }")
+        pg.wait_for_timeout(1200)
+        chk('未配置的渠道勾不上（被弹窗拦回）', not wecom_box.is_checked(),
+            str(wecom_box.is_checked()))
+        t2 = pg.locator('#toasts .nbar').last.inner_text() if pg.locator('#toasts .nbar').count() else ''
+        chk('弹窗拦截也有提示', '相关渠道配置' in t2 or '还没配置' in t2, t2[:120])
+
+    # 7e. 第二道门：板块通知没开 → 条目里的渠道同样被拦下
+    pg.click('#task-form [data-act="task-cancel"]')
+    pg.wait_for_timeout(500)
+    pg.click('[data-nav="notifyroute"]')
+    pg.wait_for_timeout(900)
+    pg.click('[data-act="notify-board-toggle"][data-b="task"]')
+    pg.wait_for_timeout(600)
+    pg.click('.nav-item[data-nav="board"]')
+    pg.wait_for_timeout(1000)
+    pg.click('.board .task')
+    pg.wait_for_timeout(900)
+    if pg.locator('#task-form').count() == 0:
+        pg.click('#modal-root [data-act="task-edit"]')
+        pg.wait_for_timeout(900)
+    warn2 = pg.locator('#task-form .chan-warn').first.text_content() if pg.locator('#task-form .chan-warn').count() else ''
+    chk('板块通知关掉时，条目渠道被拦并说明原因',
+        '未开启通知' in (warn2 or ''), (warn2 or '没有黄条')[:120])
+
     chk('无 JS 运行时异常', len(errs) == 0, json.dumps(errs[:3], ensure_ascii=False))
     br.close()
 

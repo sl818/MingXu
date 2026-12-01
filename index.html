@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=265">
+<link rel="stylesheet" href="assets/app.css?v=266">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=265">
+<link rel="stylesheet" href="assets/theme-v2.css?v=266">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v265';
+  const APP_VERSION = 'v266';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -14996,6 +14996,219 @@
     if (r && r.boards && notifyRoute) notifyRoute.boards = r.boards;
     return true;
   }
+
+  /* ============================================================
+     v266 · 通知渠道三道门（配置 → 板块 → 渠道）
+     ------------------------------------------------------------
+     陛下定的顺序与文案：
+       ① 该渠道配好了吗？    没配 → 「还未进行相关渠道配置，请前往配置后开启」
+       ② 这个板块的通知开了吗？没开 → 「{功能}功能未开启通知，请前往通知路由开启通知」
+       ③ 这一列渠道在板块里勾了吗？没勾 → 「该通知渠道未启用，请前往通知路由开启此通知渠道」
+     任一不过就拦下：功能页取消勾选并提示，路由页开关不翻转。
+     提示一律带「去开启」按钮，直接跳到通知路由 / 配置页。
+     判定口径与后端一致：企微＝地址非空且启用；邮件＝启用＋host＋user＋授权码；
+     浏览器＝系统权限已授予（未授权与被系统拒绝分开说）。
+     ============================================================ */
+  const NOTIFY_CHAN_CN = { wecom: '企业微信', mail: '邮件', browser: '浏览器' };
+
+  /* ① 渠道配置检测（同步版：只看已经加载好的配置） */
+  function notifyChannelState(ch) {
+    if (ch === 'browser') {
+      if (typeof Notification === 'undefined') {
+        return { ok: false, reason: '这个浏览器不支持系统通知，换 Chrome / Edge 试试' };
+      }
+      const p = Notification.permission;
+      if (p === 'granted') return { ok: true };
+      if (p === 'denied') {
+        return { ok: false, denied: true, reason: '浏览器通知已被系统拦截，请到浏览器设置里允许本站通知' };
+      }
+      return { ok: false, reason: '还没开启浏览器通知，请到「配置」页的通知设置里开启' };
+    }
+    if (ch === 'wecom') {
+      if (!pushCfg) return { ok: false, pending: true, reason: '企业微信配置还没读出来，请稍后再试' };
+      if (pushCfg.enabled && pushCfg.webhook) return { ok: true };
+      return { ok: false, reason: '还没配置企业微信机器人地址，请到「配置」页的通知设置里填写' };
+    }
+    if (ch === 'mail') {
+      if (!mailCfg) return { ok: false, pending: true, reason: '邮箱配置还没读出来，请稍后再试' };
+      if (mailCfg.enabled && mailCfg.host && mailCfg.user && mailCfg.hasSecret) return { ok: true };
+      return { ok: false, reason: '还没配置邮箱与授权码，请到「配置」页的通知设置里填写' };
+    }
+    return { ok: true };
+  }
+
+  /* ① 异步版：先把配置拉下来再判（第一次用时） */
+  async function notifyChannelReady(ch) {
+    if (ch === 'wecom' && pushCfg === undefined) await pushLoad();
+    if (ch === 'mail' && mailCfg === undefined) await mailLoad();
+    return notifyChannelState(ch);
+  }
+
+  /* ②③ 板块层：板块启用 + 该渠道在板块里开着 */
+  function notifyBoardGate(bid, ch) {
+    const def = NOTIFY_BOARDS.filter(function (b) { return b.id === bid; })[0];
+    const name = def ? def.name : '该功能';
+    const row = (notifyRoute && notifyRoute.boards && notifyRoute.boards[bid]) || null;
+    /* 模块类板块（用药/喝水/运动/478/戒烟）的「启用」派生自功能模块开关 */
+    if (def && def.module) {
+      if (!isModuleOn(def.module)) {
+        return { ok: false, target: 'notifyroute', reason: name + '功能未开启通知，请前往通知路由开启通知' };
+      }
+    } else if (row && row.on === false) {
+      return { ok: false, target: 'notifyroute', reason: name + '功能未开启通知，请前往通知路由开启通知' };
+    }
+    const bch = (row && row.channels) || null;
+    if (bch && bch[ch] === false) {
+      return { ok: false, target: 'notifyroute',
+        reason: '该通知渠道（' + (NOTIFY_CHAN_CN[ch] || ch) + '）未启用，请前往通知路由开启此通知渠道' };
+    }
+    return { ok: true };
+  }
+
+  /* 拦下时的提示：带「去开启」按钮（target 为空 = 站内没法解决，不给按钮） */
+  function notifyGateToast(reason, target) {
+    if (!target) { notify('warn', reason, '', { life: 6500 }); return; }
+    notify('warn', reason, '', { life: 6500, act: { label: '去开启', fn: function () { goView(target); } } });
+  }
+
+  /* 这枚勾选属于哪个板块（五个条目弹窗 + 三个模块页共用） */
+  function notifyChannelBoardOf(el) {
+    if (!el || !el.closest) return '';
+    const host = el.closest('#med-form,#task-form,#habit-form,#cd-form,#money-form,' +
+      '#water-notify-form,#breathe-notify-form,#move-sport-body');
+    const id = host ? (host.id || '') : '';
+    const map = {
+      'med-form': 'med', 'task-form': 'task', 'habit-form': 'habit',
+      'cd-form': 'countdown', 'money-form': 'debt',
+      'water-notify-form': 'water', 'breathe-notify-form': 'breathe', 'move-sport-body': 'move'
+    };
+    return map[id] || '';
+  }
+
+  /* 取消勾选：派发一次 change，让习惯弹窗的 schedDraft 跟着更新
+     （习惯弹窗的渠道存草稿，不派发的话勾选被取消但草稿还留着旧值） */
+  function notifyUncheck(el) {
+    el.checked = false;
+    try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+  }
+
+  /* 勾选渠道 → 过三道门；不过就取消勾选并提示（文档级委托，五处弹窗一起生效） */
+  document.addEventListener('change', function (e) {
+    const el = e.target;
+    if (!el || !el.matches || !el.matches('input[type="checkbox"][data-channel]')) return;
+    if (!el.checked) return;
+    el.dataset.notifyTouched = '1';
+    const ch = String(el.dataset.channel || '');
+    const bid = notifyChannelBoardOf(el);
+    notifyChannelReady(ch).then(function (st) {
+      if (!st.ok) {
+        notifyUncheck(el);
+        notifyGateToast(st.reason, st.denied ? '' : 'config');
+        return;
+      }
+      const g = notifyBoardGate(bid, ch);
+      if (!g.ok) {
+        notifyUncheck(el);
+        notifyGateToast(g.reason, g.target);
+      }
+    });
+  });
+
+  /* 历史态修正：条目里存着的渠道，现在被板块拦下或渠道没配置 → 取消勾选 + 标黄说明 */
+  const notifyGuardedEls = new WeakSet();
+  function notifyChanWarnNote(el, item) {
+    const box = el.closest ? (el.closest('.chan-row') || el.parentElement) : null;
+    if (!box || !box.parentElement) return;
+    let note = box.parentElement.querySelector('.chan-warn');
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'chan-warn';
+      box.parentElement.appendChild(note);
+    }
+    let items = [];
+    try { items = JSON.parse(note.dataset.items || '[]'); } catch (e) { items = []; }
+    const key = item.ch;
+    if (!items.some(function (x) { return x.ch === key; })) items.push(item);
+    note.dataset.items = JSON.stringify(items);
+    note.textContent = '⚠ ' + items.map(function (x) {
+      return (NOTIFY_CHAN_CN[x.ch] || x.ch) + '：' + x.reason;
+    }).join('；') + '（已取消勾选）';
+  }
+
+  function notifyGuardChannelsIn(root) {
+    if (!root || !root.querySelectorAll) return;
+    const all = root.querySelectorAll('input[type="checkbox"][data-channel]');
+    const fresh = [];
+    all.forEach(function (el) {
+      if (notifyGuardedEls.has(el)) return;
+      notifyGuardedEls.add(el);
+      fresh.push(el);
+    });
+    if (!fresh.length) return;
+    /* 先做同步的两道（板块 + 已加载的配置），不等网络 */
+    fresh.forEach(function (el) {
+      const ch = String(el.dataset.channel || '');
+      const bid = notifyChannelBoardOf(el);
+      const g = notifyBoardGate(bid, ch);
+      if (!g.ok) {
+        notifyUncheck(el);
+        notifyChanWarnNote(el, { ch: ch, reason: g.reason });
+        return;
+      }
+      const st = notifyChannelState(ch);
+      if (!st.ok && !st.pending) {
+        notifyUncheck(el);
+        notifyChanWarnNote(el, { ch: ch, reason: st.reason });
+      }
+    });
+    /* 配置检测可能要拉接口，异步补一次（用户自己点过的不动，避免和点击打架） */
+    fresh.forEach(function (el) {
+      const ch = String(el.dataset.channel || '');
+      if (!el.checked) return;
+      notifyChannelReady(ch).then(function (st) {
+        if (st.ok) return;
+        if (el.dataset.notifyTouched === '1') return;
+        if (!el.isConnected) return;
+        notifyUncheck(el);
+        notifyChanWarnNote(el, { ch: ch, reason: st.reason });
+      });
+    });
+  }
+
+  /* 任何带 [data-channel] 的区块一挂到页面上就自动过一遍门（弹窗、模块页都覆盖） */
+  let notifyGuardObserver = null;
+  function notifyWatchChannelGuards() {
+    if (notifyGuardObserver || !document.documentElement) return;
+    notifyGuardObserver = new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        (m.addedNodes || []).forEach(function (n) {
+          if (!n || n.nodeType !== 1) return;
+          if (n.matches && n.matches('[data-channel]')) {
+            notifyGuardChannelsIn(n.parentElement || n);
+          } else if (n.querySelectorAll) {
+            if (n.querySelectorAll('[data-channel]').length) notifyGuardChannelsIn(n);
+          }
+        });
+      });
+    });
+    notifyGuardObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
+  notifyWatchChannelGuards();
+
+  /* 今日排程里有多少条会走这个渠道（关渠道前的提示用） */
+  function notifyItemsUsingChannel(ch) {
+    let n = 0;
+    (notifyPlan || []).forEach(function (it) {
+      const r = {
+        board: String(it.source || it.kind || ''),
+        sport: String(it.sport || ''),
+        channels: Array.isArray(it.channels) ? it.channels : null
+      };
+      const eff = notifyRowChannels(r);
+      if (eff.ch && eff.ch[ch]) n++;
+    });
+    return n;
+  }
   /* v125 站点邮件：管理员配一次，全站用于注册确认与找回密码 */
   let siteMailCfg;
   let siteMailReady = false;
@@ -17967,6 +18180,9 @@
     });
   }
   let taskSnap = '';
+  /* v266：签名里「渠道」那一项的独立副本（判断是不是只有渠道变了） */
+  let taskSigNoChan = '';
+  let taskSnapNoChan = '';
 
   function taskFormSig() {
     const form = document.getElementById('task-form');
@@ -17983,16 +18199,28 @@
       const sp = r.querySelector('span');
       return (cb && cb.checked ? '1' : '0') + '|' + (sp ? sp.textContent : '');
     }).join('\n');
-    return JSON.stringify([get('title'), get('status'), get('tag'), get('priority'),
+    const arr = [get('title'), get('status'), get('tag'), get('priority'),
       get('startDate'), get('startTime'), get('due'), get('dueTime'), get('note'),
       get('duration'), get('repeat'), get('repeatTime'), get('repeatWeekday'), get('repeatDay'),
-      get('notifyTime'), get('notifyNote'), sw ? sw.classList.contains('on') : true, chans, subs]);
+      get('notifyTime'), get('notifyNote'), sw ? sw.classList.contains('on') : true, chans, subs];
+    /* v266：渠道那一项单独拎出来——门检自动取消勾选后，只有它变了，
+       不该当成「用户改了东西」去拦关闭。其余任何一项变了照旧拦。 */
+    taskSigNoChan = JSON.stringify(arr.slice(0, 17).concat(['']).concat(arr.slice(18)));
+    return JSON.stringify(arr);
   }
 
   function isTaskDirty() {
     const form = document.getElementById('task-form');
     if (!form) return false;
-    return taskFormSig() !== taskSnap;
+    const sig = taskFormSig();
+    if (sig === taskSnap) return false;
+    /* 只有渠道变了 = 门检自动取消勾选造成的，不算未保存改动 */
+    if (taskSnapNoChan && taskSigNoChan === taskSnapNoChan) {
+      taskSnap = sig;
+      taskSnapNoChan = taskSigNoChan;
+      return false;
+    }
+    return true;
   }
 
   function tryTaskClose() {
@@ -18142,6 +18370,7 @@
     bindTaskSubs(document.getElementById('task-form'));
     bindTaskDrawer();
     taskSnap = taskFormSig();
+    taskSnapNoChan = taskSigNoChan;
   }
 
   /* ===== 抽屉内部绑定：dtp / 预览 / 快选后同步截止时刻显示 ===== */
@@ -23572,12 +23801,30 @@
       notifyRoute.boards[id].on = notifyRoute.boards[id].on === false;
       render();
     },
+    /* v266：开关也要过配置门——渠道没配好就不许开（开关保持原状）。
+       关闭永远允许，但要说清会连带关掉多少条提醒。 */
     'notify-board-ch': el => {
       const id = el.dataset.b, ch = el.dataset.ch;
       if (!notifyRoute || !notifyRoute.boards || !notifyRoute.boards[id]) return;
       const row = notifyRoute.boards[id];
       row.channels = row.channels || {};
-      row.channels[ch] = !row.channels[ch];
+      const turningOn = !row.channels[ch];
+      if (turningOn) {
+        notifyChannelReady(ch).then(function (st) {
+          if (!st.ok) {
+            notifyGateToast(st.reason, st.denied ? '' : 'config');
+            return;
+          }
+          row.channels[ch] = true;
+          render();
+        });
+        return;
+      }
+      const n = notifyItemsUsingChannel(ch);
+      row.channels[ch] = false;
+      if (n > 0) {
+        notify('warn', '关闭后 ' + n + ' 条提醒将不再走该渠道', '', { life: 5500 });
+      }
       render();
     },
     'notify-tpl-scene': el => { notifyTplScene = el.dataset.s || 'med'; render(); },
@@ -24343,7 +24590,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=265', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=266', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
