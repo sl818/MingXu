@@ -775,19 +775,28 @@ try {
             if (!lb_site_mail_ready()) {
                 lb_fail('站点邮件还没配完整（服务器 / 账号 / 授权码 / 发件人）', 400, 'site_mail_not_ready');
             }
-            /* 用假值渲染：管理员试发不该生成真验证码或真重置令牌 */
-            $tplTest = lb_site_mail_tpl_render('register_code', [
+            /* v268：按**当前场景**渲染（原来固定发验证码，切到「找回密码链接」也发验证码）。
+               一律用假值：管理员试发不该生成真验证码或真重置令牌。 */
+            $inT = lb_body();
+            $sceneT = (string)($inT['scene'] ?? 'register_code');
+            if (!isset(lb_site_mail_tpl_scenes()[$sceneT])) {
+                $sceneT = 'register_code';
+            }
+            $varsT = [
                 '{验证码}' => '123456',
-                '{有效期}' => '10 分钟',
+                '{重置链接}' => lb_site_url() . '/?reset=1&token=preview-only',
+                '{有效期}' => $sceneT === 'password_reset' ? '30 分钟' : '10 分钟',
                 '{站点名}' => lb_setting('site_name', '明序'),
                 '{用户邮箱}' => (string)$adminT['email'],
-            ]);
+            ];
+            $tplTest = lb_site_mail_tpl_render($sceneT, $varsT);
             $errT = '';
             $okT = lb_site_mail_send((string)$adminT['email'], $tplTest['title'], $tplTest['body'], $errT, $tplTest['html']);
             if (!$okT) {
                 lb_fail('没发出去：' . $errT, 400, 'site_mail_tpl_test_failed');
             }
-            lb_json(['ok' => true, 'to' => (string)$adminT['email'], 'subject' => $tplTest['title']]);
+            lb_json(['ok' => true, 'to' => (string)$adminT['email'],
+                     'scene' => $sceneT, 'subject' => $tplTest['title']]);
             break;
 
         case 'site_mail_test':

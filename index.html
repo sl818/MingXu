@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=268">
+<link rel="stylesheet" href="assets/app.css?v=269">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=268">
+<link rel="stylesheet" href="assets/theme-v2.css?v=269">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v268';
+  const APP_VERSION = 'v269';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -15100,6 +15100,15 @@
   }
 
   /* 勾选渠道 → 过三道门；不过就取消勾选并提示（文档级委托，五处弹窗一起生效） */
+  /* v268：站点邮件模板的标题/正文一改就刷新预览（只重画预览区，不整页 render） */
+  document.addEventListener('input', function (e) {
+    const el = e.target;
+    if (!el || !el.id) return;
+    if (el.id === 'nr-st-title' || el.id === 'nr-st-body') {
+      notifySiteTplSync();
+    }
+  });
+
   document.addEventListener('change', function (e) {
     const el = e.target;
     if (!el || !el.matches || !el.matches('input[type="checkbox"][data-channel]')) return;
@@ -16455,12 +16464,6 @@
     }).join('');
     const vars = siteMailTplVars.length ? siteMailTplVars : Object.keys(SITE_TPL_FAKE);
     const colors = [['blue', '蓝'], ['green', '绿'], ['amber', '金'], ['red', '红']];
-    const v = siteTplVarsFor(siteMailTplScene);
-    const title = String(row.title || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
-    const body = String(row.body || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
-    const card = mail.mode !== 'plain'
-      ? notifyMailCardHtml(title, siteTplHtmlBody(row.body || '', v), mail.footer || '', mail.color || 'blue', true)
-      : '';
     return '<div class="nr-chips">' + chips + '</div>' +
       '<p class="nr-note">这两封邮件<b>全站一份</b>，普通用户看不到也改不了。' +
       '验证码正文必须含 <code>{验证码}</code>，重置链接正文必须含 <code>{重置链接}</code>，否则保存会被拦下。</p>' +
@@ -16492,12 +16495,42 @@
           '</div>' +
         '</div>' +
         '<div class="nr-tpl-preview" id="nr-st-preview">' +
-          '<div class="nr-prev-label">主题</div><div class="nr-prev-t">' + esc(title) + '</div>' +
-          '<div class="nr-prev-label">正文（预览用假值）</div>' +
-          '<div class="nr-prev-b">' + esc(body).replace(/\n/g, '<br>') + '</div>' +
-          (card ? '<div class="nr-prev-label">HTML 卡片</div><div class="nr-mailprev">' + card + '</div>' : '') +
+          notifySiteTplPreviewHtml(row.title, row.body) +
         '</div>' +
       '</div>';
+  }
+
+  /** v268：站点邮件预览（标题/正文用假值替换；HTML 卡片同步） */
+  function notifySiteTplPreviewHtml(titleVal, bodyVal) {
+    const v = siteTplVarsFor(siteMailTplScene);
+    const mail = (siteMailTpl && siteMailTpl.mail) || { color: 'blue', footer: '', mode: 'html' };
+    const title = String(titleVal || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
+    const body = String(bodyVal || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
+    const card = mail.mode !== 'plain'
+      ? notifyMailCardHtml(title, siteTplHtmlBody(bodyVal || '', v), mail.footer || '', mail.color || 'blue', true)
+      : '';
+    return '<div class="nr-prev-label">主题</div><div class="nr-prev-t">' + esc(title) + '</div>' +
+      '<div class="nr-prev-label">正文（预览用假值）</div>' +
+      '<div class="nr-prev-b">' + esc(body).replace(/\n/g, '<br>') + '</div>' +
+      (card ? '<div class="nr-prev-label">HTML 卡片</div><div class="nr-mailprev">' + card + '</div>' : '');
+  }
+
+  /** v268：实时刷新预览 + 把编辑内容同步进状态（切场景时不丢） */
+  function notifySiteTplSync() {
+    const t = document.getElementById('nr-st-title');
+    const b = document.getElementById('nr-st-body');
+    if (!t && !b) return;
+    if (siteMailTpl) {
+      siteMailTpl.scenes = siteMailTpl.scenes || {};
+      const row = siteMailTpl.scenes[siteMailTplScene] || {};
+      if (t) row.title = t.value;
+      if (b) row.body = b.value;
+      siteMailTpl.scenes[siteMailTplScene] = row;
+    }
+    const box = document.getElementById('nr-st-preview');
+    if (box) {
+      box.innerHTML = notifySiteTplPreviewHtml(t ? t.value : '', b ? b.value : '');
+    }
   }
 
   async function notifySiteTplSave() {
@@ -16532,8 +16565,12 @@
 
   async function notifySiteTplTest() {
     try {
-      const r = await cloudApi('site_mail_tpl_test', {});
-      notify('ok', '已试发到 ' + ((r && r.to) || '你的邮箱'));
+      /* v268：试发要按**当前场景**渲染（原来固定发验证码，切到重置链接也发验证码） */
+      const r = await cloudApi('site_mail_tpl_test', { scene: siteMailTplScene });
+      const sceneName = (siteMailTplScenes.filter(function (sc) {
+        return (Array.isArray(sc) ? sc[0] : sc) === siteMailTplScene;
+      })[0] || [])[1] || siteMailTplScene;
+      notify('ok', '已把「' + sceneName + '」试发到 ' + ((r && r.to) || '你的邮箱'));
     } catch (e) {
       notify('err', e && e.message ? e.message : '试发失败');
     }
@@ -24034,9 +24071,9 @@
     'notify-tpl-tab': el => { siteMailTplTab = el.dataset.t || 'user'; render(); },
     'notify-site-scene': el => { siteMailTplScene = el.dataset.s || 'register_code'; render(); },
     'notify-site-var': el => {
-      const ae = document.activeElement;
-      const target = (ae && ae.tagName === 'TEXTAREA' && String(ae.id) === 'nr-st-body')
-        ? ae : document.getElementById('nr-st-body');
+      /* 插入到光标处。注意：**不能整页 render** —— 面板是从状态渲染的，
+         一 render 刚插进去的字就被状态里的旧值盖掉了（v268 首版的坑）。 */
+      const target = document.getElementById('nr-st-body');
       if (!target) return;
       const v = el.dataset.v || '';
       const st = target.selectionStart || 0;
@@ -24044,19 +24081,21 @@
       target.value = target.value.slice(0, st) + v + target.value.slice(en);
       target.focus();
       try { target.setSelectionRange(st + v.length, st + v.length); } catch (err) {}
-      render();
+      notifySiteTplSync();
     },
     'notify-site-mailmode': el => {
       if (!siteMailTpl) return;
       siteMailTpl.mail = siteMailTpl.mail || {};
       siteMailTpl.mail.mode = el.dataset.m === 'plain' ? 'plain' : 'html';
       render();
+      notifySiteTplSync();
     },
     'notify-site-color': el => {
       if (!siteMailTpl) return;
       siteMailTpl.mail = siteMailTpl.mail || {};
       siteMailTpl.mail.color = el.dataset.c || 'blue';
       render();
+      notifySiteTplSync();
     },
     'notify-site-save': () => { notifySiteTplSave(); },
     'notify-site-reset': () => { notifySiteTplReset(); },
@@ -24823,7 +24862,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=268', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=269', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

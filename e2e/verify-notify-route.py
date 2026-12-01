@@ -31,6 +31,7 @@ def chk(name, ok, detail=''):
 
 
 USER = {'id': 1, 'email': 'test@example.com', 'name': '测试', 'is_admin': 1}
+SITE_TEST = {}
 SITE_TPL = {
     'scenes': {
         'register_code': {'title': '【{站点名}】注册验证码',
@@ -122,14 +123,6 @@ class H(SimpleHTTPRequestHandler):
                      'scenes': [['register_code', '注册验证码'], ['password_reset', '找回密码链接']],
                      'vars': ['{验证码}', '{重置链接}', '{有效期}', '{站点名}', '{用户邮箱}'],
                      'required': {'register_code': '{验证码}', 'password_reset': '{重置链接}'}})
-        elif a == 'site_mail_tpl_save':
-            SITE_TPL['scenes'] = (body.get('scenes') or SITE_TPL['scenes'])
-            SITE_TPL['mail'] = (body.get('mail') or SITE_TPL['mail'])
-            self._j({'ok': True, 'tpl': SITE_TPL})
-        elif a == 'site_mail_tpl_reset':
-            self._j({'ok': True, 'tpl': SITE_TPL})
-        elif a == 'site_mail_tpl_test':
-            self._j({'ok': True, 'to': 'test@example.com', 'subject': '【明序】注册验证码'})
         elif a == 'push_history':
             self._j({'ok': True, 'items': [
                 {'key': '2026-11-27|med|m1|08:00', 'at': '2026-11-27 08:00:00',
@@ -195,6 +188,16 @@ class H(SimpleHTTPRequestHandler):
         elif a == 'notify_templates_save':
             SAVED['templates'] = body
             self._j({'ok': True, 'templates': body.get('templates') or {}})
+        elif a == 'site_mail_tpl_save':
+            SITE_TPL['scenes'] = (body.get('scenes') or SITE_TPL['scenes'])
+            SITE_TPL['mail'] = (body.get('mail') or SITE_TPL['mail'])
+            self._j({'ok': True, 'tpl': SITE_TPL})
+        elif a == 'site_mail_tpl_reset':
+            self._j({'ok': True, 'tpl': SITE_TPL})
+        elif a == 'site_mail_tpl_test':
+            SITE_TEST['body'] = body
+            self._j({'ok': True, 'to': 'test@example.com', 'scene': (body or {}).get('scene', ''),
+                     'subject': '【明序】试发'})
         else:
             self._j({'ok': False, 'error': '?'}, 404)
 
@@ -548,11 +551,28 @@ with sync_playwright() as pw:
     chk('预览用假值渲染（能看到 123456）', '123456' in site_txt, site_txt[:160])
     chk('预览里有 HTML 卡片', pg.locator('#nr-st-preview .nr-mailprev').count() == 1,
         str(pg.locator('#nr-st-preview .nr-mailprev').count()))
+    # v268 首版三处修正：实时预览 / 变量插入生效 / 试发按场景
+    pg.fill('#nr-st-body', '你的验证码是 {验证码}，{有效期}内有效')
+    pg.wait_for_timeout(400)
+    chk('正文一改，预览实时跟着变',
+        '你的验证码是' in pg.inner_text('#nr-st-preview'),
+        pg.inner_text('#nr-st-preview')[:120])
+    chk('预览用假值替换了变量',
+        '123456' in pg.inner_text('#nr-st-preview'),
+        pg.inner_text('#nr-st-preview')[:120])
+    pg.click('[data-act="notify-site-var"][data-v="{站点名}"]')
+    pg.wait_for_timeout(400)
+    body_val = pg.locator('#nr-st-body').input_value() or ''
+    chk('点变量能插进正文框（且不被重绘冲掉）', '{站点名}' in body_val, body_val[:140])
     pg.click('[data-act="notify-site-scene"][data-s="password_reset"]')
     pg.wait_for_timeout(700)
     chk('切到找回密码场景后变量变了',
         '{重置链接}' in (pg.locator('#nr-st-body').input_value() or ''),
         (pg.locator('#nr-st-body').input_value() or '')[:120])
+    pg.click('[data-act="notify-site-test"]')
+    pg.wait_for_timeout(900)
+    chk('试发带上当前场景', (SITE_TEST.get('body') or {}).get('scene') == 'password_reset',
+        json.dumps(SITE_TEST.get('body'), ensure_ascii=False))
     pg.click('[data-act="notify-tpl-tab"][data-t="user"]')
     pg.wait_for_timeout(700)
     chk('切回提醒文案分类正常',
