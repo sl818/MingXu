@@ -125,12 +125,29 @@ def main():
             chk('完成按钮禁用', cinfo['okDisabled'])
             chk('按钮文字 = 今天不需要做', cinfo['okText'] == '今天不需要做', cinfo['okText'])
 
-        print('[3] 今日页不显示今天不需要做的习惯')
+        print('[3] 今日页也列出今天不需要做的习惯（v264 陛下定：全部列出）')
         pg.click('.nav-item[data-nav="today"]')
         pg.wait_for_timeout(900)
         visible = pg.evaluate("() => [...document.querySelectorAll('.habit-card .habit-title b')].map(e => e.textContent.trim())")
-        chk('今日页不含健身打卡（今天不需要做）', '健身打卡' not in visible, str(visible))
+        chk('今日页包含健身打卡（今天不需要做，但也要列）', '健身打卡' in visible, str(visible))
         chk('今日页仍含老习惯', '每周六' in visible, str(visible))
+        # 非当日的卡：徽标说「今日无需打卡」，两个按钮置灰，不能误记
+        offinfo = pg.evaluate("""() => {
+            const c = [...document.querySelectorAll('.habit-card')].find(c => {
+                const b = c.querySelector('.habit-title b');
+                return b && b.textContent.trim() === '健身打卡';
+            });
+            if (!c) return null;
+            const yes = c.querySelector('[data-act="habit-ok"]');
+            return { state: c.querySelector('.habit-state').textContent.trim(),
+                     disabled: !!yes.disabled,
+                     text: yes.querySelector('span').textContent.trim() };
+        }""")
+        chk('徽标 = 今日无需打卡', offinfo and offinfo['state'] == '今日无需打卡',
+            str(offinfo))
+        chk('完成按钮置灰', offinfo and offinfo['disabled'], str(offinfo))
+        chk('按钮文字 = 无需打卡', offinfo and offinfo['text'] == '无需打卡',
+            offinfo['text'] if offinfo else '')
 
         print('[4] 老数据兼容：notifyFreq=weekly 仍是每周那一天')
         oc = pg.evaluate("""() => {
