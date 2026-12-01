@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=252">
+<link rel="stylesheet" href="assets/app.css?v=253">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=252">
+<link rel="stylesheet" href="assets/theme-v2.css?v=253">
 </head>
 <body>
 <div class="app landing">
@@ -129,6 +129,25 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
   const uid = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6);
+
+  /* ===== 组件 HTML 构建器（P2 结构收敛）：弹窗/抽屉共用的字符串拼装 =====
+     只拼装、不绑事件；输出必须与被替换的手写片段逐字符一致。
+     差异大于共性的一律不抽（清债的 debt-notify-switch 带锁定态，不在此列）。 */
+  function gtitleHtml(text, note) {
+    return '<div class="gtitle">' + text + (note ? ' <span class="n">' + note + '</span>' : '') + '</div>';
+  }
+
+  /* 「开启提醒」开关行：待办/习惯/用药/倒数日共用；
+     清债是 data-role="debt-notify-switch" 且随还款日锁定，不在此列。 */
+  function switchRowHtml(on, small) {
+    return '<div class="switch-row"><div><b>开启提醒</b><small>' + small + '</small></div>' +
+      '<div class="sw' + (on ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + on + '" tabindex="0"></div></div>';
+  }
+
+  /* 字段：<label class="field"><span>标签</span>控件</label> */
+  function fieldHtml(label, inner, attrs) {
+    return '<label class="field"' + (attrs ? ' ' + attrs : '') + '><span>' + label + '</span>' + inner + '</label>';
+  }
 
   const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
   const MONTH_CN = ['一', '二', '三', '四', '五', '六', '日'];
@@ -326,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v252';
+  const APP_VERSION = 'v253';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -2523,7 +2542,7 @@
         '<h3>登录账号</h3>' +
         '<p class="hint" style="margin:0 0 16px">登录后，手机和电脑共用同一份数据。</p>' +
         '<label class="field"><span>邮箱</span><input name="email" type="email" required maxlength="190" autocomplete="username" value="' + esc(cloud.email || '') + '"></label>' +
-        '<label class="field"><span>密码</span><input name="password" type="password" required maxlength="200" autocomplete="current-password"></label>' +
+        fieldHtml('密码', '<input name="password" type="password" required maxlength="200" autocomplete="current-password">') +
         '<p class="hint" style="margin-top:8px">首次登录会从云端加载；旧版本留在本机的记录，会在云端为空时自动上传一次。</p>' +
         '<p class="hint cloud-error" style="color:var(--bad)"></p>' +
         (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
@@ -2589,8 +2608,8 @@
         '<h3>设置新密码</h3>' +
         '<p class="hint" style="margin:0 0 14px">至少 8 位。改完后其他设备上的登录会失效。</p>' +
         '<div class="form-grid">' +
-          '<label class="field"><span>新密码</span><input name="password" type="password" minlength="8" maxlength="200" autocomplete="new-password"></label>' +
-          '<label class="field"><span>确认新密码</span><input name="password_confirm" type="password" minlength="8" maxlength="200" autocomplete="new-password"></label>' +
+          fieldHtml('新密码', '<input name="password" type="password" minlength="8" maxlength="200" autocomplete="new-password">') +
+          fieldHtml('确认新密码', '<input name="password_confirm" type="password" minlength="8" maxlength="200" autocomplete="new-password">') +
         '</div>' +
         '<p class="hint cloud-error" style="color:var(--bad);min-height:18px"></p>' +
         '<div class="modal-actions"><span class="spacer"></span>' +
@@ -2661,14 +2680,14 @@
         '<p class="hint" style="margin:0 0 16px">' +
           (needInvite ? '需要管理员提供的邀请码；注册后自动登录。' : '需要验证邮箱；注册后自动登录。') +
         '</p>' +
-        '<label class="field"><span>显示名称（可选）</span><input name="display_name" maxlength="40" autocomplete="nickname" placeholder="怎么称呼你"></label>' +
-        '<label class="field"><span>邮箱（登录名）</span><input name="email" type="email" required maxlength="190" autocomplete="username" placeholder="you@example.com"></label>' +
+        fieldHtml('显示名称（可选）', '<input name="display_name" maxlength="40" autocomplete="nickname" placeholder="怎么称呼你">') +
+        fieldHtml('邮箱（登录名）', '<input name="email" type="email" required maxlength="190" autocomplete="username" placeholder="you@example.com">') +
         '<div class="form-grid">' +
-          '<label class="field"><span>密码（至少 8 位）</span><input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></label>' +
-          '<label class="field"><span>确认密码</span><input name="password_confirm" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></label>' +
+          fieldHtml('密码（至少 8 位）', '<input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password">') +
+          fieldHtml('确认密码', '<input name="password_confirm" type="password" required minlength="8" maxlength="200" autocomplete="new-password">') +
         '</div>' +
         (needInvite
-          ? '<label class="field"><span>邀请码</span><input name="invite" required maxlength="32" autocapitalize="characters" autocomplete="off" placeholder="向管理员索取"></label>'
+          ? fieldHtml('邀请码', '<input name="invite" required maxlength="32" autocapitalize="characters" autocomplete="off" placeholder="向管理员索取">')
           : '<label class="field"><span>邮箱验证码</span>' +
               '<div class="code-row">' +
                 '<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位数字">' +
@@ -2912,10 +2931,10 @@
           '<button type="button" class="btn primary" data-act="profile-save">保存资料</button>' +
         '</div>' +
         '<h4 style="font-size:14px;margin:22px 0 10px">修改密码</h4>' +
-        '<label class="field"><span>当前密码</span><input name="current_password" type="password" maxlength="200" autocomplete="current-password"></label>' +
+        fieldHtml('当前密码', '<input name="current_password" type="password" maxlength="200" autocomplete="current-password">') +
         '<div class="form-grid">' +
-          '<label class="field"><span>新密码（至少 8 位）</span><input name="new_password" type="password" minlength="8" maxlength="200" autocomplete="new-password"></label>' +
-          '<label class="field"><span>确认新密码</span><input name="new_password_confirm" type="password" minlength="8" maxlength="200" autocomplete="new-password"></label>' +
+          fieldHtml('新密码（至少 8 位）', '<input name="new_password" type="password" minlength="8" maxlength="200" autocomplete="new-password">') +
+          fieldHtml('确认新密码', '<input name="new_password_confirm" type="password" minlength="8" maxlength="200" autocomplete="new-password">') +
         '</div>' +
         '<p class="hint cloud-error" style="color:var(--bad);min-height:18px"></p>' +
         '<p class="hint">改完密码，其他设备上的登录会失效。</p>' +
@@ -8212,11 +8231,10 @@
       '<div class="cd-time"><label class="field"><span>每次提醒的时刻</span>' +
         '<input type="time" name="time" value="' + esc(cur.time) + '"></label></div>' +
       '<div class="sep"></div>' +
-      '<div class="gtitle">提醒 <span class="n">总开关 · 渠道 · 通知备注</span></div>' +
+      gtitleHtml('提醒', '总开关 · 渠道 · 通知备注') +
       '<details class="cd-fold">' +
         '<summary>🔔 提醒 <span class="muted-sm">默认收起，点开编辑</span></summary>' +
-        '<div class="switch-row"><div><b>开启提醒</b><small>到提前提醒的档位那天，按上面的时刻推送</small></div>' +
-          '<div class="sw' + (cur.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (cur.notify !== false) + '" tabindex="0"></div></div>' +
+        switchRowHtml(cur.notify !== false, '到提前提醒的档位那天，按上面的时刻推送') +
         '<div class="cols2">' +
           '<div class="field"><span>通知渠道</span>' +
             '<div class="chan-row">' + cdChanHtml + '</div>' +
@@ -12819,7 +12837,7 @@
     openModal('<form class="modal-card" id="money-form" data-id="' + esc(v.id || '') + '">' +
       '<h3>' + (isNew ? '记一笔债' : '编辑债务') + '</h3>' +
       '<div class="form-grid debt-2a">' +
-        '<div class="gtitle">基础</div>' +
+        gtitleHtml('基础', '') +
         '<div class="grid g4">' +
           '<label class="field"><span>名称（欠谁的）</span>' +
             '<input name="name" maxlength="24" value="' + esc(v.name || '') + '" placeholder="例如：信用卡A"></label>' +
@@ -12841,7 +12859,7 @@
             '<input name="note" maxlength="60" value="' + esc(v.note || '') + '"></label>' +
         '</div>' +
       '<div class="sep"></div>' +
-      '<div class="gtitle">提醒 <span class="n">填了还款日才能开启</span></div>' +
+      gtitleHtml('提醒', '填了还款日才能开启') +
       '<details class="debt-fold">' +
         '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 通知备注（默认收起，点开编辑）</span></summary>' +
         '<div class="switch-row"><div><b>开启提醒</b><small data-due-sw-hint>每月还款日当天定点推送</small></div>' +
@@ -17916,11 +17934,10 @@
             '<hr class="dw-sep">' +
             '<details class="tk-fold"' + (taskFoldOpen(t) ? ' open' : '') + '>' +
               '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 时间 · 备注（默认收起，点开编辑）</span></summary>' +
-              '<div class="switch-row"><div><b>开启提醒</b><small>总开关 · 关掉后此待办不产生任何推送</small></div>' +
-                '<div class="sw' + (t.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (t.notify !== false) + '" tabindex="0"></div></div>' +
+              switchRowHtml(t.notify !== false, '总开关 · 关掉后此待办不产生任何推送') +
               '<div class="cols2">' +
                 '<div>' +
-                  '<div class="gtitle">时间与类型</div>' +
+                  gtitleHtml('时间与类型', '') +
                   '<label class="field"><span>时长</span><select name="duration">' +
                     [[0, '不设时长'], [30, '30 分钟'], [60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [180, '3 小时']]
                       .map(pair => '<option value="' + pair[0] + '"' +
@@ -17937,7 +17954,7 @@
                   '<label class="field" data-repeat-field data-repeat-for="monthly"><span>每月几号</span><input type="number" name="repeatDay" min="1" max="31" value="' + repeatDay + '"></label>' +
                 '</div>' +
                 '<div>' +
-                  '<div class="gtitle">渠道与备注</div>' +
+                  gtitleHtml('渠道与备注', '') +
                   '<div class="field"><span>通知渠道 <span class="newtag">新</span></span>' +
                     '<div class="chan-row">' +
                       [['wecom','企业微信'],['mail','邮件'],['browser','浏览器']].map(function (c) {
@@ -18471,7 +18488,7 @@
         (isNew ? ' data-new="1"' : '') + '>' +
         '<h3>' + (isNew ? '添加习惯' : '编辑习惯') + '</h3>' +
         '<div class="form-grid habit-2a">' +
-          '<div class="gtitle">基础</div>' +
+          gtitleHtml('基础', '') +
           '<div class="grid g2">' +
             '<label class="field"><span>图标（emoji）<a class="field-link" href="https://www.emojiall.com/zh-hans" target="_blank" rel="noopener">更多图标</a></span><input name="icon" maxlength="4" value="' + esc(h.icon) + '" placeholder="💊"></label>' +
             '<label class="field"><span>名称</span><input name="name" required maxlength="20" value="' + esc(h.name) + '" placeholder="例如：早睡"></label>' +
@@ -18500,7 +18517,7 @@
         '</div>' +
         '<div class="sep"></div>' +
           /* 小习惯 2.0 2A：「多久一次」由 sched 决定；参数内嵌在选中卡下方（sched-embed）。 */
-          '<div class="gtitle">节奏 · 多久一次 <span class="n">参数随选中项变化</span></div>' +
+          gtitleHtml('节奏 · 多久一次', '参数随选中项变化') +
           '<div class="field wide" data-sched-block>' +
             '<div class="sched-rc" id="schedKind">' +
               '<button type="button" data-sched="daily"><b>每天</b><small>每天都要求</small></button>' +
@@ -18511,7 +18528,7 @@
           '</div>' +
           '<div id="schedExtra" class="sched-embed"></div>' +
         '<div class="sep"></div>' +
-          '<div class="gtitle">目标与记录</div>' +
+          gtitleHtml('目标与记录', '') +
           '<div class="grid g3">' +
             '<label class="field"><span>目标次数 / 天</span><input name="target" type="number" min="1" max="99" value="' + (Number(h.target) || 1) + '"></label>' +
             '<label class="field"><span>单位</span><input name="unit" maxlength="4" value="' + esc(h.unit || '次') + '"></label>' +
@@ -18524,9 +18541,8 @@
         '<div class="sep" style="margin-top:0"></div>' +
           /* 2A 提醒组：旧通知五字段（通知提醒下拉/通知时间/提醒频率/每周几/每月几号）已删——
              判定链只认 notifyPlan；notify 总开关以「开启提醒」开关保留在这里。 */
-          '<div class="gtitle">提醒 <span class="n">总开关 · 渠道 · 时间矩阵 · 备注</span></div>' +
-          '<div class="switch-row"><div><b>开启提醒</b><small>总开关 · 关掉后这个习惯不产生任何推送</small></div>' +
-            '<div class="sw' + (h.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (h.notify !== false) + '" tabindex="0"></div></div>' +
+          gtitleHtml('提醒', '总开关 · 渠道 · 时间矩阵 · 备注') +
+          switchRowHtml(h.notify !== false, '总开关 · 关掉后这个习惯不产生任何推送') +
           '<div class="cols2">' +
             '<div class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(h.notifyNote || '') + '" placeholder="可选，随通知一起发送"></div>' +
             '<div></div>' +
@@ -18600,7 +18616,7 @@
             '如果医生让你继续吃，请把结束日期改到后面；如果确实停了，可以把状态改成「已完成」。</p>'
           : '') +
         '<div class="form-grid med-2a">' +
-          '<div class="gtitle">基础</div>' +
+          gtitleHtml('基础', '') +
           '<div class="grid g4">' +
             '<label class="field"><span>药名</span><input name="name" required maxlength="30" value="' + esc(m.name) + '" placeholder="例如：阿莫西林"></label>' +
             '<label class="field"><span>用途</span><select name="purpose">' + purposeOpts + '</select></label>' +
@@ -18619,7 +18635,7 @@
           '<label class="field" data-timing data-off-custom style="display:' + (hasMeal && isCustomOff ? '' : 'none') + '"><span>自定义间隔（分钟）</span><input type="number" name="mealOffsetCustom" min="0" max="720" step="1" value="' + esc(isCustomOff ? String(rawOff) : '') + '" placeholder="例如 25"></label>' +
           '<div class="field wide" data-timing><span>每次时间</span><div class="time-slots" id="time-slots">' + timeSlotsHtml(curTimes, curCount) + '</div></div>' +
         '<div class="sep"></div>' +
-          '<div class="gtitle">疗程与状态 <span class="n">日期字段随疗程切换</span></div>' +
+          gtitleHtml('疗程与状态', '日期字段随疗程切换') +
           '<div class="grid g4">' +
             '<label class="field"><span>疗程</span><select name="courseType">' + courseOpts + '</select></label>' +
             '<label class="field"><span>状态</span><select name="status">' + statusOpts + '</select></label>' +
@@ -18637,10 +18653,9 @@
           '</div>' +
         '<div class="sep"></div>' +
         /* 2A 提醒组：长期/短期接入（总开关+渠道+备注，时间复用每次槽位）；按需不接入（联动静默） */
-          '<div class="gtitle">提醒 <span class="n">长期/短期接入 · 按需不接入</span></div>' +
+          gtitleHtml('提醒', '长期/短期接入 · 按需不接入') +
           '<div data-med-notify>' +
-            '<div class="switch-row"><div><b>开启提醒</b><small>总开关 · 关掉后此药不产生任何推送</small></div>' +
-              '<div class="sw' + (m.notify !== false ? ' on' : '') + '" data-role="notify-switch" role="switch" aria-checked="' + (m.notify !== false) + '" tabindex="0"></div></div>' +
+            switchRowHtml(m.notify !== false, '总开关 · 关掉后此药不产生任何推送') +
             '<div class="cols2">' +
               '<div class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(m.notifyNote || '') + '" placeholder="例如：饭后半小时服用"></div>' +
               '<div class="field"><span>通知渠道</span>' +
@@ -23901,7 +23916,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=252', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=253', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
