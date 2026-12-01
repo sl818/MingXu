@@ -313,12 +313,22 @@ function lb_push_log_has_board(PDO $pdo): bool
 
 function lb_push_log_add(PDO $pdo, int $uid, string $at, string $channel, string $kind,
                          string $key, string $content, string $status, string $error = '',
-                         string $board = ''): void
+                         string $board = '', bool $once = false): void
 {
     if (!lb_push_log_ready($pdo) || !in_array($status, ['ok', 'fail', 'skip'], true)) {
         return;
     }
     try {
+        /* v267：once = 同一 (slot_key, channel) 只记一条。
+           给「渠道没配置」这类**每分钟都会再判一次**的失败用——那类失败没有真正发出去，
+           每次 cron 都记一行会把历史刷满（实测同一条提醒能堆出 4 条一模一样的记录）。 */
+        if ($once) {
+            $ex = $pdo->prepare('SELECT id FROM push_log WHERE user_id = ? AND slot_key = ? AND channel = ? LIMIT 1');
+            $ex->execute([$uid, $key, $channel]);
+            if ($ex->fetch()) {
+                return;
+            }
+        }
         if (lb_push_log_has_board($pdo)) {
             $pdo->prepare('INSERT INTO push_log (user_id, at, channel, board, kind, slot_key, content, status, error) '
                 . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -361,11 +371,26 @@ function lb_push_log_list(PDO $pdo, int $uid, int $limit = 50): array
                     'rows' => [],
                 ];
             }
-            $groups[$key]['rows'][] = [
-                'channel' => (string)$r['channel'],
-                'status' => (string)$r['status'],
-                'error' => (string)($r['error'] ?? ''),
-            ];
+            /* v267：同一 (提醒, 渠道) 的多次尝试折叠成一行，带 tries 次数。
+               SQL 按 at DESC 排序 → 先读到的是**最新**那次，留它当最终状态，
+               后面的旧记录只累加次数（失败会按分钟重试，见 lb_push_tick_run 的撤占位逻辑）。 */
+            $ch = (string)$r['channel'];
+            $found = false;
+            foreach ($groups[$key]['rows'] as $ri => $row) {
+                if ($row['channel'] === $ch) {
+                    $groups[$key]['rows'][$ri]['tries']++;
+                    $found = true;
+                    break;
+                }
+            }
+            if (!$found) {
+                $groups[$key]['rows'][] = [
+                    'channel' => $ch,
+                    'status' => (string)$r['status'],
+                    'error' => (string)($r['error'] ?? ''),
+                    'tries' => 1,
+                ];
+            }
         }
         /* 聚合状态：有 ok 无 fail=ok；混合=part；全 fail=fail；只有 skip=skip */
         $out = [];
@@ -1293,14 +1318,16 @@ function lb_push_tick_run(
                 }
                 /* v223：渠道勾了但没配置 = 该发没发，记一条 fail（用户能在历史里看到原因）。
                    判定顺序不能反——先过滤「没勾」，再记「勾了但没配」。 */
+                /* v267：这两类是「压根没发出去」，且每分钟都会重新判一次 → 只记一条，
+                   否则历史里同一条提醒会堆出一串一模一样的失败。 */
                 if ($chan === 'wecom' && $hook === '') {
                     lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$item['kind'], $key,
-                        $text, 'fail', '企业微信未配置：去「配置」页填机器人地址', $eff['board']);
+                        $text, 'fail', '企业微信未配置：去「配置」页填机器人地址', $eff['board'], true);
                     continue;
                 }
                 if ($chan === 'mail' && !$mailOn) {
                     lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$item['kind'], $key,
-                        $text, 'fail', '邮件未开启：去「配置」页配置 SMTP 与授权码', $eff['board']);
+                        $text, 'fail', '邮件未开启：去「配置」页配置 SMTP 与授权码', $eff['board'], true);
                     continue;
                 }
 

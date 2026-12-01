@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=266">
+<link rel="stylesheet" href="assets/app.css?v=267">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=266">
+<link rel="stylesheet" href="assets/theme-v2.css?v=267">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v266';
+  const APP_VERSION = 'v267';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -15809,10 +15809,15 @@
       const board = (notifyRoute && notifyRoute.boards && notifyRoute.boards[g.board]) || null;
       const browserOn = !!(board && board.channels && board.channels.browser);
       /* 渠道行：服务端各渠道的成败 + 浏览器（勾了就标「本地」） */
+      /* v267：同一条提醒同一渠道折叠成一行，失败重试过就标出次数 */
       let chips = g.rows.map(function (row) {
         const spec = NOTIFY_HIST_CHIP[row.status];
         if (!spec) return '';
-        return '<span class="nr-chip ' + spec[1] + '">' + esc(chanName(row.channel)) + ' ' + spec[0] + '</span>';
+        const tries = Number(row.tries) || 1;
+        const retryTag = (tries > 1 && row.status === 'fail')
+          ? ' · 已重试 ' + (tries - 1) + ' 次' : '';
+        return '<span class="nr-chip ' + spec[1] + '">' + esc(chanName(row.channel)) + ' ' + spec[0] +
+          retryTag + '</span>';
       }).join('');
       if (browserOn) {
         chips += '<span class="nr-chip off">浏览器 · 本地</span>';
@@ -15820,7 +15825,9 @@
       /* 失败原因：每个失败渠道一行 */
       const errs = g.rows.filter(function (row) { return row.status === 'fail' && row.error; })
         .map(function (row) {
-          return '<span class="nr-err">' + esc(chanName(row.channel) + '：' + row.error) + '</span>';
+          const tries = Number(row.tries) || 1;
+          const retryTag = tries > 1 ? '（已尝试 ' + tries + ' 次）' : '';
+          return '<span class="nr-err">' + esc(chanName(row.channel) + '：' + row.error + retryTag) + '</span>';
         }).join('');
       const skipNote = (g.status === 'skip' && g.rows[0] && g.rows[0].error)
         ? '<span class="nr-err">' + esc(g.rows[0].error) + '</span>' : '';
@@ -15851,7 +15858,10 @@
     };
     return notifyRoutePanel('历史推送记录', stat,
       '<p class="nr-note">服务端每次实际尝试发送时记一条：成功、失败（含返回提示）、因板块/实例停用而未发送。' +
-        '浏览器本地通知不在这里；记录保留 14 天。</p>' +
+        '浏览器本地通知不在这里；记录保留 14 天。<br>' +
+        '<b>发送失败会按分钟自动重试</b>：在提醒时间前后 3 分钟窗口内，每分钟试一次，最多试 3 次，' +
+        '成功即停；同一渠道没配置时压根不会发出，也不会每分钟重复记一条。' +
+        '因此同一条提醒同一渠道在下面只显示一条，并标出「已重试 N 次」。</p>' +
       '<div class="nr-toolbar">' +
         '<label>状态<select id="nr-h-st">' +
           opt('', '全部') + opt('ok', '成功') + opt('part', '部分成功') + opt('fail', '失败') + opt('skip', '未发送') +
@@ -24590,7 +24600,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=266', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=267', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -334,6 +334,67 @@ $rNoLog = lb_push_tick_run($pdoNoLog, D, '20:30', [['channel' => 'wecom', 'fn' =
 }]]);
 chk('push_log 表不存在时发送照常（降级）', ($rNoLog['sent'] ?? 0) === 1, json_encode($rNoLog));
 
+/* ------------------------------------------------------------------ */
+echo PHP_EOL . "[v267] 失败日志降噪：未配置只记一次 + 同渠道折叠计次" . PHP_EOL;
+
+/* (a)「渠道压根没配置」这类失败：每分钟都会重新判一次，但只该记一条。
+   用户能被选中是因为邮件开着（企微地址是空的）——走的正是「企业微信未配置」分支。 */
+$pdoNC = new PDO('sqlite::memory:');
+$pdoNC->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdoNC->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$pdoNC->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, status TEXT DEFAULT "active", push_webhook TEXT, push_enabled INTEGER DEFAULT 0)');
+$pdoNC->exec('CREATE TABLE boards (user_id INTEGER PRIMARY KEY, data TEXT, rev TEXT, updated_at INTEGER)');
+$pdoNC->exec('CREATE TABLE push_sent (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, slot_key TEXT, kind TEXT, sent_at TEXT)');
+$pdoNC->exec('CREATE UNIQUE INDEX uq_push_sent ON push_sent (user_id, slot_key)');
+$pdoNC->exec('CREATE TABLE push_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, at TEXT, channel TEXT, kind TEXT, slot_key TEXT, content TEXT, status TEXT, error TEXT)');
+$pdoNC->exec('CREATE TABLE user_mail_config (user_id INTEGER PRIMARY KEY, enabled INTEGER)');
+add_user($pdoNC, 930, '', state_notice(), 1);
+$pdoNC->prepare('INSERT INTO user_mail_config (user_id, enabled) VALUES (?, 1)')->execute([930]);
+$gNC = [];
+$rNC = lb_push_tick_run($pdoNC, D, '20:30', [['channel' => 'wecom', 'fn' => function ($row, $text, &$why) use (&$gNC) {
+    $gNC[] = $text;
+    return true;
+}]]);
+$rowsNC = log_rows($pdoNC, 930);
+chk('未配置渠道时记了一条 fail', count($rowsNC) === 1 && ($rowsNC[0]['status'] ?? '') === 'fail',
+    json_encode($rowsNC));
+chk('失败原因是「企业微信未配置」',
+    strpos((string)($rowsNC[0]['error'] ?? ''), '企业微信未配置') !== false,
+    (string)($rowsNC[0]['error'] ?? ''));
+chk('未配置时不会真的发出去', count($gNC) === 0, json_encode($gNC));
+lb_push_tick_run($pdoNC, D, '20:31', [['channel' => 'wecom', 'fn' => function ($row, $text, &$why) use (&$gNC) {
+    $gNC[] = $text;
+    return true;
+}]]);
+lb_push_tick_run($pdoNC, D, '20:32', [['channel' => 'wecom', 'fn' => function ($row, $text, &$why) use (&$gNC) {
+    $gNC[] = $text;
+    return true;
+}]]);
+$rowsNC2 = log_rows($pdoNC, 930);
+chk('下一分钟再判也不重复记（未配置类只记一条）', count($rowsNC2) === 1, json_encode(count($rowsNC2)));
+
+/* (b) 真的发出去但失败：会按分钟重试（撤占位），日志里每次都留痕，
+   但接口要把同一 (提醒, 渠道) 折叠成一行并给出尝试次数。 */
+$pdoRT = db();
+add_user($pdoRT, 931, HOOK, state_notice(), 1);
+$badSender2 = [['channel' => 'wecom', 'fn' => function ($row, $text, &$why) {
+    $why = '企微返回 400：机器人不存在';
+    return false;
+}]];
+foreach (['20:30', '20:31', '20:32'] as $hm) {
+    lb_push_tick_run($pdoRT, D, $hm, $badSender2);
+}
+$rowsRT = log_rows($pdoRT, 931);
+chk('失败重试每次都留痕（审计用）', count($rowsRT) === 3, json_encode(count($rowsRT)));
+$listRT = lb_push_log_list($pdoRT, 931, 50);
+chk('历史里同一条提醒只出一张卡', count($listRT) === 1, json_encode(count($listRT)));
+$rowRT = $listRT[0]['rows'][0] ?? [];
+chk('同渠道折叠成一行', count($listRT[0]['rows'] ?? []) === 1, json_encode($listRT[0]['rows'] ?? []));
+chk('带上尝试次数 tries=3', (int)($rowRT['tries'] ?? 0) === 3, json_encode($rowRT));
+chk('状态仍是 fail', ($rowRT['status'] ?? '') === 'fail', json_encode($rowRT));
+chk('失败原因保留', strpos((string)($rowRT['error'] ?? ''), '机器人不存在') !== false,
+    (string)($rowRT['error'] ?? ''));
+
 echo PHP_EOL . '----------------------------' . PHP_EOL;
 echo '通过 ' . $pass . ' 项，失败 ' . $fail . ' 项' . PHP_EOL;
 exit($fail === 0 ? 0 : 1);

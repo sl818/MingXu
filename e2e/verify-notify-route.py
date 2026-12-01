@@ -119,7 +119,8 @@ class H(SimpleHTTPRequestHandler):
                  'kind': 'task', 'board': 'task', 'content': '该做这件事了\n交周报', 'status': 'part',
                  'rows': [
                      {'channel': 'wecom', 'status': 'ok', 'error': ''},
-                     {'channel': 'mail', 'status': 'fail', 'error': 'SMTP：535 授权码不对'}]},
+                     # v267：同渠道多次尝试折叠成一行，tries = 尝试次数
+                     {'channel': 'mail', 'status': 'fail', 'error': 'SMTP：535 授权码不对', 'tries': 3}]},
                 {'key': '2026-11-27|habit|sport-sp1|10:30', 'at': '2026-11-27 10:30:00',
                  'kind': 'habit', 'board': 'move', 'content': '晨跑\n该开始运动了', 'status': 'skip',
                  'rows': [{'channel': '', 'status': 'skip', 'error': '该运动的通知已关闭'}]},
@@ -395,6 +396,12 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(400)
     chk('按失败筛选只剩 1 组', pg.locator('#nr-hist-list .nr-card').count() == 1,
         str(pg.locator('#nr-hist-list .nr-card').count()))
+    # v267：重试次数要标出来 + 面板里写清「失败会按分钟重试」的口径
+    chk('失败渠道标出重试次数（已重试 2 次）', '已重试 2 次' in htxt, htxt[:200])
+    chk('失败原因行带尝试次数', '已尝试 3 次' in htxt, htxt[:200])
+    chk('面板写明失败会按分钟重试', '按分钟自动重试' in pg.inner_text('#nr-hist-list')
+        or '按分钟自动重试' in pg.locator('.nr-panel').last.inner_text(),
+        pg.locator('.nr-panel').last.inner_text()[:200])
     pg.select_option('#nr-h-st', '')
     pg.wait_for_timeout(300)
 
