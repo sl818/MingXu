@@ -140,5 +140,35 @@ chk('换行转成 br', strpos($card, '阿莫西林 1片<br') !== false);
 chk('主题色生效', strpos($card, '#0c6e42') !== false);
 chk('页脚写入', strpos($card, '明序 · 测试') !== false);
 
+echo PHP_EOL . '[8] 提醒邮件收件人 = 账号邮箱，不是发件邮箱（v260）' . PHP_EOL;
+if (!extension_loaded('pdo_sqlite')) {
+    echo "  - 跳过：当前 PHP 未加载 pdo_sqlite" . PHP_EOL;
+} else {
+    /* 真实场景：用户拿专用发信邮箱（SMTP 登录）发提醒，收件应是账号绑定的主邮箱。
+       v258 及以前把 SMTP 账号当收件人，提醒全进了发件箱自己。 */
+    $pdo = new PDO('sqlite::memory:');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)');
+    $pdo->exec("INSERT INTO users (id, email) VALUES (1, 'me@example.com'), (2, ''), (3, 'not-an-email')");
+
+    chk('收件人取 users.email', lb_mail_recipient($pdo, 1) === 'me@example.com', lb_mail_recipient($pdo, 1));
+    chk('账号邮箱为空返回空串（调用方回落 SMTP 账号）', lb_mail_recipient($pdo, 2) === '');
+    chk('账号邮箱非法返回空串', lb_mail_recipient($pdo, 3) === '');
+    chk('用户不存在返回空串', lb_mail_recipient($pdo, 99) === '');
+
+    /* 多用户隔离：每个 uid 取自己的资料邮箱，绝不复用别人的（也不许写死某个地址） */
+    $pdo->exec("INSERT INTO users (id, email) VALUES (4, 'other@example.org')");
+    chk('两个用户各取各的邮箱',
+        lb_mail_recipient($pdo, 1) === 'me@example.com'
+        && lb_mail_recipient($pdo, 4) === 'other@example.org',
+        lb_mail_recipient($pdo, 1) . ' / ' . lb_mail_recipient($pdo, 4));
+
+    /* 直接锁住接线：源码里那行不能再出现 lb_mail_send($cfg, $cfg['user'] */
+    $src = (string)file_get_contents(__DIR__ . '/../api/mailer.php');
+    chk('发信调用不再把 SMTP 账号当收件人',
+        strpos($src, "lb_mail_send(\$cfg, \$cfg['user']") === false);
+    chk('发信调用改用 lb_mail_recipient', strpos($src, 'lb_mail_recipient($pdo, $uid)') !== false);
+}
+
 echo PHP_EOL . "通过 " . $pass . " / " . ($pass + $fail) . PHP_EOL;
 exit($fail > 0 ? 1 : 0);

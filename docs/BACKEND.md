@@ -96,6 +96,12 @@ php -r "define('LIFEBOARD_API',1); require 'api/bootstrap.php'; require 'api/bac
 `api/mailer.php` 负责 SMTP 会话与错误翻译，通知调用入口是 `lb_mail_send_to_user()`。
 它不写 `push_sent`、不判断该不该发，分层约定与 `api/push.php` 一致。
 
+**收件人口径（v260 修）**：提醒邮件的收件人是**账号绑定邮箱** `users.email`（`lb_mail_recipient()`），
+不是 SMTP 登录账号。两者允许不同——常见做法是拿一个专用发信邮箱当 SMTP，收件仍回主邮箱；
+v258 及以前误把 `$cfg['user']` 当收件人，而 SMTP 层又强制 `from === user`，于是提醒被投进发件箱自己。
+账号邮箱缺失或非法时才回落 SMTP 账号，避免静默不发。`mail_test` 的口径本来就是这个（`$user['email']`），
+现在提醒与测试终于一致。
+
 ### 2.1 统一的响应格式
 
 ```php

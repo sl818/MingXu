@@ -590,7 +590,29 @@ function lb_mail_send_to_user(PDO $pdo, int $uid, string $subject, string $body,
         $err = '授权码无法解密，请在配置页重新填写';
         return false;
     }
-    return lb_mail_send($cfg, $cfg['user'], $subject, $body, $err, $html);
+    /* v260 修：收件人是**账号绑定邮箱**（users.email），不是 SMTP 登录账号。
+       两者本来就允许不同——很多人拿一个专用发信邮箱发提醒，收件仍应是自己的主邮箱。
+       v258 及以前直接把 $cfg['user'] 当收件人（SMTP 层又强制 from === user），
+       结果提醒被投进发件箱自己，账号邮箱永远收不到。
+       账号邮箱缺失或非法时才回落 SMTP 账号：宁可按老路径送达，也不要静默不发。 */
+    $to = lb_mail_recipient($pdo, $uid);
+    if ($to === '') {
+        $to = (string)$cfg['user'];
+    }
+    return lb_mail_send($cfg, $to, $subject, $body, $err, $html);
+}
+
+/** 账号绑定的收件邮箱（users.email）；查不到或非法返回空串，由调用方决定回落策略 */
+function lb_mail_recipient(PDO $pdo, int $uid): string
+{
+    try {
+        $st = $pdo->prepare('SELECT email FROM users WHERE id = ? LIMIT 1');
+        $st->execute([$uid]);
+        $email = trim((string)$st->fetchColumn());
+    } catch (PDOException $e) {
+        return '';
+    }
+    return filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '';
 }
 
 /** 通知邮件的 HTML 卡片：内联样式为主，客户端兼容性优先；调用方传入的 title/body/footer 会先转义 */
