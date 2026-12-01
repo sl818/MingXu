@@ -37,11 +37,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=258">
+<link rel="stylesheet" href="assets/app.css?v=259">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=258">
+<link rel="stylesheet" href="assets/theme-v2.css?v=259">
 </head>
 <body>
 <div class="app landing">
@@ -345,7 +345,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v258';
+  const APP_VERSION = 'v259';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -10801,7 +10801,9 @@
       const ns = evs.filter(function (e) { return e.k === 's'; }).length;
       const nr = evs.length - ns;
       const cls = ns > 0 ? 'bad' : (nr > 0 ? 'ok' : '');
-      cells += '<div class="qc-day ' + cls + (ds === today ? ' today' : '') + '">' +
+      /* v259：只加数据属性，格子外观、类名、尺寸一律不动 */
+      cells += '<div class="qc-day ' + cls + (ds === today ? ' today' : '') + '"' +
+        ' data-act="quit-day-tip" data-ds="' + ds + '">' +
         '<span>' + dd + '</span>' +
         '<b>' + (ns ? ns + ' 支' : (nr ? '✓' : '·')) + '</b>' +
       '</div>';
@@ -18398,13 +18400,71 @@
     return head + body + go;
   }
 
-  function openDayTip(anchor, h, ds) {
+  /* 戒烟月历的当天明细（v259）：抽了几支、忍了几次、当天有没有买烟。
+     与习惯气泡共用 .dt 这套壳（尺寸/阴影/箭头/关闭一致），只换内容和是否带底部按钮。
+     数据全现算：cravings 按 k 分拣，packs 按 at 归日；不新增任何字段。 */
+  function dayTipQuitHtml(h, ds) {
+    const dt = parseD(ds);
+    const start = quitStartDay(h);
+    const evs = dayCravings(h.id, ds);
+    const ns = evs.filter(function (e) { return e.k === 's'; }).length;
+    const nr = evs.length - ns;
+    const packs = (Array.isArray(state.packs) ? state.packs : [])
+      .filter(function (p) { return p && tsDay(p.at) === ds; })
+      .sort(function (a, b) { return Number(a.at) - Number(b.at); });
+    let badge = '', rows = [], times = '';
+
+    if (ds > todayStr()) {
+      badge = '<em class="wait">还没到</em>';
+      rows.push(['说明', '这一天还没到']);
+    } else if (ds < start) {
+      /* 起点之前不该有记录；有的话也不认，避免把上一轮的数算进这一轮 */
+      badge = '<em class="wait">还没开始</em>';
+      rows.push(['说明', '这天还没开始戒烟']);
+    } else if (!ns && !nr && !packs.length) {
+      /* 「没记」和「没抽」是两件事，别写成 0 支 */
+      badge = '<em class="wait">没记录</em>';
+      rows.push(['记录', '这天没有记录']);
+    } else {
+      badge = ns > 0 ? '<em>抽了 ' + ns + ' 支</em>' : '<em class="ok">忍住了</em>';
+      rows.push(['抽烟', ns + ' 支', ns > 0 ? 'bad' : '']);
+      rows.push(['忍住', nr + ' 次', nr > 0 ? 'good' : '']);
+      if (packs.length) {
+        const p0 = packs[0];
+        rows.push(['买烟', String(p0.name || '') + ' · ' + (Number(p0.size) || 20) + ' 支 · ¥' +
+          Number(p0.price || 0), '']);
+        const chips = [tsHHMM(p0.at) + ' 买'];
+        for (let i = 1; i < packs.length; i++) {
+          chips.push('另一笔 ¥' + Number(packs[i].price || 0) + ' · ' + tsHHMM(packs[i].at));
+        }
+        times = '<div class="dt-times">' + chips.map(function (t) {
+          return '<i>' + t + '</i>';
+        }).join('') + '</div>';
+      } else {
+        rows.push(['买烟', '无', '']);
+      }
+    }
+
+    const head = '<div class="dt-h"><b>' + ds.slice(5) + '</b><span>' +
+      (ds === todayStr() ? '今天 · ' : '') + DT_WD[dt.getDay()] + '</span>' + badge + '</div>';
+    /* 买烟那行和上面两项之间加一条细线，三段信息别糊在一起 */
+    const body = rows.map(function (r, i) {
+      const sep = (i === 2 && r[0] === '买烟') ? '<div class="dt-sep"></div>' : '';
+      return sep + '<div class="dt-r"><span>' + esc(r[0]) + '</span><b class="' + (r[2] || '') + '">' +
+        esc(r[1]) + '</b></div>';
+    }).join('') + times;
+    return head + body;
+  }
+
+  function openDayTip(anchor, h, ds, build) {
     if (!anchor || !h || !ds) return;
     const el = ensureDayTipEl();
     clearTimeout(dayTipShowT);
     clearTimeout(dayTipHideT);
     dayTipAnchor = anchor;
-    el.innerHTML = dayTipHtml(h, ds);
+    /* 习惯卡与戒烟月历共用一个壳，内容由调用方给（缺省 = 习惯卡那套） */
+    el.classList.toggle('no-foot', typeof build === 'function');
+    el.innerHTML = (typeof build === 'function' ? build : dayTipHtml)(h, ds);
     el.classList.remove('below');
     el.classList.add('on');
     const r = anchor.getBoundingClientRect();
@@ -22485,6 +22545,14 @@
       selectedDate = ds;
       render();
     },
+    /* 戒烟月历格子（v259）：当天抽了几支 / 忍了几次 / 有没有买烟。
+       格子外观、类名、尺寸都不动，只是多绑一个点击；未来日不渲染 data-act。 */
+    'quit-day-tip': el => {
+      const h = quitHabit();
+      if (!h || !el.dataset.ds) return;
+      if (dayTipOpen() && dayTipAnchor === el) { closeDayTip(); return; }
+      openDayTip(el, h, el.dataset.ds, dayTipQuitHtml);
+    },
     'habit-inc': el => {
       const h = currentHabit(el.dataset.id);
       if (!h) return;
@@ -24180,7 +24248,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=258', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=259', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -594,8 +594,15 @@ body{
 .dt-h em.ok,.dt-h em.wait{background:var(--surface-2);color:var(--muted)}
 .dt-r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
   font-size:11.5px;color:var(--muted);padding:2.5px 0}
-.dt-r b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+/* 戒烟月历的气泡里「买烟」值可能是长商品名：给换行，别顶出卡片 */
+.dt-r > span{flex:none;white-space:nowrap}
+.dt-r b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right;
+  min-width:0;overflow-wrap:anywhere}
 .dt-r b.bad{color:var(--red-ink)}
+/* 「忍」用绿，和戒烟月历图例「绿✓=忍住」同一套语义 */
+.dt-r b.good{color:var(--good)}
+/* 分组线：戒烟气泡里把「买烟」和「抽/忍」隔开 */
+.dt-sep{height:1px;background:var(--line);margin:7px 0 2px}
 .dt-times{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 0}
 .dt-times i{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:4px;
   background:var(--surface-2);color:var(--muted);font-variant-numeric:tabular-nums}
@@ -604,6 +611,8 @@ body{
   text-align:center;cursor:pointer;border-radius:0 0 10px 10px}
 .dt-go:hover{background:var(--surface-2)}
 .dt-go:disabled{color:var(--muted);cursor:default;background:transparent}
+/* 没有底部按钮的气泡（戒烟月历）：补回下内边距，不然内容贴着圆角 */
+.dt.no-foot{padding-bottom:11px}
 
 /* ---- 副行 ---- */
 .hcard-v2 .habit-sub{
