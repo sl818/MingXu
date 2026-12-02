@@ -9,7 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="明序">
 <title>明序 · 习惯与任务</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22 width=%22512%22 height=%22512%22%3E%3Crect width=%22512%22 height=%22512%22 fill=%22%231f6b57%22/%3E%3Cg fill=%22none%22 stroke=%22%23f8f3ea%22 stroke-width=%2223%22%3E%3Ccircle cx=%22256%22 cy=%22256%22 r=%22171%22/%3E%3C/g%3E%3Cg fill=%22%23f8f3ea%22%3E%3Crect x=%22143%22 y=%22181%22 width=%22200%22 height=%2219%22 rx=%229.5%22/%3E%3Crect x=%22143%22 y=%22241%22 width=%22200%22 height=%2219%22 rx=%229.5%22/%3E%3Crect x=%22143%22 y=%22301%22 width=%22200%22 height=%2219%22 rx=%229.5%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <script>
@@ -37,24 +38,19 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=269">
+<link rel="stylesheet" href="assets/app.css?v=270">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=269">
+<link rel="stylesheet" href="assets/theme-v2.css?v=270">
 </head>
 <body>
 <div class="app landing">
   <header class="sidebar">
     <div class="brand">
       <div class="logo">
-        <!-- 页头 logo：无勾简版（32px 下勾只有 0.7px，会糊），线条按小尺寸做了加粗补偿 -->
-        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <circle cx="16" cy="16" r="10.4" stroke="currentColor" stroke-width="1.9"/>
-          <rect x="9.4" y="11.6" width="12.4" height="1.9" rx=".95" fill="currentColor"/>
-          <rect x="9.4" y="15.05" width="12.4" height="1.9" rx=".95" fill="currentColor"/>
-          <rect x="9.4" y="18.5" width="12.4" height="1.9" rx=".95" fill="currentColor"/>
-        </svg>
+        <!-- v270：换成新版图标（蓝色渐变 + 白色 M 形波峰），与 PWA 图标、favicon 同一枚 -->
+        <img src="icons/icon-192.png" alt="" width="26" height="26" decoding="async">
       </div>
       <div class="brand-text"><b>明序</b><small>PLAN · TRACK · GROW</small></div>
       <button type="button" class="brand-search" data-act="search-open" aria-label="搜索" title="搜索（Ctrl / ⌘ + K）">🔍</button>
@@ -345,7 +341,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v269';
+  const APP_VERSION = 'v270';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -17128,7 +17124,7 @@
       : '';
     return '<div class="landing"><div class="lp-wrap">' +
       '<header class="lp-nav">' +
-        '<div class="lp-brand"><span class="lp-mark">🌿</span>' +
+        '<div class="lp-brand"><span class="lp-mark"><img src="icons/icon-192.png" alt="" width="30" height="30" decoding="async"></span>' +
           '<span>明序<small>个人生活工作台</small></span></div>' +
         '<nav class="lp-links">' +
           '<a href="#lp-pages">功能</a><a href="#lp-stats">统计</a><a href="#lp-notify">通知</a>' +
@@ -24862,7 +24858,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=269', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=270', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
