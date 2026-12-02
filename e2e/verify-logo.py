@@ -108,9 +108,18 @@ with sync_playwright() as pw:
         }""", 'http://127.0.0.1:%d/%s' % (port, path))
         chk('%s 尺寸 %dx%d' % (path, want, want), list(dim) == [want, want], str(dim))
 
+    print('\n[1b] 矢量终版 SVG')
+    resp = pg.request.get('http://127.0.0.1:%d/icons/logo.svg' % port)
+    chk('icons/logo.svg 可访问且是 SVG',
+        resp.status == 200 and 'svg' in resp.headers.get('content-type', ''),
+        '%s %s' % (resp.status, resp.headers.get('content-type')))
+    svg_body = resp.text()
+    chk('SVG 里没有残留文字（水印已删）', '<text' not in svg_body and '豆包' not in svg_body)
+    chk('SVG 带渐变定义', 'linearGradient' in svg_body)
+
     print('\n[2] 页面引用')
     links = pg.evaluate("""() => [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')]
-        .map(l => ({rel: l.rel, href: l.getAttribute('href')}))""")
+        .map(l => ({rel: l.rel, href: l.getAttribute('href'), type: l.getAttribute('type')}))""")
     hrefs = {l['rel']: l['href'] for l in links}
     icon_hrefs = [l['href'] for l in links if l['rel'] == 'icon']
     chk('favicon 指向 favicon-32.png',
@@ -118,6 +127,8 @@ with sync_playwright() as pw:
     chk('apple-touch-icon 指向 icon-192.png',
         hrefs.get('apple-touch-icon', '').endswith('icons/icon-192.png'), str(hrefs))
     chk('manifest 仍指向 manifest.json', hrefs.get('manifest', '').endswith('manifest.json'), str(hrefs))
+    chk('favicon 优先用矢量 SVG',
+        any(l.get('type') == 'image/svg+xml' for l in links), str(links))
 
     print('\n[3] 侧边栏 logo')
     logo = pg.evaluate("""() => {
@@ -138,6 +149,9 @@ with sync_playwright() as pw:
         json.dumps(srcs, ensure_ascii=False))
     chk('主题色已跟新图标（不再是旧的绿）', mf.get('theme_color', '').lower() != '#1f6b57',
         str(mf.get('theme_color')))
+    chk('manifest 也声明了矢量图标',
+        any(i.get('src') == 'icons/logo.svg' for i in mf.get('icons', [])),
+        json.dumps(srcs, ensure_ascii=False))
 
     print('\n[5] 登录后的应用内侧边栏')
     pg.evaluate(LOGIN_JS)

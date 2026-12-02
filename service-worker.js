@@ -1,14 +1,15 @@
 /* 明序 PWA Service Worker
    只缓存页面外壳和图标；api.php 永远走网络，避免缓存账号数据。 */
-const CACHE = 'lifeboard-shell-v270';
+const CACHE = 'lifeboard-shell-v271';
 /* 带 ?v= 的资源：HTML 里也是同一个版本串，发版时一起改 */
-const VER = 'v270';
+const VER = 'v271';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './assets/app.css?v=' + VER,
   './assets/theme-v2.css?v=' + VER,
+  './icons/logo.svg',
   './icons/favicon-32.png',
   './icons/icon-192.png',
   './icons/icon-512.png',

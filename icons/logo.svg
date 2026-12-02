@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="icon-shading" x1="0" y1="283" x2="0" y2="737" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4daaf0" />
+      <stop offset="0.5" stop-color="#2863c8" />
+      <stop offset="1" stop-color="#0b2e9b" />
+    </linearGradient>
+  </defs>
+  <g id="app-icon">
+    <path fill="url(#icon-shading)" d="M370 283H654C707 283 747 325 747 378V640C747 693 707 737 654 737H370C317 737 277 693 277 640V378C277 325 317 283 370 283Z" />
+  </g>
+  <g id="angular-emblem" fill="#fff">
+    <path d="M371 504 399 425C404 411 414 404 426 404 435 404 441 408 448 416L515 490C523 499 533 501 542 491L620 412C627 405 635 403 643 404 657 405 667 415 667 429V584C667 599 657 609 643 609 628 609 617 599 617 584V496C617 488 614 485 608 490L544 558C533 569 520 568 510 557L444 484C439 479 435 479 432 485L427 500C426 504 425 505 421 505Z" />
+  </g>
+  <g id="emblem-inner-bars" fill="#fff">
+    <path d="M357 527H425C432 527 437 532 437 538 437 545 432 550 425 550H357C350 550 345 545 345 538 345 532 350 527 357 527Z" />
+    <path d="M356 584H438C445 584 450 589 450 595 450 602 445 607 438 607H356C349 607 344 602 344 595 344 589 349 584 356 584Z" />
+  </g>
+
+</svg>
