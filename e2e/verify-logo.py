@@ -153,14 +153,21 @@ with sync_playwright() as pw:
     print('\n[4] manifest 声明')
     mf = json.loads(pg.request.get('http://127.0.0.1:%d/manifest.json' % port).text())
     srcs = [i['src'] for i in mf.get('icons', [])]
-    chk('manifest 声明了三个图标',
-        all(x in srcs for x in ('icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png')),
+    chk('manifest 声明了 192 / 512 两档 any 图标',
+        all(x in srcs for x in ('icons/icon-192.png', 'icons/icon-512.png')),
+        json.dumps(srcs, ensure_ascii=False))
+    # v274：去掉 maskable —— 它强制满幅底，主屏会多一圈白/米边（陛下要求不要外圈）
+    chk('manifest 不再声明 maskable（避免主屏白圈）',
+        not any(i.get('purpose') == 'maskable' for i in mf.get('icons', [])),
+        json.dumps(mf.get('icons'), ensure_ascii=False))
+    chk('manifest 不再把 SVG 当安装图标（它偏满幅）',
+        not any(i.get('src', '').endswith('.svg') for i in mf.get('icons', [])),
         json.dumps(srcs, ensure_ascii=False))
     chk('主题色已跟新图标（不再是旧的绿）', mf.get('theme_color', '').lower() != '#1f6b57',
         str(mf.get('theme_color')))
-    chk('manifest 也声明了矢量图标（紧凑版）',
-        any(i.get('src') == 'icons/logo-compact.svg' for i in mf.get('icons', [])),
-        json.dumps(srcs, ensure_ascii=False))
+    chk('any 图标带透明四角（不是满幅蓝）',
+        __import__('PIL.Image').Image.open(ROOT / 'icons/icon-512.png').convert('RGBA').getpixel((3, 3))[3] == 0,
+        '')
 
     print('\n[5] 登录后的应用内侧边栏')
     pg.evaluate(LOGIN_JS)

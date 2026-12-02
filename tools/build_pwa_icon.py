@@ -72,8 +72,11 @@ with sync_playwright() as pw:
     # 3) maskable：Android 会把它裁成圆形/圆角方，所以必须满幅不透明。
     #    底色用启动背景色 #f3eee4（不是一片蓝），中间放同一个圆角方块 —— 裁切后
     #    看到的是「浅底 + 蓝圆角方块」，与 any 图标视觉统一。
-    mask_page = '''<body style="margin:0;width:512px;height:512px;background:#f3eee4;display:grid;place-items:center">
-<div style="width:368px;height:368px">%(svg)s</div></body>'''
+    # v274：manifest 已不再声明 maskable（它会强制满幅底，主屏必然多一圈白/米边）。
+    # 这份文件只作兼容保留：满幅渐变蓝、无浅底，万一被某环境读取也不会出现白圈。
+    mask_page = '''<body style="margin:0;width:512px;height:512px;display:grid;place-items:center">
+<div style="width:512px;height:512px;background:linear-gradient(180deg,#4daaf0,#2863c8 50%%,#0b2e9b);
+display:grid;place-items:center"><div style="width:368px;height:368px">%(svg)s</div></div></body>'''
     page.set_viewport_size({'width': 512, 'height': 512})
     page.set_content(mask_page % {'svg': svg_with_ratio(0.76).replace(
         'width="1024" height="1024"', 'width="368" height="368"')})
