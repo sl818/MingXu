@@ -115,6 +115,13 @@ with sync_playwright() as pw:
         '%s %s' % (resp.status, resp.headers.get('content-type')))
     svg_body = resp.text()
     chk('SVG 里没有残留文字（水印已删）', '<text' not in svg_body and '豆包' not in svg_body)
+    resp2 = pg.request.get('http://127.0.0.1:%d/icons/logo-compact.svg' % port)
+    chk('icons/logo-compact.svg 可访问',
+        resp2.status == 200 and 'svg' in resp2.headers.get('content-type', ''),
+        '%s %s' % (resp2.status, resp2.headers.get('content-type')))
+    compact = resp2.text()
+    chk('紧凑版 viewBox 已收紧（不再 0 0 1024 1024）',
+        'viewBox="0 0 1024 1024"' not in compact, compact[:120])
     chk('SVG 带渐变定义', 'linearGradient' in svg_body)
 
     print('\n[2] 页面引用')
@@ -122,6 +129,8 @@ with sync_playwright() as pw:
         .map(l => ({rel: l.rel, href: l.getAttribute('href'), type: l.getAttribute('type')}))""")
     hrefs = {l['rel']: l['href'] for l in links}
     icon_hrefs = [l['href'] for l in links if l['rel'] == 'icon']
+    chk('favicon 的矢量版指向紧凑版',
+        any(h.endswith('logo-compact.svg') for h in icon_hrefs), str(icon_hrefs))
     chk('favicon 指向 favicon-32.png',
         any(h.endswith('favicon-32.png') for h in icon_hrefs), str(links))
     chk('apple-touch-icon 指向 icon-192.png',
@@ -137,7 +146,7 @@ with sync_playwright() as pw:
       const img = box.querySelector('img');
       return img ? {src: img.getAttribute('src'), w: img.naturalWidth, h: img.naturalHeight} : null;
     }""")
-    chk('侧边栏 logo 是新图标（img 而非旧 svg）', bool(logo) and logo.get('src', '').endswith('icons/icon-192.png'),
+    chk('侧边栏 logo 用紧凑版矢量', bool(logo) and logo.get('src', '').endswith('icons/logo-compact.svg'),
         json.dumps(logo, ensure_ascii=False))
     chk('侧边栏 logo 真的加载出来了', bool(logo) and logo.get('w', 0) > 0, json.dumps(logo, ensure_ascii=False))
 
@@ -149,8 +158,8 @@ with sync_playwright() as pw:
         json.dumps(srcs, ensure_ascii=False))
     chk('主题色已跟新图标（不再是旧的绿）', mf.get('theme_color', '').lower() != '#1f6b57',
         str(mf.get('theme_color')))
-    chk('manifest 也声明了矢量图标',
-        any(i.get('src') == 'icons/logo.svg' for i in mf.get('icons', [])),
+    chk('manifest 也声明了矢量图标（紧凑版）',
+        any(i.get('src') == 'icons/logo-compact.svg' for i in mf.get('icons', [])),
         json.dumps(srcs, ensure_ascii=False))
 
     print('\n[5] 登录后的应用内侧边栏')

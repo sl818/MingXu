@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="明序">
 <title>明序 · 习惯与任务</title>
-<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<link rel="icon" type="image/svg+xml" href="icons/logo-compact.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=271">
+<link rel="stylesheet" href="assets/app.css?v=272">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=271">
+<link rel="stylesheet" href="assets/theme-v2.css?v=272">
 </head>
 <body>
 <div class="app landing">
@@ -51,7 +51,7 @@
     <div class="brand">
       <div class="logo">
         <!-- v270：换成新版图标（蓝色渐变 + 白色 M 形波峰），与 PWA 图标、favicon 同一枚 -->
-        <img src="icons/icon-192.png" alt="" width="26" height="26" decoding="async">
+        <img src="icons/logo-compact.svg" alt="" width="30" height="30" decoding="async">
       </div>
       <div class="brand-text"><b>明序</b><small>PLAN · TRACK · GROW</small></div>
       <button type="button" class="brand-search" data-act="search-open" aria-label="搜索" title="搜索（Ctrl / ⌘ + K）">🔍</button>
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v271';
+  const APP_VERSION = 'v272';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -17125,7 +17125,7 @@
       : '';
     return '<div class="landing"><div class="lp-wrap">' +
       '<header class="lp-nav">' +
-        '<div class="lp-brand"><span class="lp-mark"><img src="icons/icon-192.png" alt="" width="30" height="30" decoding="async"></span>' +
+        '<div class="lp-brand"><span class="lp-mark"><img src="icons/logo-compact.svg" alt="" width="34" height="34" decoding="async"></span>' +
           '<span>明序<small>个人生活工作台</small></span></div>' +
         '<nav class="lp-links">' +
           '<a href="#lp-pages">功能</a><a href="#lp-stats">统计</a><a href="#lp-notify">通知</a>' +
@@ -24859,7 +24859,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=271', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=272', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

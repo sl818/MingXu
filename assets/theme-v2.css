@@ -227,8 +227,8 @@
 }
 :root[data-layout="top"] .brand{padding:0;border-bottom:0;gap:8px;}
 :root[data-layout="top"] .brand-text small{display:none;}
-:root[data-layout="top"] .logo{width:24px;height:24px;border-radius:7px;font-size:11px;}
-:root[data-layout="top"] .logo img{border-radius:7px;}
+:root[data-layout="top"] .logo{width:28px;height:28px;border-radius:8px;font-size:11px;}
+:root[data-layout="top"] .logo img{border-radius:8px;}
 :root[data-layout="top"] .nav{
   flex:1 1 auto;min-width:0;flex-direction:row;
   /* v208：去掉 justify-content:center —— 滚动容器居中在溢出时会把左侧的项挤进不可滚动区，
@@ -269,8 +269,8 @@ body{
 .brand-text b{font-size:15px;color:var(--text);}
 .brand-text small{font-size:9px;letter-spacing:.16em;color:var(--muted);}
 /* v270：logo 换成图标图片（自带渐变与圆角），容器不再叠底色 */
-.logo{width:26px;height:26px;border-radius:8px;background:none;border-color:transparent;color:var(--logo-color);box-shadow:none;overflow:hidden;}
-.logo img{width:100%;height:100%;display:block;border-radius:8px;}
+.logo{width:30px;height:30px;border-radius:9px;background:none;border-color:transparent;color:var(--logo-color);box-shadow:none;overflow:hidden;}
+.logo img{width:100%;height:100%;display:block;border-radius:9px;}
 .side-foot{border-top:1px solid var(--line-soft,#f4eadb);}
 
 /* 卡片：白底 + 1px 线，取消渐变与阴影 */
