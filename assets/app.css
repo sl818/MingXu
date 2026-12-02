@@ -2128,6 +2128,8 @@ body{font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;transiti
   .dw-cols{grid-template-columns:1fr;gap:0}
   .dw-col-side{margin-top:18px}
 }
+/* v279：新建/编辑态单列专注表单（隐藏右侧列），抽屉收窄 */
+.dw.dw-task-edit{width:min(720px,100vw)}
 .dw-ft{flex:none;display:flex;gap:8px;align-items:center;padding:13px 26px;
   border-top:1px solid var(--line);background:var(--surface)}
 .dw-sep{border:none;border-top:1px solid var(--line-strong);margin:24px 0 0;opacity:.55}

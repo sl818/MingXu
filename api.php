@@ -643,7 +643,7 @@ try {
             $in = lb_body();
             $taskId = trim((string)($in['task_id'] ?? ''));
             $type = (string)($in['type'] ?? '');
-            if ($taskId === '' || !in_array($type, ['create', 'update', 'status', 'archive', 'unarchive'], true)) {
+            if ($taskId === '' || !in_array($type, ['create', 'update', 'status', 'subtask', 'archive', 'unarchive'], true)) {
                 lb_json(['ok' => true]);   /* 非法请求静默忽略，日志不是关键路径 */
                 break;
             }

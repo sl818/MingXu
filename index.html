@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=278">
+<link rel="stylesheet" href="assets/app.css?v=279">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=278">
+<link rel="stylesheet" href="assets/theme-v2.css?v=279">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v278';
+  const APP_VERSION = 'v279';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -18400,6 +18400,7 @@
       if (l.to === 'done') return '完成了任务';
       return '从「' + (STATUS[l.from] || l.from || '') + '」进入「' + (STATUS[l.to] || l.to || '') + '」';
     }
+    if (l.type === 'subtask') return l.to === 'done' ? '完成了子任务' : '取消了子任务完成';
     if (l.type === 'archive') return '归档了任务';
     if (l.type === 'unarchive') return '取消归档';
     return '更新了任务';
@@ -18625,9 +18626,12 @@
         const i = Number(bx.dataset.subToggle);
         const arr = taskSubs(t);
         if (!arr[i]) return;
+        const wasDone = arr[i].done;
         arr[i].done = !arr[i].done;
         save();
         render();
+        /* v279：子任务勾选也记一条日志（完成 / 取消完成） */
+        taskLogAdd(t.id, 'subtask', { from: wasDone ? 'done' : 'undone', to: arr[i].done ? 'done' : 'undone' });
         /* 就地刷新抽屉：只切本行样式 + 更新计数，不重建 DOM——
            重建会重放 dwIn 滑入动画（「来回展开」根因，v275） */
         const row = bx.closest('.sub-it');
@@ -18743,13 +18747,12 @@
     const repeatDay = Number.isFinite(Number(t.repeatDay)) ? clamp(Number(t.repeatDay), 1, 31) : dueD.getDate();
 
     openModal('' +
-      '<div class="dw" id="task-drawer">' +
+      '<div class="dw dw-task-edit" id="task-drawer">' +
         '<div class="dw-hd"><div class="t"><b>' + (isNew ? '新建任务' : '编辑任务') + '</b>' +
           '<span class="sub">' + esc(STATUS[t.status] || '') + ' · ' + esc(t.tag || '其他') + '</span></div>' +
           '<button type="button" class="dw-x" data-act="close-modal" aria-label="关闭">✕</button></div>' +
         '<div class="dw-body">' +
           '<form class="task-sheet" id="task-form" data-keep-open="1" data-id="' + esc(t.id || '') + '" data-is-new="' + (isNew ? '1' : '0') + '">' +
-            '<div class="dw-cols"><div class="dw-col">' +
             '<input class="tk-title" name="title" required maxlength="80" value="' + esc(t.title) + '" placeholder="要做什么？">' +
             '<div class="sec-t">任务描述 <em><button type="button" class="md-toggle" data-act="task-md-toggle">预览</button></em></div>' +
             mdToolbarHtml() +
@@ -18789,8 +18792,7 @@
               '<div class="tk-subs" data-sub-list>' + taskSubsHtml(t) + '</div>' +
               '<div class="tk-sub-add"><span>+</span><input type="text" maxlength="80" placeholder="添加子任务，回车确认" data-sub-input></div>' +
             '</div>' +
-            '</div>' +
-            '<div class="dw-col dw-col-side">' +
+            '<hr class="dw-sep">' +
             '<details class="tk-fold"' + (taskFoldOpen(t) ? ' open' : '') + '>' +
               '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 时间 · 备注（默认收起，点开编辑）</span></summary>' +
               switchRowHtml(t.notify !== false, '总开关 · 关掉后此待办不产生任何推送') +
@@ -18810,8 +18812,6 @@
               '<label class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(t.notifyNote || '') + '" placeholder="可选，随通知一起发送"></label>' +
               '<p class="hint" style="margin:10px 0 0">重复任务完成后会自动生成下一次待办；通知在「通知时间」发送，仅当天到期才提醒。每月遇到小月时取当月最后一天。</p>' +
             '</details>' +
-            '</div>' +
-            '</div>' +
             '<div class="modal-actions">' +
               (isNew ? '' : '<button type="button" class="btn danger-red" data-act="task-del" data-id="' + t.id + '">删除任务</button>') +
               '<span class="spacer"></span>' +
@@ -25082,7 +25082,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=278', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=279', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
