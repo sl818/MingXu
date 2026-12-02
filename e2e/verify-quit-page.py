@@ -132,7 +132,8 @@ CONTRAST = """(sel) => {
 
 PACK_ROWS = "() => document.querySelectorAll('.qpack-list .qpack').length"
 FOLD_TEXT = "() => { const f = document.querySelector('.qpack-fold'); return f ? f.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
-SUM = """() => [...document.querySelectorAll('.qsum-grid .qsum')].map(el => ({
+# 只取第一个 .qsum-grid ——「数据汇总」面板；累计成就是另一个 .qsum-grid，不混进来。
+SUM = """() => [...document.querySelector('.qsum-grid').querySelectorAll('.qsum')].map(el => ({
     label: (el.querySelector('small') || {}).textContent || '',
     big: (el.querySelector(':scope > b') || {}).textContent || '',
     sub: (el.querySelector('span') || {}).textContent || ''
@@ -182,15 +183,15 @@ def main():
             pg.evaluate(PACK_ROWS) == 20, str(pg.evaluate(PACK_ROWS)))
         ctx.close()
 
-        # ---------- 4. 汇总 12 格 ----------
-        print('\n[4] 数据汇总 12 格')
+        # ---------- 4. 汇总 8 格（v282：周期指标移到「周期对比」面板，此处只留状态卡） ----------
+        print('\n[4] 数据汇总 8 格')
         ctx, pg = open_quit(br)
         sums = pg.evaluate(SUM)
-        chk('一共 12 格', len(sums) == 12, str(len(sums)))
+        chk('一共 8 格', len(sums) == 8, str(len(sums)))
         labels = [s['label'] for s in sums]
-        want = ['今天', '本周买烟', '本月消费', '平均每天', '连续无烟', '抵御率',
-                '每支成本', '上次抽', '减量进度', '无烟天数', '本周守住', '近 4 周']
-        chk('12 个标题与顺序一致', labels == want, str(labels))
+        want = ['连续无烟', '抵御率', '每支成本', '上次抽',
+                '减量进度', '无烟天数', '本周守住', '近 4 周']
+        chk('8 个标题与顺序一致', labels == want, str(labels))
 
         by = {s['label']: s for s in sums}
         chk('抵御率是百分比主数字',

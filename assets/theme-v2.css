@@ -1676,3 +1676,51 @@ body{
   background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 34%,transparent);
   color:color-mix(in srgb,var(--gold-ink) 82%,var(--text));
 }
+
+/* ===== v282 戒烟统计改版：周期对比 / 累计成就 / 健康时间线 ===== */
+.qcmp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.qcmp-card{border:1px solid var(--line);border-radius:12px;padding:15px 16px;background:var(--surface-2)}
+.qcmp-card small{display:block;font-size:10px;color:var(--muted)}
+.qcmp-card b{display:block;font-size:26px;font-weight:650;color:var(--text);margin:4px 0 3px;font-variant-numeric:tabular-nums}
+.qcmp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.qcmp-row .muted-sm{font-size:10.5px}
+.qcmp{font-style:normal;font-size:10.5px;font-weight:650;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.qcmp.down{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.qcmp.up{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.qcmp.flat{background:color-mix(in srgb,var(--muted) 12%,transparent);color:var(--muted)}
+.qcmp-inline{margin-left:10px;display:inline-flex;align-items:center;gap:2px}
+
+/* 累计成就蓝卡 */
+.qsum.ach{border-color:color-mix(in srgb,var(--action) 30%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--action) 7%,var(--surface)),var(--surface))}
+.qsum.ach b{color:var(--action-strong)}
+.qsum.ach small{color:var(--action)}
+
+/* 健康时间线折叠 */
+.qsum-fold{margin-top:14px;width:100%;padding:10px 14px;border:1px dashed var(--line-strong);border-radius:11px;
+  background:var(--surface-2);color:var(--muted);font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+.qsum-fold:hover{color:var(--text);border-color:var(--accent)}
+.qsum-fold i{font-style:normal;font-size:11px;transition:transform .18s ease;flex:none}
+.qsum-fold.open i{transform:rotate(180deg)}
+.qtl{display:none;flex-direction:column;margin-top:14px}
+.qtl.open{display:flex}
+.qtl-i{display:grid;grid-template-columns:96px 18px 1fr auto;align-items:start;position:relative}
+.qtl-t{font-size:12px;font-weight:700;color:var(--text);padding:8px 12px 8px 0;text-align:right;white-space:nowrap}
+.qtl-dot{position:relative;width:18px;display:flex;justify-content:center}
+.qtl-dot::before{content:'';width:9px;height:9px;border-radius:50%;margin-top:12px;background:var(--line-strong);z-index:1}
+.qtl-dot::after{content:'';position:absolute;top:22px;bottom:-1px;left:50%;width:2px;transform:translateX(-50%);background:var(--line)}
+.qtl-i:last-child .qtl-dot::after{display:none}
+.qtl-d{font-size:12.5px;padding:8px 12px;color:var(--text)}
+.qtl-st{font-size:10.5px;font-weight:700;padding:10px 0;white-space:nowrap}
+.qtl-i.done .qtl-dot::before{background:var(--good)}
+.qtl-i.done .qtl-st{color:var(--good)}
+.qtl-i.todo .qtl-st{color:var(--muted)}
+.qtl-i.todo .qtl-d{color:var(--muted)}
+.qtl-i.todo .qtl-t{color:var(--muted)}
+@media (max-width:760px){
+  .qcmp-grid{grid-template-columns:1fr}
+  .qcmp-card b{font-size:22px}
+  .qtl-i{grid-template-columns:78px 16px 1fr}
+  .qtl-st{grid-column:3;padding:0 0 10px 12px}
+}

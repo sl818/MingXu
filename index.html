@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=281">
+<link rel="stylesheet" href="assets/app.css?v=282">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=281">
+<link rel="stylesheet" href="assets/theme-v2.css?v=282">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v281';
+  const APP_VERSION = 'v282';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1680,8 +1680,13 @@
   let cardSortMode = false;
   /* 戒烟页月历的翻月锚点，和 calMonth 一样是纯视图状态，不进 state */
   let quitCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  /* 抽烟趋势折线图的时间范围：7=周 / 30=月 / 90=季，纯视图状态 */
+  /* 抽烟趋势折线图的时间范围：7=周 / 30=月 / 90=季 / 365=年，纯视图状态 */
   let quitTrendRange = 7;
+  /* 周期对比的时间维度：昨日/三日/周/月/季/年，纯视图状态，不进 state。
+     「三日」= 过去 3 个完整日（D-1..D-3），不含今天。 */
+  let quitCompareDim = '月';
+  /* 健康恢复时间线是否展开，纯视图开关 */
+  let quitTlOpen = false;
   /* 买烟记录折叠态（v107）。不进 state：它是纯视图开关，
      换设备不需要同步，也不该占用云端快照的字段。 */
   let quitPackOpen = false;
@@ -9144,7 +9149,9 @@
         quitCalPanel(h) +
       '</div>' +
       quitPacksPanel(h) +
+      quitPeriodPanel(h) +
       quitSumPanel(h) +
+      quitAchievePanel(h) +
       quitTrendPanel(h) +
     '</div>';
   }
@@ -10914,37 +10921,63 @@
     '</div>';
   }
 
-  /* 抽烟趋势折线图：x 轴日期、y 轴每日「点一根」次数，右上角切周/月/季。
-     只统计 k==='s'（抽了），「忍一次」不是抽烟，不混进来。 */
+  /* 抽烟趋势折线图：x 轴日期、y 轴每日「点一根」次数，右上角切周/月/季/年。
+     只统计 k==='s'（抽了），「忍一次」不是抽烟，不混进来。
+     年档按月聚合（12 个点），每点 = 该月日均。 */
   function quitTrendPanel(h) {
     const range = quitTrendRange;
     const today = new Date();
+    const isYear = range === 365;
     const days = [];
-    for (let i = range - 1; i >= 0; i--) {
-      const ds = fmt(addDays(today, -i));
-      const n = dayCravings(h.id, ds).filter(function (e) { return e.k === 's'; }).length;
-      days.push({ date: ds, v: n });
+    let total = 0;
+    if (isYear) {
+      const nowM = new Date(today.getFullYear(), today.getMonth(), 1);
+      for (let i = 11; i >= 0; i--) {
+        const ms = new Date(nowM.getFullYear(), nowM.getMonth() - i, 1);
+        const mDays = new Date(ms.getFullYear(), ms.getMonth() + 1, 0).getDate();
+        let n = 0;
+        for (let dd = 1; dd <= mDays; dd++) {
+          n += dayCravings(h.id, fmt(new Date(ms.getFullYear(), ms.getMonth(), dd)))
+            .filter(function (e) { return e.k === 's'; }).length;
+        }
+        days.push({ date: (ms.getMonth() + 1) + '月', v: Math.round(n / mDays * 10) / 10 });
+        total += n;
+      }
+    } else {
+      for (let i = range - 1; i >= 0; i--) {
+        const ds = fmt(addDays(today, -i));
+        const n = dayCravings(h.id, ds).filter(function (e) { return e.k === 's'; }).length;
+        days.push({ date: ds, v: n });
+        total += n;
+      }
     }
-    const total = days.reduce(function (s, d) { return s + d.v; }, 0);
     const avg = total / range;
-    const RANGE_CN = { 7: '周', 30: '月', 90: '季' };
-    const tabs = [7, 30, 90].map(function (r) {
+    /* 环比：本区间日均 vs 前一个同长区间日均 */
+    let prevTotal = 0;
+    for (let i = range * 2 - 1; i >= range; i--) {
+      prevTotal += dayCravings(h.id, fmt(addDays(today, -i)))
+        .filter(function (e) { return e.k === 's'; }).length;
+    }
+    const prevAvg = prevTotal / range;
+    const RANGE_CN = { 7: '周', 30: '月', 90: '季', 365: '年' };
+    const tabs = [7, 30, 90, 365].map(function (r) {
       return '<button type="button" class="qt-tab' + (r === range ? ' on' : '') +
         '" data-act="quit-trend-range" data-range="' + r + '">' + RANGE_CN[r] + '</button>';
     }).join('');
     const body = total
-      ? quitTrendSvg(days, avg, range)
+      ? quitTrendSvg(days, avg, range, isYear)
       : '<div class="qt-empty">这个区间还没有抽烟记录，记几笔之后这里会画出趋势</div>';
     return '<div class="panel"><div class="qc-head">' +
       '<h3>抽烟趋势</h3>' +
       '<div class="qt-tabs">' + tabs + '</div>' +
       '</div>' +
-      '<div class="qt-sub muted-sm">近 ' + range + ' 天 · 平均每天 ' + avg.toFixed(1) + ' 支</div>' +
+      '<div class="qt-sub muted-sm">近 ' + range + ' 天 · 日均 ' + avg.toFixed(1) + ' 支' +
+        '<span class="qcmp-inline">日均较前 ' + range + ' 天 ' + quitCmpTag(avg, prevAvg) + '</span></div>' +
       body +
     '</div>';
   }
 
-  function quitTrendSvg(days, avg, range) {
+  function quitTrendSvg(days, avg, range, isYear) {
     const W = 960, H = 150, L = 34, R = 16, T = 14, B = 24;
     const pw = W - L - R, ph = H - T - B;
     let hi = 1;
@@ -10983,18 +11016,25 @@
         '<title>' + dd.date + ' · ' + dd.v + ' 支</title></circle>';
     });
 
-    /* x 轴标签：7 天每天都标，30 天每 7 天，90 天每 15 天 */
-    const step = range <= 7 ? 1 : (range <= 30 ? 7 : 15);
-    const idx = [];
-    for (let i = 0; i < days.length; i += step) idx.push(i);
-    if (idx[idx.length - 1] !== days.length - 1) idx.push(days.length - 1);
+    /* x 轴标签：年档按月隔月标；7 天每天，30 天每 7 天，90 天每 15 天 */
+    let idx = [];
+    if (isYear) {
+      for (let i = 0; i < days.length; i++) {
+        if (i % 2 === 0 || i === days.length - 1) idx.push(i);
+      }
+    } else {
+      const step = range <= 7 ? 1 : (range <= 30 ? 7 : 15);
+      for (let i = 0; i < days.length; i += step) idx.push(i);
+      if (idx[idx.length - 1] !== days.length - 1) idx.push(days.length - 1);
+    }
     const used = [];
     idx.forEach(function (i) {
       const cx = Math.round(xx(i));
       if (used.indexOf(cx) >= 0) return;
       used.push(cx);
+      const label = isYear ? days[i].date : days[i].date.slice(5).replace('-', '/');
       g += '<text class="qt-lbl" x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' +
-        days[i].date.slice(5).replace('-', '/') + '</text>';
+        label + '</text>';
     });
 
     return '<svg class="qt-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="抽烟趋势折线图">' + g + '</svg>';
@@ -11045,7 +11085,7 @@
     return out;
   }
 
-  function quitSumCardsHtml(h, withHours) {
+  function quitSumCardsHtml(h, withHours, onlyState) {
     const packs = Array.isArray(state.packs) ? state.packs : [];
     const now = new Date();
     const dow = (now.getDay() + 6) % 7;
@@ -11174,12 +11214,13 @@
     const card = function (label, big, sub) {
       return '<div class="qsum"><small>' + label + '</small><b>' + big + '</b><span>' + sub + '</span></div>';
     };
-    return '<div class="qsum-grid">' +
+    const headCards = onlyState ? '' :
         card('今天', todayS + ' 支', diffText) +
         card('本周买烟', wk.length + ' 包', '¥' + wkCost.toFixed(0)) +
         card('本月消费', '¥' + moCost.toFixed(0) + ' 元', '按买烟日期 · ' + mo.length + ' 包') +
         card('平均每天', avg.toFixed(1) + ' 支',
-          '近 ' + spanDays + ' 天' + (avg > 0 ? ' · 折合每 ' + (24 / avg).toFixed(1) + ' 小时一根' : '')) +
+          '近 ' + spanDays + ' 天' + (avg > 0 ? ' · 折合每 ' + (24 / avg).toFixed(1) + ' 小时一根' : ''));
+    return '<div class="qsum-grid">' + headCards +
         card('连续无烟', streak + ' 天', streakSub) +
         /* 抵御率当主数字：它回答「每次想抽我多大把握忍住」，
            比「忍住了 N 次」这个累计值更能反映当下的自控力。 */
@@ -11207,7 +11248,246 @@
 
   /* 戒烟页要一整块面板。统计页并进「戒烟」块里，只取卡片那部分 */
   function quitSumPanel(h) {
-    return '<div class="panel"><h3>数据汇总</h3>' + quitSumCardsHtml(h, true) + '</div>';
+    return '<div class="panel"><h3>数据汇总</h3>' + quitSumCardsHtml(h, true, true) + '</div>';
+  }
+
+  /* ===== v282 戒烟统计改版：累计成就 / 周期对比 / 健康时间线 =====
+     全部现算，基线复用 modules.quit 的 perDay/packPrice/packSize（已有字段）。 */
+
+  /* 累计成就：照旧应抽（基线×总天数）减去实抽，得到少吸支数、省钱、重获生命。 */
+  function quitAchieve(h) {
+    const perDay = Number(h.quitPerDay) || 0;
+    const price = Number(h.quitPackPrice) || 0;
+    const pack = Math.max(1, Number(h.quitPackSize) || 20);
+    const start = parseD(quitStartDay(h));
+    const today = parseD(todayStr());
+    const spanDays = Math.max(1, Math.round((today - start) / 86400000) + 1);
+    let actual = 0;
+    cravingsOf(h.id).forEach(function (e) {
+      if (e.k !== 's') return;
+      if (parseD(tsDay(e.t)).getTime() >= start.getTime()) actual++;
+    });
+    const hasBase = perDay > 0 && price > 0;
+    const baseline = spanDays * perDay;
+    const savedSticks = hasBase ? Math.max(0, baseline - actual) : 0;
+    const unit = price / pack;
+    const savedMoney = hasBase ? savedSticks * unit : 0;
+    const regainedMin = savedSticks * 11;
+    const packs = (Array.isArray(state.packs) ? state.packs : []).filter(function (p) {
+      return Number(p.at) * 1000 >= start.getTime();
+    }).length;
+    return {
+      hasBase: hasBase, spanDays: spanDays, actual: actual, baseline: baseline,
+      savedSticks: savedSticks, savedMoney: savedMoney, regainedMin: regainedMin,
+      packs: packs, perDay: perDay, price: price, pack: pack
+    };
+  }
+
+  /* 区间统计：从 start 起 days 天（含当天）内的抽烟次数 / 买烟消费。 */
+  function quitStatRange(h, start, days) {
+    const s = start.getTime() / 1000;
+    const e = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days).getTime() / 1000;
+    let smoke = 0;
+    cravingsOf(h.id).forEach(function (ev) {
+      const t = Number(ev.t);
+      if (ev.k === 's' && t >= s && t < e) smoke++;
+    });
+    let cost = 0, packs = 0;
+    (Array.isArray(state.packs) ? state.packs : []).forEach(function (p) {
+      const t = Number(p.at);
+      if (t >= s && t < e) { cost += Number(p.price) || 0; packs++; }
+    });
+    return { smoke: smoke, cost: cost, packs: packs };
+  }
+
+  /* 周期对比：本期 vs 上期同期（同样天数）。六个维度。 */
+  function quitCompare(h, dim) {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let curStart, curDays, prevStart, prevDays, labelCur, labelPrev;
+    if (dim === '昨日') {
+      curStart = addDays(today, -1); curDays = 1;
+      prevStart = addDays(today, -2); prevDays = 1;
+      labelCur = '昨日'; labelPrev = '前日';
+    } else if (dim === '三日') {
+      curStart = addDays(today, -3); curDays = 3;
+      prevStart = addDays(today, -6); prevDays = 3;
+      labelCur = '近三日'; labelPrev = '前 3 天';
+    } else if (dim === '周') {
+      const dow = (now.getDay() + 6) % 7;
+      const monday = addDays(today, -dow);
+      curStart = monday; curDays = dow + 1;
+      prevStart = addDays(monday, -7); prevDays = curDays;
+      labelCur = '本周'; labelPrev = '上周同期';
+    } else if (dim === '季') {
+      const qm = Math.floor(now.getMonth() / 3) * 3;
+      const qFirst = new Date(now.getFullYear(), qm, 1);
+      curStart = qFirst; curDays = Math.round((today - qFirst) / 86400000) + 1;
+      const pq = new Date(now.getFullYear(), qm - 3, 1);
+      prevStart = pq; prevDays = curDays;
+      labelCur = '本季'; labelPrev = '上季同期';
+    } else if (dim === '年') {
+      const yFirst = new Date(now.getFullYear(), 0, 1);
+      curStart = yFirst; curDays = Math.round((today - yFirst) / 86400000) + 1;
+      const py = new Date(now.getFullYear() - 1, 0, 1);
+      prevStart = py; prevDays = curDays;
+      labelCur = '本年'; labelPrev = '去年同期';
+    } else {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      curStart = first; curDays = now.getDate();
+      const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      prevStart = pm; prevDays = curDays;
+      labelCur = '本月'; labelPrev = '上月同期';
+    }
+    const cur = quitStatRange(h, curStart, curDays);
+    const prev = quitStatRange(h, prevStart, prevDays);
+    return { cur: cur, prev: prev, labelCur: labelCur, labelPrev: labelPrev, days: curDays };
+  }
+
+  /* 增减徽标：减少=绿（好事），增加=红，持平/无数据=灰。 */
+  function quitCmpTag(cur, prev) {
+    if (!cur && !prev) return '<i class="qcmp flat">无记录</i>';
+    if (!prev) return '<i class="qcmp up">↑ 新增</i>';
+    const pct = Math.round((cur - prev) / prev * 100);
+    if (pct === 0) return '<i class="qcmp flat">持平</i>';
+    return pct < 0
+      ? '<i class="qcmp down">↓ ' + Math.abs(pct) + '%</i>'
+      : '<i class="qcmp up">↑ ' + pct + '%</i>';
+  }
+
+  /* 周期对比面板：六档 tab + 抽烟次数 / 买烟消费两卡。 */
+  function quitPeriodPanel(h) {
+    const dim = quitCompareDim;
+    const r = quitCompare(h, dim);
+    const DIMS = ['昨日', '三日', '周', '月', '季', '年'];
+    const tabs = DIMS.map(function (d) {
+      return '<button type="button" class="qt-tab' + (d === dim ? ' on' : '') +
+        '" data-act="quit-compare-dim" data-dim="' + d + '">' + d + '</button>';
+    }).join('');
+    return '<div class="panel">' +
+      '<div class="qc-head">' +
+        '<h3>周期对比</h3>' +
+        '<div class="qt-tabs">' + tabs + '</div>' +
+      '</div>' +
+      '<div class="qcmp-grid">' +
+        '<div class="qcmp-card">' +
+          '<small>抽烟次数</small>' +
+          '<b>' + r.cur.smoke + ' 支</b>' +
+          '<div class="qcmp-row">' + quitCmpTag(r.cur.smoke, r.prev.smoke) +
+            '<span class="muted-sm">' + r.labelPrev + ' ' + r.prev.smoke + ' 支</span></div>' +
+        '</div>' +
+        '<div class="qcmp-card">' +
+          '<small>买烟消费</small>' +
+          '<b>¥' + Math.round(r.cur.cost) + '</b>' +
+          '<div class="qcmp-row">' + quitCmpTag(r.cur.cost, r.prev.cost) +
+            '<span class="muted-sm">' + r.labelPrev + ' ¥' + Math.round(r.prev.cost) +
+              (r.prev.packs ? ' · ' + r.prev.packs + ' 包' : '') + '</span></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* 累计成就面板：4 卡 + 基线按钮 + 健康时间线折叠入口。 */
+  function quitAchievePanel(h) {
+    const a = quitAchieve(h);
+    let cards;
+    if (a.hasBase) {
+      const hrs = a.regainedMin / 60;
+      const hrsText = hrs >= 100 ? '约 ' + Math.round(hrs) + ' 小时'
+        : (hrs >= 1 ? '约 ' + hrs.toFixed(1) + ' 小时' : Math.round(a.regainedMin) + ' 分钟');
+      cards =
+        '<div class="qsum ach"><small>累计少吸</small><b>' + a.savedSticks + ' 支</b>' +
+          '<span>照旧应 ' + a.baseline + ' 支 · 实抽 ' + a.actual + ' 支</span></div>' +
+        '<div class="qsum ach"><small>累计省钱</small><b>¥' + Math.round(a.savedMoney) + '</b>' +
+          '<span>按基线 ¥' + a.price + '/包 · ' + a.pack + ' 支</span></div>' +
+        '<div class="qsum ach"><small>重获生命</small><b>' + hrsText + '</b>' +
+          '<span>按每支 11 分钟估算</span></div>' +
+        '<div class="qsum ach"><small>累计总量</small><b>' + a.actual + ' 支 · ' + a.packs + ' 包</b>' +
+          '<span>戒烟 ' + a.spanDays + ' 天以来的全部记录</span></div>';
+    } else {
+      cards =
+        '<div class="qsum ach" style="grid-column:1/-1;text-align:center">' +
+          '<small>累计成就</small>' +
+          '<b style="font-size:16px">先设定基线</b>' +
+          '<span>填好「戒烟前每天几支 / 每包价格」，这里就能算出少吸多少、省了多少钱</span>' +
+        '</div>';
+    }
+    return '<div class="panel">' +
+      '<div class="qc-head">' +
+        '<h3>累计成就</h3>' +
+        '<button class="btn sm" data-act="quit-baseline">设定基线</button>' +
+      '</div>' +
+      '<div class="qsum-grid">' + cards + '</div>' +
+      '<button class="qsum-fold' + (quitTlOpen ? ' open' : '') + '" data-act="quit-tl-toggle">' +
+        '健康恢复时间线（WHO 口径 · ' + (quitTlOpen ? '展开' : '收起') + '）<i>▾</i></button>' +
+      '<div class="qtl' + (quitTlOpen ? ' open' : '') + '">' + quitHealthTimeline(h) + '</div>' +
+    '</div>';
+  }
+
+  /* 健康恢复时间线（WHO 口径）。按连续无烟天数解锁，纯静态文案，不进 state。 */
+  const QUIT_HEALTH = [
+    { t: '20 分钟', d: '心率与血压开始回落', day: 0 },
+    { t: '8 小时', d: '血液一氧化碳下降一半', day: 0 },
+    { t: '24 小时', d: '心脏病发作风险开始下降', day: 1 },
+    { t: '48 小时', d: '味觉与嗅觉开始改善', day: 2 },
+    { t: '72 小时', d: '支气管放松，呼吸更顺畅', day: 3 },
+    { t: '2 周 – 3 个月', d: '血液循环改善，肺功能提升', day: 14 },
+    { t: '1 – 9 个月', d: '咳嗽与气短减少', day: 30 },
+    { t: '1 年', d: '冠心病风险约为吸烟者一半', day: 365 },
+    { t: '5 年', d: '中风风险降至非吸烟者水平', day: 1825 }
+  ];
+  function quitHealthTimeline(h) {
+    const streak = quitStreak(h);
+    return QUIT_HEALTH.map(function (x) {
+      const done = streak >= x.day;
+      let st;
+      if (done) st = '已达成';
+      else if (x.day <= 30) st = '还差 ' + (x.day - streak) + ' 天';
+      else if (x.day < 365) st = '还差 ' + Math.round((x.day - streak) / 30) + ' 个月';
+      else st = '还差 ' + (Math.round((x.day - streak) / 365 * 10) / 10) + ' 年';
+      return '<div class="qtl-i ' + (done ? 'done' : 'todo') + '">' +
+        '<div class="qtl-t">' + x.t + '</div><div class="qtl-dot"></div>' +
+        '<div class="qtl-d">' + x.d + '</div>' +
+        '<div class="qtl-st">' + st + '</div></div>';
+    }).join('');
+  }
+
+  /* 基线设定弹窗：只含三项，保存到 modules.quit 的 perDay/packPrice/packSize。 */
+  function quitBaselineModal() {
+    const m = (state.modules && state.modules.quit) ? state.modules.quit : moduleDefaults('quit');
+    openModal(
+      '<form class="modal-card" id="quit-base-form" novalidate>' +
+        '<h3>戒烟前基线设定</h3>' +
+        '<p class="hint">照你开始戒烟前，一天大概抽多少、买什么烟。用于更准地算「累计省钱 / 少吸」，不回填历史记录。</p>' +
+        '<div class="form-grid">' +
+          '<label class="field"><span>戒烟前每天抽（支）</span><input name="perDay" type="number" min="0" max="100" value="' + (Number(m.perDay) || '') + '" placeholder="例如 20"></label>' +
+          '<label class="field"><span>每包价格（元）</span><input name="packPrice" type="number" min="0" step="0.5" value="' + (Number(m.packPrice) || '') + '" placeholder="例如 30"></label>' +
+          '<label class="field"><span>每包支数</span><input name="packSize" type="number" min="1" max="50" value="' + (Number(m.packSize) || 20) + '"></label>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<span class="spacer"></span>' +
+          '<button type="button" class="btn ghost" data-act="close-modal">取消</button>' +
+          '<button type="submit" class="btn primary">保存基线</button>' +
+        '</div>' +
+      '</form>');
+  }
+  function saveQuitBaseline(form) {
+    const get = function (n) {
+      const el = form.querySelector('[name="' + n + '"]');
+      return el ? el.value.trim() : '';
+    };
+    if (!state.modules) state.modules = {};
+    const prev = state.modules.quit || moduleDefaults('quit');
+    prev.perDay = clamp(Math.round(Number(get('perDay')) || 0), 0, 100);
+    prev.packPrice = Math.max(0, Math.min(9999, Number(get('packPrice')) || 0));
+    prev.packSize = clamp(Math.round(Number(get('packSize')) || 20), 1, 50);
+    prev.updatedAt = new Date().toISOString();
+    state.modules.quit = prev;
+    state.modulesAt = Date.now();
+    save();
+    closeModal();
+    render();
+    notify('ok', '基线已保存');
   }
 
   /* 24 小时时段条（戒烟页速览）。统计页也有 24 根柱，那是「分析」视角、可切区间；
@@ -23088,6 +23368,17 @@
       quitTrendRange = Number(el.dataset.range) || 7;
       render();
     },
+    'quit-compare-dim': el => {
+      quitCompareDim = String(el.dataset.dim || '月');
+      render();
+    },
+    'quit-tl-toggle': () => {
+      quitTlOpen = !quitTlOpen;
+      render();
+    },
+    'quit-baseline': () => {
+      quitBaselineModal();
+    },
     'month-shift': el => {
       calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + (Number(el.dataset.delta) || 0), 1);
       render();
@@ -24858,6 +25149,9 @@
     } else if (form.id === 'module-form') {
       e.preventDefault();
       saveModuleForm(form);
+    } else if (form.id === 'quit-base-form') {
+      e.preventDefault();
+      saveQuitBaseline(form);
     } else if (form.id === 'water-settings-form') {
       e.preventDefault();
       saveWaterSettings(form);
@@ -25105,7 +25399,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=281', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=282', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

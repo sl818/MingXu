@@ -118,10 +118,18 @@ def main():
     all_code = index + app_css + backend_src + root_php + tools_src
 
     themes_css = ''
-    for f in sorted(os.listdir(os.path.join(ROOT, 'themes'))):
-        if f.endswith('.css'):
-            themes_css += load(os.path.join(ROOT, 'themes', f))
-    all_css = index + app_css + themes_css
+    themes_dir = os.path.join(ROOT, 'themes')
+    if os.path.isdir(themes_dir):
+        for f in sorted(os.listdir(themes_dir)):
+            if f.endswith('.css'):
+                themes_css += load(os.path.join(themes_dir, f))
+    # v282：主题笔触外移到 assets/theme-v2.css，新增类只写这里；不纳入扫描会把
+    # CHANGE-MAP 引用的 .qcmp / .qsum-fold 等判成「不存在」的假报错。
+    theme2_css = ''
+    theme2_path = os.path.join(ROOT, 'assets', 'theme-v2.css')
+    if os.path.exists(theme2_path):
+        theme2_css = load(theme2_path)
+    all_css = index + app_css + theme2_css + themes_css
 
     # ACTIONS 键集合
     m = re.search(r'const ACTIONS = \{(.*?)\n  \};', index, re.S)

@@ -80,13 +80,18 @@
 
 | 位置 | 说明 |
 | --- | --- |
-| `viewQuit` / `quitCard` | 页面与卡片；汇总 12 格的数据全现算 |
+| `viewQuit` / `quitCard` | 页面与卡片；**v282 起**数据汇总精简为 8 张状态卡（`quitSumCardsHtml(h,true,true)` 的 onlyState），时间维度指标移到「周期对比」面板 |
 | `quitCalPanel` / `dayTipQuitHtml` | 月历格子。**v259 起格子可点**（`data-act="quit-day-tip" data-ds`，未来日不绑），气泡给当天抽烟数 / 忍住次数 / 买烟记录。格子类名、尺寸、图例一律没改——改这块时别给 `.qc-day` 加样式。**v261 口径**：养成型过去日没做满判未完成，见 §1 的 `dayIsOverdue` |
 | `normalizePacks` | `packs` 只有 `{id,at,name,price,size,cf}`，**加字段必须同步这个白名单** |
 | `packSpans` / `openAt` | 库存与当前包，全是派生量，一个字段都不存 |
+| `quitPeriodPanel` / `quitCompare` | **v282 周期对比**：六档 `quitCompareDim`（昨日/三日/周/月/季/年），本期 vs 上期**同期**（同样天数）的抽烟次数/买烟消费。`quitCmpTag` 出增减徽标（减=绿 `--good` / 增=红 `--bad`）。**「三日」= 过去 3 个完整日（D-1..D-3），不含今天** |
+| `quitAchievePanel` / `quitAchieve` | **v282 累计成就**：少吸 = 基线×总天数 − 实抽，省钱/重获生命（每支 11 分钟）据此派生；基线复用 `modules.quit.perDay/packPrice/packSize`（**已有字段，不新增存储**），无基线时显示「先设定基线」 |
+| `quitHealthTimeline` | **v282 健康恢复 9 段**（WHO 口径，`QUIT_HEALTH` 常量），按 `quitStreak` 解锁；折叠态由 `quitTlOpen` 控制 |
+| `quitBaselineModal` / `saveQuitBaseline` | **v282 基线设定弹窗**（只三项），保存只写 `modules.quit` 三字段，`#quit-base-form` 在全局 submit 分发里单独接线 |
+| `quitTrendPanel` / `quitTrendSvg` | **v282 趋势图加「年」档**（365，按月聚合 12 点、每点=该月日均）+ 日均环比；签名 `quitTrendSvg(days,avg,range,isYear)` |
 | `quitStartAvg` / `quitNowAvg` / `quitWeekAvgs` | 减量进度与近 4 周 |
 
-测试：`verify-quit-page`(32)、`verify-quit-pack`、`verify-quit-multi`(32)。
+测试：`verify-quit-page`(32)、`verify-quit-pack`(57)、`verify-quit-sum`(23)、`verify-quit-cal-daytip`(33)、`verify-quit-checkin`(21)、`verify-quit-backfill`(18)、`verify-quit-multi`(32，**v264 今日页口径后既有失败，与戒烟统计无关**)。
 
 ---
 
@@ -492,6 +497,7 @@
 | 2026-12-02 | v279 | 9.1 / 14 | **子任务日志 + 编辑态单列（陛下报）**：①子任务勾选此前无日志——新增 `subtask` 日志类型（api.php 白名单 + `taskLogText`），详情态勾选写 `{type:subtask, from:undone/done, to:done/undone}`，文案「完成了子任务」/「取消了子任务完成」；编辑态子任务属表单保存仍记 `update`。②新建/编辑态「太拥挤」：右列（详情里放提醒+日志的那列）占近半宽度、左列表单被挤窄——新建/编辑改为**单列专注表单**，抽屉收窄到 720（`.dw.dw-task-edit`），提醒折叠区回到主体下方；详情态仍 960 两列。verify-task-drawer 宽度断言 960→720（新建态）。测试：drawer 51、comments 20、api-http 33 全绿。SW → v279 | 会话：子任务日志与编辑态单列 |
 | 2026-12-02 | v280 | 9.1 / 14 | **弹窗关闭口径改「有改动才拦」（陛下定，替换 v244 方案二）**：v244 是「含表单/`data-keep-open` 一律点空白不关」，导致空表单也关不掉。改为：`openModal` 打开时对 input/textarea/select 做快照（`modalInputSnapshot`，放在各 bind 之后，避免把默认值误判成改动），点遮罩时 `modalInputsDirty` 比对——**无改动直接关；有改动提示「有未保存的内容」不关**；checkbox/radio 不计入（通知门检会自动取消渠道勾选，非用户改动）。待办抽屉走自己的 `tryTaskClose`，同步改为：新建态**空表单点遮罩/ESC/✕ 可关**，填了内容才拦并提示。ESC/取消/×/保存后自动关不变；`data-must-settle` 补数据弹窗仍强制二选一。测试：modal-backdrop 重写为新口径 32 项、drawer 53 项（新增空表单可关/填内容才拦）、comments 20、subtasks 43、batch4 20、regression 30、mobile-nav 44、import-keep 15 全绿。SW → v280 | 会话：弹窗关闭口径改有改动才拦 |
 | 2026-12-02 | v281 | 14 | **修复「有内容点遮罩」提示标题显示成 `warn`（陛下报）**：v280 在 `openModal` 里误用了 `toast('warn',...)`——`toast` 是单参兼容函数（`toast(msg)` → `notify('info', msg)`），三参只取到 `'warn'`，通知条标题就成了英文 `warn`。改为 `notify('warn','有未保存的内容','点「保存」落定，或点「取消」丢弃')`。全局只有这一处误用（`toast(` 仅定义+此调用+1 注释）；待办抽屉本就走 `notify`（新建「新任务还没保存」/编辑「有未保存的修改」，实测正常）。实测买烟/待办新建/待办编辑三处提示均为中文。verify-modal-backdrop 增「提示走中文文案（非 warn）」断言（32→37）。测试：modal-backdrop 37、drawer 53、comments 20、regression 30 全绿。SW → v281 | 会话：提示标题 warn 修复 |
+| 2026-12-02 | v282 | 2 / 14 | **戒烟统计改版（陛下需求，先出预览再落地）**：①**周期对比**新面板——六档 `quitCompareDim`（昨日/三日/周/月/季/年），本期 vs 上期**同期**抽烟次数/买烟消费，增减徽标（减=绿 `--good`/增=红 `--bad`）；「三日」= 过去 3 个完整日（D-1..D-3）不含今天。②**累计成就**新面板——少吸/省钱/重获生命/累计总量，基线复用 `modules.quit.perDay/packPrice/packSize`（已有字段零新增存储），无基线引导「先设定基线」。③**健康恢复时间线**（WHO 9 段 `QUIT_HEALTH`）按 `quitStreak` 解锁，默认折叠、独立入口。④**基线设定弹窗**只三项，保存只写 modules.quit 三字段（`#quit-base-form` 在全局 submit 单独接线，避免 `saveModuleForm` 把 startDate 清空）。⑤**趋势图加「年」档**（365 按月聚合 12 点、每点=该月日均）+ 日均环比。⑥数据汇总精简为 8 张状态卡（`quitSumCardsHtml` 的 onlyState 参数），时间指标移到周期对比。新增状态变量 `quitCompareDim`/`quitTlOpen`；CSS 追加 theme-v2（`.qcmp-*`/`.qsum.ach`/`.qsum-fold`/`.qtl-*`）。测试：quit-page 32、quit-sum 23、quit-pack 57、quit-cal-daytip 33、quit-checkin 21、quit-backfill 18、regression 30、mobile-nav 44、v15 35 全绿；quit-multi 32 为 v264 今日页口径既有失败（stash 基线确认，与戒烟统计无关）。SW → v282 | 会话：戒烟统计改版 |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |

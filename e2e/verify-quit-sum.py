@@ -118,24 +118,33 @@ with sync_playwright() as p:
     sp = sum_panel(pg, '数据汇总')
     chk('有「数据汇总」面板', sp is not None)
     chk('正好 8 张卡', len((sp or {}).get('cards', [])) == 8, str(len((sp or {}).get('cards', []))))
-    want = ['今天', '本周买烟', '本月消费', '平均每天', '连续无烟', '忍住了', '每支成本', '上次抽']
+    want = ['连续无烟', '抵御率', '每支成本', '上次抽', '减量进度', '无烟天数', '本周守住', '近 4 周']
     got = [c['label'] for c in (sp or {}).get('cards', [])]
     chk('八张卡的标签齐全', got == want, str(got))
     chk('底部有 24 根时段柱', (sp or {}).get('hourBars') == 24, str((sp or {}).get('hourBars')))
     chk('时段条标题是「时段分布」', (sp or {}).get('hourTitle') == '时段分布', str((sp or {}).get('hourTitle')))
 
     print('\n[2] 口径写在小字上')
-    avg = card(sp, '平均每天') or {}
-    chk('平均每天标了分母天数', '近' in avg.get('sub', '') and '天' in avg.get('sub', ''), str(avg.get('sub')))
-    mo = card(sp, '本月消费') or {}
-    chk('本月消费标了「按买烟日期」', '按买烟日期' in mo.get('sub', ''), str(mo.get('sub')))
     unit = card(sp, '每支成本') or {}
     chk('每支成本是 ¥ 单价', unit.get('big', '').startswith('¥'), str(unit.get('big')))
     last = card(sp, '上次抽') or {}
     ok_last = ('前' in last.get('big', '')) or (last.get('big') == '还没有记录')
     chk('上次抽是紧凑时长（不折三行）', ok_last and len(last.get('big', '')) <= 8, str(last.get('big')))
-    res = card(sp, '忍住了') or {}
-    chk('忍住率带了分母说明', '忍住率' in res.get('sub', '') or res.get('sub') == '还没有记录', str(res.get('sub')))
+    res = card(sp, '抵御率') or {}
+    chk('抵御率带了分母说明', '想抽' in res.get('sub', '') or res.get('sub') == '还没有记录', str(res.get('sub')))
+    # v282：周期指标移到「周期对比」面板（抽烟次数 / 买烟消费 + 六档时间维度）
+    pc = pg.evaluate("""() => {
+        const p = [...document.querySelectorAll('.panel')].find(x => {
+            const h = x.querySelector('h3'); return h && (h.textContent||'').indexOf('周期对比')===0;
+        });
+        if (!p) return null;
+        return [...p.querySelectorAll('.qcmp-card')].map(c => ({
+            label: (c.querySelector('small')||{}).textContent||''
+        }));
+    }""")
+    chk('有「周期对比」面板（2 卡）', pc is not None and len(pc) == 2, str(pc))
+    pcl = [c['label'] for c in (pc or [])]
+    chk('周期对比有抽烟次数 / 买烟消费', pcl == ['抽烟次数', '买烟消费'], str(pcl))
     chk('戒烟页无 JS 异常', not errs, str(errs[:2]))
     pg.close()
 
@@ -146,7 +155,7 @@ with sync_playwright() as p:
     open_page(pg, 'stats')
     ss = sum_panel(pg, '戒烟')
     chk('统计页有「戒烟」块', ss is not None)
-    chk('统计页也是 8 张卡', len((ss or {}).get('cards', [])) == 8, str(len((ss or {}).get('cards', []))))
+    chk('统计页也是 12 张卡', len((ss or {}).get('cards', [])) == 12, str(len((ss or {}).get('cards', []))))
     chk('统计页不再画第二根时段条', (ss or {}).get('hourBars') == 0, str((ss or {}).get('hourBars')))
     chk('分析默认折叠（没有 24 根柱）',
         pg.evaluate("() => document.querySelectorAll('.qh-bar').length") == 0,
@@ -166,8 +175,8 @@ with sync_playwright() as p:
     chk('统计页无 JS 异常', not errs2, str(errs2[:2]))
     pg.close()
 
-    print('\n[4] 没有戒烟习惯时两块都不渲染')
-    board['data']['habits'] = []
+    print('\n[4] 戒烟模块关闭时统计页不渲染戒烟块')
+    board['data'].setdefault('modules', {}).setdefault('quit', {})['on'] = False
     board['data']['packs'] = []
     board['data']['cravings'] = []
     pg = br.new_page(viewport={'width': 1440, 'height': 950})
@@ -175,7 +184,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs3.append(str(e)))
     open_page(pg, 'stats')
     chk('统计页没有「戒烟」块', sum_panel(pg, '戒烟') is None)
-    chk('也没有 8 张卡', pg.evaluate("() => document.querySelectorAll('.qsum').length") == 0)
+    chk('也没有 qsum 卡', pg.evaluate("() => document.querySelectorAll('.qsum').length") == 0)
     chk('无 JS 异常', not errs3, str(errs3[:2]))
     pg.close()
     br.close()
