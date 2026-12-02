@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-01 · 对应代码版本 **v274**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-02 · 对应代码版本 **v275**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -485,6 +485,7 @@
 | 2026-11-30 | 预览 | 14 | **用户管理改版预览稿（陛下点名先看预览）**：新增 `docs/用户管理预览.html`（纯静态假数据 7 账号，令牌对齐 theme-v2）。改版点：①用户行收窄为「信息 + 状态徽标 + 管理」单按钮；②重置密码/停用启用移入单用户管理二级对话框（点遮罩不关，对齐 v244 口径）；③新增重置邮箱（格式+全站唯一校验）与修改用户名（对应 `display_name`，无需加列）。正式落地时 `admin_user_update` 扩 `set_email`/`set_display_name` 两个 action，`tools/local-dev.py` 与 `e2e/verify-register-code.py` 的 mock 同步加路由。纯预览，未动产品代码 | 会话：用户管理改版预览 |
 | 2026-11-30 | v248 | 9.5 / 9.6（新增）/ 12（测试）/ 附 / 14 | **用户管理改版落地（陛下批准预览稿）**：①`adminPanelHtml` 行内收成「信息 + 状态徽标 + 管理」；②新增 `adminUserModal` 单用户管理对话框（五区：账号信息/状态/改名/重置密码/重置邮箱，`data-keep-open`，角色下拉自账号禁用，时间字段只读）；③`api.php` 的 `admin_user_update` 扩 `set_display_name`/`set_email`/`set_admin` 三个 action（含 cannot_demote_self / email_taken 等保护）；④删除 `adminResetModal`/`adminDoReset`/`adminToggleUser` 与 `admin-reset-form` submit 死分支；⑤`local-dev.py` mock 同步；⑥新增 `e2e/verify-admin-user.py`(43) 与 `e2e/shots-admin-user.py`（对比页截图工具）；⑦新增 `docs/用户管理改版对比.html`（注册进 check-doc-anchors DOCS）。测试全绿：admin-user 43、api-http 33、regression 30、register-code 22、backdrop 28、batch2 51、batch3 60、batch4 20、v15 35。**版本顺延**：v247 已被并行会话（抽屉头部修复）占用，本会话从 v248 起。SW → v248 | 会话：用户管理改版落地 |
 | 2026-11-30 | v250 内 | 3 / 14 | **详情态首块间距修复**（提交 `e7eb930`）：详情态头部→描述 36px / 头部→元信息 34px——`.sec-t`/`.meta-list` 的 margin-top 叠在 `.dw-body` 20px 内边距上（预览 A5 当时就修过，落地漏了子选择器）；`.dw-body > .desc-sec:first-child > .sec-t:first-child` 与 `.dw-body > .meta-list:first-child` 归零，两形态实测 20px。 | 会话：抽屉详情态 |
+| 2026-12-02 | v275 | 3 / 9.1 / 14 | **待办抽屉「来回展开」修复（陛下点名）**：根因——`openModal` 每次 `root.innerHTML` 全量重建 `.dw`，新节点重放 `dwIn` 滑入动画，编辑/保存/完成子任务三动作都触发。①详情态完成子任务从「`render()`+`renderTaskDetail(t)` 全量重建抽屉」改为就地刷新（切 `.sub-it` 行 `done` 类 + 更新 `.sec-t em` 计数；保留 `save()`+`render()` 同步看板进度条）；②`openModal` 检测「打开前已存在抽屉」时给新 `.dw` 加 `.no-anim`（编辑↔详情、标为完成、保存等视图切换），CSS 新增 `.dw.no-anim{animation:none;transform:none;transition:none}` 直接停在展开态。测试：verify-task-drawer 51、regression-v3 30、verify-mobile-nav 44 全绿。SW → v275 | 会话：待办抽屉来回展开修复 |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |

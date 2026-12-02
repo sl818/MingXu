@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=274">
+<link rel="stylesheet" href="assets/app.css?v=275">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=274">
+<link rel="stylesheet" href="assets/theme-v2.css?v=275">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v274';
+  const APP_VERSION = 'v275';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -18075,7 +18075,11 @@
     modalTrigger = (document.activeElement && document.activeElement !== document.body)
       ? document.activeElement : null;
     const root = $('#modal-root');
+    /* 抽屉已在开着的状态下切换（编辑↔详情、标为完成等），不重放 dwIn 滑入动画（v275） */
+    const dwWasOpen = !!root.querySelector('.dw');
     root.innerHTML = '<div class="modal-backdrop">' + html + '</div>';
+    const dw = root.querySelector('.dw');
+    if (dw && dwWasOpen) dw.classList.add('no-anim');
     document.body.classList.add('modal-open');
     const backdrop = $('.modal-backdrop', root);
     if (backdrop) {
@@ -18411,7 +18415,15 @@
         arr[i].done = !arr[i].done;
         save();
         render();
-        renderTaskDetail(t);   /* 就地刷新计数与划线 */
+        /* 就地刷新抽屉：只切本行样式 + 更新计数，不重建 DOM——
+           重建会重放 dwIn 滑入动画（「来回展开」根因，v275） */
+        const row = bx.closest('.sub-it');
+        if (row) row.classList.toggle('done', arr[i].done);
+        const cnt = body.querySelector('.sec-t em');
+        if (cnt) {
+          const done = arr.filter(s => s.done).length;
+          cnt.textContent = done + '/' + arr.length;
+        }
       });
     });
   }
@@ -24859,7 +24871,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=274', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=275', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
