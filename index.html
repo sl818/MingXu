@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=276">
+<link rel="stylesheet" href="assets/app.css?v=277">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=276">
+<link rel="stylesheet" href="assets/theme-v2.css?v=277">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v276';
+  const APP_VERSION = 'v277';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -17981,6 +17981,7 @@
     const idx = state.tasks.findIndex(t => t.id === id);
     if (idx < 0) return;
     const task = state.tasks[idx];
+    const oldStatus = task.status;
     const changed = task.status !== status;
     const wasDone = task.status === 'done';
     state.tasks.splice(idx, 1);
@@ -18001,6 +18002,7 @@
     state.tasks.splice(insertAt, 0, task);
     save();
     render();
+    if (changed) taskLogAdd(task.id, 'status', { from: oldStatus, to: status });
     if (changed && status === 'done') notify('ok', '完成 ✓');
   }
 
@@ -18436,13 +18438,16 @@
   function taskTimelineCount(t) {
     return (Array.isArray(t.comments) ? t.comments.length : 0) + (taskLogCache[t.id] || []).length;
   }
-  function refreshTaskTimeline(t) {
+  function refreshTaskTimeline(t, toBottom) {
     const box = document.getElementById('task-tl');
     if (!box) return;
+    const prev = box.scrollTop;
     box.innerHTML = taskTimelineHtml(t);
     const cnt = document.getElementById('task-tl-count');
     if (cnt) cnt.textContent = taskTimelineCount(t) + ' 条';
     bindTaskTimeline(t);
+    /* 时间线是内部滚动区：新内容滚到底，编辑/删除保持原位置 */
+    box.scrollTop = toBottom ? box.scrollHeight : prev;
   }
   function addTaskComment(t, input) {
     if (!input) return;
@@ -18458,7 +18463,7 @@
     save();
     render();
     input.value = '';
-    refreshTaskTimeline(t);
+    refreshTaskTimeline(t, true);
     input.focus();
   }
   function bindTaskTimeline(t) {
@@ -18523,7 +18528,7 @@
       taskLogCache[taskId] = Array.isArray(res.logs) ? res.logs : [];
       if (detailTaskId === taskId && document.getElementById('task-tl')) {
         const cur = state.tasks.find(x => x.id === taskId);
-        if (cur) refreshTaskTimeline(cur);
+        if (cur) refreshTaskTimeline(cur, true);
       }
     }).catch(() => { taskLogCache[taskId] = taskLogCache[taskId] || []; });
   }
@@ -18630,6 +18635,8 @@
       });
     });
     bindTaskTimeline(t);
+    const tl = document.getElementById('task-tl');
+    if (tl) tl.scrollTop = tl.scrollHeight;   /* 打开时滚到最新 */
     taskLogLoad(t.id);
   }
   let taskSnap = '';
@@ -23552,6 +23559,7 @@
         t.doneAt = null;
         save();
         render();
+        taskLogAdd(t.id, 'status', { from: 'cancelled', to: 'todo' });
         return;
       }
       const idx = FLOW.indexOf(t.status);
@@ -25065,7 +25073,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=276', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=277', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

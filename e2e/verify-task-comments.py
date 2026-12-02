@@ -128,7 +128,16 @@ with sync_playwright() as p:
     body = pg.evaluate("(document.getElementById('search-body')||{}).innerText")
     rec('搜索结果含「任务评论」来源标注', bool(body) and '任务评论' in body, (body or '')[:120])
 
-    print('\n[5] 控制台')
+    print('\n[5] 拖拽换列写 status 日志（v277 补埋点）')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)   # 关搜索
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)   # 关抽屉（若仍开）
+    before = len(TASK_LOGS)
+    pg.drag_and_drop('.task[data-id="t2"]', '.col[data-status="done"] .col-body')
+    pg.wait_for_timeout(900)
+    drag_logs = [x for x in TASK_LOGS[before:] if x.get('type') == 'status']
+    rec('拖拽 t2 到已完成列产生 status 日志', len(drag_logs) >= 1, str(drag_logs))
+
+    print('\n[6] 控制台')
     rec('无 JS 报错', not errs, str(errs))
 
     br.close()

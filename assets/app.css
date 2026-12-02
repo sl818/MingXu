@@ -4786,7 +4786,12 @@ body.modal-open{overflow:hidden;}
 /* ===== v276 待办详情：评论与动态（统一时间线） =====
    评论（用户手写，进主快照/备份）与系统日志（独立表）混排成一条时间线。
    类名统一 tk- 前缀，避免与现有 .tl/.cm 之类撞车。 */
-.tk-tl{display:flex;flex-direction:column;gap:1px;margin-top:2px}
+.tk-tl{display:flex;flex-direction:column;gap:1px;margin-top:2px;
+  max-height:clamp(240px, 40vh, 380px);overflow-y:auto;padding-right:4px}
+/* 时间线内部滚动条（只写 webkit，混写 scrollbar-width 会让 Chrome 忽略定制） */
+.tk-tl::-webkit-scrollbar{width:8px}
+.tk-tl::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:8px}
+.tk-tl::-webkit-scrollbar-track{background:transparent}
 .tk-tl-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
 .tk-tl-row + .tk-tl-row{border-top:1px dashed var(--line)}
 .tk-tl-dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:var(--line-strong)}
