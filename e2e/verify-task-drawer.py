@@ -91,7 +91,7 @@ with sync_playwright() as p:
     d = drawer(pg)
     rec('#task-form 在 .dw 里', d and d['dw'], str(d))
     rec('抽屉层级 810（低于通知条 900）', d and d['z'] == '810', str(d and d['z']))
-    rec('抽屉宽 600', d and d['width'] == 600, str(d and d['width']))
+    rec('抽屉宽 960（v278 两列加宽）', d and d['width'] == 960, str(d and d['width']))
     rec('新建态标记', d and d['isNew'] == '1', str(d and d['isNew']))
     rec('优先级四档齐全', d and d['prioOpts'] == ['普通', '中等', '紧急', '非常紧急'], str(d and d['prioOpts']))
     rec('新建默认优先级 = 普通（陛下定）', d and d['prioSel'] == '普通', str(d and d['prioSel']))
