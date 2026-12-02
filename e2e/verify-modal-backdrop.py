@@ -106,6 +106,8 @@ def main():
             pg.wait_for_timeout(250)
             still = pg.is_visible(form)
             chk(name + '填内容点遮罩不关', still)
+            tt = pg.evaluate("document.getElementById('toast') ? document.getElementById('toast').textContent : ''") or ''
+            chk(name + '提示走中文文案（非 warn）', ('保存' in tt) and ('warn' not in tt), repr(tt))
             if still:
                 chk(name + '输入内容保留', pg.input_value(first) == typed, pg.input_value(first))
             pg.evaluate("""() => {
