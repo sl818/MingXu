@@ -633,6 +633,67 @@ try {
             ]);
             break;
 
+        /* ---------- 待办日志（独立表，不进主快照 / JSON / 备份）----------
+           v276：系统自动记录任务的 创建 / 修改 / 状态变更 / 完成 / 归档 / 取消归档。
+           表不存在时静默降级（不写 / 返回空），不阻塞任务主流程。 */
+        case 'task_log_add':
+            lb_require_post();
+            $user = lb_auth();
+            lb_require_csrf();
+            $in = lb_body();
+            $taskId = trim((string)($in['task_id'] ?? ''));
+            $type = (string)($in['type'] ?? '');
+            if ($taskId === '' || !in_array($type, ['create', 'update', 'status', 'archive', 'unarchive'], true)) {
+                lb_json(['ok' => true]);   /* 非法请求静默忽略，日志不是关键路径 */
+                break;
+            }
+            $from = substr((string)($in['from'] ?? ''), 0, 16);
+            $to = substr((string)($in['to'] ?? ''), 0, 16);
+            try {
+                $st = lb_db()->prepare(
+                    'INSERT INTO task_logs (user_id, task_id, type, from_status, to_status, at) VALUES (?, ?, ?, ?, ?, ?)'
+                );
+                $st->execute([
+                    (int)$user['id'], substr($taskId, 0, 64), $type, $from, $to,
+                    (int)round(microtime(true) * 1000),
+                ]);
+            } catch (Throwable $e) {
+                /* 表未迁移：静默跳过 */
+            }
+            lb_json(['ok' => true]);
+            break;
+
+        case 'task_log_list':
+            if ($method !== 'GET') {
+                lb_fail('请使用 GET', 405, 'method_not_allowed');
+            }
+            $user = lb_auth();
+            $taskId = trim((string)($_GET['task_id'] ?? ''));
+            if ($taskId === '') {
+                lb_json(['ok' => true, 'logs' => []]);
+                break;
+            }
+            $logs = [];
+            try {
+                $st = lb_db()->prepare(
+                    'SELECT type, from_status, to_status, at FROM task_logs '
+                    . 'WHERE user_id = ? AND task_id = ? ORDER BY at ASC, id ASC LIMIT 300'
+                );
+                $st->execute([(int)$user['id'], substr($taskId, 0, 64)]);
+                foreach ($st->fetchAll() as $r) {
+                    $logs[] = [
+                        'type' => (string)$r['type'],
+                        'from' => (string)$r['from_status'],
+                        'to' => (string)$r['to_status'],
+                        'at' => (int)$r['at'],
+                    ];
+                }
+            } catch (Throwable $e) {
+                /* 表未迁移：返回空 */
+            }
+            lb_json(['ok' => true, 'logs' => $logs]);
+            break;
+
         /* ---------- 邮件提醒（QQ 邮箱 SMTP）----------
            授权码只进不出：mail_status 不回显任何片段，只给 hasSecret。
            原 IMAP / 企业微信推送逻辑一律不动。 */

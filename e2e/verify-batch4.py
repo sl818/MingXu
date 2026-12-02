@@ -79,6 +79,9 @@ board = {'data': {
     'tasks': TASKS,
 }, 'rev': 9}
 
+# v276：待办日志 mock（内存）
+TASK_LOGS = []
+
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=DOC, **kw)
@@ -115,6 +118,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             elif a == 'push_preview':
                 # 推送中心会拉今日计划；不实现会 404，被当成 console 报错
                 self._j({'ok': True, 'date': '2026-10-25', 'items': []})
+            elif a == 'task_log_list':
+                self._j({'ok': True, 'logs': TASK_LOGS})
             elif a == 'ics_status':
                 # 订阅地址默认没有；专门的 verify-ics-ui.py 会覆盖这个路由做交互测试
                 self._j({'ok': True, 'url': None})
@@ -144,6 +149,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                 except NameError:
                     pass
                 self._j({'ok': True, 'rev': board['rev'], 'updated_at': 1792813000000})
+            elif a == 'task_log_add':
+                TASK_LOGS.append({'type': body.get('type', ''), 'from': body.get('from', ''),
+                                  'to': body.get('to', ''), 'at': int(time.time() * 1000)})
+                self._j({'ok': True})
             else:
                 self._j({'ok': False, 'error': '?'}, 404)
         else:

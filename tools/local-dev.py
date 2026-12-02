@@ -675,6 +675,31 @@ class Handler(SimpleHTTPRequestHandler):
                         'items': []})
             return
 
+        # v276：待办日志（独立表）——本地 mock 按 uid/task_id 存内存里
+        if action == 'task_log_add':
+            u = self._require_user()
+            body = self._body()
+            tid = (body.get('task_id') or '').strip()
+            typ = (body.get('type') or '').strip()
+            if tid and typ in ('create', 'update', 'status', 'archive', 'unarchive'):
+                bucket = st.setdefault('task_logs', {}).setdefault(str(u['id']), {}).setdefault(tid, [])
+                bucket.append({
+                    'type': typ,
+                    'from': (body.get('from') or '')[:16],
+                    'to': (body.get('to') or '')[:16],
+                    'at': int(time.time() * 1000),
+                })
+                STORE.flush()
+            self._json({'ok': True})
+            return
+
+        if action == 'task_log_list':
+            u = self._require_user()
+            tid = (q.get('task_id') or [''])[0].strip()
+            logs = st.get('task_logs', {}).get(str(u['id']), {}).get(tid, [])
+            self._json({'ok': True, 'logs': logs[-300:]})
+            return
+
         if action == 'ics_status':
             u = self._require_user()
             tok = u.get('ics_token') or ''

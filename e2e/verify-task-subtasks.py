@@ -175,8 +175,8 @@ with sync_playwright() as p:
 
     print('\n=== 弹窗结构 ===')
     rec('标题是无边框大输入', pg.locator('.tk-title').count() == 1)
-    rec('属性区有 5 个字段（状态/优先级/分类/开始/截止，v246 抽屉）',
-        pg.locator('.tk-props2 .field').count() == 5,
+    rec('属性区含状态/优先级/分类/开始/截止 + 任务类型/时长（v276 字段归位）',
+        pg.locator('.tk-props2 .field').count() >= 5,
         str(pg.locator('.tk-props2 .field').count()))
     props = pg.locator('.tk-props2').inner_text()
     rec('五个属性齐全', all(k in props for k in ['状态', '分类', '优先级', '开始', '截止']), props.replace('\n', ' '))
@@ -232,7 +232,8 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     pg.click('#task-drawer [data-act="task-edit"]')
     pg.wait_for_timeout(600)
-    rec('带每日重复的任务，折叠自动展开', pg.locator('.tk-fold').evaluate('e => e.open'))
+    # v276：每天/每周重复已下线，t2 原 daily 归一为单次任务，折叠默认收起
+    rec('每日重复已下线（t2 归一单次，折叠收起）', not pg.locator('.tk-fold').evaluate('e => e.open'))
     pg.keyboard.press('Escape')
     pg.wait_for_timeout(300)
 

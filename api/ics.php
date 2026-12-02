@@ -387,8 +387,7 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
         }
         $due = (string)$t['due'];
         $dueDate = lb_ics_day($due);
-        $repeat = in_array(($t['repeat'] ?? 'none'), ['daily', 'weekly', 'monthly'], true)
-            ? (string)$t['repeat'] : 'none';
+        $repeat = (($t['repeat'] ?? 'none') === 'monthly') ? 'monthly' : 'none';
         $title = (string)($t['title'] ?? '待办');
         $note = (string)($t['note'] ?? '');
 
@@ -415,28 +414,13 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
             $rrule = '';
         } else {
             $start = $dueDate->setTime($hh, $mm);
-            if ($repeat === 'daily') {
-                $rrule = 'FREQ=DAILY';
-            } elseif ($repeat === 'weekly') {
-                $wd = isset($t['repeatWeekday']) && is_numeric($t['repeatWeekday'])
-                    ? (int)$t['repeatWeekday'] : (int)$dueDate->format('w');
-                $wd = max(0, min(6, $wd));
-                $rrule = 'FREQ=WEEKLY;BYDAY=' . LB_ICS_WEEK[$wd];
-            } else {
-                $dom = isset($t['repeatDay']) && is_numeric($t['repeatDay'])
-                    ? (int)$t['repeatDay'] : (int)$dueDate->format('j');
-                $dom = max(1, min(31, $dom));
-                $rrule = 'FREQ=MONTHLY;BYMONTHDAY=' . $dom;
-            }
+            $dom = isset($t['repeatDay']) && is_numeric($t['repeatDay'])
+                ? (int)$t['repeatDay'] : (int)$dueDate->format('j');
+            $dom = max(1, min(31, $dom));
+            $rrule = 'FREQ=MONTHLY;BYMONTHDAY=' . $dom;
             $guard = 0;
             while ($start <= $now && $guard < 400) {
-                if ($repeat === 'daily') {
-                    $start = $start->modify('+1 day');
-                } elseif ($repeat === 'weekly') {
-                    $start = $start->modify('+7 days');
-                } else {
-                    $start = $start->modify('+1 month');
-                }
+                $start = $start->modify('+1 month');
                 $guard++;
             }
         }

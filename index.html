@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=275">
+<link rel="stylesheet" href="assets/app.css?v=276">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=275">
+<link rel="stylesheet" href="assets/theme-v2.css?v=276">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v275';
+  const APP_VERSION = 'v276';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1508,7 +1508,7 @@
     });
     data.tasks = data.tasks.filter(t => t && typeof t === 'object');
     data.tasks.forEach(t => {
-      t.repeat = ['daily', 'weekly', 'monthly'].indexOf(t.repeat) >= 0 ? t.repeat : 'none';
+      t.repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
       t.repeatTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.repeatTime || '')) ? t.repeatTime : '20:00';
       /* 任务级渠道：复用 notifyPlan 清洗（v230），无此键不写 */
       if (t.notifyPlan && typeof t.notifyPlan === 'object') {
@@ -1536,6 +1536,18 @@
           id: String(x.id || uid()),
           title: String(x.title).slice(0, 80),
           done: !!x.done
+        };
+      });
+      /* v276 任务评论：用户手写的过程记录，追加型；空文本丢弃，正文上限 2000 */
+      if (!Array.isArray(t.comments)) t.comments = [];
+      t.comments = t.comments.filter(function (x) {
+        return x && typeof x === 'object' && String(x.text || '').trim() !== '';
+      }).map(function (x) {
+        return {
+          id: String(x.id || uid()),
+          text: String(x.text).slice(0, 2000),
+          at: String(x.at || ''),
+          updatedAt: String(x.updatedAt || '')
         };
       });
       /* 时间块：填了才在周视图里画真实色块，没填的落在「全天」行。
@@ -2276,6 +2288,21 @@
             out2.stockReview = older.stockReview;
           }
           map[item.id] = out2;
+        }
+        if (key === 'tasks') {
+          /* v276：任务评论按 id 并集（评论是追加型用户内容，云端为主 + 本地补入，去重后按 at 排序）。
+             任务其余字段仍维持「云端为主」，不整体 assign，避免翻动历史。 */
+          const rc = Array.isArray(cur.comments) ? cur.comments : [];
+          const lc = Array.isArray(item.comments) ? item.comments : [];
+          const seen = {};
+          const mergedCm = [];
+          rc.forEach(function (c) { if (c && c.id && !seen[c.id]) { seen[c.id] = 1; mergedCm.push(c); } });
+          lc.forEach(function (c) { if (c && c.id && !seen[c.id]) { seen[c.id] = 1; mergedCm.push(c); } });
+          mergedCm.sort(function (a, b) {
+            return String(a.at || '').localeCompare(String(b.at || '')) || String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          cur.comments = mergedCm;
+          return;
         }
       });
       out[key] = Object.keys(map).map(function (k) { return map[k]; });
@@ -4774,15 +4801,9 @@
         (prioRank[a.priority] ?? 1) - (prioRank[b.priority] ?? 1));
   }
   function taskRepeatLabel(t) {
-    if (!t || ['daily', 'weekly', 'monthly'].indexOf(t.repeat) < 0) return '';
-    const time = t.repeatTime || '20:00';
-    if (t.repeat === 'daily') return '每天 ' + time;
-    if (t.repeat === 'weekly') {
-      const wd = Number.isFinite(Number(t.repeatWeekday)) ? Number(t.repeatWeekday) : (t.due ? parseD(t.due).getDay() : 0);
-      return '每周' + WEEK_CN[clamp(wd, 0, 6)] + ' ' + time;
-    }
+    if (!t || t.repeat !== 'monthly') return '';
     const day = Number.isFinite(Number(t.repeatDay)) ? Number(t.repeatDay) : (t.due ? parseD(t.due).getDate() : 1);
-    return '每月 ' + clamp(day, 1, 31) + ' 日 ' + time;
+    return '每月 ' + clamp(day, 1, 31) + ' 日';
   }
   function dueText(t) {
     if (!t.due) return '无期限';
@@ -4876,6 +4897,12 @@
       if (isArchived(t)) return;
       pool.push({ kind: 'task', id: t.id, title: t.title || '', text: t.note || '',
                   view: 'board', meta: (t.tag || '其他') + ' · ' + dueText(t) });
+      /* v276：任务评论也进搜索（归档任务的评论暂不收录，陛下定先不改） */
+      (Array.isArray(t.comments) ? t.comments : []).forEach(function (c) {
+        if (!String(c.text || '').trim()) return;
+        pool.push({ kind: 'taskcm', id: t.id, title: t.title || '', text: c.text,
+                    view: 'board', cmId: c.id, meta: '来自任务评论' });
+      });
     });
     (state.essays || []).forEach(e => {
       pool.push({ kind: 'essay', id: e.id, title: e.title || '(无标题)', text: e.text || '',
@@ -4904,6 +4931,7 @@
 
   const SEARCH_KIND = {
     task:  { label: '待办', icon: '📋' },
+    taskcm:{ label: '任务评论', icon: '💬' },
     habit: { label: '习惯', icon: '✅' },
     med:   { label: '用药', icon: '💊' },
     essay: { label: '随笔', icon: '📝' }
@@ -5199,6 +5227,27 @@
 
   function searchGo(it) {
     closeSearch();
+    /* v276：任务评论——直接开对应任务的详情抽屉，并滚到那条评论 */
+    if (it.kind === 'taskcm') {
+      const t = (state.tasks || []).find(x => x.id === it.id);
+      if (view !== 'board') {
+        view = 'board';
+        state.view = 'board';
+        render();
+      }
+      requestAnimationFrame(() => {
+        if (!t) { notify('warn', '任务已不存在'); return; }
+        taskModal(t);
+        setTimeout(() => {
+          const row = document.querySelector('#task-drawer .tk-tl-cm[data-cid="' + it.cmId + '"]');
+          if (!row) return;
+          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          row.classList.add('is-focus');
+          setTimeout(() => row.classList.remove('is-focus'), 1800);
+        }, 140);
+      });
+      return;
+    }
     if (view !== it.view) {
       view = it.view;
       state.view = it.view;
@@ -8097,20 +8146,16 @@
     return Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
   }
 
-  /* 某条待办是否「命中」这一天。单次看 due，重复按规则展开
-     ——周视图要能看到「每周一的例会」，否则未来几周全是空的。
-     规则与 nextRepeatDate 保持一致（weekly 用 0-6，monthly 取当月最后一天兜底）。 */
+  /* 某条待办是否「命中」这一天。单次看 due，每月重复按「几号」展开
+     ——周视图要能看到「每月 24 日的体检」，否则未来几周全是空的。
+     规则与 nextRepeatDate 保持一致（monthly 取当月最后一天兜底）。 */
   function taskHitsDay(t, ds) {
     if (!t || t.archivedAt || t.status === 'done' || t.status === 'cancelled') return false;
-    const repeat = ['daily', 'weekly', 'monthly'].indexOf(t.repeat) >= 0 ? t.repeat : 'none';
+    const repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
     if (repeat === 'none') return t.due === ds;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || ''))) return false;
     if (ds < t.due) return false;
     const d = parseD(ds);
-    if (repeat === 'daily') return true;
-    if (repeat === 'weekly') {
-      return d.getDay() === clamp(Number(t.repeatWeekday) || 0, 0, 6);
-    }
     const md = clamp(Number(t.repeatDay) || 1, 1, 31);
     const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
     return d.getDate() === Math.min(md, last);
@@ -17735,6 +17780,7 @@
     t.archivedAt = new Date().toISOString();
     save();
     render();
+    taskLogAdd(id, 'archive');
     notify('ok', '已归档 · 可在「归档」里找回');
   }
 
@@ -17744,6 +17790,7 @@
     t.archivedAt = '';
     save();
     render();
+    taskLogAdd(id, 'unarchive');
     if ($('#modal-root') && $('#modal-root').innerHTML.trim()) archiveModal();
     notify('ok', '已恢复到看板');
   }
@@ -17796,9 +17843,8 @@
     push('完成时间', t.doneAt ? cnDate(t.doneAt) : '');
     push('创建时间', t.createdAt ? cnDate(t.createdAt) : '');
     push('归档时间', t.archivedAt ? cnDate(t.archivedAt) : '');
-    if (t.repeat && t.repeat !== 'none') {
-      const cn = { daily: '每天', weekly: '每周', monthly: '每月' }[t.repeat] || '';
-      push('重复', cn + (t.repeatTime ? ' · ' + t.repeatTime : ''));
+    if (t.repeat === 'monthly') {
+      push('重复', '每月 · ' + clamp(Number(t.repeatDay) || 1, 1, 31) + ' 日');
     }
     if (t.startTime) push('时间块', t.startTime + (t.duration ? ' · ' + t.duration + ' 分钟' : ''));
     push('提醒', t.notify === false ? '已关闭' : (t.notifyTime || '09:00'));
@@ -18136,10 +18182,7 @@
     const sync = () => {
       form.querySelectorAll('[data-repeat-field]').forEach(field => {
         const kind = field.dataset.repeatFor || '';
-        const show = kind === 'time'
-          ? repeat.value !== 'none'
-          : kind === repeat.value;
-        field.style.display = show ? '' : 'none';
+        field.style.display = (kind === repeat.value) ? '' : 'none';
       });
     };
     repeat.addEventListener('change', sync);
@@ -18236,11 +18279,10 @@
     }).join('');
   }
 
-  /* 折叠区里有内容就默认展开，否则用户会以为没设过 */
+  /* 折叠区里有内容就默认展开，否则用户会以为没设过。
+     v276 起「时长 / 任务类型」已移到主体，提醒区只剩 开关 / 渠道 / 通知时间 / 备注。 */
   function taskFoldOpen(t) {
     if (!t) return false;
-    if (t.startTime || Number(t.duration) > 0) return true;
-    if (t.repeat && t.repeat !== 'none') return true;
     if (t.notify === false || (t.notifyNote || '') !== '') return true;
     return false;
   }
@@ -18332,8 +18374,163 @@
   }
 
   /* ===== 详情视图（A6 定稿结构）：标题→任务描述→状态→优先级/分类→开始与截止→子任务→提醒→时间戳 ===== */
+  /* ===== 待办评论与动态（v276）=====
+     评论存 task.comments（主快照，进备份/JSON）；日志存独立表 task_logs（不进快照）。
+     详情抽屉里两者混排成一条统一时间线。 */
+  const taskLogCache = {};        /* task_id -> [{type, from, to, at}] */
+  let detailTaskId = '';          /* 当前详情抽屉任务 id（异步日志回填用） */
+
+  function taskLogAtMs(x) {
+    if (typeof x === 'number') return x;
+    const ms = Date.parse(String(x || ''));
+    return isNaN(ms) ? 0 : ms;
+  }
+  function taskLogTimeLabel(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    return ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) +
+      ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function taskLogText(l) {
+    if (l.type === 'create') return '创建了任务';
+    if (l.type === 'update') return '修改了任务';
+    if (l.type === 'status') {
+      if (l.to === 'done') return '完成了任务';
+      return '从「' + (STATUS[l.from] || l.from || '') + '」进入「' + (STATUS[l.to] || l.to || '') + '」';
+    }
+    if (l.type === 'archive') return '归档了任务';
+    if (l.type === 'unarchive') return '取消归档';
+    return '更新了任务';
+  }
+  function taskLogItemHtml(l) {
+    return '<div class="tk-tl-row tk-tl-log"><span class="tk-tl-dot"></span>' +
+      '<div class="tk-tl-body"><span class="tk-tl-time">' + esc(taskLogTimeLabel(taskLogAtMs(l.at))) + '</span>' +
+      '<span class="tk-tl-txt">' + esc(taskLogText(l)) + '</span></div></div>';
+  }
+  function taskCommentHtml(c) {
+    const edited = c.updatedAt && c.updatedAt !== c.at;
+    return '<div class="tk-tl-row tk-tl-cm" data-cid="' + esc(c.id) + '">' +
+      '<span class="tk-tl-dot"></span>' +
+      '<div class="tk-tl-body">' +
+        '<div class="tk-cm-head"><span class="tk-tl-time">' + esc(taskLogTimeLabel(taskLogAtMs(c.at))) +
+          (edited ? ' · 已编辑' : '') + '</span>' +
+          '<span class="tk-cm-acts">' +
+            '<button type="button" data-cm-edit="' + esc(c.id) + '">编辑</button>' +
+            '<button type="button" data-cm-del="' + esc(c.id) + '">删除</button>' +
+          '</span></div>' +
+        '<div class="tk-cm-text">' + esc(c.text) + '</div>' +
+      '</div></div>';
+  }
+  function taskTimelineHtml(t) {
+    const items = [];
+    (Array.isArray(t.comments) ? t.comments : []).forEach(c => {
+      items.push({ kind: 'cm', ms: taskLogAtMs(c.at), c: c });
+    });
+    (taskLogCache[t.id] || []).forEach(l => {
+      items.push({ kind: 'log', ms: taskLogAtMs(l.at), l: l });
+    });
+    items.sort((a, b) => a.ms - b.ms);
+    if (!items.length) return '<div class="tk-tl-empty">还没有评论与动态，写下第一条吧</div>';
+    return items.map(it => it.kind === 'log' ? taskLogItemHtml(it.l) : taskCommentHtml(it.c)).join('');
+  }
+  function taskTimelineCount(t) {
+    return (Array.isArray(t.comments) ? t.comments.length : 0) + (taskLogCache[t.id] || []).length;
+  }
+  function refreshTaskTimeline(t) {
+    const box = document.getElementById('task-tl');
+    if (!box) return;
+    box.innerHTML = taskTimelineHtml(t);
+    const cnt = document.getElementById('task-tl-count');
+    if (cnt) cnt.textContent = taskTimelineCount(t) + ' 条';
+    bindTaskTimeline(t);
+  }
+  function addTaskComment(t, input) {
+    if (!input) return;
+    const v = input.value.trim();
+    if (!v) { input.focus(); return; }
+    t.comments = Array.isArray(t.comments) ? t.comments : [];
+    t.comments.push({
+      id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      text: v.slice(0, 2000),
+      at: new Date().toISOString(),
+      updatedAt: ''
+    });
+    save();
+    render();
+    input.value = '';
+    refreshTaskTimeline(t);
+    input.focus();
+  }
+  function bindTaskTimeline(t) {
+    const body = document.querySelector('#task-drawer .dw-body');
+    if (!body) return;
+    const input = document.getElementById('task-cm-input');
+    const send = document.getElementById('task-cm-send');
+    if (send && !send._bound) { send._bound = true; send.addEventListener('click', () => addTaskComment(t, input)); }
+    if (input && !input._bound) {
+      input._bound = true;
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addTaskComment(t, input); }
+      });
+    }
+    body.querySelectorAll('[data-cm-del]').forEach(b => {
+      b.addEventListener('click', () => {
+        const cid = b.dataset.cmDel;
+        t.comments = (t.comments || []).filter(c => c.id !== cid);
+        save();
+        render();
+        refreshTaskTimeline(t);
+      });
+    });
+    body.querySelectorAll('[data-cm-edit]').forEach(b => {
+      b.addEventListener('click', () => {
+        const cid = b.dataset.cmEdit;
+        const row = body.querySelector('.tk-tl-cm[data-cid="' + cid + '"]');
+        if (!row) return;
+        const c = (t.comments || []).find(x => x.id === cid);
+        if (!c) return;
+        const box = row.querySelector('.tk-cm-text');
+        const acts = row.querySelector('.tk-cm-acts');
+        if (!box || !acts) return;
+        const ta = document.createElement('textarea');
+        ta.className = 'tk-cm-edit';
+        ta.value = c.text;
+        box.replaceWith(ta);
+        ta.focus();
+        acts.innerHTML = '<button type="button" data-cm-save>保存</button>' +
+          '<button type="button" data-cm-cancel>取消</button>';
+        acts.querySelector('[data-cm-cancel]').addEventListener('click', () => refreshTaskTimeline(t));
+        acts.querySelector('[data-cm-save]').addEventListener('click', () => {
+          const nv = ta.value.trim();
+          if (nv) { c.text = nv; c.updatedAt = new Date().toISOString(); save(); render(); }
+          refreshTaskTimeline(t);
+        });
+      });
+    });
+  }
+  /* 写一条日志（fire-and-forget；未登录 / 表未迁移都静默跳过） */
+  function taskLogAdd(taskId, type, extra) {
+    if (!cloud.user || !taskId) return;
+    const from = (extra && extra.from) || '';
+    const to = (extra && extra.to) || '';
+    cloudApi('task_log_add', { task_id: taskId, type: type, from: from, to: to }).then(() => {
+      taskLogLoad(taskId);   /* 写成功后回读一次，服务器为唯一真源（避免本地/服务器时间不一致导致重复） */
+    }).catch(() => { /* 静默：日志不是关键路径 */ });
+  }
+  function taskLogLoad(taskId) {
+    if (!cloud.user || !taskId) return;
+    cloudApi('task_log_list', null, { task_id: taskId }).then(res => {
+      taskLogCache[taskId] = Array.isArray(res.logs) ? res.logs : [];
+      if (detailTaskId === taskId && document.getElementById('task-tl')) {
+        const cur = state.tasks.find(x => x.id === taskId);
+        if (cur) refreshTaskTimeline(cur);
+      }
+    }).catch(() => { taskLogCache[taskId] = taskLogCache[taskId] || []; });
+  }
+
   function renderTaskDetail(task) {
     const t = task;
+    detailTaskId = t.id;
     const stCls = t.status === 'done' ? ' done' : (t.status === 'cancelled' ? ' off' : (t.status === 'doing' ? ' doing' : ''));
     const overdue = t.status !== 'done' && t.status !== 'cancelled' && t.due && t.due < todayStr();
     const subs = taskSubs(t);
@@ -18342,10 +18539,6 @@
     const chNames = chans.length
       ? chans.map(c => ({ wecom: '企业微信', mail: '邮件', browser: '浏览器' }[c] || c)).join('、')
       : '跟随板块默认';
-    const typeTxt = t.repeat && t.repeat !== 'none'
-      ? '重复任务 · ' + taskRepeatLabel(t) : '单次任务';
-    const timeTxt = (t.startTime ? '开始 ' + t.startTime : '未设开始时间') + ' · ' +
-      (Number(t.duration) > 0 ? Number(t.duration) + ' 分钟' : '不设时长');
 
     openModal('' +
       '<div class="dw" id="task-drawer">' +
@@ -18369,6 +18562,11 @@
               (overdue ? '<span style="color:var(--bad);font-weight:600">逾期 ' +
                 Math.max(1, Math.round((new Date(todayStr()) - parseD(t.due)) / 86400000)) + ' 天</span>' : '') +
             '</div></div>' +
+            '<div class="row3"><span class="k">类型与时长</span><div class="v">' +
+              '<em>类型</em><span>' + esc(t.repeat === 'monthly' ? taskRepeatLabel(t) : '单次任务') + '</span>' +
+              '<span class="sep-dot">·</span>' +
+              '<em>时长</em><span>' + esc(Number(t.duration) > 0 ? Number(t.duration) + ' 分钟' : '不设时长') + '</span>' +
+            '</div></div>' +
           '</div>' +
           '<div class="sec-t">子任务 <em>' + subsDone + '/' + subs.length + '</em></div>' +
           (subs.length
@@ -18378,14 +18576,19 @@
                 '<div class="sub-main"><span class="st-t">' + esc(s.title || '') + '</span></div></div>').join('') + '</div>'
             : '<div class="note-box" style="color:var(--muted)">没有子任务</div>') +
           '<hr class="dw-sep">' +
+          '<div class="sec-t">评论与动态 <em id="task-tl-count">' + taskTimelineCount(t) + ' 条</em></div>' +
+          '<div class="tk-tl" id="task-tl">' + taskTimelineHtml(t) + '</div>' +
+          '<div class="tk-cm-box">' +
+            '<textarea id="task-cm-input" rows="2" placeholder="记一笔：这次做了什么…（Ctrl+Enter 发送）"></textarea>' +
+            '<button type="button" class="btn new" id="task-cm-send">发送</button>' +
+          '</div>' +
+          '<hr class="dw-sep">' +
           '<div class="sec-t">提醒设置</div>' +
           '<div class="rem">' +
             (t.notify === false
               ? '<div class="r off"><i>开关</i><b>已关闭 —— 此待办不产生任何推送</b></div>'
               : '<div class="r"><i>开关</i><b>已开启 · 通知时间 ' + esc(t.notifyTime || '09:00') + '</b></div>' +
                 '<div class="r"><i>渠道</i><b>' + esc(chNames) + '</b></div>') +
-            '<div class="r"><i>类型</i><b>' + esc(typeTxt) + '</b></div>' +
-            '<div class="r"><i>时间</i><b>' + esc(timeTxt) + '</b></div>' +
             (t.notifyNote ? '<div class="r"><i>通知备注</i><b>' + esc(t.notifyNote) + '</b></div>' : '') +
           '</div>' +
           '<div class="ts">创建于 ' + esc(cnDate(String(t.createdAt || '').slice(0, 10)) || '') +
@@ -18426,6 +18629,8 @@
         }
       });
     });
+    bindTaskTimeline(t);
+    taskLogLoad(t.id);
   }
   let taskSnap = '';
   /* v266：签名里「渠道」那一项的独立副本（判断是不是只有渠道变了） */
@@ -18521,12 +18726,9 @@
       '<option value="' + k + '"' + ((t.priority || '普通') === k ? ' selected' : '') + '>' + k + '</option>').join('');
     const statusOpts = STATUS_ORDER.map(k =>
       '<option value="' + k + '"' + (t.status === k ? ' selected' : '') + '>' + STATUS[k] + '</option>').join('');
-    const repeat = ['daily', 'weekly', 'monthly'].indexOf(t.repeat) >= 0 ? t.repeat : 'none';
+    const repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
     const dueD = t.due && /^\d{4}-\d{2}-\d{2}$/.test(String(t.due)) ? parseD(t.due) : new Date();
-    const repeatWeekday = Number.isFinite(Number(t.repeatWeekday)) ? clamp(Number(t.repeatWeekday), 0, 6) : dueD.getDay();
     const repeatDay = Number.isFinite(Number(t.repeatDay)) ? clamp(Number(t.repeatDay), 1, 31) : dueD.getDate();
-    const weekOpts = WEEK_CN.map((label, i) =>
-      '<option value="' + i + '"' + (repeatWeekday === i ? ' selected' : '') + '>周' + label + '</option>').join('');
 
     openModal('' +
       '<div class="dw" id="task-drawer">' +
@@ -18554,6 +18756,16 @@
                 '<input type="hidden" name="due" value="' + esc(t.due || '') + '">' +
                 '<input type="hidden" name="dueTime" value="' + esc(t.dueTime || '') + '">' +
               '</label>' +
+              '<label class="field"><span>任务类型</span><select name="repeat" id="task-repeat">' +
+                '<option value="none"' + (repeat === 'none' ? ' selected' : '') + '>单次任务</option>' +
+                '<option value="monthly"' + (repeat === 'monthly' ? ' selected' : '') + '>每月重复</option>' +
+              '</select></label>' +
+              '<label class="field"><span>时长</span><select name="duration">' +
+                [[0, '不设时长'], [30, '30 分钟'], [60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [180, '3 小时']]
+                  .map(pair => '<option value="' + pair[0] + '"' +
+                    ((Number(t.duration) || 0) === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>').join('') +
+              '</select></label>' +
+              '<label class="field full" data-repeat-field data-repeat-for="monthly"><span>每月几号</span><input type="number" name="repeatDay" min="1" max="31" value="' + repeatDay + '"></label>' +
             '</div>' +
             '<div class="tk-quick"><span class="muted-sm">快选截止：</span>' +
               '<button type="button" class="chip" data-due-quick="tomorrow">明日</button>' +
@@ -18568,41 +18780,20 @@
             '<details class="tk-fold"' + (taskFoldOpen(t) ? ' open' : '') + '>' +
               '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 时间 · 备注（默认收起，点开编辑）</span></summary>' +
               switchRowHtml(t.notify !== false, '总开关 · 关掉后此待办不产生任何推送') +
-              '<div class="cols2">' +
-                '<div>' +
-                  gtitleHtml('时间与类型', '') +
-                  '<label class="field"><span>时长</span><select name="duration">' +
-                    [[0, '不设时长'], [30, '30 分钟'], [60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [180, '3 小时']]
-                      .map(pair => '<option value="' + pair[0] + '"' +
-                        ((Number(t.duration) || 0) === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>').join('') +
-                  '</select></label>' +
-                  '<label class="field"><span>任务类型</span><select name="repeat" id="task-repeat">' +
-                    '<option value="none"' + (repeat === 'none' ? ' selected' : '') + '>单次任务</option>' +
-                    '<option value="daily"' + (repeat === 'daily' ? ' selected' : '') + '>每天重复</option>' +
-                    '<option value="weekly"' + (repeat === 'weekly' ? ' selected' : '') + '>每周重复</option>' +
-                    '<option value="monthly"' + (repeat === 'monthly' ? ' selected' : '') + '>每月重复</option>' +
-                  '</select></label>' +
-                  '<label class="field" data-repeat-field data-repeat-for="time"><span>重复时间</span><input type="time" name="repeatTime" value="' + esc(t.repeatTime || '20:00') + '"></label>' +
-                  '<label class="field" data-repeat-field data-repeat-for="weekly"><span>每周几</span><select name="repeatWeekday">' + weekOpts + '</select></label>' +
-                  '<label class="field" data-repeat-field data-repeat-for="monthly"><span>每月几号</span><input type="number" name="repeatDay" min="1" max="31" value="' + repeatDay + '"></label>' +
+              gtitleHtml('渠道与备注', '') +
+              '<div class="field"><span>通知渠道 <span class="newtag">新</span></span>' +
+                '<div class="chan-row">' +
+                  [['wecom','企业微信'],['mail','邮件'],['browser','浏览器']].map(function (c) {
+                    const cur = (t.notifyPlan && Array.isArray(t.notifyPlan.channels)) ? t.notifyPlan.channels : [];
+                    return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
+                      (cur.length ? (cur.indexOf(c[0]) >= 0 ? ' checked' : '')
+                                  : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';
+                  }).join('') +
                 '</div>' +
-                '<div>' +
-                  gtitleHtml('渠道与备注', '') +
-                  '<div class="field"><span>通知渠道 <span class="newtag">新</span></span>' +
-                    '<div class="chan-row">' +
-                      [['wecom','企业微信'],['mail','邮件'],['browser','浏览器']].map(function (c) {
-                        const cur = (t.notifyPlan && Array.isArray(t.notifyPlan.channels)) ? t.notifyPlan.channels : [];
-                        return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
-                          (cur.length ? (cur.indexOf(c[0]) >= 0 ? ' checked' : '')
-                                      : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';
-                      }).join('') +
-                    '</div>' +
-                    '<div class="hint">与通知路由的板块开关取交集——两边都开才会发；不勾任何渠道时回落板块默认（即现状）</div>' +
-                  '</div>' +
-                  '<label class="field"><span>通知时间</span><input type="time" name="notifyTime" value="' + esc(t.notifyTime || '09:00') + '"></label>' +
-                  '<label class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(t.notifyNote || '') + '" placeholder="可选，随通知一起发送"></label>' +
-                '</div>' +
+                '<div class="hint">与通知路由的板块开关取交集——两边都开才会发；不勾任何渠道时回落板块默认（即现状）</div>' +
               '</div>' +
+              '<label class="field"><span>通知时间</span><input type="time" name="notifyTime" value="' + esc(t.notifyTime || '09:00') + '"></label>' +
+              '<label class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(t.notifyNote || '') + '" placeholder="可选，随通知一起发送"></label>' +
               '<p class="hint" style="margin:10px 0 0">重复任务完成后会自动生成下一次待办；通知在「通知时间」发送，仅当天到期才提醒。每月遇到小月时取当月最后一天。</p>' +
             '</details>' +
             '<div class="modal-actions">' +
@@ -19955,7 +20146,7 @@
     const duration = (Number.isFinite(durRaw) && durRaw >= 15 && durRaw <= 720)
       ? Math.round(durRaw / 15) * 15 : 0;
     const repeatRaw = get('repeat');
-    const repeat = ['daily', 'weekly', 'monthly'].indexOf(repeatRaw) >= 0 ? repeatRaw : 'none';
+    const repeat = repeatRaw === 'monthly' ? 'monthly' : 'none';
     const due = get('due') || (repeat !== 'none' ? todayStr() : '');
     const dueD = due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? parseD(due) : new Date();
     const wdVal = parseInt(get('repeatWeekday'), 10);
@@ -20010,6 +20201,7 @@
     if (id) {
       const t = state.tasks.find(x => x.id === id);
       if (t) {
+        const oldStatus = t.status;
         const wasDone = t.status === 'done';
         if (!wasDone && payload.status === 'done') t.prevStatus = t.status;
         Object.assign(t, payload);
@@ -20022,6 +20214,9 @@
           uncompleteRecurringTask(t);
         }
         if (payload.status !== 'done') t.doneAt = null;
+        /* v276：日志——状态变了记 status，否则记「修改过」（不记字段明细） */
+        if (payload.status !== oldStatus) taskLogAdd(t.id, 'status', { from: oldStatus, to: payload.status });
+        else taskLogAdd(t.id, 'update');
       }
     } else {
       const t = Object.assign({ id: uid(), createdAt: new Date().toISOString(), doneAt: null, repeatNextId: '', repeatFrom: '' }, payload);
@@ -20030,6 +20225,7 @@
         completeRecurringTask(t, t.doneAt);
       }
       state.tasks.unshift(t);
+      taskLogAdd(t.id, 'create');
     }
     save();
     render();
@@ -22065,7 +22261,7 @@
         due: dateStr(t.due),
         doneAt: dateStr(t.doneAt) || null,
         prevStatus: has(STATUS, t.prevStatus) ? t.prevStatus : '',
-        repeat: ['daily', 'weekly', 'monthly'].indexOf(t.repeat) >= 0 ? t.repeat : 'none',
+        repeat: t.repeat === 'monthly' ? 'monthly' : 'none',
         repeatTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.repeatTime || '')) ? t.repeatTime : '20:00',
         repeatWeekday: (Number(t.repeatWeekday) >= 0 && Number(t.repeatWeekday) <= 6)
           ? Math.round(Number(t.repeatWeekday))
@@ -22074,7 +22270,11 @@
           ? Math.round(Number(t.repeatDay))
           : (dateStr(t.due) ? parseD(dateStr(t.due)).getDate() : 1),
         repeatNextId: String(t.repeatNextId || ''),
-        repeatFrom: String(t.repeatFrom || '')
+        repeatFrom: String(t.repeatFrom || ''),
+        comments: (Array.isArray(t.comments) ? t.comments : [])
+          .filter(c => c && typeof c === 'object' && String(c.text || '').trim() !== '')
+          .map(c => ({ id: String(c.id || uid()), text: String(c.text).slice(0, 2000),
+                       at: String(c.at || ''), updatedAt: String(c.updatedAt || '') }))
       }));
 
     const meds = list(data.meds)
@@ -22423,7 +22623,7 @@
       if (!t || t.archivedAt || t.status === 'done' || t.status === 'cancelled') return;
       if (t.notify === false) return;            /* 通知开关：默认开 */
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || ''))) return;
-      const repeat = ['daily', 'weekly', 'monthly'].indexOf(t.repeat) >= 0 ? t.repeat : 'none';
+      const repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
       const dueD = parseD(t.due);
       /* 日历是「日程」语义：填了开始时间就按它画，否则退回通知时间 */
       const hm = String(t.startTime || t.notifyTime || '09:00').split(':').map(Number);
@@ -22436,17 +22636,9 @@
         if (start <= now) return;
       } else {
         start = new Date(dueD.getFullYear(), dueD.getMonth(), dueD.getDate(), hm[0], hm[1]);
-        if (repeat === 'daily') {
-          rrule = 'FREQ=DAILY';
-        } else if (repeat === 'weekly') {
-          rrule = 'FREQ=WEEKLY;BYDAY=' + ICS_WEEK[clamp(Number(t.repeatWeekday) || dueD.getDay(), 0, 6)];
-        } else {
-          rrule = 'FREQ=MONTHLY;BYMONTHDAY=' + clamp(Number(t.repeatDay) || dueD.getDate(), 1, 31);
-        }
+        rrule = 'FREQ=MONTHLY;BYMONTHDAY=' + clamp(Number(t.repeatDay) || dueD.getDate(), 1, 31);
         while (start <= now) {
-          if (repeat === 'daily') start = icsAddDays(start, 1);
-          else if (repeat === 'weekly') start = icsAddDays(start, 7);
-          else start = new Date(start.getFullYear(), start.getMonth() + 1, start.getDate(), hm[0], hm[1]);
+          start = new Date(start.getFullYear(), start.getMonth() + 1, start.getDate(), hm[0], hm[1]);
         }
       }
       out.push(icsEvent('task-' + t.id, start, new Date(start.getTime() + durMin * 60000),
@@ -22728,12 +22920,6 @@
 
   function nextRepeatDate(date, repeat, weekday, day) {
     const base = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? parseD(date) : parseD(todayStr());
-    if (repeat === 'weekly') {
-      const target = clamp(Number.isFinite(Number(weekday)) ? Number(weekday) : base.getDay(), 0, 6);
-      let d = addDays(base, 1);
-      for (let i = 0; i < 7 && d.getDay() !== target; i++) d = addDays(d, 1);
-      return fmt(d);
-    }
     if (repeat === 'monthly') {
       const target = clamp(Number(day) || base.getDate(), 1, 31);
       const y = base.getFullYear();
@@ -22745,7 +22931,7 @@
   }
 
   function completeRecurringTask(t, date) {
-    if (!t || ['daily', 'weekly', 'monthly'].indexOf(t.repeat) < 0) return null;
+    if (!t || t.repeat !== 'monthly') return null;
     if (t.repeatNextId) {
       const existing = state.tasks.find(x => x.id === t.repeatNextId);
       if (existing) return existing;
@@ -23340,6 +23526,7 @@
     'task-toggle': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
+      const oldStatus = t.status;
       if (t.status === 'done') {
         t.status = t.prevStatus || 'todo';
         t.prevStatus = '';
@@ -23354,6 +23541,7 @@
       }
       save();
       render();
+      taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
     },
     'task-move': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
@@ -23370,6 +23558,7 @@
       if (idx < 0) return;
       const next = FLOW[clamp(idx + dir, 0, FLOW.length - 1)];
       if (next === t.status) return;
+      const oldStatus = t.status;
       const wasDone = t.status === 'done';
       if (next === 'done') t.prevStatus = t.status;
       t.status = next;
@@ -23378,14 +23567,17 @@
       if (next !== 'done' && wasDone) uncompleteRecurringTask(t);
       save();
       render();
+      taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
     },
     'task-restore': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
+      const oldStatus = t.status;
       t.status = 'todo';
       t.doneAt = null;
       save();
       render();
+      taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
       notify('ok', '已恢复为待办');
     },
     'med-new': () => medFormModal(null),
@@ -23575,6 +23767,7 @@
     'task-done-toggle': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
+      const oldStatus = t.status;
       let sub = '';
       if (t.status === 'done') {
         t.status = t.prevStatus || 'todo';
@@ -23592,6 +23785,7 @@
       }
       save();
       render();
+      taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
       if ($('#task-drawer') && !$('#task-form')) taskModal(t);   /* 详情态就地刷新 */
     },
     'task-del': el => {
@@ -24871,7 +25065,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=275', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=276', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

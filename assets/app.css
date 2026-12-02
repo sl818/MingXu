@@ -4782,3 +4782,38 @@ body.modal-open{overflow:hidden;}
 /* ===== 倒数日弹窗提醒区（v242）：总开关 / 渠道 / 备注，与 debt/med 同构 ===== */
 #cd-form .sep{border-top:1px dashed var(--line);margin:12px 0}
 #cd-form .cols2 .field input{display:block;width:100%;font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);color-scheme:inherit}
+
+/* ===== v276 待办详情：评论与动态（统一时间线） =====
+   评论（用户手写，进主快照/备份）与系统日志（独立表）混排成一条时间线。
+   类名统一 tk- 前缀，避免与现有 .tl/.cm 之类撞车。 */
+.tk-tl{display:flex;flex-direction:column;gap:1px;margin-top:2px}
+.tk-tl-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.tk-tl-row + .tk-tl-row{border-top:1px dashed var(--line)}
+.tk-tl-dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:var(--line-strong)}
+.tk-tl-row.tk-tl-cm .tk-tl-dot{background:var(--action)}
+.tk-tl-body{flex:1;min-width:0}
+.tk-tl-time{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tk-tl-txt{font-size:13px;color:var(--muted);margin-left:7px}
+/* 评论条目 */
+.tk-cm-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.tk-cm-acts{display:flex;gap:2px;opacity:0;transition:opacity .15s}
+.tk-tl-cm:hover .tk-cm-acts,.tk-tl-cm:focus-within .tk-cm-acts{opacity:1}
+.tk-cm-acts button{font:inherit;font-size:11.5px;padding:1px 6px;border-radius:6px;border:1px solid transparent;
+  background:transparent;color:var(--muted);cursor:pointer}
+.tk-cm-acts button:hover{background:var(--surface-2);border-color:var(--line);color:var(--text)}
+.tk-cm-acts button[data-cm-del]:hover{color:var(--bad)}
+.tk-cm-text{font-size:14px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.tk-cm-edit{width:100%;font-family:inherit;font-size:14px;line-height:1.6;color:var(--text);
+  background:var(--surface-2);border:1px solid var(--accent);border-radius:10px;padding:9px 12px;
+  resize:vertical;min-height:44px;outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.tk-tl-empty{font-size:14px;color:var(--muted);background:var(--surface-2);border:1px dashed var(--line);
+  border-radius:10px;padding:12px 13px;text-align:center}
+/* 评论输入框 */
+.tk-cm-box{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
+.tk-cm-box textarea{flex:1;min-width:0;font-family:inherit;font-size:14px;line-height:1.6;color:var(--text);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;
+  resize:vertical;min-height:44px;max-height:160px}
+.tk-cm-box textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tk-cm-box .btn{flex:none;white-space:nowrap}
+@media (pointer:coarse){.tk-cm-acts{opacity:1}}

@@ -49,10 +49,10 @@ $state = [
          'startDate' => '2026-10-01', 'endDate' => '2026-10-10', 'doseAmount' => 1, 'doseUnit' => '片', 'note' => ''],
     ],
     'tasks' => [
-        ['id' => 't1', 'title' => '每日复盘', 'status' => 'todo', 'due' => '2026-10-25',
-         'repeat' => 'daily', 'notifyTime' => '07:30'],
-        ['id' => 't2', 'title' => '周报', 'status' => 'todo', 'due' => '2026-10-25',
-         'repeat' => 'weekly', 'notifyTime' => '18:00', 'repeatWeekday' => 3],
+        ['id' => 't1', 'title' => '每月复盘', 'status' => 'todo', 'due' => '2026-10-25',
+         'repeat' => 'monthly', 'notifyTime' => '07:30', 'repeatDay' => 25],
+        ['id' => 't2', 'title' => '本月报', 'status' => 'todo', 'due' => '2026-10-25',
+         'repeat' => 'monthly', 'notifyTime' => '18:00', 'repeatDay' => 20],
         ['id' => 't3', 'title' => '交房租', 'status' => 'todo', 'due' => '2026-10-25',
          'repeat' => 'monthly', 'notifyTime' => '10:30', 'repeatDay' => 1],
         ['id' => 't4', 'title' => '三天后体检', 'status' => 'todo', 'due' => '2026-10-28', 'note' => '空腹'],
@@ -108,7 +108,7 @@ chk('没有时间的药不进日历', strpos($text, '没有时间') === false);
 /* 下面两条以前是错的：备用药被当成每日服药导出、长期药被 endDate 提前截断 */
 chk('备用药（按需服用）不进日历', strpos($text, '布洛芬') === false);
 chk('长期药填了结束日也不该停', strpos($text, '长期药带结束日') !== false);
-chk('待办：5 条（日/周/月重复 + 未来单次 + 时间块）',
+chk('待办：5 条（月重复 ×3 + 未来单次 + 时间块）',
     substr_count($text, 'UID:task-') === 5, (string)substr_count($text, 'UID:task-'));
 chk('已完成的不进日历', strpos($text, '已完成') === false);
 chk('已取消的不进日历（与推送同口径，别只排除 done）', strpos($text, '已取消任务') === false);
@@ -163,8 +163,8 @@ chk('DTEND 都比 DTSTART 晚', (function () use ($lines) {
 /* ---------------- 4. 重复规则 ---------------- */
 echo "\n[4] 重复规则\n";
 chk('每日重复', strpos($text, 'RRULE:FREQ=DAILY') !== false);
-chk('每周重复带 BYDAY=WE（repeatWeekday=3）',
-    strpos($text, 'RRULE:FREQ=WEEKLY;BYDAY=WE') !== false);
+chk('每月重复带 BYMONTHDAY=25（t1 每月 25 号）',
+    strpos($text, 'RRULE:FREQ=MONTHLY;BYMONTHDAY=25') !== false);
 chk('每月重复带 BYMONTHDAY=1', strpos($text, 'RRULE:FREQ=MONTHLY;BYMONTHDAY=1') !== false);
 chk('有停药日的疗程写了 UNTIL', strpos($text, ';UNTIL=') !== false);
 chk('UNTIL 是 UTC（以 Z 结尾）', (bool)preg_match('/UNTIL=\d{8}T\d{6}Z/', $text));
