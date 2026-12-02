@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=282">
+<link rel="stylesheet" href="assets/app.css?v=283">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=282">
+<link rel="stylesheet" href="assets/theme-v2.css?v=283">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v282';
+  const APP_VERSION = 'v283';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -11458,11 +11458,15 @@
     openModal(
       '<form class="modal-card" id="quit-base-form" novalidate>' +
         '<h3>戒烟前基线设定</h3>' +
-        '<p class="hint">照你开始戒烟前，一天大概抽多少、买什么烟。用于更准地算「累计省钱 / 少吸」，不回填历史记录。</p>' +
+        /* 说明单独成一块（浅底 + 下边距），和下面的输入字段分开，避免和第一个标签贴在一起 */
+        '<p class="hint" style="margin:0 0 18px;padding:10px 12px;background:var(--surface-2);border-radius:9px;line-height:1.7">' +
+          '填「开始戒烟之前」的抽烟情况，用来算累计少吸多少支、省了多少钱。累计从下面的「开始戒烟日期」一直算到今天。' +
+        '</p>' +
         '<div class="form-grid">' +
-          '<label class="field"><span>戒烟前每天抽（支）</span><input name="perDay" type="number" min="0" max="100" value="' + (Number(m.perDay) || '') + '" placeholder="例如 20"></label>' +
+          '<label class="field"><span>开始戒烟日期</span><input name="startDate" type="date" value="' + esc(m.startDate || '') + '"></label>' +
+          '<label class="field"><span>戒烟前每天抽几支</span><input name="perDay" type="number" min="0" max="100" value="' + (Number(m.perDay) || '') + '" placeholder="例如 20"></label>' +
           '<label class="field"><span>每包价格（元）</span><input name="packPrice" type="number" min="0" step="0.5" value="' + (Number(m.packPrice) || '') + '" placeholder="例如 30"></label>' +
-          '<label class="field"><span>每包支数</span><input name="packSize" type="number" min="1" max="50" value="' + (Number(m.packSize) || 20) + '"></label>' +
+          '<label class="field"><span>每包几支</span><input name="packSize" type="number" min="1" max="50" value="' + (Number(m.packSize) || 20) + '"></label>' +
         '</div>' +
         '<div class="modal-actions">' +
           '<span class="spacer"></span>' +
@@ -11478,6 +11482,9 @@
     };
     if (!state.modules) state.modules = {};
     const prev = state.modules.quit || moduleDefaults('quit');
+    /* 开始戒烟日期：合法 YYYY-MM-DD 才写，空串表示未设（quitStartDay 会退回习惯创建日） */
+    const s = get('startDate');
+    prev.startDate = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
     prev.perDay = clamp(Math.round(Number(get('perDay')) || 0), 0, 100);
     prev.packPrice = Math.max(0, Math.min(9999, Number(get('packPrice')) || 0));
     prev.packSize = clamp(Math.round(Number(get('packSize')) || 20), 1, 50);
@@ -25399,7 +25406,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=282', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=283', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
