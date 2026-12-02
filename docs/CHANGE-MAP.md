@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-02 · 对应代码版本 **v279**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-02 · 对应代码版本 **v280**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -236,7 +236,7 @@
 | 位置 | 说明 |
 | --- | --- |
 | `NAV` / `MORE_PAGES` / `orderedNav` | 17 个页面；手机上部分进「更多」抽屉 |
-| 弹窗关闭口径（v244） | `openModal` 里遮罩 mousedown 只在「非表单弹窗」注册：卡片是 `<form class="modal-card">` 或带 `data-keep-open="1"`（账号资料、盘点库存两个 div 型特例）时**点遮罩不关**，防填一半误触丢失；**ESC / 取消 / × / 保存后自动关全保留**。新增表单弹窗默认自动被拦（判据是 `<form>`），div 型有输入的要补 `data-keep-open`。`closeModal` 的 `data-must-settle` 强制逻辑（运动补数据）不变 |
+| 弹窗关闭口径（v244） | `openModal` 里遮罩 mousedown 只在「非表单弹窗」注册：卡片是 `<form class="modal-card">` 或带 `data-keep-open="1"`（账号资料、盘点库存两个 div 型特例）时**点遮罩不关**，防填一半误触丢失；**ESC / 取消 / × / 保存后自动关全保留**。新增表单弹窗默认自动被拦（判据是 `<form>`），div 型有输入的要补 `data-keep-open`。`closeModal` 的 `data-must-settle` 强制逻辑（运动补数据）不变。**v280 起改为「有改动才拦」（空表单点遮罩可关），见日志 v280** |
 | 主题 | **只有 1 套**（暖纸 / 白卡 / 一支红笔），分浅色与深色两态；v135 起六套皮肤机制已全部删除 |
 | 明暗切换 | `<html data-theme="light\|dark">`，首屏内联脚本按 localStorage 设置（v2 起**取消按时间自动判断**），防闪白 |
 | 主题样式位置 | `assets/theme-v2.css`（唯一主题，加载在 `app.css` 之后） |
@@ -490,6 +490,7 @@
 | 2026-12-02 | v277 | 3 / 9.1 / 12 / 14 | **评论时间线内部滚动 + 补状态日志埋点（陛下报）**：①`.tk-tl` 加 `max-height:clamp(240px,40vh,380px);overflow-y:auto`，评论/日志多了在区域内滚动，不再撑长抽屉；`refreshTaskTimeline(t,toBottom)` 加参数——新增/加载滚到底（`box.scrollTop=box.scrollHeight`），编辑/删除保持原位置；打开详情滚到最新。②补状态日志遗漏：`reorderTask`（拖拽换列）与 `task-move` 的「已取消→未开始」分支此前没写日志，现补 `taskLogAdd(id,'status',{from,to})`。verify-task-comments 增拖拽用例 19→20。测试：comments 20、drawer 51、subtasks 43、regression 30 全绿。SW → v277 | 会话：评论日志滚动与埋点补全 |
 | 2026-12-02 | v278 | 3 / 9.1 / 14 | **待办抽屉加宽两列（陛下需求，先出 `_preview-task-drawer-v3.html` 预览后落地）**：`.dw` 宽 600→960；新增 `.dw-cols` grid `1.05fr/1fr` gap34，`≤880px` 退回单列。详情态左列=描述/元信息/子任务，右列=提醒设置 + 评论与动态（提醒在上、评论在下，中间 52px 呼吸间距）+ 时间戳；编辑态左列=标题/描述/主体字段/快选/子任务，右列=提醒 details（`border-top` 去掉）。`.tk-tl` 限高 380→560（`clamp(340px,50vh,560px)`）。verify-task-drawer 宽度断言 600→960。测试：drawer 51、comments 20、subtasks 43、regression 30 全绿。SW → v278 | 会话：抽屉两列加宽落地 |
 | 2026-12-02 | v279 | 9.1 / 14 | **子任务日志 + 编辑态单列（陛下报）**：①子任务勾选此前无日志——新增 `subtask` 日志类型（api.php 白名单 + `taskLogText`），详情态勾选写 `{type:subtask, from:undone/done, to:done/undone}`，文案「完成了子任务」/「取消了子任务完成」；编辑态子任务属表单保存仍记 `update`。②新建/编辑态「太拥挤」：右列（详情里放提醒+日志的那列）占近半宽度、左列表单被挤窄——新建/编辑改为**单列专注表单**，抽屉收窄到 720（`.dw.dw-task-edit`），提醒折叠区回到主体下方；详情态仍 960 两列。verify-task-drawer 宽度断言 960→720（新建态）。测试：drawer 51、comments 20、api-http 33 全绿。SW → v279 | 会话：子任务日志与编辑态单列 |
+| 2026-12-02 | v280 | 9.1 / 14 | **弹窗关闭口径改「有改动才拦」（陛下定，替换 v244 方案二）**：v244 是「含表单/`data-keep-open` 一律点空白不关」，导致空表单也关不掉。改为：`openModal` 打开时对 input/textarea/select 做快照（`modalInputSnapshot`，放在各 bind 之后，避免把默认值误判成改动），点遮罩时 `modalInputsDirty` 比对——**无改动直接关；有改动提示「有未保存的内容」不关**；checkbox/radio 不计入（通知门检会自动取消渠道勾选，非用户改动）。待办抽屉走自己的 `tryTaskClose`，同步改为：新建态**空表单点遮罩/ESC/✕ 可关**，填了内容才拦并提示。ESC/取消/×/保存后自动关不变；`data-must-settle` 补数据弹窗仍强制二选一。测试：modal-backdrop 重写为新口径 32 项、drawer 53 项（新增空表单可关/填内容才拦）、comments 20、subtasks 43、batch4 20、regression 30、mobile-nav 44、import-keep 15 全绿。SW → v280 | 会话：弹窗关闭口径改有改动才拦 |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |

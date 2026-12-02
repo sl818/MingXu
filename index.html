@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=279">
+<link rel="stylesheet" href="assets/app.css?v=280">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=279">
+<link rel="stylesheet" href="assets/theme-v2.css?v=280">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v279';
+  const APP_VERSION = 'v280';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -18118,6 +18118,30 @@
   /* 打开弹窗前后的焦点归属：关闭时归还，键盘用户不丢位置 */
   let modalTrigger = null;
 
+  /* v280：点遮罩关闭的输入快照 / 脏检测。
+     打开时记下每个 input/textarea/select 的 value 或 checked；
+     点遮罩时比对，有差异才拦。会重建 DOM 的弹窗旧元素 isConnected=false，跳过。 */
+  function modalInputSnapshot(root) {
+    const rows = [];
+    root.querySelectorAll('input, textarea, select').forEach(function (el) {
+      rows.push({
+        el: el,
+        v: (el.type === 'checkbox' || el.type === 'radio') ? (el.checked ? '1' : '0') : String(el.value)
+      });
+    });
+    return rows;
+  }
+  function modalInputsDirty(root, snap) {
+    return snap.some(function (row) {
+      const el = row.el;
+      if (!el || !el.isConnected) return false;
+      /* 勾选框不算「内容」：通知门检会在打开后自动取消不可用渠道的勾选，
+         那不是用户改动，不能因此拦住关闭。 */
+      if (el.type === 'checkbox' || el.type === 'radio') return false;
+      return String(el.value) !== row.v;
+    });
+  }
+
   function openModal(html) {
     /* 记住是谁打开的，关闭时把焦点还回去——键盘用户不会丢失位置 */
     modalTrigger = (document.activeElement && document.activeElement !== document.body)
@@ -18130,24 +18154,25 @@
     if (dw && dwWasOpen) dw.classList.add('no-anim');
     document.body.classList.add('modal-open');
     const backdrop = $('.modal-backdrop', root);
-    if (backdrop) {
-      /* v244：表单类弹窗点遮罩不关（陛下定，方案二）——新建/编辑表单里填到一半，
-         误点旁边空白不该把内容丢掉。表单类 = 卡片本身是 <form>，或显式标了
-         data-keep-open="1"（账号资料、盘点库存这两个 div 型但有输入框的特例）。
-         **ESC 仍然可关**（主动按键，误触概率低），取消/×/保存后自动关闭都不变。
-         已有 data-must-settle 的「补数据」弹窗走 closeModal 里的强制逻辑，与此无关。 */
-      const guarded = !!backdrop.querySelector('form.modal-card, [data-keep-open="1"]');
-      if (!guarded) {
-        backdrop.addEventListener('mousedown', e => {
-          if (e.target === backdrop) closeModal();
-        });
-      }
-    }
     bindHabitForm();
     bindTaskForm();
     bindMedForm();
     bindWeightForm();
     bindModuleForm();
+    /* v280：统一「有改动才拦」——快照放在各 bind 之后（bind 可能补默认值/生成行，
+       先快照会把默认值当成「用户改了」误拦）。待办抽屉有自己的 tryTaskClose，这里跳过。
+       补数据弹窗（data-must-settle）依旧由 closeModal 里的强制逻辑兜底。 */
+    if (backdrop && !root.querySelector('#task-form')) {
+      const snap = modalInputSnapshot(root);
+      backdrop.addEventListener('mousedown', e => {
+        if (e.target !== backdrop) return;
+        if (modalInputsDirty(root, snap)) {
+          toast('warn', '有未保存的内容', '点「保存」落定，或点「取消」丢弃');
+          return;
+        }
+        closeModal();
+      });
+    }
     const first = root.querySelector('input:not([type="hidden"]), textarea, select');
     if (first) setTimeout(() => { try { first.focus(); } catch (e) {} }, 40);
   }
@@ -18696,13 +18721,11 @@
     if (!$('#task-form')) { closeModal(); return true; }
     if (confirmPopOpen()) { closeConfirmPop(); return false; }
     const form = document.getElementById('task-form');
-    if (form.dataset.isNew === '1') {
-      const hasText = isTaskDirty();
-      notify('warn', '新任务还没保存', hasText ? '点「取消」才会丢弃这份内容' : '点「取消」即可关闭抽屉');
-      return false;
-    }
+    /* v280：改「有改动才拦」——新建态空表单点遮罩/ESC 可直接关；
+       填了内容（或编辑态有改动）才提示不关。 */
     if (isTaskDirty()) {
-      notify('warn', '有未保存的修改', '点「保存」落定，或点「取消」丢弃');
+      notify('warn', form.dataset.isNew === '1' ? '新任务还没保存' : '有未保存的修改',
+        '点「保存」落定，或点「取消」丢弃');
       return false;
     }
     closeConfirmPop();
@@ -25082,7 +25105,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=279', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=280', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

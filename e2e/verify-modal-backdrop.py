@@ -78,8 +78,8 @@ def main():
         pg.click('form.modal-card button[type="submit"]')
         pg.wait_for_timeout(2600)
 
-        # ---------- 1. 六个表单：点遮罩不关 + 内容保留 ----------
-        print('[1] 表单类 · 点遮罩不关')
+        # ---------- 1. 表单类：空表单点遮罩可关 / 填内容才拦 ----------
+        print('[1] 表单类 · 空表单点遮罩可关')
         for name, view, act, form, first in FORMS:
             nav(pg, view)
             pg.wait_for_timeout(400)
@@ -87,19 +87,27 @@ def main():
                 chk(name + '弹窗打开', False, 'act=' + act)
                 continue
             pg.wait_for_timeout(300)
+            click_backdrop(pg)
+            pg.wait_for_timeout(250)
+            chk(name + '空表单点遮罩可关', not pg.is_visible(form))
+
+        print('\n[1b] 表单类 · 填了内容点遮罩不关 + 内容保留')
+        for name, view, act, form, first in FORMS:
+            if not first:
+                continue
+            nav(pg, view)
+            pg.wait_for_timeout(400)
+            if not open_act(pg, act):
+                continue
+            pg.wait_for_timeout(300)
             typed = '测试内容A'
-            if first:
-                try:
-                    pg.fill(first, typed)
-                except Exception as e:
-                    typed = ''
+            pg.fill(first, typed)
             click_backdrop(pg)
             pg.wait_for_timeout(250)
             still = pg.is_visible(form)
-            chk(name + '点遮罩不关', still)
-            if still and first and typed:
+            chk(name + '填内容点遮罩不关', still)
+            if still:
                 chk(name + '输入内容保留', pg.input_value(first) == typed, pg.input_value(first))
-            # 清理：点取消关闭（待办抽屉的取消是明确放弃，强制可关；其余弹窗同 close-modal）
             pg.evaluate("""() => {
               const b = document.querySelector('#modal-root [data-act="task-cancel"]') ||
                         document.querySelector('#modal-root [data-act="close-modal"]');
@@ -107,8 +115,8 @@ def main():
             pg.wait_for_timeout(200)
             chk(name + '取消按钮仍可关', not pg.is_visible(form))
 
-        # ---------- 2. div 型表单（data-keep-open） ----------
-        print('\n[2] div 型表单 · data-keep-open')
+        # ---------- 2. div 型表单（空 → 点遮罩可关） ----------
+        print('\n[2] div 型表单 · 空表单点遮罩可关')
         nav(pg, 'settings')   # 账号资料入口在设置页云端卡
         pg.wait_for_timeout(700)
         open_act(pg, 'cloud-account')
@@ -116,9 +124,7 @@ def main():
         chk('账号资料打开', pg.is_visible('#cloud-account-form'))
         click_backdrop(pg)
         pg.wait_for_timeout(250)
-        chk('账号资料点遮罩不关', pg.is_visible('#cloud-account-form'))
-        pg.evaluate("() => { const b = document.querySelector('#modal-root [data-act=\"close-modal\"]'); if (b) b.click(); }")
-        pg.wait_for_timeout(250)
+        chk('账号资料空表单点遮罩可关', not pg.is_visible('#cloud-account-form'))
 
         nav(pg, 'meds')
         pg.wait_for_timeout(700)
@@ -127,9 +133,7 @@ def main():
             chk('盘点库存打开', pg.locator('#modal-root .stock-list').count() == 1)
             click_backdrop(pg)
             pg.wait_for_timeout(250)
-            chk('盘点库存点遮罩不关', pg.locator('#modal-root .stock-list').count() == 1)
-            pg.evaluate("() => { const b = document.querySelector('#modal-root [data-act=\"close-modal\"]'); if (b) b.click(); }")
-            pg.wait_for_timeout(250)
+            chk('盘点库存空表单点遮罩可关', pg.locator('#modal-root .stock-list').count() == 0)
         else:
             chk('盘点库存入口存在', False, 'data-act=stock-check 未找到')
 
