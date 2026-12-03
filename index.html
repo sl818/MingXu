@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=284">
+<link rel="stylesheet" href="assets/app.css?v=285">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=284">
+<link rel="stylesheet" href="assets/theme-v2.css?v=285">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v284';
+  const APP_VERSION = 'v285';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -16337,7 +16337,7 @@
         '<label>小结 <input type="time" id="nr-rep-evening" value="' + esc(rep.evening) + '"></label>' +
         '<span class="nr-note-inline">留空即不发那一条</span>' +
       '</div>' +
-      '<div class="nr-actions"><button type="button" class="btn primary" data-act="notify-route-save">保存通知设置</button></div>');
+      '<p class="nr-note">所有改动（板块开关 / 渠道勾选 / 免打扰 / 小结时刻）都会<b>自动保存</b>，无需手动点保存。</p>');
   }
 
   /* v268：用户提醒文案模板的正文部分（分类切换在 notifyRouteTplHtml 里） */
@@ -16461,6 +16461,22 @@
     return palette[color] || palette.blue;
   }
 
+  /* 明序 logo（内联 SVG，前端预览用；真实邮件走后端 base64 PNG） */
+  let notifyLogoSvgSeq = 0;
+  function notifyLogoHtml(size) {
+    size = size || 30;
+    const id = 'nlsg' + (++notifyLogoSvgSeq);
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 1024 1024" style="display:block;border-radius:7px">'
+      + '<defs><linearGradient id="' + id + '" x1="0" y1="283" x2="0" y2="737" gradientUnits="userSpaceOnUse">'
+      + '<stop offset="0" stop-color="#4daaf0"/><stop offset="0.5" stop-color="#2863c8"/><stop offset="1" stop-color="#0b2e9b"/></linearGradient></defs>'
+      + '<path fill="url(#' + id + ')" d="M370 283H654C707 283 747 325 747 378V640C747 693 707 737 654 737H370C317 737 277 693 277 640V378C277 325 317 283 370 283Z"/>'
+      + '<g fill="#fff">'
+      + '<path d="M371 504 399 425C404 411 414 404 426 404 435 404 441 408 448 416L515 490C523 499 533 501 542 491L620 412C627 405 635 403 643 404 657 405 667 415 667 429V584C667 599 657 609 643 609 628 609 617 599 617 584V496C617 488 614 485 608 490L544 558C533 569 520 568 510 557L444 484C439 479 435 479 432 485L427 500C426 504 425 505 421 505Z"/>'
+      + '<path d="M357 527H425C432 527 437 532 437 538 437 545 432 550 425 550H357C350 550 345 545 345 538 345 532 350 527 357 527Z"/>'
+      + '<path d="M356 584H438C445 584 450 589 450 595 450 602 445 607 438 607H356C349 607 344 602 344 595 344 589 349 584 356 584Z"/>'
+      + '</g></svg>';
+  }
+
   /* 与后端 lb_notify_mail_card 同款（内联样式）；两边改一处必须同步另一处 */
   function notifyMailCardHtml(title, body, footer, color, bodyIsHtml) {
     const c = notifyColorHex(color);
@@ -16470,10 +16486,16 @@
     const foot = f !== ''
       ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' + f + '</div>'
       : '';
+    /* v285：品牌行（logo + 站点名），与后端 lb_mail_site_name 默认一致 */
+    const brand = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>' +
+      '<td style="vertical-align:middle;width:30px">' + notifyLogoHtml(30) + '</td>' +
+      '<td style="vertical-align:middle;padding-left:10px;font-size:14px;font-weight:700;color:#1c2430">明序</td>' +
+      '</tr></table>';
     return '<div style="padding:14px;background:#f4f6fa;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">' +
       '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">' +
       '<div style="height:4px;background:' + c + '"></div>' +
       '<div style="padding:20px 22px">' +
+      brand +
       '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' + t + '</div>' +
       '<div style="font-size:14px;line-height:1.7;color:#333b48">' + b + '</div>' + foot +
       '</div></div></div>';
@@ -16998,7 +17020,8 @@
       '</div>';
   }
 
-  async function notifyRouteSave() {
+  /* v285：保存核心。silent=true 时静默（自动保存用，不弹「已保存」），false 弹提示 */
+  async function notifyRouteSaveCore(silent) {
     if (!notifyRoute || !notifyRoute.boards) return;
     const val = function (id) { const el = document.getElementById(id); return el ? el.value : ''; };
     notifyRoute.quiet = {
@@ -17022,11 +17045,15 @@
       if (r && r.quietCfg) notifyRoute.quiet = r.quietCfg;
       if (r && r.report) notifyRoute.report = r.report;
       if (r && typeof r.global === 'boolean') notifyRoute.global = r.global;
-      notify('ok', '通知设置已保存');
-      render();
+      if (!silent) notify('ok', '通知设置已保存');
     } catch (e) {
       notify('err', e && e.message ? e.message : '保存失败');
     }
+  }
+
+  async function notifyRouteSave() {
+    await notifyRouteSaveCore(false);
+    render();
   }
 
   async function notifyTplSave() {
@@ -24592,6 +24619,7 @@
       if (!notifyRoute || !notifyRoute.quiet) return;
       notifyRoute.quiet.on = !notifyRoute.quiet.on;
       render();
+      notifyRouteSaveCore(true);
     },
     /* v284：渠道一键总开关——一键把该渠道在所有板块全部打开 / 关闭。
        开启先过配置门（渠道没配好不动作）；关闭直接生效。改完立即保存。 */
@@ -24608,7 +24636,8 @@
       };
       if (notifyChannelAllOn(ch)) {
         apply(false);
-        notifyRouteSave();
+        render();
+        notifyRouteSaveCore(true);
         return;
       }
       notifyChannelReady(ch).then(function (st) {
@@ -24617,7 +24646,8 @@
           return;
         }
         apply(true);
-        notifyRouteSave();
+        render();
+        notifyRouteSaveCore(true);
       });
     },
     'notify-board-toggle': el => {
@@ -24631,6 +24661,7 @@
       if (!notifyRoute || !notifyRoute.boards || !notifyRoute.boards[id]) return;
       notifyRoute.boards[id].on = notifyRoute.boards[id].on === false;
       render();
+      notifyRouteSaveCore(true);
     },
     /* v266：开关也要过配置门——渠道没配好就不许开（开关保持原状）。
        关闭永远允许，但要说清会连带关掉多少条提醒。 */
@@ -24648,6 +24679,7 @@
           }
           row.channels[ch] = true;
           render();
+          notifyRouteSaveCore(true);
         });
         return;
       }
@@ -24657,6 +24689,7 @@
         notify('warn', '关闭后 ' + n + ' 条提醒将不再走该渠道', '', { life: 5500 });
       }
       render();
+      notifyRouteSaveCore(true);
     },
     'notify-tpl-scene': el => { notifyTplScene = el.dataset.s || 'med'; render(); },
     /* v268：站点邮件分类（管理员专属） */
@@ -25180,17 +25213,25 @@
      否则 preventDefault 会拦住系统取色器。选完即时刷新预览，保存时再落库。 */
   document.addEventListener('change', e => {
     const t = e.target;
-    if (!t || t.type !== 'color') return;
-    if (t.id === 'nr-tpl-color') {
-      if (!notifyRoute || !notifyRoute.templates) return;
-      notifyRoute.templates.mail = notifyRoute.templates.mail || {};
-      notifyRoute.templates.mail.color = t.value || 'blue';
-      notifyTplPreview();
-    } else if (t.id === 'nr-st-color') {
-      if (!siteMailTpl) return;
-      siteMailTpl.mail = siteMailTpl.mail || {};
-      siteMailTpl.mail.color = t.value || 'blue';
-      notifySiteTplSync();
+    if (!t) return;
+    if (t.type === 'color') {
+      if (t.id === 'nr-tpl-color') {
+        if (!notifyRoute || !notifyRoute.templates) return;
+        notifyRoute.templates.mail = notifyRoute.templates.mail || {};
+        notifyRoute.templates.mail.color = t.value || 'blue';
+        notifyTplPreview();
+      } else if (t.id === 'nr-st-color') {
+        if (!siteMailTpl) return;
+        siteMailTpl.mail = siteMailTpl.mail || {};
+        siteMailTpl.mail.color = t.value || 'blue';
+        notifySiteTplSync();
+      }
+      return;
+    }
+    /* v285：通知路由页免打扰 / 每日小结时间改动自动保存 */
+    if (t.tagName === 'INPUT' && t.type === 'time' &&
+        ['nr-quiet-start', 'nr-quiet-end', 'nr-rep-morning', 'nr-rep-noon', 'nr-rep-evening'].indexOf(t.id) >= 0) {
+      notifyRouteSaveCore(true);
     }
   });
 
@@ -25458,7 +25499,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=284', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=285', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

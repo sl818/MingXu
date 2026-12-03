@@ -635,6 +635,35 @@ if (!function_exists('lb_mail_color_ok')) {
     }
 }
 
+/* 站点名（邮件卡片品牌行用）：默认「明序」，管理员可在站点邮件配置里改 */
+if (!function_exists('lb_mail_site_name')) {
+    function lb_mail_site_name(): string
+    {
+        return (string)lb_setting('site_mail_name', '明序');
+    }
+}
+/* 明序 logo：base64 PNG 内嵌（规避邮件客户端屏蔽外链图、Outlook 不支持 SVG）。
+   运行时读 icons/icon-192.png + 静态缓存；文件缺失返回空串（品牌行整体省略、不影响正文）。 */
+if (!function_exists('lb_mail_logo_img')) {
+    function lb_mail_logo_img(int $size = 30): string
+    {
+        static $b64 = null;
+        if ($b64 === null) {
+            $b64 = '';
+            $data = @file_get_contents(dirname(__DIR__) . '/icons/icon-192.png');
+            if ($data !== false) {
+                $b64 = base64_encode($data);
+            }
+        }
+        if ($b64 === '') {
+            return '';
+        }
+        return '<img src="data:image/png;base64,' . $b64 . '" width="' . $size . '" height="' . $size
+            . '" alt="' . htmlspecialchars(lb_mail_site_name(), ENT_QUOTES, 'UTF-8') . '"'
+            . ' style="display:block;border-radius:7px;border:0">';
+    }
+}
+
 /** 通知邮件的 HTML 卡片：内联样式为主，客户端兼容性优先；调用方传入的 title/body/footer 会先转义 */
 function lb_notify_mail_card(string $title, string $body, string $footer = '', string $color = 'blue',
                              bool $bodyIsHtml = false): string
@@ -648,10 +677,20 @@ function lb_notify_mail_card(string $title, string $body, string $footer = '', s
     $foot = $f !== ''
         ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' . $f . '</div>'
         : '';
+    /* v285：品牌行（logo + 站点名）；logo 取不到时整行省略，正文不受影响 */
+    $logo = lb_mail_logo_img(30);
+    $brand = $logo !== ''
+        ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>'
+            . '<td style="vertical-align:middle;width:30px">' . $logo . '</td>'
+            . '<td style="vertical-align:middle;padding-left:10px;font-size:14px;font-weight:700;color:#1c2430">'
+            . htmlspecialchars(lb_mail_site_name(), ENT_QUOTES, 'UTF-8') . '</td>'
+            . '</tr></table>'
+        : '';
     return '<div style="margin:0;padding:18px;background:#f4f6fa;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">'
         . '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">'
         . '<div style="height:4px;background:' . $c . '"></div>'
         . '<div style="padding:20px 22px">'
+        . $brand
         . '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' . $t . '</div>'
         . '<div style="font-size:14px;line-height:1.7;color:#333b48">' . $b . '</div>'
         . $foot

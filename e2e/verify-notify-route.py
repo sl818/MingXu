@@ -182,7 +182,7 @@ class H(SimpleHTTPRequestHandler):
             self._j({'ok': True, 'rev': board['rev'], 'updated_at': 1792813000000})
         elif a == 'notify_prefs_save':
             SAVED['prefs'] = body
-            self._j({'ok': True, 'prefs': {}, 'boards': BOARDS,
+            self._j({'ok': True, 'prefs': {}, 'boards': body.get('boards') or BOARDS,
                      'quiet': False, 'quietCfg': body.get('quiet') or {'on': False},
                      'report': body.get('report') or {}})
         elif a == 'notify_templates_save':
@@ -255,17 +255,19 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(300)
     chk('模块类板块提示去功能模块页', '功能模块' in pg.locator('#toast').inner_text())
 
-    print('\n[3] 免打扰与小结时刻')
+    print('\n[3] 免打扰与小结时刻（自动保存）')
     pg.click('[data-act="notify-quiet-toggle"]')
-    pg.wait_for_timeout(400)
+    pg.wait_for_timeout(700)
     chk('免打扰开关可切换', 'on' in (pg.locator('[data-act="notify-quiet-toggle"]').get_attribute('class') or ''))
     pg.fill('#nr-quiet-start', '22:30')
+    pg.wait_for_timeout(700)
     pg.fill('#nr-quiet-end', '06:30')
-    pg.click('[data-act="notify-route-save"]')
     pg.wait_for_timeout(900)
-    chk('保存请求带 boards/quiet/report',
-        SAVED['prefs'] is not None and 'boards' in SAVED['prefs'] and SAVED['prefs']['quiet']['start'] == '22:30',
+    chk('时间改动自动保存（无需点保存按钮）',
+        SAVED['prefs'] is not None and 'boards' in SAVED['prefs'] and
+        SAVED['prefs']['quiet']['start'] == '22:30' and SAVED['prefs']['quiet']['end'] == '06:30',
         json.dumps(SAVED['prefs'], ensure_ascii=False)[:200])
+    chk('保存按钮已移除（全自动保存）', pg.locator('[data-act="notify-route-save"]').count() == 0)
 
     print('\n[3c] 渠道一键总开关（v284）')
     masters = pg.locator('[data-act="notify-channel-master"]')
@@ -328,6 +330,9 @@ with sync_playwright() as pw:
     pg.click('[data-act="notify-tpl-mailmode"][data-m="html"]')
     pg.wait_for_timeout(300)
     chk('HTML 卡片预览存在', pg.locator('.nr-mailprev').count() == 1)
+    # v285：卡片预览带明序 logo 品牌行
+    chk('预览卡片带明序 logo 品牌行',
+        pg.locator('.nr-mailprev svg').count() >= 1 and '明序' in pg.locator('.nr-mailprev').inner_text())
     # v284：主题色由 4 个固定色块改成 <input type="color"> 选色器，可填任意 hex
     pg.evaluate("""() => {
       const el = document.getElementById('nr-tpl-color');

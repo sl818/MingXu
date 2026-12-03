@@ -28,6 +28,11 @@ function lb_strlen(string $value): int
 {
     return function_exists('mb_strlen') ? (int)mb_strlen($value, 'UTF-8') : strlen($value);
 }
+/* 独立测试没有 bootstrap，给 lb_setting 一个最小替身（站点名/配置都回落默认） */
+function lb_setting(string $key, string $default = ''): string
+{
+    return $default;
+}
 
 require __DIR__ . '/../api/secret_box.php';
 require __DIR__ . '/../api/mailer.php';
@@ -139,6 +144,9 @@ chk('标题被转义', strpos($card, '&lt;x&gt;') !== false && strpos($card, '<x
 chk('换行转成 br', strpos($card, '阿莫西林 1片<br') !== false);
 chk('主题色生效', strpos($card, '#0c6e42') !== false);
 chk('页脚写入', strpos($card, '明序 · 测试') !== false);
+/* v285：卡片带明序 logo 品牌行（base64 PNG 内嵌 + 站点名） */
+chk('卡片带 logo（base64 PNG 内嵌）', strpos($card, 'data:image/png;base64,') !== false);
+chk('卡片带站点名品牌行', strpos($card, '明序') !== false);
 /* v284：主题色支持任意 hex（选色器），大小写归一；非法值回落默认蓝 */
 $card_hex = lb_notify_mail_card('标题', '正文', '', '#B3261E');
 chk('自定义 hex 主题色生效（大小写归一）', strpos($card_hex, '#b3261e') !== false);
