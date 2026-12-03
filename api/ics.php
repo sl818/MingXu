@@ -458,20 +458,32 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
             $title = ($icon !== '' ? $icon . ' ' : '') . ($name !== '' ? $name : '习惯');
             $note = (string)($h['note'] ?? '');
             $hid = (string)($h['id'] ?? '');
-            $emit = function (string $st, string $rrule, string $step) use (&$out, &$count, $todayDate, $now, $hid, $title, $note) {
+            $emit = function (string $st, string $rrule, string $step, string $tag = '', ?int $wd = null) use (&$out, &$count, $todayDate, $now, $hid, $title, $note) {
                 if (!preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $st, $mm)) {
                     return;
                 }
                 $start = $todayDate->setTime((int)$mm[1], (int)$mm[2]);
                 /* v288：先把起点推到「下一次」，再写一条。
                    原来是「边发边推」——当天已过点的时刻会写出一条过去的事件，
-                   当天还没到的时刻则一条都不写（与前端 buildICS 口径相反）。 */
-                while ($start <= $now) {
-                    $start = $start->modify($step);
+                   当天还没到的时刻则一条都不写（与前端 buildICS 口径相反）。
+                   v289：周几型先把起点挪到那一天，否则起点星期与 RRULE 的 BYDAY 对不上。 */
+                if ($wd !== null) {
+                    $guard = 0;
+                    while ((int)$start->format('w') !== $wd && $guard++ < 7) {
+                        $start = $start->modify('+1 day');
+                    }
+                    while ($start <= $now) {
+                        $start = $start->modify('+7 days');
+                    }
+                } else {
+                    while ($start <= $now) {
+                        $start = $start->modify($step);
+                    }
                 }
-                /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突 */
+                /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突；
+                   v289：周几型再加星期后缀——跟随之后各天时间相同，只用时间会撞 UID。 */
                 $out[] = lb_ics_event(
-                    'habit-' . $hid . '-' . $st,
+                    'habit-' . $hid . ($tag !== '' ? '-' . $tag : '') . '-' . $st,
                     $start, $start->modify('+15 minutes'),
                     $title, $note, $rrule
                 );
@@ -480,11 +492,19 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
             if ($kind === 'weekdays') {
                 $days = isset($sched['days']) && is_array($sched['days'])
                     ? array_map('intval', $sched['days']) : [];
+                /* v289：基准日 = 展示序（周一→周日）第一个选中日，与前端/推送一致 */
+                $wdSorted = $days;
+                usort($wdSorted, function ($a, $b) {
+                    return (($a + 6) % 7) - (($b + 6) % 7);
+                });
+                $firstK = count($wdSorted) ? (string)$wdSorted[0] : '';
                 foreach ($days as $d) {
-                    $times = isset($np['wd'][(string)$d]) && is_array($np['wd'][(string)$d])
-                        ? $np['wd'][(string)$d] : ($np['daily'] ?? ['07:00']);
+                    $own = $np['wd'][(string)$d] ?? null;
+                    $times = is_array($own) ? $own
+                        : ($firstK !== '' && isset($np['wd'][$firstK]) && is_array($np['wd'][$firstK])
+                            ? $np['wd'][$firstK] : ($np['daily'] ?? ['07:00']));
                     foreach ($times as $t) {
-                        $emit((string)$t, 'FREQ=WEEKLY;BYDAY=' . (LB_ICS_WEEK[$d] ?? 'MO'), '+7 days');
+                        $emit((string)$t, 'FREQ=WEEKLY;BYDAY=' . (LB_ICS_WEEK[$d] ?? 'MO'), '+7 days', (string)$d, (int)$d);
                     }
                 }
             } elseif ($kind === 'interval') {

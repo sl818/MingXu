@@ -187,14 +187,20 @@ def main():
         sel2 = pg.evaluate("() => { const b = document.querySelector('#schedKind [data-sched].on'); return b ? b.dataset.sched : null; }")
         chk('改成 weekly 后保存并回填', sel2 == 'weekly', str(sel2))
 
+        # 之后所有「重开编辑」都用这个 id，避免依赖列表顺序 / 回退选择器选到别的习惯
+        cur_id = pg.evaluate("() => { const f = document.querySelector('#habit-form'); return f ? f.dataset.id : null; }")
+
         print('[6.1] v288：每周 N 次的每日推送时间（默认 20:00，可改并留存）')
         wt = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wktime]'); return el ? el.value : null; }")
         chk('weekly 默认推送时间 = 20:00', wt == '20:00', str(wt))
+        ww = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wktime]'); return el ? Math.round(el.getBoundingClientRect().width) : 0; }")
+        chk('weekly 时间框与「每 N 天」同宽（整行，不再窄半截）', ww >= 250, str(ww))
         pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wktime]');
             el.value = '21:15'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
         pg.click('#habit-form button[type="submit"]')
         pg.wait_for_timeout(900)
-        pg.evaluate("() => { const b = document.querySelector('[data-act=\"habit-edit\"][data-id=\"h_old\"]') || document.querySelector('[data-act=\"habit-edit\"]'); if (b) b.click(); }")
+        pg.evaluate("""(id) => { const b = document.querySelector('[data-act="habit-edit"][data-id="' + id + '"]');
+            if (b) b.click(); }""", cur_id)
         pg.wait_for_timeout(800)
         wt2 = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wktime]'); return el ? el.value : null; }")
         chk('weekly 推送时间改 21:15 后重开仍在', wt2 == '21:15', str(wt2))
@@ -204,8 +210,9 @@ def main():
         pg.wait_for_timeout(300)
         pg.evaluate("() => document.querySelector('#schedExtra [data-day=\"0\"]').click()")   # 补选周日
         pg.wait_for_timeout(300)
-        order = pg.evaluate("""() => [...document.querySelectorAll('#notifyExtra .field > span')]
-            .map(s => s.textContent.trim()).filter(s => s.indexOf('周') === 0)""")
+        order = pg.evaluate("""() => [...document.querySelectorAll('#notifyExtra span')]
+            .map(s => s.textContent.trim())
+            .filter(s => /^周[一二三四五六日] · \\d+ 次提醒$/.test(s))""")
         chk('周日排在最后一位', len(order) >= 2 and order[-1].startswith('周日'), str(order))
         chk('第一位不是周日', bool(order) and not order[0].startswith('周日'), str(order))
         pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wd="0"]');
@@ -215,21 +222,54 @@ def main():
         if pg.locator('[data-pop-yes]').count():
             pg.click('[data-pop-yes]')
         pg.wait_for_timeout(900)
-        pg.evaluate("() => { const b = document.querySelector('[data-act=\"habit-edit\"][data-id=\"h_old\"]') || document.querySelector('[data-act=\"habit-edit\"]'); if (b) b.click(); }")
+        pg.evaluate("""(id) => { const b = document.querySelector('[data-act="habit-edit"][data-id="' + id + '"]');
+            if (b) b.click(); }""", cur_id)
         pg.wait_for_timeout(800)
         wd0 = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd=\"0\"]'); return el ? el.value : null; }")
         chk('周日时间改 21:30 后重开仍在', wd0 == '21:30', str(wd0))
 
         print('[6.3] v288：每天多次的时间行带「第一次提醒」序号')
-        lbl = pg.evaluate("""() => { const el = document.querySelector('#habit-form [name="target"]');
-            el.value = '3'; el.dispatchEvent(new Event('input', {bubbles: true}));
-            return [...document.querySelectorAll('#notifyExtra .field > span')].map(s => s.textContent.trim())
-              .filter(s => s.indexOf('次提醒') >= 0); }""")
+        pg.evaluate("""() => { const el = document.querySelector('#habit-form [name="target"]');
+            el.value = '3'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
         pg.wait_for_timeout(300)
         lbl = pg.evaluate("""() => [...document.querySelectorAll('#notifyExtra span')]
             .map(s => s.textContent.trim()).filter(s => /^第[一二三四五六七八九1-9]次提醒$/.test(s))""")
         chk('出现「第一次提醒」', '第一次提醒' in lbl, str(lbl))
         chk('出现「第三次提醒」', '第三次提醒' in lbl, str(lbl))
+
+        print('[6.4] v289：改基准日 → 跟随的天同步；单独设置的不被覆盖；可恢复跟随')
+        # 当前：days = 周一/三/五/日，展示序基准 = 周一(1)；周日(0) 上一步已单独设 21:30；目标 3 行
+        base_tag = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd-tag=\"1\"]'); return el ? el.textContent.trim() : null; }")
+        chk('第一位显示「基准」', base_tag == '基准', str(base_tag))
+        pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wd="1"][data-wtime="0"]');
+            el.value = '08:30'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
+        pg.wait_for_timeout(200)
+        base0 = pg.evaluate("() => document.querySelector('#notifyExtra [data-wd=\"1\"][data-wtime=\"0\"]').value")
+        sun0 = pg.evaluate("() => document.querySelector('#notifyExtra [data-wd=\"0\"][data-wtime=\"0\"]').value")
+        tag0 = pg.evaluate("() => document.querySelector('#notifyExtra [data-wd-tag=\"0\"]').textContent.trim()")
+        chk('改基准日不影响已单独设置的天', sun0 == '21:30', str(sun0))
+        chk('单独设置的天显示「恢复跟随」', '恢复跟随' in tag0, tag0)
+
+        pg.evaluate("() => document.querySelector('#notifyExtra [data-follow=\"0\"]').click()")
+        pg.wait_for_timeout(300)
+        sun1 = pg.evaluate("() => document.querySelector('#notifyExtra [data-wd=\"0\"][data-wtime=\"0\"]').value")
+        tag1 = pg.evaluate("() => document.querySelector('#notifyExtra [data-wd-tag=\"0\"]').textContent.trim()")
+        chk('点「恢复跟随」后取基准日时间', sun1 == base0, str(sun1))
+        chk('恢复后标记变「跟随」', '跟随' in tag1 and '恢复' not in tag1, tag1)
+
+        pg.click('#habit-form button[type="submit"]')
+        pg.wait_for_timeout(900)
+        hobj = next((x for x in board['data']['habits'] if x.get('id') == cur_id), None)
+        wd = ((hobj or {}).get('notifyPlan') or {}).get('wd') or {}
+        chk('跟随的天不落键（周日无 wd 项）', '0' not in wd, str(wd))
+        chk('基准日仍落键且为新值', wd.get('1') == ['08:30', '07:00', '07:00'], str(wd.get('1')))
+        pg.evaluate("""(id) => { const b = document.querySelector('[data-act="habit-edit"][data-id="' + id + '"]');
+            if (b) b.click(); }""", cur_id)
+        pg.wait_for_timeout(800)
+        sun2 = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd=\"0\"][data-wtime=\"0\"]'); return el ? el.value : null; }")
+        tag2 = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd-tag=\"0\"]'); return el ? el.textContent.trim() : null; }")
+        chk('跟随关系保存后重开仍在（值同步）', sun2 == '08:30', str(sun2))
+        chk('跟随关系保存后重开仍是「跟随」', tag2 is not None and '跟随' in tag2 and '恢复' not in tag2, str(tag2))
 
         print('[7] 无 JS 报错')
         chk('无 pageerror', not errs, ' / '.join(errs[:2]))

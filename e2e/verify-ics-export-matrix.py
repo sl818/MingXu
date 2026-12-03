@@ -121,9 +121,9 @@ def main():
         # ---- weekdays 每日独立 ----
         w = evs('habit-h_wd-')
         chk('weekdays 一三五各配各的时间共三条', len(w) == 3, str(list(w)))
-        chk('周一 07:30 进日历', 'habit-h_wd-07:30' in w and w.get('habit-h_wd-07:30') == 'FREQ=WEEKLY;BYDAY=MO', str(w))
+        chk('周一 07:30 进日历', 'habit-h_wd-1-07:30' in w and w.get('habit-h_wd-1-07:30') == 'FREQ=WEEKLY;BYDAY=MO', str(w))
         chk('周三 09:00 与 21:00 都进且 BYDAY=WE',
-            w.get('habit-h_wd-09:00') == 'FREQ=WEEKLY;BYDAY=WE' and w.get('habit-h_wd-21:00') == 'FREQ=WEEKLY;BYDAY=WE', str(w))
+            w.get('habit-h_wd-3-09:00') == 'FREQ=WEEKLY;BYDAY=WE' and w.get('habit-h_wd-3-21:00') == 'FREQ=WEEKLY;BYDAY=WE', str(w))
 
         # ---- interval ----
         iv = evs('habit-h_iv-')
@@ -131,7 +131,9 @@ def main():
             len(iv) == 1 and list(iv.values())[0] == 'FREQ=DAILY;INTERVAL=3', str(iv))
 
         # ---- weekly 弹性 ----
-        chk('weekly 弹性型不进日历', len(evs('habit-h_flex-')) == 0 and 'habit-h_flex' not in events)
+        # v288 起 weekly 按每日推送时间进日历（默认 20:00）
+        fx = evs('habit-h_flex-')
+        chk('weekly 按每天 20:00 进日历', list(fx) == ['habit-h_flex-20:00'] and fx.get('habit-h_flex-20:00') == 'FREQ=DAILY', str(fx))
 
         # ---- quit 解禁 / 旧 quit 不进 ----
         chk('quit 带 notifyPlan 解禁进日历', 'habit-h_qnp-09:00' in events, str([k for k in events if 'h_qnp' in k]))

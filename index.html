@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=288">
+<link rel="stylesheet" href="assets/app.css?v=289">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=288">
+<link rel="stylesheet" href="assets/theme-v2.css?v=289">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v288';
+  const APP_VERSION = 'v289';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -14355,9 +14355,12 @@
       ? np.channels : ['wecom', 'browser'] };
     if (s.kind === 'weekdays') {
       const wd = {};
+      const first = s.days[0];
       s.days.forEach(d => {
         const k = String(d);
+        /* v289：某天没落键 = 跟随基准日（第一条选中日），不是 07:00 */
         wd[k] = (np.wd && Array.isArray(np.wd[k]) && np.wd[k].length) ? np.wd[k]
+              : (np.wd && first !== undefined && Array.isArray(np.wd[String(first)]) && np.wd[String(first)].length) ? np.wd[String(first)]
               : (Array.isArray(np.daily) && np.daily.length) ? np.daily : ['07:00'];
       });
       out.wd = wd;
@@ -14377,6 +14380,36 @@
     return (Array.isArray(days) ? days : []).slice()
       .sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); })
       .map(function (d) { return '周' + W[d]; }).join(' / ');
+  }
+
+  /* v289：每周固定几天的「基准日」与「跟随」判定。
+     口径：展示序第一个选中日 = 基准日；某天时间与基准日完全一致 = 跟随（保存时不写该天的键），
+     这样以后改基准日，跟随的天自动跟着变；改过某天任一行就自动变成单独设置。 */
+  function schedWdOrder(days) {
+    return (Array.isArray(days) ? days : []).slice()
+      .sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });
+  }
+  function schedWdSame(a, b) {
+    const x = Array.isArray(a) ? a : [], y = Array.isArray(b) ? b : [];
+    return x.length === y.length && x.every(function (v, i) { return v === y[i]; });
+  }
+  /* 只重画某天的「基准 / 跟随 / 恢复跟随」标记——重建整个 innerHTML 会在输入时丢焦点 */
+  function schedWdTagRefresh(day) {
+    if (!schedDraft) return;
+    const host = document.querySelector('#notifyExtra [data-wd-tag="' + day + '"]');
+    if (!host) return;
+    const WD = ['日', '一', '二', '三', '四', '五', '六'];
+    const order = schedWdOrder(schedDraft.days);
+    const first = order[0];
+    if (Number(day) === first) {
+      host.innerHTML = '<span style="color:var(--muted)">基准</span>';
+      return;
+    }
+    const map = schedDraft.timesWd || {};
+    const same = schedWdSame(map[String(day)] || [], map[String(first)] || ['07:00']);
+    host.innerHTML = same
+      ? '<span style="color:var(--muted)">跟随 周' + WD[first] + '</span>'
+      : '<a href="#" data-follow="' + day + '" style="color:var(--action)">恢复跟随 周' + WD[first] + '</a>';
   }
 
   /* 这一天「有没有被要求」——纯函数，不看是否已达成。
@@ -20048,23 +20081,42 @@
     let body = '<div class="field"><span>通知渠道</span><div>' + chRows() + '</div></div>';
     if (schedDraft.kind === 'weekdays') {
       /* 每个选中日各配各的时间（口径已锁：选中日 × 当日次数）
-         v288：按展示序（周一 → 周日）排，周日放最后。以前按 0-6 升序，
-         选了周日就会让它排在第一位。 */
+         v288：按展示序（周一 → 周日）排，周日放最后。
+         v289：展示序第一个选中日 = 基准日；没单独设置过的天（与基准日时间一致）
+               标「跟随 周X」，保存时不写该天的键，改基准日它就自动跟着变；
+               改过任一行 → 自动变「单独设置」，并给「恢复跟随」入口。 */
       const WD = ['日', '一', '二', '三', '四', '五', '六'];
-      const ord = function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); };
-      const wdParts = schedDraft.days.slice().sort(ord).map(function (d) {
-        if (!schedDraft.timesWd) schedDraft.timesWd = {};
-        if (!Array.isArray(schedDraft.timesWd[String(d)])) schedDraft.timesWd[String(d)] = ['07:00'];
-        return '<div class="field"><span>周' + WD[d] +
-          ' · ' + tgt + ' 次提醒</span>' + timeRows(schedDraft.timesWd[String(d)], 'wtime', d) + '</div>';
+      const order = schedWdOrder(schedDraft.days);
+      if (!schedDraft.timesWd) schedDraft.timesWd = {};
+      const first = order[0];
+      if (first !== undefined && !Array.isArray(schedDraft.timesWd[String(first)])) {
+        schedDraft.timesWd[String(first)] = ['07:00'];
+      }
+      const firstArr = first === undefined ? ['07:00'] : alignTimes(schedDraft.timesWd[String(first)]);
+      const wdParts = order.map(function (d) {
+        const k = String(d);
+        if (!Array.isArray(schedDraft.timesWd[k])) schedDraft.timesWd[k] = firstArr.slice();
+        const arr = alignTimes(schedDraft.timesWd[k]);
+        const follow = d !== first && schedWdSame(arr, firstArr);
+        const tag = d === first
+          ? '<span style="color:var(--muted)">基准</span>'
+          : follow
+            ? '<span style="color:var(--muted)">跟随 周' + WD[first] + '</span>'
+            : '<a href="#" data-follow="' + d + '" style="color:var(--action)">恢复跟随 周' + WD[first] + '</a>';
+        return '<div class="field"><div style="display:flex;align-items:baseline;gap:8px">' +
+          '<span>周' + WD[d] + ' · ' + tgt + ' 次提醒</span>' +
+          '<span data-wd-tag="' + d + '" style="font-size:11px">' + tag + '</span></div>' +
+          timeRows(schedDraft.timesWd[k], 'wtime', d) + '</div>';
       }).join('');
       body += wdParts;
     } else if (schedDraft.kind === 'weekly') {
       /* v288：每周 N 次改成每天定点推送一次，内容带本周进度；
-         本周凑够 N 次后当天起停推，下周一自动恢复（服务端按「本周一至今累计」判）。 */
+         本周凑够 N 次后当天起停推，下周一自动恢复（服务端按「本周一至今累计」判）。
+         v289：时间框与「每 N 天」同一尺寸（整行宽），不再窄半截。 */
       if (!TIME_RE.test(String(schedDraft.weeklyTime || ''))) schedDraft.weeklyTime = '20:00';
       body += '<div class="field"><span>每天推送时间</span>' +
-        '<input type="time" data-wktime="1" value="' + schedDraft.weeklyTime + '" style="max-width:150px">' +
+        '<div style="display:flex;align-items:center;gap:8px">' +
+        '<input type="time" data-wktime="1" value="' + schedDraft.weeklyTime + '" style="flex:1"></div>' +
         '<p style="font-size:11px;color:var(--muted);margin:6px 0 0">每天在这个时间推送一次，内容带本周进度；' +
         '本周完成 ' + schedDraft.perWeek + ' 次后停推，下周一恢复。</p></div>';
     } else if (schedDraft.kind === 'interval') {
@@ -20083,6 +20135,20 @@
      若在重建里反复 addEventListener，同一个按钮会叠上多层 handler，
      点一次触发 N 次， toggle 就会被偶数次执行而"看起来没反应"。 */
   document.addEventListener('click', function (e) {
+    /* v289：「恢复跟随 周X」——把该天时间整组复制回基准日，再走一次渲染 */
+    const fw = e.target.closest('#notifyExtra [data-follow]');
+    if (fw && schedDraft) {
+      e.preventDefault();
+      const order = schedWdOrder(schedDraft.days);
+      const first = order[0];
+      const d = Number(fw.dataset.follow);
+      if (first !== undefined && d !== first) {
+        schedDraft.timesWd = schedDraft.timesWd || {};
+        schedDraft.timesWd[String(d)] = (schedDraft.timesWd[String(first)] || ['07:00']).slice();
+      }
+      schedRender();
+      return;
+    }
     const pick = e.target.closest('#schedKind [data-sched]');
     if (pick && schedDraft) {
       const k = pick.dataset.sched;
@@ -20167,9 +20233,28 @@
     } else if (t.dataset.wtime !== undefined) {
       const d = String(t.dataset.wd || '');
       if (!/^[0-6]$/.test(d)) return;
+      const idx = Number(t.dataset.wtime);
       schedDraft.timesWd = schedDraft.timesWd || {};
+      const prevBase = (schedDraft.timesWd[d] || []).slice();   /* 改之前的值，用来判谁在跟随 */
       schedDraft.timesWd[d] = schedDraft.timesWd[d] || [];
-      schedDraft.timesWd[d][Number(t.dataset.wtime)] = t.value;
+      schedDraft.timesWd[d][idx] = t.value;
+      /* v289：改的是基准日 → 把同一行推到「跟随中」的天（除这一行外与旧值完全相同），
+         已单独设置过的天不动。这样只填一次，后面几天自动同步，但不会被写死。 */
+      const order = schedWdOrder(schedDraft.days);
+      if (String(order[0]) === d) {
+        order.slice(1).forEach(function (x) {
+          const k = String(x);
+          const cur = schedDraft.timesWd[k] || [];
+          /* 只同步「改之前与基准日完全一致」的天——那才是跟随；
+             改过任一行（哪怕只差这一行）都算单独设置，不能被覆盖 */
+          if (!schedWdSame(prevBase, cur)) return;
+          schedDraft.timesWd[k] = (schedDraft.timesWd[d] || []).slice();
+          const el = document.querySelector('#notifyExtra [data-wd="' + x + '"][data-wtime="' + idx + '"]');
+          if (el) el.value = t.value;
+        });
+      } else {
+        schedWdTagRefresh(Number(d));
+      }
     }
   });
 
@@ -20189,16 +20274,25 @@
     }
     /* v288：老习惯（只有 suggestTime/notifyFreq，没有 notifyPlan）首次用新版弹窗编辑时，
        以前只读 notifyPlan，回填不到就按默认 07:00 显示，一保存就把原时间覆盖掉。
-       这里用旧的 suggestTime 补空缺——只在「确实没配过」时补，不覆盖已有值。 */
+       这里用旧的 suggestTime 补空缺——只在「确实没配过」时补，不覆盖已有值。
+       v289：weekdays 先补基准日，其余缺键的天跟随基准日（不能各自补成 suggestTime，
+       否则「跟随」在重开后就变成一堆独立值）。 */
     const legacyT = TIME_RE.test(String((h && h.suggestTime) || '')) ? String(h.suggestTime) : '';
-    if (legacyT) {
-      if (schedDraft.kind === 'weekdays') {
-        schedDraft.timesWd = schedDraft.timesWd || {};
-        (schedDraft.days || []).forEach(function (d) {
-          const k = String(d);
-          if (!Array.isArray(schedDraft.timesWd[k]) || !schedDraft.timesWd[k].length) schedDraft.timesWd[k] = [legacyT];
-        });
-      } else if (schedDraft.kind === 'daily') {
+    if (schedDraft.kind === 'weekdays') {
+      const order = schedWdOrder(schedDraft.days);
+      const firstK = String(order[0]);
+      schedDraft.timesWd = schedDraft.timesWd || {};
+      if (!Array.isArray(schedDraft.timesWd[firstK]) || !schedDraft.timesWd[firstK].length) {
+        schedDraft.timesWd[firstK] = [legacyT || '07:00'];
+      }
+      order.forEach(function (d) {
+        const k = String(d);
+        if (!Array.isArray(schedDraft.timesWd[k]) || !schedDraft.timesWd[k].length) {
+          schedDraft.timesWd[k] = schedDraft.timesWd[firstK].slice();
+        }
+      });
+    } else if (legacyT) {
+      if (schedDraft.kind === 'daily') {
         if (!Array.isArray(schedDraft.timesDaily) || !schedDraft.timesDaily.length) schedDraft.timesDaily = [legacyT];
       } else if (schedDraft.kind === 'interval') {
         if (!schedDraft.timesInterval) schedDraft.timesInterval = legacyT;
@@ -20984,9 +21078,16 @@
         const np = { channels: Array.isArray(schedDraft.channels) ? schedDraft.channels.slice() : [] };
         if (schedDraft.kind === 'daily') np.daily = align(schedDraft.timesDaily);
         if (schedDraft.kind === 'weekdays') {
+          /* v289：与基准日（展示序第一天的）时间完全一致的天 = 跟随，不写键，
+             以后改基准日它自动跟着变；单独设置过的天才落键。 */
           const wd = {};
-          (schedDraft.days || []).forEach(function (d) {
-            wd[String(d)] = align((schedDraft.timesWd || {})[String(d)]);
+          const order = schedWdOrder(schedDraft.days);
+          const first = order[0];
+          const firstArr = align((schedDraft.timesWd || {})[String(first)]);
+          order.forEach(function (d, i) {
+            const arr = align((schedDraft.timesWd || {})[String(d)]);
+            if (i > 0 && schedWdSame(arr, firstArr)) return;
+            wd[String(d)] = arr;
           });
           np.wd = wd;
         }
@@ -23370,14 +23471,24 @@
         const sched = (h.sched && typeof h.sched === 'object') ? h.sched : null;
         const kind = sched ? String(sched.kind || 'daily') : 'daily';
         const hm0 = String(h.icon || '🔔') + ' ' + String(h.name || '习惯');
-        const emit = (st, rrule, stepDays) => {
+        const emit = (st, rrule, stepDays, tag, wd) => {
           const s = String(st || '');
           if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return;
           const hh = s.split(':').map(Number);
           let start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh[0], hh[1]);
-          while (start <= now) start = icsAddDays(start, stepDays);
-          /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突（与 ics.php 同口径） */
-          out.push(icsEvent('habit-' + h.id + '-' + s, start,
+          /* v289：周几型必须把起点挪到「那一天」再算下一次——原来是从今天起每 7 天推，
+             起点星期与 RRULE 的 BYDAY 不一致，日历里会落错天甚至不显示。 */
+          if (wd !== undefined) {
+            let guard = 0;
+            while (start.getDay() !== Number(wd) && guard++ < 7) start = icsAddDays(start, 1);
+            while (start <= now) start = icsAddDays(start, 7);
+          } else {
+            while (start <= now) start = icsAddDays(start, stepDays);
+          }
+          /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突（与 ics.php 同口径）。
+             v289：周几型再加「星期」后缀——跟随之后各天时间相同，只用时间会撞 UID，
+             日历客户端会把多天当成同一个事件。 */
+          out.push(icsEvent('habit-' + h.id + (tag === undefined ? '' : '-' + tag) + '-' + s, start,
             new Date(start.getTime() + 15 * 60000), hm0, h.note || '', rrule));
           count++;
         };
@@ -23385,9 +23496,13 @@
           const days = Array.isArray(sched.days) ? sched.days.map(Number) : [];
           days.forEach(d => {
             if (!(d >= 0 && d <= 6)) return;
+            const first = Array.isArray(sched.days) && sched.days.length
+              ? sched.days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))[0] : null;
+            /* v289：某天没落键 = 跟随基准日（展示序第一天），不是 07:00 */
             const times = (np.wd && Array.isArray(np.wd[String(d)])) ? np.wd[String(d)]
-              : (Array.isArray(np.daily) ? np.daily : ['07:00']);
-            times.forEach(t => emit(t, 'FREQ=WEEKLY;BYDAY=' + ICS_WEEK[d], 7));
+              : (np.wd && first !== null && Array.isArray(np.wd[String(first)]) ? np.wd[String(first)]
+              : (Array.isArray(np.daily) ? np.daily : ['07:00']));
+            times.forEach(t => emit(t, 'FREQ=WEEKLY;BYDAY=' + ICS_WEEK[d], 7, d, d));
           });
         } else if (kind === 'interval') {
           const iv = clamp(Math.round(Number(sched.intervalDays)) || 3, 2, 60);
@@ -25836,7 +25951,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=288', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=289', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -360,6 +360,22 @@ chk('每周 N 次：用自定义推送时间',
     strpos($wkIcs2['text'], 'DTSTART;TZID=Asia/Shanghai:20261025T211500') !== false,
     (string)substr($wkIcs2['text'], (int)strpos($wkIcs2['text'], 'DTSTART'), 60));
 
+/* v289：周几型「跟随基准日」——某天没落键就用展示序第一天的时间；
+   且 UID 带星期后缀，跟随之后各天时间相同也不会撞。 */
+$wdIcs = lb_ics_build(['habits' => [[
+    'id' => 'hwf1', 'name' => '跟随', 'icon' => '📌', 'type' => 'build', 'target' => 1, 'notify' => true,
+    'sched' => ['kind' => 'weekdays', 'days' => [1, 4]],
+    'notifyPlan' => ['channels' => ['wecom'], 'wd' => ['1' => ['09:15']]],
+]]], $now);
+chk('周几型：缺键的天用基准日时间进订阅',
+    strpos($wdIcs['text'], 'DTSTART;TZID=Asia/Shanghai:20261029T091500') !== false,
+    (string)substr($wdIcs['text'], (int)strpos($wdIcs['text'], 'DTSTART'), 60));
+chk('周几型：两天各一条 VEVENT', substr_count($wdIcs['text'], 'UID:habit-hwf1-') === 2,
+    (string)substr_count($wdIcs['text'], 'UID:habit-hwf1-'));
+chk('周几型：UID 带星期后缀（时间相同也不撞）',
+    strpos($wdIcs['text'], 'UID:habit-hwf1-1-09:15@') !== false
+    && strpos($wdIcs['text'], 'UID:habit-hwf1-4-09:15@') !== false);
+
 echo "\n" . str_repeat('=', 46) . "\n";
 echo 'PASS ' . $pass . ' / ' . ($pass + count($fails)) . "\n";
 if ($fails) {

@@ -365,12 +365,20 @@ function lb_schedule_day(array $state, string $date): array
         if (!$due) {
             continue;
         }
-        /* 当日时间数组：weekdays → notifyPlan.wd[dow]；interval → intervalTime；daily → notifyPlan.daily */
+        /* 当日时间数组：weekdays → notifyPlan.wd[dow]（v289：缺键=跟随基准日）*/
         $times = [];
         if ($kind === 'weekdays') {
             $k = (string)$dow;
+            /* v289：基准日 = 展示序（周一→周日）第一个选中日，与前端一致，不看数组存储顺序 */
+            $wdSorted = is_array($days) ? $days : [];
+            usort($wdSorted, function ($a, $b) {
+                return (($a + 6) % 7) - (($b + 6) % 7);
+            });
+            $firstK = count($wdSorted) ? (string)$wdSorted[0] : '';
             if (isset($np['wd'][$k]) && is_array($np['wd'][$k])) {
                 $times = $np['wd'][$k];
+            } elseif ($firstK !== '' && $firstK !== $k && isset($np['wd'][$firstK]) && is_array($np['wd'][$firstK])) {
+                $times = $np['wd'][$firstK];
             }
         } elseif ($kind === 'interval') {
             $times = [ (string)($np['intervalTime'] ?? '09:00') ];

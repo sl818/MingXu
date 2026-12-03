@@ -332,6 +332,29 @@ $wkLastWeek = lb_schedule_day(['habits' => [$hWk], 'checks' => [
 ]], D);
 chk('weekly 上周做够不影响本周（周一重新累计）', count($wkLastWeek) === 1, implode(' | ', times($wkLastWeek)));
 
+/* ---------------- 周几时间「跟随基准日」（v289） ----------------
+   某天没落键 = 跟随展示序第一天（不是 07:00）。改基准日，跟随的天自动跟着变。 */
+echo PHP_EOL . "[7.2] 周几时间跟随（v289）" . PHP_EOL;
+$wdFollow = [
+    'id' => 'hf1', 'name' => '跟随', 'type' => 'build', 'target' => 1,
+    'sched' => ['kind' => 'weekdays', 'days' => [1, 4]],   // 周一 + 周四（D 是周四）
+    'notifyPlan' => ['channels' => ['wecom'], 'wd' => ['1' => ['09:15']]],
+];
+chk('缺键的天用基准日（周一）的时间', has(lb_schedule_day(['habits' => [$wdFollow]], D), '09:15 habit:hf1'),
+    implode(' | ', times(lb_schedule_day(['habits' => [$wdFollow]], D))));
+
+$wdOwn = $wdFollow;
+$wdOwn['id'] = 'hf2';
+$wdOwn['notifyPlan']['wd']['4'] = ['21:40'];
+chk('单独落键的天用自己的时间', has(lb_schedule_day(['habits' => [$wdOwn]], D), '21:40 habit:hf2'),
+    implode(' | ', times(lb_schedule_day(['habits' => [$wdOwn]], D))));
+
+$wdOnlyFirst = $wdFollow;
+$wdOnlyFirst['id'] = 'hf3';
+$wdOnlyFirst['sched'] = ['kind' => 'weekdays', 'days' => [4, 1]];   // 顺序不同，第一天仍是周一
+chk('基准日按展示序算（周一），与数组顺序无关',
+    has(lb_schedule_day(['habits' => [$wdOnlyFirst]], D), '09:15 habit:hf3'));
+
 /* ---------------- 待办时间块：推送正文带上「14:30–16:00」 ---------------- */
 $block = ['tasks' => [[
     'id' => 'tb1', 'title' => '项目评审会', 'status' => 'todo', 'due' => D,
