@@ -2210,6 +2210,69 @@ body{font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;transiti
 .dtp-ft{display:flex;gap:8px;margin-top:10px}
 .dtp-ft .btn{flex:1;font-size:13px;padding:7px 10px}
 
+/* ===== 日期范围选择器（v286）：一个面板同时选开始与截止 ===== */
+.dtp.rng{width:356px}
+.dtp-range-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dtp-date-box{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:34px;
+  padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);
+  font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+.dtp-date-box .ic{flex:none;width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;opacity:.6}
+.dtp-date-box .v{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dtp-date-box.empty{color:var(--muted)}
+
+/* 时间：输入框 + 下拉列表（点框才展开，列表覆盖在日历上方） */
+.dtp-time-box{position:relative;flex:none;display:flex;align-items:stretch;height:34px;
+  border:1px solid var(--line);border-radius:8px;background:var(--surface);
+  transition:border-color .15s}
+.dtp-time-box:hover{border-color:var(--line-strong)}
+.dtp-time-box.on{border-color:var(--action)}
+.dtp-time-tag{flex:none;display:grid;place-items:center;padding:0 7px;font-family:inherit;
+  font-size:11.5px;color:var(--muted);border-right:1px solid var(--line);
+  border-radius:8px 0 0 8px;cursor:pointer;transition:background .15s,color .15s}
+.dtp-time-tag:hover{background:var(--surface-2);color:var(--text)}
+.dtp-time-in{width:60px;border:none;background:transparent;font-family:inherit;font-size:13.5px;
+  color:var(--text);text-align:center;font-variant-numeric:tabular-nums;padding:0 4px;
+  border-radius:0 8px 8px 0;cursor:text}
+.dtp-time-in:focus{outline:none}
+.dtp-time-in::placeholder{color:var(--muted)}
+
+.dtp-tl{position:absolute;right:0;top:calc(100% + 6px);width:104px;max-height:238px;overflow-y:auto;
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;padding:4px;
+  box-shadow:0 18px 40px -18px rgba(30,18,6,.5);z-index:6;display:none}
+.dtp-tl.on{display:block}
+.dtp-tl button{display:block;width:100%;text-align:center;font-family:inherit;font-size:12.5px;
+  padding:7px 4px;border-radius:6px;color:var(--text);font-variant-numeric:tabular-nums}
+.dtp-tl button:hover{background:var(--surface-2)}
+.dtp-tl button.sel{background:var(--surface-3);font-weight:600}
+.dtp-tl-empty{padding:12px 6px;text-align:center;font-size:11.5px;color:var(--muted)}
+
+/* 底栏的模式切换：轻量文字按钮，不抢主按钮 */
+.dtp-mode-btn{flex:none;font-family:inherit;font-size:11.5px;padding:0 6px;color:var(--muted);
+  border-radius:7px;white-space:nowrap;transition:color .15s,background .15s}
+.dtp-mode-btn:hover{color:var(--text);background:var(--surface-2)}
+
+/* 区间高亮：范围模式取消格间 gap，用整格底色连成一条色带 */
+.dtp-grid.rng{gap:0}
+.dtp-grid.rng .d{padding:9px 0;border-radius:0}
+.dtp-grid.rng .d.rng-in{background:var(--rng-wash);border-radius:0}
+.dtp-grid.rng .d.rng-s{background:var(--action);color:var(--on-action);font-weight:650;
+  border-radius:8px 0 0 8px}
+.dtp-grid.rng .d.rng-e{background:var(--action);color:var(--on-action);font-weight:650;
+  border-radius:0 8px 8px 0}
+.dtp-grid.rng .d.rng-s.rng-e{border-radius:8px}
+/* 单日模式：只标一天，四角全圆 */
+.dtp-grid.rng .d.rng-one{background:var(--action);color:var(--on-action);font-weight:650;border-radius:8px}
+/* 行首 / 行末：色带不越出网格，端点补回外侧圆角 */
+.dtp-grid.rng .d.wk-s{border-top-left-radius:8px;border-bottom-left-radius:8px}
+.dtp-grid.rng .d.wk-e{border-top-right-radius:8px;border-bottom-right-radius:8px}
+.dtp-grid.rng .d.rng-he{background:color-mix(in srgb,var(--action) 16%,transparent);
+  color:var(--action);font-weight:650;box-shadow:inset 0 0 0 1.5px var(--action)}
+.dtp-grid.rng .d:hover{background:transparent}
+.dtp-grid.rng .d:not(.rng-in):not(.rng-s):not(.rng-e):not(.rng-one):not(.rng-he):hover{background:var(--surface-2)}
+:root{--rng-wash:color-mix(in srgb,var(--action) 11%,transparent)}
+[data-theme="dark"]{--rng-wash:color-mix(in srgb,var(--action) 32%,transparent)}
+
 /* ===== 删除确认气泡（body 级 fixed）===== */
 .pop{position:fixed;z-index:880;width:252px;padding:13px 14px 12px;
   background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;

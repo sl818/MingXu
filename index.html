@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=286">
+<link rel="stylesheet" href="assets/app.css?v=287">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=286">
+<link rel="stylesheet" href="assets/theme-v2.css?v=287">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v286';
+  const APP_VERSION = 'v287';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1558,11 +1558,13 @@
       /* v246 抽屉：优先级 3→4 档迁移（低→普通、中→中等、高→非常紧急），未知值归「普通」 */
       if (!PRIO[t.priority] && PRIO_MIGRATE[t.priority]) t.priority = PRIO_MIGRATE[t.priority];
       if (!PRIO[t.priority]) t.priority = '普通';
-      /* 开始日期：老数据缺省取创建日的日期部分，再退截止日；截止时刻可选 */
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.startDate || ''))) {
+      /* 开始日期：老数据缺省取创建日的日期部分，再退截止日；v287 起空串＝明确不设开始 */
+      if (t.startDate === undefined || t.startDate === null) {
         const cd = String(t.createdAt || '').slice(0, 10);
         t.startDate = /^\d{4}-\d{2}-\d{2}$/.test(cd) ? cd
           : (/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '');
+      } else if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.startDate))) {
+        t.startDate = '';
       }
       t.dueTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '';
     });
@@ -18529,6 +18531,8 @@
       }
     }
     stopBreathing();
+    /* v287：日期范围面板挂在 body 上，弹窗一关必须跟着收，否则会留在页面上 */
+    closeTaskDtp();
     $('#modal-root').innerHTML = '';
     document.body.classList.remove('modal-open');
     const back = modalTrigger;
@@ -19071,18 +19075,41 @@
   }
 
   /* 日期时间按钮：日期 + 时刻显示在一颗按钮里，面板见 openTaskDtp */
-  function dtpFieldHtml(which, dateStr, timeStr) {
-    let label = '选择日期与时间';
-    if (dateStr) {
-      const d = parseD(dateStr);
-      label = isNaN(d) ? esc(dateStr)
-        : esc((d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_CN[d.getDay()]) +
-          (timeStr ? ' ' + esc(timeStr) : '');
+  /* 时间范围字段（v287）：一个按钮显示「起 → 止」，点击开范围面板 */
+  function dtpRangeLabel(s, st, d, dt) {
+    const one = ds => {
+      const x = parseD(ds);
+      return (x.getMonth() + 1) + '月' + x.getDate() + '日 周' + WEEK_CN[x.getDay()];
+    };
+    if (!s && !d) return '选择日期与时间';
+    if (s && d) {
+      if (s === d) {
+        let t = one(s) + (st ? ' ' + st : '');
+        if (dt && dt !== st) t += '–' + dt;
+        return t;
+      }
+      return one(s) + (st ? ' ' + st : '') + ' → ' + one(d) + (dt ? ' ' + dt : '');
     }
-    return '<button type="button" class="dtp-field' + (dateStr ? '' : ' empty') + '" data-dtp="' + which + '">' +
+    if (s) return '起 ' + one(s) + (st ? ' ' + st : '');
+    return '止 ' + one(d) + (dt ? ' ' + dt : '');
+  }
+
+  function dtpRangeFieldHtml(startDate, startTime, due, dueTime) {
+    const empty = !startDate && !due;
+    return '<button type="button" class="dtp-field' + (empty ? ' empty' : '') + '" data-dtp="range">' +
       '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/>' +
       '<path d="M8 3v4M16 3v4M3 10h18"/></svg>' +
-      '<span class="v">' + label + '</span></button>';
+      '<span class="v">' + dtpRangeLabel(startDate, startTime, due, dueTime) + '</span></button>';
+  }
+
+  /* 把四个隐藏字段的现值同步回范围按钮的文案 */
+  function dtpRangeRefresh(form) {
+    const g = n => { const el = form.querySelector('[name="' + n + '"]'); return el ? el.value : ''; };
+    const btn = form.querySelector('[data-dtp="range"]');
+    if (!btn) return;
+    const s = g('startDate'), st = g('startTime'), d = g('due'), dt = g('dueTime');
+    btn.querySelector('.v').textContent = dtpRangeLabel(s, st, d, dt);
+    btn.classList.toggle('empty', !s && !d);
   }
 
   /* 编辑态表单（原 taskModal 主体）：新建态 / 详情底栏「编辑」/ ✎ 铅笔都会到这里 */
@@ -19122,13 +19149,10 @@
               '<label class="field full"><span>状态</span><select name="status">' + statusOpts + '</select></label>' +
               '<label class="field"><span>优先级</span><select name="priority">' + prioOpts + '</select></label>' +
               '<label class="field"><span>分类</span><select name="tag">' + tagOpts + '</select></label>' +
-              '<label class="field"><span>开始</span>' +
-                dtpFieldHtml('start', t.startDate, t.startTime) +
+              '<label class="field full"><span>时间范围</span>' +
+                dtpRangeFieldHtml(t.startDate, t.startTime, t.due, t.dueTime) +
                 '<input type="hidden" name="startDate" value="' + esc(t.startDate || '') + '">' +
                 '<input type="hidden" name="startTime" value="' + esc(t.startTime || '') + '">' +
-              '</label>' +
-              '<label class="field"><span>截止</span>' +
-                dtpFieldHtml('due', t.due, t.dueTime) +
                 '<input type="hidden" name="due" value="' + esc(t.due || '') + '">' +
                 '<input type="hidden" name="dueTime" value="' + esc(t.dueTime || '') + '">' +
               '</label>' +
@@ -19195,52 +19219,41 @@
     /* 抽屉的遮罩点击走 tryTaskClose（openModal 对 data-keep-open 弹窗不注册遮罩关闭） */
     const bd = document.querySelector('#modal-root .modal-backdrop');
     if (bd) bd.addEventListener('mousedown', e => { if (e.target === bd) tryTaskClose(); });
-    const refresh = (which) => {
-      const d = form.querySelector('[name="' + (which === 'start' ? 'startDate' : 'due') + '"]').value;
-      const tm = form.querySelector('[name="' + (which === 'start' ? 'startTime' : 'dueTime') + '"]').value;
-      const btn = form.querySelector('[data-dtp="' + which + '"] .v');
-      if (!btn) return;
-      if (d) {
-        const dd = parseD(d);
-        btn.textContent = (dd.getMonth() + 1) + '月' + dd.getDate() + '日 周' + WEEK_CN[dd.getDay()] + (tm ? ' ' + tm : '');
-        btn.closest('.dtp-field').classList.remove('empty');
-      } else {
-        btn.textContent = '选择日期与时间';
-        btn.closest('.dtp-field').classList.add('empty');
-      }
-    };
-    form.querySelectorAll('[data-dtp]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const which = btn.dataset.dtp;
-        const dateName = which === 'start' ? 'startDate' : 'due';
-        const timeName = which === 'start' ? 'startTime' : 'dueTime';
-        openTaskDtp(btn, form.querySelector('[name="' + dateName + '"]').value,
-          form.querySelector('[name="' + timeName + '"]').value,
-          function (d, tm) {
-            form.querySelector('[name="' + dateName + '"]').value = d;
-            form.querySelector('[name="' + timeName + '"]').value = tm;
-            refresh(which);
-            /* 开始时间走了隐藏 input：手动派发 input，让「通知时间自动跟随」照常工作 */
-            if (which === 'start' && tm) {
-              const st = form.querySelector('[name="startTime"]');
-              if (st) st.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          });
+    /* 时间范围：一个面板同时改开始与截止（v287） */
+    const rangeBtn = form.querySelector('[data-dtp="range"]');
+    if (rangeBtn) {
+      rangeBtn.addEventListener('click', () => {
+        const g = n => form.querySelector('[name="' + n + '"]').value;
+        openTaskDtp(rangeBtn, g('startDate'), g('startTime'), g('due'), g('dueTime'), function (v) {
+          form.querySelector('[name="startDate"]').value = v.start || '';
+          form.querySelector('[name="startTime"]').value = v.startTime || '';
+          form.querySelector('[name="due"]').value = v.due || '';
+          form.querySelector('[name="dueTime"]').value = v.dueTime || '';
+          dtpRangeRefresh(form);
+          /* 开始时间走了隐藏 input：手动派发 input，让「通知时间自动跟随」照常工作 */
+          if (v.startTime) {
+            const st = form.querySelector('[name="startTime"]');
+            if (st) st.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        });
       });
-    });
+    }
     /* 快选只改了隐藏 due：按钮标签跟着刷新 */
     form.querySelectorAll('[data-due-quick]').forEach(chip => {
-      chip.addEventListener('click', () => setTimeout(() => refresh('due'), 0));
+      chip.addEventListener('click', () => setTimeout(() => dtpRangeRefresh(form), 0));
     });
     /* 任务描述「预览」切换走 ACTIONS 的 task-md-toggle（与 md-ins 同一批委托） */
   }
 
-  /* ===== 自绘日期时间面板（v246 · D0 已拍板自绘，不引 flatpickr）=====
-     时间步长 15 分钟；**今天**从严格晚于此刻的下一个整半点起（17:34 → 18:00），
-     其他日期从 00:00 起；周一起始。 */
+  /* ===== 日期范围选择器（v287）=====
+     一个面板同时选开始日与截止日：
+     · 范围模式：点两下定起止；开始日晚于截止日直接拦下并提示（不写入）
+     · 单日模式：只设一端（写 startDate 就清 due，反之亦然）
+     · 时间：右上角输入框 + 下拉列表；未设时自动取「下一个半小时整点」
+     时间步长 15 分钟；今天从严格晚于此刻的下一个整半点起；周一起始。 */
   const DTP_MONTH_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
-  let dtpEl = null, dtpAnchor = null, dtpCb = null;
-  let dtpState = { y: 0, m: 0, sel: '', time: '' };
+  let dtpEl = null, dtpAnchor = null, dtpCb = null, dtpTlOpen = false;
+  let dtpState = { y: 0, m: 0, start: '', end: '', ts: '', te: '', tgt: 'start', mode: 'range', hover: '' };
 
   function dtpSlots(dateStr) {
     const out = [], step = 15, endMin = 23 * 60 + 45;
@@ -19258,25 +19271,76 @@
     return out;
   }
 
+  /* 自动填充：严格晚于此刻的下一个半小时整点（16:10 → 16:30、16:31 → 17:00） */
+  function dtpNextHalf() {
+    const now = new Date();
+    let s = Math.ceil((now.getHours() * 60 + now.getMinutes() + 1) / 30) * 30;
+    const endMin = 23 * 60 + 45;
+    if (s > endMin) s = endMin;
+    return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + s % 60).slice(-2);
+  }
+
+  function dtpOneDay(ds) {
+    const d = parseD(ds);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_CN[d.getDay()];
+  }
+
+  function dtpPanelDateText() {
+    const S = dtpState;
+    if (S.mode === 'single') {
+      const one = S.tgt === 'start' ? S.start : S.end;
+      return one ? dtpOneDay(one) : '选择日期';
+    }
+    if (!S.start) return S.end ? '选择开始日 → ' + dtpOneDay(S.end) : '选择日期';
+    if (!S.end) return dtpOneDay(S.start) + ' → 选择截止日';
+    if (S.start === S.end) return dtpOneDay(S.start) + ' · 当天';
+    return dtpOneDay(S.start) + ' → ' + dtpOneDay(S.end);
+  }
+
+  function dtpTimeVal() { return dtpState.tgt === 'start' ? dtpState.ts : dtpState.te; }
+  function dtpSetTimeVal(v) { if (dtpState.tgt === 'start') dtpState.ts = v; else dtpState.te = v; }
+  function dtpIsCross() { const S = dtpState; return !!(S.start && S.end && S.start !== S.end); }
+  /* 跨天：止时间未设时沿用起的时间 */
+  function dtpSyncEndTime() {
+    const S = dtpState;
+    if (dtpIsCross() && S.ts && !S.te) S.te = S.ts;
+  }
+
   function ensureDtpEl() {
     if (dtpEl) return dtpEl;
     dtpEl = document.createElement('div');
-    dtpEl.className = 'dtp';
+    dtpEl.className = 'dtp rng';
     dtpEl.innerHTML =
-      '<div class="dtp-top">' +
-        '<input class="dtp-date" readonly>' +
-        '<div class="dtp-time"><input readonly></div>' +
+      '<div class="dtp-range-top">' +
+        '<div class="dtp-date-box" data-dtp-datebox>' +
+          '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/>' +
+          '<path d="M8 3v4M16 3v4M3 10h18"/></svg>' +
+          '<span class="v"></span>' +
+        '</div>' +
+        '<div class="dtp-time-box" data-dtp-timebox>' +
+          '<button type="button" class="dtp-time-tag" data-dtp-tag title="切换开始 / 截止时刻">起</button>' +
+          '<input class="dtp-time-in" data-dtp-time maxlength="5" inputmode="numeric" autocomplete="off" placeholder="--:--">' +
+          '<div class="dtp-tl" data-dtp-tl></div>' +
+        '</div>' +
       '</div>' +
       '<div class="dtp-mh"><button type="button" data-dtp-nav="-1">‹</button>' +
         '<span class="m"></span><button type="button" data-dtp-nav="1">›</button></div>' +
-      '<div class="dtp-grid"></div>' +
-      '<div class="dtp-list"></div>' +
-      '<div class="dtp-ft"><button type="button" class="btn ghost" data-dtp-clear>清除</button>' +
-        '<button type="button" class="btn new" data-dtp-ok>确定</button></div>';
+      '<div class="dtp-grid rng" data-dtp-grid></div>' +
+      '<div class="dtp-ft">' +
+        '<button type="button" class="dtp-mode-btn" data-dtp-mode>切换为单日</button>' +
+        '<button type="button" class="btn ghost" data-dtp-clear>清除</button>' +
+        '<button type="button" class="btn new" data-dtp-ok>确定</button>' +
+      '</div>';
     document.body.appendChild(dtpEl);
-    dtpEl.addEventListener('click', e => {
-      const day = e.target.closest('[data-day]');
-      if (day) { dtpState.sel = day.dataset.day; renderTaskDtp(); return; }
+    bindDtpEl();
+    return dtpEl;
+  }
+
+  function bindDtpEl() {
+    const el = dtpEl;
+    const tin = el.querySelector('[data-dtp-time]');
+
+    el.addEventListener('click', e => {
       const nav = e.target.closest('[data-dtp-nav]');
       if (nav) {
         dtpState.m += Number(nav.dataset.dtpNav);
@@ -19284,62 +19348,249 @@
         if (dtpState.m > 11) { dtpState.m = 0; dtpState.y++; }
         renderTaskDtp(); return;
       }
-      const slot = e.target.closest('[data-t]');
-      if (slot) { dtpState.time = slot.dataset.t; renderTaskDtp(); return; }
-      if (e.target.closest('[data-dtp-ok]')) {
-        if (dtpCb) dtpCb(dtpState.sel, dtpState.time);
-        closeTaskDtp(); return;
+      const day = e.target.closest('[data-day]');
+      if (day) { dtpPickDay(day.dataset.day); renderTaskDtp(); return; }
+      if (e.target.closest('[data-dtp-tag]')) {
+        dtpState.tgt = dtpState.tgt === 'start' ? 'end' : 'start';
+        if (dtpState.tgt === 'end') dtpSyncEndTime();
+        renderTaskDtp(); openDtpTl(); tin.focus(); return;
       }
+      if (e.target.closest('[data-dtp-mode]')) {
+        dtpState.mode = dtpState.mode === 'range' ? 'single' : 'range';
+        dtpState.hover = '';
+        closeDtpTl(); renderTaskDtp(); return;
+      }
+      const slot = e.target.closest('[data-t]');
+      if (slot) {
+        dtpSetTimeVal(slot.dataset.t);
+        renderTaskDtp(); closeDtpTl(); return;
+      }
+      if (e.target.closest('[data-dtp-ok]')) { dtpConfirm(); return; }
       if (e.target.closest('[data-dtp-clear]')) {
-        if (dtpCb) dtpCb('', '');
+        /* 清除是明确动作：直接清空四个字段并关闭（与原 dtp 的清除一致） */
+        if (dtpCb) dtpCb({ start: '', startTime: '', due: '', dueTime: '' });
         closeTaskDtp();
+        return;
       }
     });
-    return dtpEl;
+
+    el.addEventListener('mouseover', e => {
+      const S = dtpState;
+      if (S.mode !== 'range' || S.end || !S.start) return;
+      const day = e.target.closest('[data-day]');
+      if (!day) return;
+      if (S.hover !== day.dataset.day) { S.hover = day.dataset.day; renderTaskDtp(); }
+    });
+    el.addEventListener('mouseleave', () => {
+      if (dtpState.hover) { dtpState.hover = ''; renderTaskDtp(); }
+    });
+
+    tin.addEventListener('focus', openDtpTl);
+    tin.addEventListener('click', openDtpTl);
+    tin.addEventListener('input', () => { openDtpTl(); renderDtpTimeList(true); });
+    tin.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); dtpApplyTimeInput(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); dtpStepTime(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); dtpStepTime(-1); }
+      else if (e.key === 'Escape') { closeDtpTl(); tin.blur(); }
+    });
+    tin.addEventListener('blur', () => {
+      setTimeout(() => { if (!dtpTlOpen) tin.value = dtpTimeVal() || ''; }, 120);
+    });
+
+    /* 点面板外收起时间下拉（面板本身不关，等用户点确定/关闭） */
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.dtp-time-box')) closeDtpTl();
+    });
+  }
+
+  /* 点日期：范围两次定起止；逆序直接拦下；单日只写当前端点 */
+  function dtpPickDay(ds) {
+    const S = dtpState;
+    if (S.mode === 'single') {
+      if (S.tgt === 'start') { S.start = ds; S.end = ''; }
+      else { S.end = ds; S.start = ''; }
+      S.hover = '';
+      return;
+    }
+    if (!S.start || (S.start && S.end)) { S.start = ds; S.end = ''; S.hover = ''; return; }
+    if (ds < S.start) {
+      /* 逆序：不允许成区间，但也不能把人卡死——转成新的开始日，等用户选截止 */
+      notify('warn', '截止日不能早于开始日', '已把 ' + dtpOneDay(ds) + ' 设为新的开始日');
+      S.start = ds;
+      S.end = '';
+      S.hover = '';
+      return;
+    }
+    S.end = ds;
+    S.hover = '';
+    if (S.start !== S.end) dtpSyncEndTime();
+  }
+
+  function dtpConfirm() {
+    const S = dtpState;
+    if (S.start && S.end && S.start > S.end) {
+      notify('warn', '开始日不能晚于截止日', '请重新选择截止日');
+      return;
+    }
+    if (dtpCb) {
+      dtpCb({
+        start: S.start || '',
+        startTime: S.start ? (S.ts || '') : '',
+        due: S.end || '',
+        dueTime: S.end ? (S.te || '') : ''
+      });
+    }
+    closeTaskDtp();
+  }
+
+  function renderDtpTimeList(useFilter) {
+    const el = ensureDtpEl();
+    const box = el.querySelector('[data-dtp-tl]');
+    const tin = el.querySelector('[data-dtp-time]');
+    const raw = useFilter ? tin.value.replace(/[^\d:]/g, '') : '';
+    const all = dtpSlots(dtpState.start || dtpState.end || todayStr());
+    const cur = dtpTimeVal();
+    let list = all;
+    if (raw) {
+      const key = raw.replace(':', '');
+      list = all.filter(t => t.replace(':', '').indexOf(key) === 0 || t.indexOf(raw) === 0);
+    }
+    if (!list.length) {
+      box.innerHTML = '<div class="dtp-tl-empty">没有匹配的时刻</div>';
+      return;
+    }
+    box.innerHTML = list.map(t =>
+      '<button type="button" data-t="' + t + '"' + (t === cur ? ' class="sel"' : '') + '>' + t + '</button>').join('');
+    const sel = box.querySelector('button.sel');
+    if (sel) {
+      const top = sel.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      box.scrollTop = Math.max(0, top - box.clientHeight / 2 + sel.offsetHeight / 2);
+    } else {
+      box.scrollTop = 0;
+    }
+  }
+
+  function openDtpTl() {
+    if (!dtpEl) return;
+    dtpTlOpen = true;
+    dtpEl.querySelector('[data-dtp-tl]').classList.add('on');
+    dtpEl.querySelector('[data-dtp-timebox]').classList.add('on');
+    renderDtpTimeList(false);
+  }
+
+  function closeDtpTl() {
+    dtpTlOpen = false;
+    if (!dtpEl) return;
+    dtpEl.querySelector('[data-dtp-tl]').classList.remove('on');
+    dtpEl.querySelector('[data-dtp-timebox]').classList.remove('on');
+  }
+
+  function dtpApplyTimeInput() {
+    const tin = dtpEl.querySelector('[data-dtp-time]');
+    let v = tin.value.trim().replace(/[^\d:]/g, '');
+    if (!v) { dtpSetTimeVal(''); renderTaskDtp(); closeDtpTl(); return; }
+    if (v.indexOf(':') < 0 && v.length === 4) v = v.slice(0, 2) + ':' + v.slice(2);
+    if (/^\d:\d{2}$/.test(v)) v = '0' + v;
+    if (/^\d{2}:\d$/.test(v)) v = v + '0';
+    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(v)) {
+      notify('warn', '时间格式是 HH:MM', '例如 18:30');
+      tin.value = dtpTimeVal() || '';
+      return;
+    }
+    dtpSetTimeVal(v);
+    tin.value = v;
+    renderTaskDtp();
+    closeDtpTl();
+  }
+
+  function dtpStepTime(dir) {
+    const all = dtpSlots(dtpState.start || dtpState.end || todayStr());
+    let i = all.indexOf(dtpTimeVal());
+    if (i < 0) i = dir > 0 ? -1 : all.length;
+    const n = Math.min(all.length - 1, Math.max(0, i + dir));
+    dtpSetTimeVal(all[n]);
+    renderTaskDtp();
+    openDtpTl();
   }
 
   function renderTaskDtp() {
     const el = ensureDtpEl();
-    el.querySelector('.dtp-mh .m').textContent = DTP_MONTH_CN[dtpState.m] + ' ' + dtpState.y;
-    const first = new Date(dtpState.y, dtpState.m, 1);
+    const S = dtpState;
+
+    el.querySelector('.dtp-date-box .v').textContent = dtpPanelDateText();
+    el.querySelector('.dtp-date-box').classList.toggle('empty', !(S.start || S.end));
+    el.querySelector('[data-dtp-mode]').textContent = S.mode === 'single' ? '切换为范围' : '切换为单日';
+    el.querySelector('[data-dtp-tag]').textContent = S.tgt === 'start' ? '起' : '止';
+    const tin = el.querySelector('[data-dtp-time]');
+    if (document.activeElement !== tin) tin.value = dtpTimeVal() || '';
+
+    el.querySelector('.dtp-mh .m').textContent = DTP_MONTH_CN[S.m] + ' ' + S.y;
+
+    let lo = '', hi = '', preview = false;
+    if (S.mode === 'range') {
+      if (S.start && S.end) {
+        lo = S.start < S.end ? S.start : S.end;
+        hi = S.start < S.end ? S.end : S.start;
+      } else if (S.start && S.hover) {
+        preview = true;
+        lo = S.start < S.hover ? S.start : S.hover;
+        hi = S.start < S.hover ? S.hover : S.start;
+      }
+    }
+    const oneDay = S.mode === 'single' ? (S.tgt === 'start' ? S.start : S.end) : '';
+
+    const first = new Date(S.y, S.m, 1);
     const offset = (first.getDay() + 6) % 7;               /* 周一为一周起点 */
-    const start = new Date(dtpState.y, dtpState.m, 1 - offset);
+    const start = new Date(S.y, S.m, 1 - offset);
     let html = ['一', '二', '三', '四', '五', '六', '日'].map(w => '<div class="wd">' + w + '</div>').join('');
     for (let i = 0; i < 42; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const ds = fmt(d);
       let cls = 'd';
-      if (d.getMonth() !== dtpState.m) cls += ' out';
+      if (d.getMonth() !== S.m) cls += ' out';
       if (ds === todayStr()) cls += ' today';
-      if (ds === dtpState.sel) cls += ' sel';
+      if (i % 7 === 0) cls += ' wk-s';   /* 行首（周一） */
+      if (i % 7 === 6) cls += ' wk-e';   /* 行末（周日） */
+      if (S.mode === 'single') {
+        if (ds === oneDay) cls += ' rng-one';
+      } else {
+        if (ds === S.start) cls += ' rng-s';
+        if (S.end && ds === S.end) cls += ' rng-e';
+        if (lo && hi && ds > lo && ds < hi) cls += ' rng-in';
+        if (preview && (ds === lo || ds === hi) && ds !== S.start) cls += ' rng-he';
+      }
       html += '<button type="button" class="' + cls + '" data-day="' + ds + '">' + d.getDate() + '</button>';
     }
-    el.querySelector('.dtp-grid').innerHTML = html;
-    const d = dtpState.sel ? parseD(dtpState.sel) : new Date();
-    el.querySelector('.dtp-date').value = dtpState.sel
-      ? (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + WEEK_CN[d.getDay()] : '';
-    el.querySelector('.dtp-time input').value = dtpState.time || '不设时刻';
-    const slots = dtpSlots(dtpState.sel || todayStr());
-    el.querySelector('.dtp-list').innerHTML = slots.map(tm =>
-      '<button type="button" data-t="' + tm + '"' + (tm === dtpState.time ? ' class="sel"' : '') + '>' + tm + '</button>'
-    ).join('');
+    el.querySelector('[data-dtp-grid]').innerHTML = html;
+    if (dtpTlOpen) renderDtpTimeList(false);
   }
 
-  function openTaskDtp(anchor, dateStr, timeStr, cb) {
+  function openTaskDtp(anchor, s, st, d, dt, cb) {
     const el = ensureDtpEl();
     dtpAnchor = anchor;
     dtpCb = cb;
-    dtpState.sel = dateStr || todayStr();
-    const slots = dtpSlots(dtpState.sel);
-    dtpState.time = (timeStr && slots.indexOf(timeStr) >= 0) ? timeStr : slots[0];
-    const d = parseD(dtpState.sel);
-    dtpState.y = d.getFullYear();
-    dtpState.m = d.getMonth();
+    const S = dtpState;
+    S.start = s || '';
+    S.end = d || '';
+    S.ts = st || '';
+    S.te = dt || '';
+    /* 两端都有 → 范围；只有一端 → 单日；都没有 → 默认范围（点两下选区间） */
+    S.mode = (S.start && S.end) ? 'range' : ((S.start || S.end) ? 'single' : 'range');
+    S.tgt = S.start ? 'start' : (S.end ? 'end' : 'start');
+    S.hover = '';
+    if (!S.ts) S.ts = dtpNextHalf();                 /* 自动填充 */
+    if (S.mode === 'range' && S.start !== S.end) dtpSyncEndTime();
+    const base = parseD(S.start || S.end || todayStr()) || new Date();
+    S.y = base.getFullYear();
+    S.m = base.getMonth();
+    closeDtpTl();
     renderTaskDtp();
     el.classList.add('on');
     const r = anchor.getBoundingClientRect();
-    const w = 322, h = el.offsetHeight || 380;
-    let left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    const w = el.offsetWidth || 356;
+    const h = el.offsetHeight || 420;
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
     let top = r.bottom + 8;
     if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 8);
     el.style.left = left + 'px';
@@ -19348,6 +19599,7 @@
 
   function closeTaskDtp() {
     if (dtpEl) dtpEl.classList.remove('on');
+    closeDtpTl();
   }
 
   /* 只跟随「页面级」滚动收起；capture 监听会把抽屉内滚动也算成页面滚动（预览踩过） */
@@ -20512,6 +20764,12 @@
     };
     const title = get('title');
     if (!title) return;
+    /* v287：开始日不能晚于截止日——面板已拦，这里兜底（防手改隐藏字段/导入数据） */
+    const sdRaw = get('startDate'), dueRawChk = get('due');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sdRaw) && /^\d{4}-\d{2}-\d{2}$/.test(dueRawChk) && sdRaw > dueRawChk) {
+      notify('warn', '开始日不能晚于截止日', '请调整时间范围后再保存');
+      return;
+    }
     const repeatTimeRaw = get('repeatTime');
     const repeatTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(repeatTimeRaw) ? repeatTimeRaw : '20:00';
     const notifyTimeRaw = get('notifyTime');
@@ -20547,11 +20805,10 @@
       status: get('status') || 'todo',
       tag: get('tag') || '其他',
       priority: get('priority') || '普通',
+      /* v286：允许「只设截止」——空串表示明确不设开始，不再兜底成创建日 */
       startDate: (function () {
         const v = get('startDate');
-        if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-        const cd = String((form.dataset.id ? (state.tasks.find(x => x.id === form.dataset.id) || {}).createdAt : new Date().toISOString()) || '');
-        return /^\d{4}-\d{2}-\d{2}$/.test(cd.slice(0, 10)) ? cd.slice(0, 10) : todayStr();
+        return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
       })(),
       dueTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(get('dueTime')) ? get('dueTime') : '',
       due: due,

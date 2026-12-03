@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-03 · 对应代码版本 **v286**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-03 · 对应代码版本 **v287**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -101,8 +101,9 @@
 | --- | --- |
 | `viewBoard` / `taskCard` | 看板与卡片；卡片末尾有垃圾桶删除键（与抽屉删除共用 task-del → 气泡确认 + 5s 撤销） |
 | `taskModal()` | **v246 起是右侧抽屉**（`.dw`，600px，≤720 全宽）；`<form id="task-form">`、全部 name、全部 data-act 原样保留；关闭拦截 `tryTaskClose`（新建态恒不关，编辑态比快照），底栏「取消」是明确放弃（`task-cancel`，强制关） |
-| `startDate` / `dueTime` | v246 新增任务字段；开始时间的输入在「开始」dtp 按钮里（复用 `startTime`），提醒折叠区不再有开始时间输入 |
-| `openTaskDtp` / `dtpSlots` | 自绘日期时间面板（D0 已拍板自绘，不引 flatpickr）；今天从严格晚于此刻的整半点起、步长 15 分钟 |
+| `startDate` / `dueTime` | v246 新增任务字段；**v287 起编辑态「开始」「截止」合并成一行「时间范围」**（`dtpRangeFieldHtml`），四个 hidden（`startDate` / `startTime` / `due` / `dueTime`）原样保留，保存逻辑不变 |
+| `openTaskDtp` / `renderTaskDtp` / `dtpSlots` | 自绘**日期范围**面板（D0 已拍板自绘，不引 flatpickr）。v287 起：①一个日历点两下定起止，区间色带连续（`.dtp-grid.rng`，gap 归零 + 整格底色）；②时间走右上角输入框 + 下拉列表（`.dtp-tl`），点框才展开，未设时自动填 `dtpNextHalf()`＝严格晚于此刻的下一个半小时整点；③跨天时止时间沿用起时间（`dtpSyncEndTime`）；④单日模式（底栏切换）只落当前端点；⑤**开始日晚于截止日直接拦**：不形成逆序区间，提示后把该日转成新起点；`saveTaskForm` 另有兜底校验。今天只列此刻之后的时刻、步长 15 分钟 |
+| `closeTaskDtp` | 面板挂在 `body` 上，**`closeModal` 必须调它**，否则 ESC 关抽屉后面板留在页面上（v287 修） |
 | `deleteTaskWithUndo` / `openConfirmPop` | 删除 + 5s 撤销统一入口；气泡是 body 级 fixed（.dw 有 transform 不能放里面） |
 | `taskStats` | 任务统计；改它要同步 `algoModal` |
 | `taskArchViewModal` | 已归档任务的只读弹窗（备注按 `mdRender` 块级渲染，容器加 `md` 类关掉 pre-wrap） |
@@ -111,7 +112,7 @@
 
 **列内滚动（v256）**：样式全在 `assets/theme-v2.css` 的「v256 · 列内滚动」段（`.board` 的 `--col-max`、`.col` 的 `max-height`、`.col-body` 的 `overflow-y:auto`）。改这组必须知道三件事：①`assets/app.css` 的同名规则**不要再动**，改动一律写在 theme-v2（后加载）；②`≤960px` 单列堆叠不套内部滚动；③滚动条只写 `::-webkit-scrollbar`，**别混写 `scrollbar-width`/`scrollbar-color`**——Chrome 看到标准属性就整段忽略 webkit 定制。
 
-测试：`verify-task-drawer`(51)、`verify-archive`(52)、`verify-batch3`(60)、`verify-task-subtasks`(43)、`verify-task-board-v2`(20)。
+测试：`verify-task-drawer`(59，v287 重写日期段：自动填充/区间高亮/逆序警告/四字段落值/清除/单日/通知时间跟随)、`verify-archive`(52)、`verify-batch3`(60)、`verify-task-subtasks`(43)、`verify-task-board-v2`(20)。
 
 ---
 
@@ -284,7 +285,7 @@
 | `taskSubsBar()` | 卡片上的进度条，`1/2` + 进度 |
 | `taskFoldOpen()` | 折叠区默认展开的判定：有开始时间/时长/重复/通知变化就展开（v246 起真正接线） |
 | 卡片点击 | **单击**开抽屉；原来的双击内联展开已移除 |
-| `normalizeState` | 子任务规整：非数组补空、去空标题、补 id；v246 另做优先级 3→4 档迁移与 startDate/dueTime 补默认 |
+| `normalizeState` | 子任务规整：非数组补空、去空标题、补 id；v246 另做优先级 3→4 档迁移与 startDate/dueTime 补默认。**v287 起 startDate 只在「缺键」时补默认，空串保留**（单日模式「只设截止」靠它存住） |
 | `PRIO_RANK` | 优先级排序统一用它（pendingTasks / dayTasks 都引用），别再写本地 rank 表 |
 
 测试：`verify-task-subtasks.py`(41)、`verify-task-drawer.py`(47)。
@@ -504,6 +505,7 @@
 | 2026-12-03 | v284 | 9.4 / 附 / 14 | **邮件卡片主题色改选色器 + 通知路由渠道一键总开关（两项一个包）**：①邮件 HTML 卡片样式只保留「经典白卡」一种（此前 7 套预览稿作废，`docs/邮件卡片样式预览.html` 留档），顶部色条颜色由 4 个固定色块改成 `<input type="color">` 选色器——用户在文案编辑器（个人提醒模板 + 管理员站点邮件模板）里选任意 hex。后端 `lb_mail_color`/`lb_mail_color_ok`（mailer.php、push.php 各一份，`function_exists` 保护）接受 `#RRGGBB` 或旧四关键字，`lb_notify_mail_card`/`lb_notify_tpl_load/_save`/`lb_site_mail_tpl_load/_save` 同步；前端 `notifyColorHex` + change 事件委托（选色器不挂 click 委托，否则 `preventDefault` 拦掉系统取色器）。②通知路由页「免打扰时间段」行右侧加「渠道一键开关」——企微/邮件/浏览器三个开关，一键把该渠道在所有板块全开/全关（`notifyChannelAllOn` 全开才 ON）；开启先过 v266 配置门（未配置不动作）、关闭直接生效，改完立即保存。测试：test-mailer 58、test-notify-prefs 96、test-site-mail 28、test-push 28、test-push-tick 63、verify-notify-route 98（+4 渠道开关 +2 选色器）、regression 30、mobile-nav 44 全绿。SW → v284 | 会话：邮件选色器与渠道总开关 |
 | 2026-12-03 | v285 | 9.4 / 附 / 14 | **邮件卡片补明序 logo + 通知路由全自动保存（陛下报两处）**：①邮件卡片此前只改了选色器、漏了 logo——补回品牌行（logo + 站点名）：后端 `lb_mail_site_name`（`lb_setting('site_mail_name','明序')`）+ `lb_mail_logo_img`（base64 PNG 内嵌 `icons/icon-192.png`，运行时读 + 静态缓存，规避邮件客户端屏蔽外链图 / Outlook 不支持 SVG），`lb_notify_mail_card` 顶部色条下加 table 品牌行；前端 `notifyLogoHtml`（内联 SVG）+ `notifyMailCardHtml` 同步加品牌行。②通知路由页「板块总控」所有改动改自动保存——板块启用开关 / 渠道勾选 / 免打扰开关 / 免打扰与小结时间 input 改动后即 `notifyRouteSaveCore(true)` 静默保存，移除「保存通知设置」按钮改说明「改动自动保存」；`notifyRouteSave` 拆成 `notifyRouteSaveCore(silent)` + 包装（全局总开关仍弹提示）；时间 input 走 change 事件委托自动保存。测试：test-mailer 60（+2 logo）、verify-notify-route 100（+1 自动保存 +1 logo 预览）、test-site-mail 28、test-push 28、test-push-tick 63、test-notify-prefs 96、regression 30、mobile-nav 44 全绿。SW → v285 | 会话：邮件 logo 与自动保存 |
 | 2026-12-03 | v286 | 9.4 / 附 / 14 | **邮件卡片头部改「logo + 标题」同行、删独立站点名行（陛下报）**：v285 卡片是「logo + 站点名」品牌行 + 独立标题行，陛下要红框的站点名文字删掉、那个位置放标题（文案编辑部的 title）。改：`lb_notify_mail_card` 与前端 `notifyMailCardHtml` 头部合并成一行——logo 左侧、标题右侧（17px 粗体），站点名不再作为可见文字（仅留 logo 的 `alt`）；logo 取不到时标题退化为单独一行。测试：test-mailer 61（标题同行断言、站点名断言改「明序」仅 alt+页脚两处）、verify-notify-route 100、test-site-mail 28、test-push-tick 63 全绿。SW → v286 | 会话：邮件卡片头部改标题同行 |
+| 2026-12-03 | v287 | 3 / 9.1 / 14 | **待办抽屉日期选择器改日期范围 + 时间下拉（陛下三条）**：①编辑态「开始」「截止」两字段合并成一行「时间范围」（`dtpRangeFieldHtml`），四个 hidden 原样保留；②面板重写为范围选择——一个日历点两下定起止、区间色带连续（`.dtp-grid.rng` gap:0 + 整格底色，伪元素跨 gap 会留缝）、跨天时止时间沿用起时间、底栏可切「单日」只设一端；③时间改右上角输入框 + 下拉列表（`.dtp-tl`），点框才展开、自动填 `dtpNextHalf()`（严格晚于此刻的下一个半小时整点）、今天只列此刻之后；④**逆序拦截**：第二次点更早日期 → 右上角 `notify('warn','截止日不能早于开始日')`，不形成区间并把该日转成新起点（只拦不放会把用户卡死）；`saveTaskForm` 另加兜底校验；`normalizeState` 改为「缺键才补 startDate，空串保留」以支持只设截止。⑤修 `closeModal` 未收面板导致 ESC 关抽屉后面板残留。测试：verify-task-drawer 59（[3] 段重写）、verify-task-subtasks 43（断言「开始/截止」→「时间范围」）、regression 30、mobile-nav 44 全绿。预览稿 `docs/task-drawer-dtp-range-preview.html` | 会话：待办抽屉日期范围 |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |

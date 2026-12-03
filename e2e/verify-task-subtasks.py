@@ -175,11 +175,11 @@ with sync_playwright() as p:
 
     print('\n=== 弹窗结构 ===')
     rec('标题是无边框大输入', pg.locator('.tk-title').count() == 1)
-    rec('属性区含状态/优先级/分类/开始/截止 + 任务类型/时长（v276 字段归位）',
+    rec('属性区含状态/优先级/分类/时间范围 + 任务类型/时长（v286 起开始与截止合并）',
         pg.locator('.tk-props2 .field').count() >= 5,
         str(pg.locator('.tk-props2 .field').count()))
     props = pg.locator('.tk-props2').inner_text()
-    rec('五个属性齐全', all(k in props for k in ['状态', '分类', '优先级', '开始', '截止']), props.replace('\n', ' '))
+    rec('五个属性齐全', all(k in props for k in ['状态', '分类', '优先级', '时间范围']), props.replace('\n', ' '))
     rec('属性区抽屉化（tk-props2）', pg.locator('.tk-props2').count() == 1)
     rec('有子任务区', pg.locator('.tk-sec').count() == 1)
     rec('折叠区存在', pg.locator('.tk-fold').count() == 1)

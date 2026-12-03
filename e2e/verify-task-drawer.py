@@ -48,7 +48,7 @@ def drawer(pg):
           statusText: st ? st.options[st.selectedIndex].text : '',
           dtpOpen: !!document.querySelector('.dtp.on'),
           firstSlot: (function () {
-            const b = document.querySelector('.dtp.on .dtp-list button');
+            const b = document.querySelector('.dtp.on .dtp-tl button');
             return b ? b.textContent : '';
           })()
         };
@@ -136,41 +136,94 @@ with sync_playwright() as p:
     rec('新建态点取消直接关（明确放弃）', drawer(pg) is None)
     rec('放弃时有信息条', 'info|已放弃新建' in last_toast(pg), last_toast(pg))
 
-    print('\n[3] 自绘日期时间面板')
+    print('\n[3] 日期范围面板（v286）')
     pg.click('[data-act="task-new"]')
     pg.wait_for_timeout(500)
-    pg.click('#task-form [data-dtp="start"]')
+    pg.click('#task-form [data-dtp="range"]')
     pg.wait_for_timeout(400)
     d = drawer(pg)
     rec('.dtp 打开', d and d['dtpOpen'])
-    slot = d['firstSlot'] if d else ''
-    rec('今天的时间从下一个整半点起（≥当前时刻，步长对齐 00/15/30/45）',
-        len(slot) == 5 and slot[-2:] in ('00', '15', '30', '45'), slot)
-    pg.fill('.dtp-time input', '') if False else None
-    # 选一天 + 时刻 + 确定
-    pg.click('.dtp-grid .d.sel')
-    pg.click('.dtp-list button:nth-child(2)')
-    pg.click('[data-dtp-ok]')
+
+    # 时间自动填充：下一个半小时整点，且晚于当前时刻
+    fill = pg.evaluate("""() => { const el = document.querySelector('.dtp.on [data-dtp-time]');
+        const n = new Date();
+        return { v: el ? el.value : '', now: n.getHours() * 60 + n.getMinutes() }; }""")
+    v = fill['v']
+    ok_fill = len(v) == 5 and v[-2:] in ('00', '30') and (int(v[:2]) * 60 + int(v[3:])) > fill['now']
+    rec('时间自动填下一个半小时整点', ok_fill, '%s (now %d)' % (v, fill['now']))
+
+    # 当月 10 号 → 15 号
+    d1, d2 = pg.evaluate("""() => { const p = n => ('0' + n).slice(-2);
+        const t = new Date(); const y = t.getFullYear(), m = t.getMonth() + 1;
+        return [y + '-' + p(m) + '-10', y + '-' + p(m) + '-15']; }""")
+    pg.click('.dtp-grid [data-day="%s"]' % d1)
+    pg.wait_for_timeout(200)
+    pg.click('.dtp-grid [data-day="%s"]' % d2)
+    pg.wait_for_timeout(250)
+    rng = pg.evaluate("""() => ({ s: !!document.querySelector('.dtp-grid .rng-s'),
+        e: !!document.querySelector('.dtp-grid .rng-e'),
+        i: document.querySelectorAll('.dtp-grid .rng-in').length })""")
+    rec('区间两端 + 中间高亮', rng['s'] and rng['e'] and rng['i'] >= 3, str(rng))
+
+    # 逆序：第三次点击重开起点（15 号），再点 10 号 → 提示并转成新起点，不成区间
+    clear_toasts(pg)
+    pg.click('.dtp-grid [data-day="%s"]' % d2)
+    pg.wait_for_timeout(200)
+    pg.click('.dtp-grid [data-day="%s"]' % d1)
+    pg.wait_for_timeout(250)
+    rng2 = pg.evaluate("""() => ({ s: !!document.querySelector('.dtp-grid .rng-s'),
+        e: !!document.querySelector('.dtp-grid .rng-e'),
+        i: document.querySelectorAll('.dtp-grid .rng-in').length })""")
+    rec('逆序不成立区间（无截止、无中间段）', (not rng2['e']) and rng2['i'] == 0, str(rng2))
+    rec('逆序走右上角警告', 'warn|截止日不能早于开始日' in last_toast(pg), last_toast(pg))
+
+    # 逆序点击已把 10 号转成新起点，再点 15 号即得 10 → 15
+    pg.click('.dtp-grid [data-day="%s"]' % d2)
+    pg.wait_for_timeout(200)
+    pg.click('.dtp.on [data-dtp-ok]')
     pg.wait_for_timeout(300)
     d = drawer(pg)
     rec('确定后面板收起', not d['dtpOpen'])
-    rec('startTime 已写入隐藏字段', bool(d['startTime']), str(d['startTime']))
-    rec('面板关掉后按钮标签带时刻', ' ' in (pg.locator('#task-form [data-dtp="start"] .v').inner_text() or ''),
-        pg.locator('#task-form [data-dtp="start"] .v').inner_text())
-    # 清除：开始时间清空
-    pg.click('#task-form [data-dtp="start"]')
+    rec('四个隐藏字段落值', d['startDate'] == d1 and d['due'] == d2 and bool(d['startTime']),
+        '%s/%s/%s' % (d['startDate'], d['due'], d['startTime']))
+    rec('字段按钮显示区间', '→' in pg.locator('#task-form [data-dtp="range"] .v').inner_text(),
+        pg.locator('#task-form [data-dtp="range"] .v').inner_text())
+
+    # 清除：四个字段一起空
+    pg.click('#task-form [data-dtp="range"]')
     pg.wait_for_timeout(300)
-    pg.click('[data-dtp-clear]')
+    pg.click('.dtp.on [data-dtp-clear]')
     pg.wait_for_timeout(300)
     d = drawer(pg)
-    rec('清除后 startDate/startTime 为空', d['startDate'] == '' and d['startTime'] == '',
-        '%s/%s' % (d['startDate'], d['startTime']))
-    # 再设一次开始时间，验证通知时间自动跟随
-    nt_before = pg.evaluate("() => document.querySelector('#task-form [name=\"notifyTime\"]').value")
-    pg.click('#task-form [data-dtp="start"]')
+    rec('清除后四个字段为空',
+        d['startDate'] == '' and d['startTime'] == '' and d['due'] == '' and d['dueTime'] == '',
+        '%s/%s/%s/%s' % (d['startDate'], d['startTime'], d['due'], d['dueTime']))
+
+    # 单日模式：只写一端
+    pg.click('#task-form [data-dtp="range"]')
     pg.wait_for_timeout(300)
-    pg.click('.dtp-list button:nth-child(3)')
-    pg.click('[data-dtp-ok]')
+    rec('空值打开默认范围模式', pg.locator('.dtp.on [data-dtp-mode]').inner_text() == '切换为单日',
+        pg.locator('.dtp.on [data-dtp-mode]').inner_text())
+    pg.click('.dtp.on [data-dtp-mode]')
+    pg.wait_for_timeout(200)
+    rec('模式切换为范围', pg.locator('.dtp.on [data-dtp-mode]').inner_text() == '切换为范围')
+    pg.click('.dtp-grid [data-day="%s"]' % d1)
+    pg.wait_for_timeout(200)
+    pg.click('.dtp.on [data-dtp-ok]')
+    pg.wait_for_timeout(300)
+    d = drawer(pg)
+    rec('单日只写开始、截止留空', d['startDate'] == d1 and d['due'] == '',
+        '%s/%s' % (d['startDate'], d['due']))
+
+    # 通知时间自动跟随开始时间
+    nt_before = pg.evaluate("() => document.querySelector('#task-form [name=\"notifyTime\"]').value")
+    pg.click('#task-form [data-dtp="range"]')
+    pg.wait_for_timeout(300)
+    pg.click('.dtp.on [data-dtp-time]')
+    pg.wait_for_timeout(250)
+    pg.click('.dtp.on .dtp-tl button:nth-child(3)')
+    pg.wait_for_timeout(200)
+    pg.click('.dtp.on [data-dtp-ok]')
     pg.wait_for_timeout(300)
     nt_after = pg.evaluate("() => document.querySelector('#task-form [name=\"notifyTime\"]').value")
     st_now = drawer(pg)['startTime']
