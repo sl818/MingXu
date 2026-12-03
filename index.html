@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=293">
+<link rel="stylesheet" href="assets/app.css?v=294">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=293">
+<link rel="stylesheet" href="assets/theme-v2.css?v=294">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v293';
+  const APP_VERSION = 'v294';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -20079,14 +20079,17 @@
           '<input type="time" value="' + t + '" data-' + attr + '="' + i + '"' + dk + ' style="flex:1"></div>';
       }).join('');
     };
+    /* v294：改用全站统一的 `.chan-row`（任务/用药/债务/倒数日同款）。
+       原来这里是手写 inline-flex + 无 nowrap，中文可在任意字间断行，
+       于是「企业微信」被压成两行、「浏览器」压成三行（陛下截图）。 */
     const chRows = function () {
       const cur = (Array.isArray(schedDraft.channels) && schedDraft.channels.length)
         ? schedDraft.channels : ['wecom', 'browser'];
-      return [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
-        return '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px">' +
-          '<input type="checkbox" data-channel="' + c[0] + '"' +
-          (cur.indexOf(c[0]) >= 0 ? ' checked' : '') + '> ' + c[1] + '</label>';
-      }).join('') +
+      return '<div class="chan-row">' +
+        [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
+          return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
+            (cur.indexOf(c[0]) >= 0 ? ' checked' : '') + '> ' + c[1] + '</label>';
+        }).join('') + '</div>' +
       '<p style="font-size:11px;color:var(--muted);margin:4px 0 0">与通知路由的板块开关取交集——两边都开才会发</p>';
     };
     /* 2A 拆分：参数 → schedExtra（内嵌块）；渠道 + 时间 → notifyExtra（提醒区） */
@@ -20111,7 +20114,7 @@
     ex.innerHTML = param;
     ex.style.display = param ? '' : 'none';   /* daily 无参数，隐藏空盒子 */
     /* 提醒区：渠道 + 时间矩阵（按节奏适配） */
-    let body = '<div class="field"><span>通知渠道</span><div>' + chRows() + '</div></div>';
+    let body = '<div class="field"><span>通知渠道</span>' + chRows() + '</div>';
     if (schedDraft.kind === 'weekdays') {
       /* 每个选中日各配各的时间（口径已锁：选中日 × 当日次数）
          v288：按展示序（周一 → 周日）排，周日放最后。
@@ -26017,7 +26020,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=293', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=294', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
