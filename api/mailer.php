@@ -677,21 +677,20 @@ function lb_notify_mail_card(string $title, string $body, string $footer = '', s
     $foot = $f !== ''
         ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' . $f . '</div>'
         : '';
-    /* v285：品牌行（logo + 站点名）；logo 取不到时整行省略，正文不受影响 */
+    /* v286：logo + 标题同行（logo 左侧、标题右侧，标题即文案编辑部的 title）；
+       logo 取不到时标题退化为单独一行，正文不受影响 */
     $logo = lb_mail_logo_img(30);
-    $brand = $logo !== ''
+    $head = $logo !== ''
         ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>'
             . '<td style="vertical-align:middle;width:30px">' . $logo . '</td>'
-            . '<td style="vertical-align:middle;padding-left:10px;font-size:14px;font-weight:700;color:#1c2430">'
-            . htmlspecialchars(lb_mail_site_name(), ENT_QUOTES, 'UTF-8') . '</td>'
+            . '<td style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:#1c2430">' . $t . '</td>'
             . '</tr></table>'
-        : '';
+        : '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' . $t . '</div>';
     return '<div style="margin:0;padding:18px;background:#f4f6fa;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">'
         . '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">'
         . '<div style="height:4px;background:' . $c . '"></div>'
         . '<div style="padding:20px 22px">'
-        . $brand
-        . '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' . $t . '</div>'
+        . $head
         . '<div style="font-size:14px;line-height:1.7;color:#333b48">' . $b . '</div>'
         . $foot
         . '</div></div></div>';

@@ -330,8 +330,8 @@ with sync_playwright() as pw:
     pg.click('[data-act="notify-tpl-mailmode"][data-m="html"]')
     pg.wait_for_timeout(300)
     chk('HTML 卡片预览存在', pg.locator('.nr-mailprev').count() == 1)
-    # v285：卡片预览带明序 logo 品牌行
-    chk('预览卡片带明序 logo 品牌行',
+    # v285/v286：卡片预览带明序 logo（标题与 logo 同行，无独立站点名行）
+    chk('预览卡片带明序 logo',
         pg.locator('.nr-mailprev svg').count() >= 1 and '明序' in pg.locator('.nr-mailprev').inner_text())
     # v284：主题色由 4 个固定色块改成 <input type="color"> 选色器，可填任意 hex
     pg.evaluate("""() => {

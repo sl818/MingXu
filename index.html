@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=285">
+<link rel="stylesheet" href="assets/app.css?v=286">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=285">
+<link rel="stylesheet" href="assets/theme-v2.css?v=286">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v285';
+  const APP_VERSION = 'v286';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -16486,17 +16486,16 @@
     const foot = f !== ''
       ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' + f + '</div>'
       : '';
-    /* v285：品牌行（logo + 站点名），与后端 lb_mail_site_name 默认一致 */
-    const brand = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>' +
+    /* v286：logo + 标题同行（标题即文案编辑部的 title），logo 常驻内联 SVG */
+    const head = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>' +
       '<td style="vertical-align:middle;width:30px">' + notifyLogoHtml(30) + '</td>' +
-      '<td style="vertical-align:middle;padding-left:10px;font-size:14px;font-weight:700;color:#1c2430">明序</td>' +
+      '<td style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:#1c2430">' + t + '</td>' +
       '</tr></table>';
     return '<div style="padding:14px;background:#f4f6fa;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">' +
       '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">' +
       '<div style="height:4px;background:' + c + '"></div>' +
       '<div style="padding:20px 22px">' +
-      brand +
-      '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' + t + '</div>' +
+      head +
       '<div style="font-size:14px;line-height:1.7;color:#333b48">' + b + '</div>' + foot +
       '</div></div></div>';
   }
@@ -25499,7 +25498,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=285', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=286', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -144,9 +144,10 @@ chk('标题被转义', strpos($card, '&lt;x&gt;') !== false && strpos($card, '<x
 chk('换行转成 br', strpos($card, '阿莫西林 1片<br') !== false);
 chk('主题色生效', strpos($card, '#0c6e42') !== false);
 chk('页脚写入', strpos($card, '明序 · 测试') !== false);
-/* v285：卡片带明序 logo 品牌行（base64 PNG 内嵌 + 站点名） */
+/* v285/v286：卡片带明序 logo（base64 PNG 内嵌），标题与 logo 同行、不再有独立站点名行 */
 chk('卡片带 logo（base64 PNG 内嵌）', strpos($card, 'data:image/png;base64,') !== false);
-chk('卡片带站点名品牌行', strpos($card, '明序') !== false);
+chk('标题与 logo 同行（标题仍在卡片里）', strpos($card, '该吃药了') !== false);
+chk('不再有独立站点名行（「明序」仅 logo alt + 页脚两处）', substr_count($card, '明序') === 2);
 /* v284：主题色支持任意 hex（选色器），大小写归一；非法值回落默认蓝 */
 $card_hex = lb_notify_mail_card('标题', '正文', '', '#B3261E');
 chk('自定义 hex 主题色生效（大小写归一）', strpos($card_hex, '#b3261e') !== false);
