@@ -306,6 +306,21 @@ chk('weekly 本周 1/3 仍推', count($wkOne) === 1, implode(' | ', times($wkOne
 chk('weekly 进度按本周累计', strpos((string)($wkOne[0]['body'] ?? ''), '已完成 1 次') !== false,
     (string)($wkOne[0]['body'] ?? ''));
 
+/* 口径同前端 weekDone()：按「天」数。一天做 3 次（target=1）也只算 1 次，
+   且不套用多次型的「次数覆盖时间点」跳过逻辑。 */
+$wkSameDay = lb_schedule_day(['habits' => [$hWk], 'checks' => [D => ['hw1' => 3]]], D);
+chk('weekly 一天做 3 次只算 1 次（按天，不按原始次数）',
+    count($wkSameDay) === 1 && strpos((string)($wkSameDay[0]['body'] ?? ''), '已完成 1 次') !== false,
+    (string)($wkSameDay[0]['body'] ?? ''));
+
+$hWkT2 = $hWk;
+$hWkT2['id'] = 'hw3';
+$hWkT2['target'] = 2;
+$wkHalf = lb_schedule_day(['habits' => [$hWkT2], 'checks' => [D => ['hw3' => 1]]], D);
+chk('weekly 当天没做满 target 不算一次',
+    count($wkHalf) === 1 && strpos((string)($wkHalf[0]['body'] ?? ''), '已完成 0 次') !== false,
+    (string)($wkHalf[0]['body'] ?? ''));
+
 $wkFull = lb_schedule_day(['habits' => [$hWk], 'checks' => [
     $dMon => ['hw1' => 1], $dTue => ['hw1' => 1], D => ['hw1' => 1],
 ]], D);

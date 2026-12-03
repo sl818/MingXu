@@ -325,10 +325,16 @@ function lb_schedule_day(array $state, string $date): array
             $due = in_array($dow, $days, true);
         } elseif ($kind === 'weekly') {
             $weeklyPer = max(1, min(7, (int)($sched['perWeek'] ?? 3)));
+            /* 口径必须与前端 weekDone() 一致：按「天」数，当天次数达到 target 才算 1 次，
+               不是把 checks 里的原始次数直接相加（否则一天做 3 次会被算成 3 次配额）。 */
+            $tgtW = max(1, (int)round((float)($h['target'] ?? 1)));
             $monOff = ($dow + 6) % 7;   // 本周一距今天几天
             for ($i = 0; $i <= $monOff; $i++) {
                 $ds = date('Y-m-d', strtotime($date) - ($monOff - $i) * 86400);
-                $weeklyDone += isset($state['checks'][$ds][$hid]) ? (float)$state['checks'][$ds][$hid] : 0;
+                $c = isset($state['checks'][$ds][$hid]) ? (float)$state['checks'][$ds][$hid] : 0;
+                if ($c >= $tgtW) {
+                    $weeklyDone++;
+                }
             }
             $due = $weeklyDone < $weeklyPer;
         } elseif ($kind === 'interval') {
