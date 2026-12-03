@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文案编辑器 · 变量总览（明序 v287）</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --panel:#ffffff; --line:#e3e8f0; --line-strong:#cfd7e4;
+    --text:#1f2937; --muted:#6b7280; --soft:#9aa4b2;
+    --blue:#2c68ff; --blue-soft:#eaf1ff;
+    --green:#07a55a; --green-soft:#e8f7f0;
+    --amber:#d97706; --amber-soft:#fff5e6;
+    --red:#d92d20; --red-soft:#fff0ee;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.05);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px; line-height:1.65; -webkit-font-smoothing:antialiased;
+  }
+  button,select,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .app{max-width:1360px;margin:0 auto;padding:24px 28px 56px}
+
+  /* 顶栏 */
+  .topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .logo{
+    width:44px;height:44px;border-radius:13px;background:linear-gradient(160deg,#4daaf0,#2863c8 55%,#0b2e9b);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;
+    box-shadow:0 6px 14px rgba(40,99,200,.22);
+  }
+  .brand h1{margin:0;font-size:20px;line-height:1.3;font-weight:700}
+  .brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{
+    border:1px solid var(--line-strong);background:#fff;border-radius:999px;
+    padding:6px 12px;font-size:12px;color:var(--muted);font-weight:600;
+  }
+  .pill.warn{border-color:#f2cf9a;background:var(--amber-soft);color:#7a4b06}
+
+  /* 横幅 */
+  .banner{
+    display:flex;align-items:flex-start;gap:12px;border-radius:12px;padding:13px 16px;margin-bottom:16px;
+    border:1px solid #f2cf9a;background:var(--amber-soft);color:#7a4b06;font-size:13px;
+  }
+  .banner.info{border-color:var(--blue-soft);background:var(--blue-soft);color:#1749a8}
+  .banner .tag{
+    flex:none;font-weight:700;font-size:11px;letter-spacing:.5px;border-radius:6px;
+    padding:2px 8px;background:rgba(255,255,255,.75);
+  }
+  .banner b{font-weight:700}
+
+  /* 统计卡 */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:22px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+  .stat .k{color:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.2px}
+  .stat .v{font-size:26px;font-weight:700;line-height:1.25;margin-top:4px}
+  .stat .v small{font-size:12px;font-weight:600;color:var(--muted);margin-left:3px}
+  .stat .d{font-size:11.5px;color:var(--soft);margin-top:2px}
+
+  /* 章节 */
+  section{margin-bottom:30px}
+  h2{
+    display:flex;align-items:baseline;gap:10px;margin:0 0 6px;font-size:16.5px;line-height:1.4;font-weight:700;
+    flex-wrap:wrap;
+  }
+  h2 .n{
+    font-family:var(--mono);font-size:11px;font-weight:700;color:var(--blue);
+    background:var(--blue-soft);border-radius:6px;padding:2px 7px;letter-spacing:.5px;
+  }
+  h2 .sub{font-size:12px;font-weight:600;color:var(--muted)}
+  .sec-note{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .card-h{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .card-h h3{margin:0;font-size:14px;font-weight:700}
+  .card-h .hint{font-size:11.5px;color:var(--muted)}
+  .card-b{padding:16px 18px}
+
+  /* 三通道映射 */
+  .flow{display:grid;grid-template-columns:1fr 40px 1.15fr;gap:14px;align-items:stretch}
+  @media (max-width:820px){.flow{grid-template-columns:1fr}.flow .arrow{display:none}}
+  .flow .src{
+    border:1px solid var(--line-strong);border-radius:11px;background:#fbfcfe;padding:14px 16px;
+  }
+  .flow .src .t{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px}
+  .flow .src .row{display:flex;gap:8px;margin-bottom:7px;font-size:12.5px;align-items:baseline}
+  .flow .src .row b{flex:none;width:66px;color:var(--soft);font-weight:600;font-size:11.5px}
+  .flow .src .row code{font-family:var(--mono);font-size:12px;background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+  .flow .arrow{display:flex;align-items:center;justify-content:center;color:var(--soft);font-size:18px}
+  .chan{display:grid;gap:10px}
+  .chan .it{border:1px solid var(--line);border-radius:11px;padding:11px 14px;background:#fff}
+  .chan .it .h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin-bottom:4px}
+  .chan .it .h .badge{font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--blue-soft);color:#1749a8}
+  .chan .it .b{font-size:12px;color:var(--muted);line-height:1.6}
+  .chan .it .b code{font-family:var(--mono);font-size:11.5px;color:#334155}
+
+  /* 表格 */
+  .tbl-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow)}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{
+    background:#f8fafd;font-size:11.5px;font-weight:700;color:#4b5563;white-space:nowrap;
+    position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line-strong);
+  }
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#fbfcff}
+  td.v{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;word-break:break-word}
+  td.scene{font-weight:700;white-space:nowrap}
+  td.scene .k{display:block;font-family:var(--mono);font-size:10.5px;color:var(--soft);font-weight:400;margin-top:2px}
+  .empty{color:#b6bfcc;font-style:italic;font-family:inherit}
+  .key{color:var(--blue);font-family:var(--mono);font-size:11.5px;background:var(--blue-soft);border-radius:4px;padding:0 4px}
+  .only{display:inline-block;font-size:10px;font-weight:700;color:#8a5808;background:var(--amber-soft);border-radius:4px;padding:0 5px;margin-left:5px;vertical-align:1px}
+  .yes{color:var(--green);font-weight:700}
+  .no{color:var(--soft)}
+  td.st{white-space:nowrap}
+
+  /* 场景卡 */
+  .scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:13px}
+  .sc{background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+  .sc .sh{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--line);background:#fafbfe}
+  .sc .sh .ico{font-size:16px;line-height:1}
+  .sc .sh .nm{font-weight:700;font-size:13.5px}
+  .sc .sh .bd{margin-left:auto;font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 6px;background:#eef2f8;color:var(--muted)}
+  .sc .sb{padding:12px 14px;display:grid;gap:8px}
+  .sc .meta{display:grid;grid-template-columns:66px 1fr;gap:3px 8px;font-size:11.5px}
+  .sc .meta .mk{color:var(--soft);font-weight:600}
+  .sc .meta .mv{font-family:var(--mono);font-size:11.5px;color:#334155;word-break:break-word}
+  .notif{border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:9px 11px;background:#fbfcff}
+  .notif .nt{font-weight:700;font-size:12.5px;margin-bottom:4px;word-break:break-word}
+  .notif .nb{font-size:12px;color:#4b5563;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+  .sc .flags{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 13px}
+  .flag{font-size:10.5px;font-weight:700;border-radius:5px;padding:2px 7px;border:1px solid var(--line-strong);color:var(--muted);background:#fff}
+  .flag.ok{border-color:#bfe6d3;background:var(--green-soft);color:#0a6b3f}
+  .flag.warn{border-color:#f2cf9a;background:var(--amber-soft);color:#7a4b06}
+  .flag.dead{border-color:#e7c4c1;background:var(--red-soft);color:#8f1d15}
+
+  /* 试算器 */
+  .lab{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:860px){.lab{grid-template-columns:1fr}}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .chip{
+    border:1px solid var(--line-strong);background:#fff;border-radius:999px;padding:5px 12px;
+    font-size:12px;font-weight:600;color:var(--muted);transition:.15s;
+  }
+  .chip:hover{border-color:var(--blue);color:var(--blue)}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 4px 10px rgba(44,104,255,.2)}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px}
+  textarea{
+    width:100%;border:1px solid var(--line-strong);border-radius:9px;padding:9px 11px;background:#fff;
+    font-family:var(--mono);font-size:12px;line-height:1.65;resize:vertical;
+  }
+  textarea:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+  .vars-mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:6px}
+  .vrow{display:flex;flex-direction:column;gap:1px;border:1px dashed var(--line-strong);border-radius:8px;padding:6px 9px;background:#fbfcfe}
+  .vrow code{font-family:var(--mono);font-size:11.5px;color:var(--blue);font-weight:600}
+  .vrow span{font-size:11.5px;color:#334155;word-break:break-word;white-space:pre-wrap}
+  .vrow span.empty{color:#b6bfcc}
+  .out{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:#fbfcff}
+  .out .ol{font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.3px;margin:10px 0 4px}
+  .out .ol:first-child{margin-top:0}
+  .out .ot{font-size:13.5px;font-weight:700;white-space:pre-wrap;word-break:break-word}
+  .out .ob{font-size:12.5px;color:#374151;white-space:pre-wrap;word-break:break-word;line-height:1.7}
+  .out .subj{font-family:var(--mono);font-size:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 8px;display:inline-block;max-width:100%;word-break:break-word}
+
+  /* 缺口清单 */
+  .gaps{display:grid;gap:9px}
+  .gap{
+    display:grid;grid-template-columns:26px 1fr;gap:11px;background:var(--panel);border:1px solid var(--line);
+    border-radius:11px;padding:12px 14px;box-shadow:var(--shadow);
+  }
+  .gap .no{
+    width:24px;height:24px;border-radius:7px;background:var(--red-soft);color:#8f1d15;
+    font-family:var(--mono);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  }
+  .gap.lv2 .no{background:var(--amber-soft);color:#7a4b06}
+  .gap.lv3 .no{background:#eef2f8;color:#4b5563}
+  .gap.fixed .no{background:var(--green-soft);color:#0a6b3f}
+  .gap.fixed .gd .lv{background:var(--green-soft);color:#0a6b3f}
+  .gap .gt{font-weight:700;font-size:13px;margin-bottom:2px}
+  .gap .gd{font-size:12.5px;color:#4b5563;line-height:1.65}
+  .gap .gd code{font-family:var(--mono);font-size:11.5px;background:#f1f4f9;border-radius:4px;padding:1px 5px;color:#334155}
+  .gap .gd .lv{
+    display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;margin-right:5px;
+    background:var(--red-soft);color:#8f1d15;vertical-align:1px;
+  }
+  .gap.lv2 .gd .lv{background:var(--amber-soft);color:#7a4b06}
+  .gap.lv3 .gd .lv{background:#eef2f8;color:#4b5563}
+
+  footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--soft);font-size:11.5px;line-height:1.8}
+  footer code{font-family:var(--mono);color:var(--muted)}
+
+  /* ===== 子页面：文案编辑器实景（原样搬产品的 .nr-* / .panel / .btn） ===== */
+  .top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .viewtabs{display:flex;background:#e9edf4;border-radius:10px;padding:4px;gap:2px}
+  .viewtabs .vt{border:0;background:transparent;border-radius:7px;padding:7px 13px;color:#6b7280;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .viewtabs .vt.on{background:#fff;color:#1f2937;box-shadow:0 1px 4px rgba(16,24,40,.1)}
+
+  .mock-wrap{background:#fbf3e7;border:1px solid #ecdcc6;border-radius:18px;padding:20px 22px 24px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .mock{
+    --surface:#ffffff; --surface-2:#fffaf3; --surface-3:#f1e5d0;
+    --text:#2b2013; --muted:#75644e; --line:#f0e4d1; --line-strong:#d8c8b2;
+    --accent:#dc2626; --accent-soft:#fde8e8; --on-accent:#ffffff;
+    --good:#2f6b53; --bad:#c62828; --action:#2c68ff;
+    color:var(--text); font-size:14px; line-height:1.6;
+  }
+  .mock *{box-sizing:border-box}
+  .mock button{font:inherit;cursor:pointer}
+  .mock textarea,.mock input,.mock select{font:inherit}
+  .mock .page-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px}
+  .mock .page-head h2{margin:0;font-size:20px;font-weight:700;color:var(--text)}
+  .mock .page-head .sub{margin:5px 0 0;font-size:12.5px;color:var(--muted)}
+  .mock .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .mock .panel h3{margin:0 0 14px;font-size:15px;font-weight:600;letter-spacing:0;color:var(--text)}
+  .mock .muted-sm{font-weight:400;font-size:11.5px;color:var(--muted)}
+  .mock .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:0 14px;height:32px;font-size:13px;font-weight:600;white-space:nowrap}
+  .mock .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .mock .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+
+  .mock .nr-sub{font-size:11px;color:var(--muted);font-weight:500;margin-left:8px}
+  .mock .nr-note{font-size:11.5px;color:var(--muted);line-height:1.7;margin:0 0 10px}
+  .mock .nr-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-bottom:11px}
+  .mock .nr-toolbar label{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .mock .nr-toolbar select{font-size:11.5px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--text);max-width:132px}
+  .mock .nr-spacer{flex:1}
+  .mock .nr-stat{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .mock .nr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:9px;max-height:452px;overflow:auto;padding:1px 3px 1px 1px}
+  .mock .nr-card{display:block;width:100%;min-width:0;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 11px;cursor:pointer;transition:.15s;color:var(--text)}
+  .mock .nr-card:hover{border-color:var(--accent);background:var(--surface-2)}
+  .mock .nr-card.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .mock .nr-ctop{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+  .mock .nr-badge{font-size:10px;font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--text);white-space:nowrap}
+  .mock .nr-badge.p1{border-color:rgba(198,40,40,.45);background:rgba(198,40,40,.10)}
+  .mock .nr-badge.p2{border-color:rgba(138,88,8,.45);background:rgba(138,88,8,.11)}
+  .mock .nr-badge.p3{border-color:rgba(220,38,38,.42);background:rgba(220,38,38,.11)}
+  .mock .nr-ctime{margin-left:auto;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mock .nr-ctitle{display:block;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mock .nr-cbody{display:block;font-size:11px;color:var(--muted);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .mock .nr-cmeta{display:block;font-size:10px;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .mock .nr-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .mock .nr-chip{border:1px solid var(--line-strong);background:var(--surface);color:var(--muted);border-radius:999px;padding:4px 11px;font-size:11.5px}
+  .mock .nr-chip.on{background:var(--good);border-color:var(--good);color:#fff;font-weight:700}
+  /* 产品里 .nr-chip 定义了两次（v224 渠道徽标在后），此处保持同一加载顺序 */
+  .mock .nr-chip{font-size:10px;font-weight:700;line-height:1.6;padding:1px 7px;border-radius:5px;white-space:nowrap}
+  .mock .nr-chip.on{background:rgba(220,38,38,.12);color:var(--text);border:1px solid rgba(220,38,38,.42)}
+
+  .mock .nr-tpl-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .mock .nr-tpl-form{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .mock .nr-tpl-form label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted);font-weight:700}
+  .mock .nr-tpl-form textarea{width:100%;border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--text);font-size:12.5px;line-height:1.6;resize:vertical}
+  .mock .nr-varlabel{font-size:10.5px;color:var(--muted);margin-top:2px}
+  .mock .nr-vars{display:flex;flex-wrap:wrap;gap:5px}
+  .mock .nr-var{border:1px solid var(--line-strong);background:var(--surface);color:var(--accent);border-radius:999px;padding:2px 8px;font-size:10.5px;cursor:pointer}
+  .mock .nr-var:hover{border-color:var(--accent)}
+  .mock .nr-vartable{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 10px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface-2)}
+  .mock .nr-varrow{display:flex;gap:6px;font-size:11px;min-width:0}
+  .mock .nr-varrow code{color:var(--accent);white-space:nowrap}
+  .mock .nr-varrow span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mock .nr-tpl-preview{border:1px dashed var(--line-strong);border-radius:10px;padding:14px;background:var(--surface-2);min-height:120px;align-self:start;min-width:0}
+  .mock .nr-prev-t{font-size:14.5px;font-weight:700;color:var(--text);margin-bottom:8px;word-break:break-word}
+  .mock .nr-prev-b{font-size:12.5px;line-height:1.75;color:var(--text);word-break:break-word}
+  .mock .nr-prev-label{font-size:10.5px;font-weight:700;color:var(--muted);margin:12px 0 5px;letter-spacing:.3px}
+  .mock .nr-prev-label:first-child{margin-top:0}
+  .mock .nr-mailprev{margin-top:4px}
+  .mock .nr-src{margin-top:6px;font-size:11px;color:var(--muted)}
+  .mock .nr-src summary{cursor:pointer}
+  .mock .nr-src pre{margin:6px 0 0;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;max-height:180px;overflow:auto;font-size:10.5px;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--text)}
+  .mock .nr-mailrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px dashed var(--line)}
+  .mock .nr-gl{font-weight:700;color:var(--text);font-size:12px}
+  .mock .nr-colorpick{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600}
+  .mock .nr-colorpick input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);cursor:pointer}
+  .mock .nr-foot{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+  .mock .nr-foot input{border:1px solid var(--line-strong);border-radius:7px;padding:3px 7px;background:var(--surface);color:var(--text);font-size:12px;width:180px}
+  .mock .nr-actions{display:flex;gap:8px;margin-top:12px}
+  @media (max-width:860px){.mock .nr-tpl-grid{grid-template-columns:1fr}}
+  @media (max-width:640px){.mock .nr-grid{grid-template-columns:minmax(0,1fr);max-height:none}}
+
+  .mk-toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,14px);
+    background:#2b2013;color:#fff;border-radius:10px;padding:9px 16px;font-size:12.5px;
+    box-shadow:0 10px 30px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.18s;z-index:60;
+  }
+  .mk-toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">明</div>
+      <div>
+        <h1>文案编辑器 · 变量总览</h1>
+        <p>通知路由 → 文案模板 · 全部场景与可用变量对照 · 对应线上 v287</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="viewtabs">
+        <button type="button" class="vt on" data-view="doc">变量总览</button>
+        <button type="button" class="vt" data-view="mock">文案编辑器 · 实景</button>
+      </div>
+      <div class="pills">
+        <span class="pill">11 个提醒场景</span>
+        <span class="pill">11 个提醒变量</span>
+        <span class="pill">2 个站点邮件场景 · 5 变量</span>
+        <span class="pill warn">只读盘点 · 未改产品代码</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="banner">
+    <span class="tag">口径来源</span>
+    <div>
+      本页所有变量与示例值均从代码实读，不是文档转述：变量替换表见 <b>api/push.php → lb_notify_text_render()</b>；
+      各场景的字段由 <b>api/schedule.php</b> 的 11 个产出点决定；前端对照表取自
+      <b>index.html → notifyTplVars()</b>；站点邮件取自 <b>api/mailer.php → lb_site_mail_tpl_vars()</b>。
+      场景键 = <code>source</code>，取不到时回退 <code>kind</code>，两者都没有则用 <code>{标题}</code> / <code>{正文}</code> 原文照发。
+    </div>
+  </div>
+
+  <div id="viewDoc">
+  <div class="stats">
+    <div class="stat"><div class="k">提醒文案场景</div><div class="v">11<small>个</small></div><div class="d">10 个有排程产出 + 1 个测试消息</div></div>
+    <div class="stat"><div class="k">提醒可用变量</div><div class="v">11<small>个</small></div><div class="d">其中 2 个仅用药场景有值</div></div>
+    <div class="stat"><div class="k">站点邮件变量</div><div class="v">5<small>个</small></div><div class="d">管理员专属，2 个场景各用 4 个</div></div>
+    <div class="stat"><div class="k">通知板块</div><div class="v">11<small>块</small></div><div class="d">戒烟板块有矩阵、暂无场景</div></div>
+    <div class="stat"><div class="k">处理缺口</div><div class="v">10<small>条</small></div><div class="d">1 条已修（v291）· 9 条待定</div></div>
+  </div>
+
+  <section>
+    <h2><span class="n">01</span>一份模板，三通道各取哪一部分<span class="sub">改文案前必须知道的三件事</span></h2>
+    <p class="sec-note">模板只有「标题 / 正文 / 浏览器文案」三个输入框，但同一条提醒会走三个通道，取值方式并不相同。</p>
+    <div class="card"><div class="card-b">
+      <div class="flow">
+        <div class="src">
+          <div class="t">模板（每个场景一份，存 notify_tpl_&lt;uid&gt;）</div>
+          <div class="row"><b>标题</b><code>{标题}</code></div>
+          <div class="row"><b>正文</b><code>{正文}</code></div>
+          <div class="row"><b>浏览器文案</b><code>{浏览器文案}</code></div>
+          <div class="row"><b>邮件样式</b>色条 hex · 页脚 · HTML/纯文本</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="chan">
+          <div class="it">
+            <div class="h">企业微信 <span class="badge">纯文本</span></div>
+            <div class="b">标题 + 换行 + 正文。变量在服务端 <code>strtr</code> 直接替换，<b>不做转义</b>（markdown 式星号、换行都原样）。</div>
+          </div>
+          <div class="it">
+            <div class="h">邮件 <span class="badge">HTML + 纯文本双 part</span></div>
+            <div class="b">第一行当<b>主题</b>，其余当<b>正文</b>；HTML 卡片复用同一 title/body，<b>只有这里转义</b>，并带 logo 与色条。</div>
+          </div>
+          <div class="it">
+            <div class="h">浏览器本地通知 <span class="badge">前端渲染</span></div>
+            <div class="b">用「浏览器文案」框；留空则回落正文。<code>{标题}</code> 恒为「明序」（按类目聚合），<code>{药品名称}</code> 恒为空。</div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>11 个变量的含义与取值<span class="sub">api/push.php 变量表逐个对照</span></h2>
+    <p class="sec-note">
+      变量按钮的插入规则：<b>默认插入正文框</b>；若光标当前停在标题、正文或浏览器文案任一框内，则插入到那个框；
+      插入后只重刷右侧预览，不整页重绘（否则刚插的字会被状态里的旧值盖掉）。
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:104px">变量</th>
+            <th style="width:170px">含义</th>
+            <th>取值逻辑（后端实际代码）</th>
+            <th style="width:170px">哪些场景有值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="key">{标题}</span></td><td>该条提醒的原始标题</td><td class="v">ev['title']：用药「该吃药了」、待办「该做这件事了」、习惯「图标 + 习惯名」、小结「今日待办早报 / 待办进度午报 / 今日小结」、自定义「🔔 自定义提醒」</td><td>全部 11 个场景</td></tr>
+          <tr><td><span class="key">{正文}</span></td><td>该条提醒的原始正文</td><td class="v">ev['body']：由各产出点拼好，含剩余量、日期、备注（用户填的通知备注会另起一行追加）</td><td>全部 11 个场景</td></tr>
+          <tr><td><span class="key">{时间}</span></td><td>这一条的计划时刻</td><td class="v">ev['time']，如 08:00 / 20:00；不是「现在几点」</td><td>有排程的 10 个场景（测试消息为空）</td></tr>
+          <tr><td><span class="key">{类目}</span></td><td>事件类型的中文名</td><td class="v">lb_notify_kinds()[ev['kind']]：用药提醒 / 待办到点 / 习惯提醒 / 每日小结 / 自定义提醒 / 倒数日 / 还款提醒</td><td>全部（未登记的类型回落英文键）</td></tr>
+          <tr><td><span class="key">{场景}</span></td><td>来源板块中文名</td><td class="v">lb_notify_source_cn()[source]：用药 / 待办 / 习惯 / 喝水 / 运动 / 478呼吸 / 每日小结 / 自定义提醒 / 倒数日 / 还款 / 测试消息</td><td>全部</td></tr>
+          <tr><td><span class="key">{来源}</span></td><td>同上，三个变量同值</td><td class="v">与 {场景} 完全一致（同一个 $label 变量赋值给三个键）</td><td>全部</td></tr>
+          <tr><td><span class="key">{功能}</span></td><td>同上，三个变量同值</td><td class="v">与 {场景} 完全一致。写文案时任选一个即可，不影响结果</td><td>全部</td></tr>
+          <tr><td><span class="key">{优先级}</span></td><td>紧急 / 当日 / 日常</td><td class="v">ev['priority']：用药与还款=紧急，待办/自定义/倒数日=当日，习惯系与小结=日常</td><td>有排程的 10 个场景</td></tr>
+          <tr><td><span class="key">{浏览器文案}</span></td><td>浏览器通知专用的那句</td><td class="v">服务端 ev['browser'] ——排程事件里<b>没有这个字段</b>，故在企微/邮件里恒为空；浏览器通道里它等于提醒原文</td><td>仅「浏览器文案」框</td></tr>
+          <tr><td><span class="key">{药品名称}</span><span class="only">仅用药</span></td><td>药名本身</td><td class="v">ev['medName']：只给药名，<b>不带剂量、单位、服药时刻</b>（那些在 {正文} 里）；同刻多药合并时用「、」拼接</td><td>用药（含复诊条）</td></tr>
+          <tr><td><span class="key">{服药方式}</span><span class="only">仅用药</span></td><td>饭前 / 饭后 + 时间</td><td class="v">ev['mealText']：如「饭后 30 分钟」；药品未设置饭前饭后时为空串</td><td>用药（含复诊条）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>场景 × 变量矩阵<span class="sub">每格是该场景下变量的真实取值</span></h2>
+    <p class="sec-note">
+      「（空）」= 该变量在此场景解析为空字符串，写进文案就是空白，不报错。
+      <b>{场景} ≡ {来源} ≡ {功能}</b> 合并成一列，因为后端三者取的是同一个值。
+    </p>
+    <div class="tbl-wrap">
+      <table id="matrix">
+        <thead>
+          <tr>
+            <th style="width:150px">场景 / 键</th>
+            <th>{标题}</th>
+            <th>{正文}</th>
+            <th style="width:62px">{时间}</th>
+            <th style="width:96px">{类目}</th>
+            <th style="width:96px">{场景}≡{来源}≡{功能}</th>
+            <th style="width:58px">{优先级}</th>
+            <th style="width:86px">{药品名称}</th>
+            <th style="width:96px">{服药方式}</th>
+            <th style="width:76px">{浏览器文案}</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>逐个场景看一遍<span class="sub">触发来源、可用专属变量、真实文案长什么样</span></h2>
+    <p class="sec-note">卡片里的预览条就是「标题 + 换行 + 正文」原文，也就是企微收到的样子（默认模板下）。</p>
+    <div class="scenes" id="sceneCards"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>变量试算器<span class="sub">选场景 → 改模板 → 看服务端会渲染成什么</span></h2>
+    <p class="sec-note">
+      这里的替换逻辑照抄后端 <code>strtr</code>：<b>只替换已知变量，未知的花括号原样保留</b>。所以写错成 <code>{药名}</code> 会直接漏到企微文本里。
+    </p>
+    <div class="card"><div class="card-b">
+      <div class="chips" id="sceneChips"></div>
+      <div class="lab">
+        <div>
+          <div class="field">
+            <label>标题模板</label>
+            <textarea id="tplTitle" rows="2">{标题}</textarea>
+          </div>
+          <div class="field">
+            <label>正文模板</label>
+            <textarea id="tplBody" rows="5">{正文}</textarea>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>该场景下每个变量的实际值</label>
+            <div class="vars-mini" id="varMini"></div>
+          </div>
+        </div>
+        <div>
+          <div class="out">
+            <div class="ol">企业微信整条（标题 + 换行 + 正文）</div>
+            <div class="ot" id="outTitle">—</div>
+            <div class="ob" id="outBody">—</div>
+            <div class="ol">邮件主题（取渲染后第一行）</div>
+            <div><span class="subj" id="outSubj">—</span></div>
+            <div class="ol">浏览器本地通知（标题恒为「明序」）</div>
+            <div class="ot" style="font-size:13px">明序</div>
+            <div class="ob" id="outBrowser">—</div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>站点邮件（管理员专属）<span class="sub">5 个变量，2 个场景，全站一份</span></h2>
+    <p class="sec-note">
+      与提醒文案是两套东西：提醒模板每人一份（<code>notify_tpl_&lt;uid&gt;</code>），站点邮件模板全站一份（<code>app_settings.site_mail_tpl</code>），
+      只用于注册验证码与找回密码，且只走邮件通道。
+    </p>
+    <div class="tbl-wrap" style="margin-bottom:12px">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:150px">变量</th>
+            <th style="width:200px">含义</th>
+            <th>取值</th>
+            <th style="width:150px">注册验证码</th>
+            <th style="width:160px">找回密码链接</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="key">{验证码}</span></td><td>6 位注册验证码</td><td class="v">真实发送时为当次验证码；预览固定 123456</td><td class="yes st">必填 · 缺失拒绝保存</td><td class="no st">不填值</td></tr>
+          <tr><td><span class="key">{重置链接}</span></td><td>重置密码的一次性链接</td><td class="v">https://站点/?reset=1&amp;token=…（30 分钟、一次性）；HTML 卡片里渲染成可点链接，仅放行 http/https</td><td class="no st">不填值</td><td class="yes st">必填 · 缺失拒绝保存</td></tr>
+          <tr><td><span class="key">{有效期}</span></td><td>有效期说明</td><td class="v">注册「10 分钟」／重置「30 分钟」</td><td>有值</td><td>有值</td></tr>
+          <tr><td><span class="key">{站点名}</span></td><td>站点名称</td><td class="v">app_settings.site_name，现为「明序」；取不到回落「明序」</td><td>有值</td><td>有值</td></tr>
+          <tr><td><span class="key">{用户邮箱}</span></td><td>收件人邮箱</td><td class="v">当次请求的邮箱 / 账号邮箱</td><td>有值</td><td>有值</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="banner info" style="margin-bottom:0">
+      <span class="tag">注意</span>
+      <div>
+        变量条把 5 个变量都列出来了，但两个场景<b>各自只填 4 个值</b>：注册邮件里没有 <code>{重置链接}</code>、重置邮件里没有 <code>{验证码}</code>。
+        插错不会被拦（后端只校验关键变量是否存在），渲染时未知键原样保留——邮件正文里就会直接露出 <code>{验证码}</code> 字样。
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">07</span>已发现的口径缺口<span class="sub">10 条 · 1 条已修（v291） · 9 条待定</span></h2>
+    <p class="sec-note">本轮只读盘点，未改任何代码。第 02–04 条会让「预览所见」与「实际收到」不一致；第 01 条已按陛下要求修好（v291），修法与验证见该条正文。</p>
+    <div class="gaps">
+      <div class="gap fixed">
+        <div class="no">01</div>
+        <div>
+          <div class="gt">用药专属变量出现在其余 10 个场景的变量条里</div>
+          <div class="gd"><span class="lv">已修 v291</span>变量按钮条与变量对照表共用同一个 11 项数组（<code>notifyRouteTplUserBodyHtml()</code>），此前 <code>{药品名称}</code> 与 <code>{服药方式}</code> 在喝水、待办、小结等 10 个非用药场景也照样显示，插到正文只得到空白。现改为按场景过滤：<code>notifyTplScene === 'med'</code> 才输出这两项，其余场景只列 9 个通用变量；按钮条与对照表共用这一处过滤。<b>取值函数 <code>notifyTplVars()</code> 的键保留未动</b>——历史模板里残留的占位符仍能替换成空串，不会原样露出。后端 <code>lb_notify_text_render</code> 的 11 键映射不变。断言：<code>verify-notify-route</code> 106 项（用药 11/11、切喝水后 9/9 且不含这两项、切回恢复）。</div>
+        </div>
+      </div>
+      <div class="gap">
+        <div class="no">02</div>
+        <div>
+          <div class="gt">前端变量对照表的 {场景} 与实发不一致</div>
+          <div class="gd"><span class="lv">高</span><code>index.html:16445</code> 的 <code>notifyTplVars()</code> 用 <code>NOTIFY_KIND_CN[kind] || 板块名</code> 取 {场景}，而喝水/运动/478 的 kind 都是 <code>habit</code>，于是表里显示「习惯提醒」；后端 <code>api/push.php:1063</code> 实际给的是来源名「喝水 / 运动 / 478呼吸」。改文案的人按表里看到的填，预览与真发就对不上。</div>
+        </div>
+      </div>
+      <div class="gap">
+        <div class="no">03</div>
+        <div>
+          <div class="gt">{类目} 对喝水 / 运动 / 478 一律是「习惯提醒」</div>
+          <div class="gd"><span class="lv">中</span>这三个来源共用一个 <code>kind=habit</code>（<code>api/schedule.php</code> 喝水 466、运动 552、478 611 行都写 <code>'kind' =&gt; 'habit'</code>）。想在文案里区分「喝水」和「运动」，只能用 {场景}/{来源}/{功能}，不能用 {类目}。</div>
+        </div>
+      </div>
+      <div class="gap">
+        <div class="no">04</div>
+        <div>
+          <div class="gt">{浏览器文案} 写进标题或正文会变空白</div>
+          <div class="gd"><span class="lv">中</span>排程事件没有 <code>browser</code> 字段，后端 <code>api/push.php:1067</code> 取 <code>ev['browser']</code> 恒为空。这个变量只适合放在「浏览器文案」框里——浏览器通道渲染时才用提醒原文填它（<code>index.html:5604</code>）。</div>
+        </div>
+      </div>
+      <div class="gap lv2">
+        <div class="no">05</div>
+        <div>
+          <div class="gt">前端变量表缺 {服药方式} 的示例值</div>
+          <div class="gd"><span class="lv">低</span>变量条 11 个里含 {服药方式}，但 <code>notifyTplVars()</code> 没有返回这个键，所以对照表那一行永远是空白；实际推送时后端是给值的（<code>api/push.php:1068</code>）。</div>
+        </div>
+      </div>
+      <div class="gap lv2">
+        <div class="no">06</div>
+        <div>
+          <div class="gt">任务标签与任务自身优先级没有对应变量</div>
+          <div class="gd"><span class="lv">低</span>待办段已把 <code>tag</code> 与 <code>taskPriority</code> 随事件下发（<code>api/schedule.php</code> 待办段），但变量表里没有 <code>{标签}</code>/<code>{任务优先级}</code>，文案无法引用「工作 / 生活」这类标签。</div>
+        </div>
+      </div>
+      <div class="gap lv2">
+        <div class="no">07</div>
+        <div>
+          <div class="gt">「测试消息」场景改了不会生效</div>
+          <div class="gd"><span class="lv">低</span>没有任何排程产出 <code>source=test</code> 的事件；设置页的测试推送走 <code>api.php:536 push_test</code>，直发固定原文、不过模板。这个场景目前只是占位。</div>
+        </div>
+      </div>
+      <div class="gap lv2">
+        <div class="no">08</div>
+        <div>
+          <div class="gt">未登记的类型会漏出英文键</div>
+          <div class="gd"><span class="lv">低</span><code>lb_notify_kinds()</code> 只有 7 个键，<code>{类目}</code> 取不到时直接输出键名：测试消息场景渲染成 <code>test</code>。戒烟当前不产提醒，将来若产出 <code>kind=quit</code>，也会显示英文 <code>quit</code>。</div>
+        </div>
+      </div>
+      <div class="gap lv3">
+        <div class="no">09</div>
+        <div>
+          <div class="gt">写错变量名不会报错</div>
+          <div class="gd"><span class="lv">提示</span><code>strtr</code> 只替换存在的键，<code>{药名}</code>、<code>{时间 }</code>（多空格）都会原样出现在企业微信文本和邮件里。编辑器没有「未知变量」校验。</div>
+        </div>
+      </div>
+      <div class="gap lv3">
+        <div class="no">10</div>
+        <div>
+          <div class="gt">戒烟板块有矩阵、没有场景</div>
+          <div class="gd"><span class="lv">提示</span><code>NOTIFY_BOARDS</code> 11 块含 quit，但 <code>lb_notify_tpl_scenes()</code> 的 11 个场景里没有 quit，<code>api/schedule.php</code> 也明确戒烟不排提醒（239 / 262 / 413 行）。板块开关现在对文案无影响。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <div id="viewMock" hidden>
+    <div class="banner info" style="margin-bottom:14px">
+      <span class="tag">子页面</span>
+      <div>按产品原样式复刻的「今日排程 + 文案模板」，<b>数据全是假的</b>。点排程里任意一条就绑定到右侧预览；点<b>「用药」</b>那几条可以看到 <code>{药品名称}</code> / <code>{服药方式}</code> 出现在变量条里，切到喝水、待办它们就消失——这是 v291 起的新行为（第 07 节 01 号缺口已修）。保存 / 恢复按钮只弹提示，<b>不写库、不影响线上</b>。</div>
+    </div>
+    <div class="mock-wrap">
+      <div class="mock" id="mkRoot">
+        <header class="page-head">
+          <h2>通知路由</h2>
+          <p class="sub">板块开关、渠道矩阵、免打扰与文案模板；下方是今天真实会发 / 被拦的通知。</p>
+        </header>
+
+        <div class="panel">
+          <h3>今日排程<span class="nr-sub">假数据 · 点一条即绑定到右侧预览</span></h3>
+          <div class="nr-toolbar">
+            <label>类目 <select id="mk-f-cat"></select></label>
+            <label>优先级
+              <select id="mk-f-pri">
+                <option value="">全部</option>
+                <option value="紧急">紧急</option>
+                <option value="当日">当日</option>
+                <option value="日常">日常</option>
+              </select>
+            </label>
+            <label>排序
+              <select id="mk-f-sort">
+                <option value="pri">优先级</option>
+                <option value="time">时间</option>
+              </select>
+            </label>
+            <span class="nr-spacer"></span>
+            <span class="nr-stat" id="mk-stat"></span>
+          </div>
+          <div class="nr-grid" id="mkGrid"></div>
+        </div>
+
+        <div class="panel">
+          <h3>文案模板<span class="nr-sub">改完点保存；变量只读，值由真实数据填充</span></h3>
+          <div class="nr-chips" id="mk-chips"></div>
+          <div class="nr-tpl-grid">
+            <div class="nr-tpl-form">
+              <label>标题<textarea id="mk-title" rows="2"></textarea></label>
+              <label>正文<textarea id="mk-body" rows="4"></textarea></label>
+              <label>浏览器文案<textarea id="mk-browser" rows="2"></textarea></label>
+              <div class="nr-varlabel">点变量插入光标处</div>
+              <div class="nr-vars" id="mk-vars"></div>
+              <div class="nr-vartable" id="mk-vartable"></div>
+              <div class="nr-mailrow">
+                <span class="nr-gl">邮件样式</span>
+                <button type="button" class="nr-chip on" data-mail="html">HTML 卡片</button>
+                <button type="button" class="nr-chip" data-mail="plain">纯文本</button>
+                <label class="nr-colorpick">主题色 <input type="color" id="mk-color" value="#2C68FF"></label>
+                <label class="nr-foot">页脚 <input type="text" id="mk-footer" maxlength="60"></label>
+              </div>
+              <div class="nr-actions">
+                <button type="button" class="btn primary" data-mkact="save">保存模板</button>
+                <button type="button" class="btn ghost" data-mkact="reset">恢复本场景</button>
+                <button type="button" class="btn ghost" data-mkact="resetall">恢复全部</button>
+              </div>
+            </div>
+            <div class="nr-tpl-preview" id="mk-preview"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="sec-note">
+      样式取自 <code>assets/app.css</code> 的 v211 通知路由段 + <code>assets/theme-v2.css</code> 的令牌（含品牌暖纸底）；
+      产品里这块由 <code>notifyRouteTplHtml()</code> 渲染，本页只把数据源换成了假数据。
+      「站点邮件（管理员）」分类本轮未复刻——它只有两个场景、5 个变量，见第 06 节。
+    </p>
+  </div>
+
+  <div class="mk-toast" id="mkToast"></div>
+
+  <footer>
+    统计口径：提醒变量 11 个（<code>api/push.php:1058-1071</code>）；场景键 11 个（<code>lb_notify_tpl_scenes()</code>）；站点邮件变量 5 个（<code>api/mailer.php:715</code>）。<br>
+    每格示例值按产出点拼法还原：用药 134-145 行、待办 221-227、习惯 302-307、喝水 466-472、运动 552-558、478 611-617、小结 777-791、自定义 854-859、倒数日 930-935、还款 1026-1031。<br>
+    对应代码版本 v287（<code>service-worker.js</code> 的 <code>CACHE</code>）；本页为只读盘点稿，未改动任何产品代码。生成于 2026-12-03。
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 场景数据：字段与示例值照 api/schedule.php 的产出点还原 ---------- */
+  var SCENES = [
+    {
+      id: 'med', name: '用药', icon: '💊', board: '用药',
+      entry: '通知路由页 / 用药弹窗', kind: 'med', source: 'med', pri: '紧急', time: '08:00',
+      title: '该吃药了',
+      body: '二甲双胍 0.5g（每天 08:00 · 饭后 30 分钟）',
+      med: '二甲双胍', meal: '饭后 30 分钟',
+      note: '另有「长期疗程复诊日」一条：09:00 发，标题「今天复诊」，正文「药名 今天复诊」。',
+      flags: [['常用', 'ok'], ['含 2 个专属变量', 'warn']]
+    },
+    {
+      id: 'task', name: '待办', icon: '📋', board: '待办',
+      entry: '通知路由页 / 待办抽屉', kind: 'task', source: 'task', pri: '当日', time: '09:00',
+      title: '该做这件事了',
+      body: '整理季度报表\n09:00–10:00\n记得先导出上月数据',
+      med: '', meal: '',
+      note: '正文 = 任务名 + 时间块 + 备注 + 通知备注，逐段换行。',
+      flags: [['tag / taskPriority 无变量', 'warn']]
+    },
+    {
+      id: 'habit', name: '普通习惯', icon: '🔁', board: '普通习惯',
+      entry: '通知路由页', kind: 'habit', source: 'habit', pri: '日常', time: '20:00',
+      title: '📖 阅读',
+      body: '今天还差 20 页',
+      med: '', meal: '',
+      note: '标题 = 图标 + 习惯名；正文按剩余目标数生成。',
+      flags: [['通用', '']]
+    },
+    {
+      id: 'water', name: '喝水', icon: '💧', board: '喝水',
+      entry: '喝水页 / 通知路由页', kind: 'habit', source: 'water', pri: '日常', time: '10:00',
+      title: '💧 喝水',
+      body: '该喝水了 · 今天还差 3 杯',
+      med: '', meal: '',
+      note: '按杯数生成多个时间点；已喝到第 N 杯就不再催这一杯。',
+      flags: [['{类目} 显示为「习惯提醒」', 'warn']]
+    },
+    {
+      id: 'move', name: '运动', icon: '🏃', board: '运动',
+      entry: '运动弹窗 / 通知路由页', kind: 'habit', source: 'move', pri: '日常', time: '07:30',
+      title: '🏃 晨跑',
+      body: '该开始运动了（第 1/2 趟）',
+      med: '', meal: '',
+      note: '多趟时正文带「第 i/N 趟」；实例级渠道优先于板块矩阵。',
+      flags: [['{类目} 显示为「习惯提醒」', 'warn'], ['实例渠道可覆盖板块', '']]
+    },
+    {
+      id: 'breathe', name: '478 呼吸', icon: '🌬️', board: '478 呼吸',
+      entry: '478 页 / 通知路由页', kind: 'habit', source: 'breathe', pri: '日常', time: '15:00',
+      title: '🌬️ 478 呼吸 · 第 1 组',
+      body: '该做 478 呼吸了 · 今天还差 3 组',
+      med: '', meal: '',
+      note: '标题自带组号，正文按剩余组数生成。',
+      flags: [['{类目} 显示为「习惯提醒」', 'warn']]
+    },
+    {
+      id: 'report', name: '每日小结', icon: '📊', board: '每日小结',
+      entry: '通知路由页（三个时刻）', kind: 'report', source: 'report', pri: '日常', time: '08:20',
+      title: '今日待办早报',
+      body: '今天 6 项待办，已完成 2 项，还剩 4 项\n· 工作 3 项\n· 生活 1 项',
+      med: '', meal: '',
+      note: '三个 id 各有标题：morning「今日待办早报」、noon「待办进度午报」、evening「今日小结」（正文不同）。时刻留空即不发那一条。',
+      flags: [['三个时刻共用一个场景', '']]
+    },
+    {
+      id: 'notice', name: '自定义提醒', icon: '🔔', board: '自定义提醒',
+      entry: '通知路由页', kind: 'notice', source: 'notice', pri: '当日', time: '16:40',
+      title: '🔔 自定义提醒',
+      body: '该给阳台的花浇水了',
+      med: '', meal: '',
+      note: '正文就是用户填的那段文字；支持单次 / 每天 / 每周 / 每月。',
+      flags: [['通用', '']]
+    },
+    {
+      id: 'countdown', name: '倒数日', icon: '📅', board: '倒数日',
+      entry: '通知路由页 / 倒数日弹窗', kind: 'countdown', source: 'countdown', pri: '当日', time: '09:00',
+      title: '📅 妈妈生日',
+      body: '还有 12 天 · 2026-12-15\n记得提前订蛋糕',
+      med: '', meal: '',
+      note: '按提醒天数档触发（提前 N 天）；当天写「就是今天」。',
+      flags: [['通用', '']]
+    },
+    {
+      id: 'debt', name: '还款提醒', icon: '💳', board: '还款提醒',
+      entry: '通知路由页 / 清债页', kind: 'debt', source: 'debt', pri: '紧急', time: '10:00',
+      title: '💳 还款 · 招商信用卡',
+      body: '还有 3 天 · 2026-12-06\n还剩 ¥2,480 · 最低 ¥248',
+      med: '', meal: '',
+      note: '已还清（余额 0）不提醒；还款日超出当月天数按月末算。',
+      flags: [['通用', '']]
+    },
+    {
+      id: 'test', name: '测试消息', icon: '🧪', board: '（无板块）',
+      entry: '设置页「发一条测试」', kind: 'test', source: 'test', pri: '', time: '',
+      title: '明序 测试消息',
+      body: '时间是 2026-12-03 17:50:00\n收到这条就说明推送通道是通的。',
+      med: '', meal: '',
+      note: '没有任何排程产出这个 source；测试推送直发固定原文、不过模板。改这个场景对实际发送无影响。',
+      flags: [['改了不起作用', 'dead'], ['{类目} 会漏出 test', 'dead']]
+    }
+  ];
+
+  var KIND_CN = {
+    med: '用药提醒', task: '待办到点', habit: '习惯提醒', countdown: '倒数日',
+    notice: '自定义提醒', debt: '还款提醒', report: '每日小结'
+  };
+  var SRC_CN = {
+    med: '用药', task: '待办', habit: '习惯', water: '喝水', move: '运动', breathe: '478呼吸',
+    report: '每日小结', notice: '自定义提醒', countdown: '倒数日', debt: '还款', test: '测试消息'
+  };
+
+  /** 与后端 lb_notify_text_render() 同口径地给出本场景的变量值 */
+  function varsFor(s) {
+    var label = SRC_CN[s.source] || s.source;
+    var v = {};
+    v['{标题}'] = s.title;
+    v['{正文}'] = s.body;
+    v['{时间}'] = s.time;
+    v['{类目}'] = KIND_CN[s.kind] || s.kind;
+    v['{场景}'] = label;
+    v['{来源}'] = label;
+    v['{功能}'] = label;
+    v['{优先级}'] = s.pri;
+    /* 服务端事件没有 browser 字段 → 恒空；浏览器通道另有取值路径，这里按服务端口径 */
+    v['{浏览器文案}'] = '';
+    v['{药品名称}'] = s.med || '';
+    v['{服药方式}'] = s.meal || '';
+    return v;
+  }
+
+  var VAR_KEYS = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}', '{药品名称}', '{服药方式}'];
+
+  /** 照抄 strtr 语义：只替换已知键，未知花括号原样保留 */
+  function apply(tpl, vars) {
+    return String(tpl || '').replace(/\{[^{}]+\}/g, function (m) {
+      return vars[m] !== undefined ? vars[m] : m;
+    });
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function cell(v) {
+    return (v === '' || v == null) ? '<span class="empty">（空）</span>' : esc(v);
+  }
+
+  /* ---------- 03 矩阵 ---------- */
+  var tb = document.querySelector('#matrix tbody');
+  tb.innerHTML = SCENES.map(function (s) {
+    var v = varsFor(s);
+    var merged = v['{场景}'];
+    return '<tr>' +
+      '<td class="scene">' + esc(s.icon + ' ' + s.name) + '<span class="k">' + esc(s.kind + ' / ' + s.source) + '</span></td>' +
+      '<td class="v">' + cell(v['{标题}']) + '</td>' +
+      '<td class="v">' + cell(v['{正文}']) + '</td>' +
+      '<td class="v">' + cell(v['{时间}']) + '</td>' +
+      '<td class="v">' + cell(v['{类目}']) + '</td>' +
+      '<td class="v">' + cell(merged) + '</td>' +
+      '<td class="v">' + cell(v['{优先级}']) + '</td>' +
+      '<td class="v">' + cell(v['{药品名称}']) + '</td>' +
+      '<td class="v">' + cell(v['{服药方式}']) + '</td>' +
+      '<td class="v">' + cell(v['{浏览器文案}']) + '</td>' +
+      '</tr>';
+  }).join('');
+
+  /* ---------- 04 场景卡 ---------- */
+  function flagCls(k) {
+    if (k === 'ok') return 'flag ok';
+    if (k === 'warn') return 'flag warn';
+    if (k === 'dead') return 'flag dead';
+    return 'flag';
+  }
+  document.getElementById('sceneCards').innerHTML = SCENES.map(function (s) {
+    var v = varsFor(s);
+    var own = (s.med || s.meal)
+      ? '<span class="mv">' + esc('{药品名称} = ' + (s.med || '（空）')) + '<br>' + esc('{服药方式} = ' + (s.meal || '（空）')) + '</span>'
+      : '<span class="mv" style="color:#b6bfcc">无专属变量</span>';
+    return '<div class="sc">' +
+      '<div class="sh"><span class="ico">' + esc(s.icon) + '</span><span class="nm">' + esc(s.name) + '</span>' +
+        '<span class="bd">' + esc(s.kind + ' · ' + s.source) + '</span></div>' +
+      '<div class="sb">' +
+        '<div class="notif"><div class="nt">' + esc(v['{标题}']) + '</div><div class="nb">' + esc(v['{正文}']) + '</div></div>' +
+        '<div class="meta">' +
+          '<span class="mk">所属板块</span><span class="mv">' + esc(s.board) + '</span>' +
+          '<span class="mk">入口</span><span class="mv">' + esc(s.entry) + '</span>' +
+          '<span class="mk">{类目}</span><span class="mv">' + esc(v['{类目}']) + '</span>' +
+          '<span class="mk">{时间}</span><span class="mv">' + esc(s.time || '—') + '</span>' +
+          '<span class="mk">{优先级}</span><span class="mv">' + esc(s.pri || '—') + '</span>' +
+          '<span class="mk">专属变量</span>' + own +
+        '</div>' +
+        '<div style="font-size:11.5px;color:#6b7280;line-height:1.6">' + esc(s.note) + '</div>' +
+      '</div>' +
+      '<div class="flags">' + s.flags.map(function (f) {
+        return '<span class="' + flagCls(f[1]) + '">' + esc(f[0]) + '</span>';
+      }).join('') + '</div>' +
+    '</div>';
+  }).join('');
+
+  /* ---------- 05 试算器 ---------- */
+  var cur = SCENES[0];
+  var chips = document.getElementById('sceneChips');
+  chips.innerHTML = SCENES.map(function (s, i) {
+    return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-i="' + i + '">' +
+      esc(s.icon + ' ' + s.name) + '</button>';
+  }).join('');
+
+  function paintVars() {
+    var v = varsFor(cur);
+    document.getElementById('varMini').innerHTML = VAR_KEYS.map(function (k) {
+      var val = v[k];
+      return '<div class="vrow"><code>' + esc(k) + '</code><span class="' +
+        (val === '' ? 'empty' : '') + '">' + (val === '' ? '（空）' : esc(val)) + '</span></div>';
+    }).join('');
+  }
+
+  function paintOut() {
+    var v = varsFor(cur);
+    var t = apply(document.getElementById('tplTitle').value, v);
+    var b = apply(document.getElementById('tplBody').value, v);
+    document.getElementById('outTitle').textContent = t === '' ? '（标题为空）' : t;
+    document.getElementById('outBody').textContent = b === '' ? '（正文为空）' : b;
+    /* 邮件主题取渲染后第一行 */
+    var first = String(t || b).split('\n')[0];
+    document.getElementById('outSubj').textContent = first || '提醒';
+    /* 浏览器通道：{标题} 恒「明序」，{药品名称} 恒空，其余同服务端 */
+    var bv = {};
+    Object.keys(v).forEach(function (k) { bv[k] = v[k]; });
+    bv['{标题}'] = '明序';
+    bv['{药品名称}'] = '';
+    bv['{浏览器文案}'] = b || t;
+    var bb = apply(document.getElementById('tplBody').value, bv);
+    document.getElementById('outBrowser').textContent = bb || t || '（空）';
+  }
+
+  chips.addEventListener('click', function (e) {
+    var b = e.target.closest('.chip');
+    if (!b) return;
+    var idx = Number(b.dataset.i);
+    if (isNaN(idx)) return;
+    cur = SCENES[idx];
+    Array.prototype.forEach.call(chips.children, function (c) { c.classList.remove('on'); });
+    b.classList.add('on');
+    paintVars();
+    paintOut();
+  });
+
+  ['tplTitle', 'tplBody'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', paintOut);
+  });
+
+  paintVars();
+  paintOut();
+})();
+</script>
+<script>
+/* ===== 子页面：文案编辑器实景（假数据驱动，不改任何真实数据） ===== */
+(function () {
+  'use strict';
+
+  var KIND_CN = { med:'用药提醒', task:'待办到点', habit:'习惯提醒', countdown:'倒数日', notice:'自定义提醒', debt:'还款提醒', report:'每日小结' };
+  var SRC_CN = { med:'用药', task:'待办', habit:'习惯', water:'喝水', move:'运动', breathe:'478呼吸', report:'每日小结', notice:'自定义提醒', countdown:'倒数日', debt:'还款', test:'测试消息' };
+  var BOARD_NAME = { med:'用药', water:'喝水', move:'运动', breathe:'478 呼吸', quit:'戒烟', task:'待办', habit:'普通习惯', notice:'自定义提醒', countdown:'倒数日', debt:'还款提醒', report:'每日小结' };
+  var SCENES = [
+    ['med','用药'], ['task','待办'], ['habit','习惯'], ['water','喝水'], ['move','运动'],
+    ['breathe','478'], ['report','小结'], ['notice','自定义'], ['countdown','倒数日'],
+    ['debt','还款'], ['test','测试消息']
+  ];
+  var PRI_RANK = { '紧急':0, '当日':1, '日常':2 };
+
+  /* 今日排程假数据：字段与 api/schedule.php 的产出点一致 */
+  var ITEMS = [
+    { id:'med-1',  scene:'med',       time:'08:00', kind:'med',      src:'med',      pri:'紧急', title:'该吃药了', body:'二甲双胍 0.5g（每天 08:00 · 饭后 30 分钟）', med:'二甲双胍', meal:'饭后 30 分钟' },
+    { id:'med-2',  scene:'med',       time:'09:00', kind:'med',      src:'med',      pri:'紧急', title:'今天复诊', body:'二甲双胍 今天复诊', med:'二甲双胍', meal:'饭后 30 分钟' },
+    { id:'med-3',  scene:'med',       time:'12:30', kind:'med',      src:'med',      pri:'紧急', title:'该吃药了', body:'维生素D 1 粒（每天 12:30）', med:'维生素D', meal:'' },
+    { id:'rpt-1',  scene:'report',    time:'08:20', kind:'report',   src:'report',   pri:'日常', title:'今日待办早报', body:'今天 6 项待办，已完成 2 项，还剩 4 项\n· 工作 3 项\n· 生活 1 项', med:'', meal:'' },
+    { id:'task-1', scene:'task',      time:'09:00', kind:'task',     src:'task',     pri:'当日', title:'该做这件事了', body:'整理季度报表\n09:00–10:00\n记得先导出上月数据', med:'', meal:'' },
+    { id:'cd-1',   scene:'countdown', time:'09:00', kind:'countdown',src:'countdown',pri:'当日', title:'📅 妈妈生日', body:'还有 12 天 · 2026-12-15\n记得提前订蛋糕', med:'', meal:'' },
+    { id:'water-1',scene:'water',     time:'10:00', kind:'habit',    src:'water',    pri:'日常', title:'💧 喝水', body:'该喝水了 · 今天还差 3 杯', med:'', meal:'' },
+    { id:'debt-1', scene:'debt',      time:'10:00', kind:'debt',     src:'debt',     pri:'紧急', title:'💳 还款 · 招商信用卡', body:'还有 3 天 · 2026-12-06\n还剩 ¥2,480 · 最低 ¥248', med:'', meal:'' },
+    { id:'br-1',   scene:'breathe',   time:'15:00', kind:'habit',    src:'breathe',  pri:'日常', title:'🌬️ 478 呼吸 · 第 1 组', body:'该做 478 呼吸了 · 今天还差 3 组', med:'', meal:'' },
+    { id:'notice-1',scene:'notice',   time:'16:40', kind:'notice',   src:'notice',   pri:'当日', title:'🔔 自定义提醒', body:'该给阳台的花浇水了', med:'', meal:'' },
+    { id:'move-1', scene:'move',      time:'18:30', kind:'habit',    src:'move',     pri:'日常', title:'🏃 晨跑', body:'该开始运动了（第 1/2 趟）', med:'', meal:'' },
+    { id:'habit-1',scene:'habit',     time:'20:00', kind:'habit',    src:'habit',    pri:'日常', title:'📖 阅读', body:'今天还差 20 页', med:'', meal:'' },
+    { id:'rpt-2',  scene:'report',    time:'20:00', kind:'report',   src:'report',   pri:'日常', title:'今日小结', body:'今日完成 3 项待办\n明日待办 2 条', med:'', meal:'' }
+  ];
+
+  /* 产品里的 11 个变量，顺序与变量条一致（含用药专属两项） */
+  var VAR_KEYS = ['{标题}','{正文}','{药品名称}','{时间}','{类目}','{场景}','{来源}','{功能}','{优先级}','{浏览器文案}','{服药方式}'];
+
+  function defTitle(id) {
+    if (id === 'med') return '该吃药了';
+    if (id === 'task') return '该做这件事了';
+    return '{标题}';
+  }
+
+  var drafts = {};
+  SCENES.forEach(function (s) {
+    drafts[s[0]] = { title: defTitle(s[0]), body: '{正文}', browser: '{浏览器文案}' };
+  });
+
+  var mail = { mode: 'html', color: '#2C68FF', footer: '明序 · 个人工作/生活一站式高效工具' };
+  var active = ITEMS[0];
+  var cur = active.scene;
+  var filter = { cat: '', pri: '', sort: 'pri' };
+  var lastField = 'body';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* 照抄后端 strtr：未知变量原样保留 */
+  function apply(tpl, vars) {
+    return String(tpl == null ? '' : tpl).replace(/\{[^{}]+\}/g, function (m) {
+      return vars[m] !== undefined ? vars[m] : m;
+    });
+  }
+
+  /* 与 notifyTplVars() 同口径（含两处已知怪癖：{场景} 走类目兜底、{服药方式} 无值） */
+  function tableVars() {
+    var it = active;
+    var label = SRC_CN[it.src] || BOARD_NAME[it.scene] || it.scene;
+    return {
+      '{标题}': it.title || '标题示例',
+      '{正文}': it.body || '正文示例',
+      '{药品名称}': it.med || '',
+      '{时间}': it.time || '08:00',
+      '{类目}': KIND_CN[it.kind] || '类目',
+      '{场景}': KIND_CN[it.kind] || BOARD_NAME[it.scene] || it.scene,
+      '{来源}': label,
+      '{功能}': label,
+      '{优先级}': it.pri || '日常',
+      '{浏览器文案}': '浏览器文案示例'
+    };
+  }
+
+  function colorHex(c) {
+    if (/^#[0-9a-fA-F]{6}$/.test(c || '')) return String(c).toLowerCase();
+    var pal = { blue:'#2C68FF', green:'#0c6e42', amber:'#8a5808', red:'#b3261e' };
+    return pal[c] || pal.blue;
+  }
+
+  var logoSeq = 0;
+  function logoHtml(size) {
+    size = size || 30;
+    var id = 'mkLogo' + (++logoSeq);
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 1024 1024" style="display:block;border-radius:7px">'
+      + '<defs><linearGradient id="' + id + '" x1="0" y1="283" x2="0" y2="737" gradientUnits="userSpaceOnUse">'
+      + '<stop offset="0" stop-color="#4daaf0"/><stop offset="0.5" stop-color="#2863c8"/><stop offset="1" stop-color="#0b2e9b"/></linearGradient></defs>'
+      + '<path fill="url(#' + id + ')" d="M370 283H654C707 283 747 325 747 378V640C747 693 707 737 654 737H370C317 737 277 693 277 640V378C277 325 317 283 370 283Z"/>'
+      + '<g fill="#fff">'
+      + '<path d="M371 504 399 425C404 411 414 404 426 404 435 404 441 408 448 416L515 490C523 499 533 501 542 491L620 412C627 405 635 403 643 404 657 405 667 415 667 429V584C667 599 657 609 643 609 628 609 617 599 617 584V496C617 488 614 485 608 490L544 558C533 569 520 568 510 557L444 484C439 479 435 479 432 485L427 500C426 504 425 505 421 505Z"/>'
+      + '<path d="M357 527H425C432 527 437 532 437 538 437 545 432 550 425 550H357C350 550 345 545 345 538 345 532 350 527 357 527Z"/>'
+      + '<path d="M356 584H438C445 584 450 589 450 595 450 602 445 607 438 607H356C349 607 344 602 344 595 344 589 349 584 356 584Z"/>'
+      + '</g></svg>';
+  }
+
+  /* 与 notifyMailCardHtml / lb_notify_mail_card 同款 */
+  function mailCard(title, body, footer, color) {
+    var c = colorHex(color);
+    var t = esc(title);
+    var b = esc(body).replace(/\n/g, '<br>');
+    var f = esc(footer || '');
+    var foot = f !== ''
+      ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' + f + '</div>'
+      : '';
+    var head = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>'
+      + '<td style="vertical-align:middle;width:30px">' + logoHtml(30) + '</td>'
+      + '<td style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:#1c2430">' + t + '</td>'
+      + '</tr></table>';
+    return '<div style="padding:14px;background:#f4f6fa;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">'
+      + '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">'
+      + '<div style="height:4px;background:' + c + '"></div>'
+      + '<div style="padding:20px 22px">' + head
+      + '<div style="font-size:14px;line-height:1.7;color:#333b48">' + b + '</div>' + foot
+      + '</div></div></div>';
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderChips() {
+    document.getElementById('mk-chips').innerHTML = SCENES.map(function (s) {
+      return '<button type="button" class="nr-chip' + (s[0] === cur ? ' on' : '') +
+        '" data-scene="' + s[0] + '">' + esc(s[1]) + '</button>';
+    }).join('');
+  }
+
+  function badgeCls(p) {
+    if (p === '紧急') return 'nr-badge p1';
+    if (p === '当日') return 'nr-badge p2';
+    if (p === '日常') return 'nr-badge p3';
+    return 'nr-badge';
+  }
+
+  function renderGrid() {
+    var list = ITEMS.filter(function (it) {
+      if (filter.cat && (KIND_CN[it.kind] || it.kind) !== filter.cat) return false;
+      if (filter.pri && it.pri !== filter.pri) return false;
+      return true;
+    });
+    list.sort(function (a, b) {
+      if (filter.sort === 'time') return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0);
+      var d = (PRI_RANK[a.pri] == null ? 9 : PRI_RANK[a.pri]) - (PRI_RANK[b.pri] == null ? 9 : PRI_RANK[b.pri]);
+      return d !== 0 ? d : (a.time < b.time ? -1 : 1);
+    });
+    document.getElementById('mkGrid').innerHTML = list.map(function (it) {
+      return '<button type="button" class="nr-card' + (it.id === active.id ? ' on' : '') + '" data-id="' + it.id + '">'
+        + '<span class="nr-ctop"><span class="' + badgeCls(it.pri) + '">' + esc(it.pri || '无') + '</span>'
+        + '<span class="nr-badge">' + esc(KIND_CN[it.kind] || it.kind) + '</span>'
+        + '<span class="nr-ctime">' + esc(it.time) + '</span></span>'
+        + '<span class="nr-ctitle">' + esc(it.title) + '</span>'
+        + '<span class="nr-cbody">' + esc(String(it.body).split('\n')[0]) + '</span>'
+        + '<span class="nr-cmeta">' + esc((SRC_CN[it.src] || it.src) + ' · ' + (KIND_CN[it.kind] || it.kind) + ' · #' + it.id) + '</span>'
+        + '</button>';
+    }).join('') || '<div class="nr-empty">这个筛选下没有排程</div>';
+    var cats = {};
+    ITEMS.forEach(function (it) { cats[KIND_CN[it.kind] || it.kind] = true; });
+    document.getElementById('mk-stat').textContent =
+      ITEMS.length + ' 条 · ' + Object.keys(cats).length + ' 个类目 · 当前显示 ' + list.length + ' 条';
+  }
+
+  /* v291 口径：{药品名称} / {服药方式} 只在「用药」场景露出（与产品一致） */
+  var MED_ONLY = ['{药品名称}', '{服药方式}'];
+  function sceneVars() {
+    return VAR_KEYS.filter(function (k) {
+      return cur === 'med' || MED_ONLY.indexOf(k) < 0;
+    });
+  }
+
+  function renderVars() {
+    var v = tableVars();
+    var list = sceneVars();
+    document.getElementById('mk-vars').innerHTML = list.map(function (k) {
+      return '<button type="button" class="nr-var">' + k + '</button>';
+    }).join('');
+    document.getElementById('mk-vartable').innerHTML = list.map(function (k) {
+      var val = v[k];
+      return '<div class="nr-varrow"><code>' + esc(k) + '</code><span>' +
+        esc(val === undefined ? '' : val) + '</span></div>';
+    }).join('');
+  }
+
+  function renderPreview() {
+    var box = document.getElementById('mk-preview');
+    if (!box) return;
+    var v = tableVars();
+    var d = drafts[cur];
+    var title = apply(d.title, v);
+    var body = apply(d.body, v);
+    var browserText = apply(d.browser || '{浏览器文案}', v) || body;
+
+    var mailHtml = '';
+    if (mail.mode !== 'plain') {
+      var card = mailCard(title, body, mail.footer, mail.color);
+      mailHtml = '<div class="nr-prev-label">邮件卡片</div>'
+        + '<div class="nr-mailprev">' + card + '</div>'
+        + '<details class="nr-src"><summary>查看 HTML 源码</summary><pre>' + esc(card) + '</pre></details>';
+    } else {
+      mailHtml = '<div class="nr-prev-label">邮件（纯文本）</div>'
+        + '<div class="nr-prev-b">' + esc(title + '\n' + body).replace(/\n/g, '<br>') + '</div>';
+    }
+
+    box.innerHTML =
+      '<div class="nr-prev-label">服务端通知</div>'
+      + '<div class="nr-prev-t">' + esc(title) + '</div>'
+      + '<div class="nr-prev-b">' + esc(body).replace(/\n/g, '<br>') + '</div>'
+      + '<div class="nr-prev-label">浏览器本地通知</div>'
+      + '<div class="nr-prev-t">明序</div>'
+      + '<div class="nr-prev-b">' + esc(browserText).replace(/\n/g, '<br>') + '</div>'
+      + mailHtml;
+  }
+
+  function syncEditor() {
+    var d = drafts[cur];
+    document.getElementById('mk-title').value = d.title;
+    document.getElementById('mk-body').value = d.body;
+    document.getElementById('mk-browser').value = d.browser;
+    document.getElementById('mk-color').value = colorHex(mail.color);
+    document.getElementById('mk-footer').value = mail.footer || '';
+    document.querySelectorAll('#mkRoot [data-mail]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mail') === mail.mode);
+    });
+    renderChips();
+    renderVars();
+    renderPreview();
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = document.getElementById('mkToast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2200);
+  }
+
+  /* ---------- 交互 ---------- */
+  var box = document.getElementById('mkRoot');
+
+  box.addEventListener('click', function (e) {
+    var card = e.target.closest('.nr-card');
+    if (card) {
+      var it = ITEMS.filter(function (x) { return x.id === card.getAttribute('data-id'); })[0];
+      if (!it) return;
+      active = it;
+      cur = it.scene;
+      renderGrid();
+      syncEditor();
+      return;
+    }
+
+    var chip = e.target.closest('#mk-chips .nr-chip');
+    if (chip) {
+      cur = chip.getAttribute('data-scene');
+      renderChips();
+      renderVars();
+      var d = drafts[cur];
+      document.getElementById('mk-title').value = d.title;
+      document.getElementById('mk-body').value = d.body;
+      document.getElementById('mk-browser').value = d.browser;
+      renderPreview();
+      return;
+    }
+
+    var mode = e.target.closest('[data-mail]');
+    if (mode) {
+      mail.mode = mode.getAttribute('data-mail') === 'plain' ? 'plain' : 'html';
+      document.querySelectorAll('#mkRoot [data-mail]').forEach(function (b) {
+        b.classList.toggle('on', b === mode);
+      });
+      renderPreview();
+      return;
+    }
+
+    var act = e.target.closest('[data-mkact]');
+    if (act) {
+      var k = act.getAttribute('data-mkact');
+      if (k === 'save') {
+        toast('预览稿：不会写库（产品里这里会保存到 notify_tpl_<uid>）');
+      } else if (k === 'reset') {
+        drafts[cur] = { title: defTitle(cur), body: '{正文}', browser: '{浏览器文案}' };
+        syncEditor();
+        toast('已恢复「' + (SCENES.filter(function (s) { return s[0] === cur; })[0] || ['', cur])[1] + '」场景的默认文案');
+      } else if (k === 'resetall') {
+        SCENES.forEach(function (s) {
+          drafts[s[0]] = { title: defTitle(s[0]), body: '{正文}', browser: '{浏览器文案}' };
+        });
+        syncEditor();
+        toast('已恢复全部 11 个场景的默认文案');
+      }
+      return;
+    }
+
+    var vbtn = e.target.closest('.nr-var');
+    if (vbtn) {
+      var target = document.getElementById('mk-' + lastField) || document.getElementById('mk-body');
+      var v = vbtn.textContent;
+      var s0 = target.selectionStart || 0;
+      var e0 = target.selectionEnd || 0;
+      target.value = target.value.slice(0, s0) + v + target.value.slice(e0);
+      target.focus();
+      try { target.setSelectionRange(s0 + v.length, s0 + v.length); } catch (err) {}
+      drafts[cur][lastField] = target.value;
+      renderPreview();
+    }
+  });
+
+  ['title', 'body', 'browser'].forEach(function (f) {
+    var el = document.getElementById('mk-' + f);
+    el.addEventListener('focus', function () { lastField = f; });
+    el.addEventListener('input', function () {
+      drafts[cur][f] = el.value;
+      renderPreview();
+    });
+  });
+
+  document.getElementById('mk-footer').addEventListener('input', function () {
+    mail.footer = this.value;
+    renderPreview();
+  });
+  /* 选色器只挂 change：挂 click 会把系统取色器拦掉（v284 的坑） */
+  document.getElementById('mk-color').addEventListener('change', function () {
+    mail.color = this.value;
+    renderPreview();
+  });
+
+  /* 筛选 */
+  (function initFilters() {
+    var cats = [];
+    ITEMS.forEach(function (it) {
+      var c = KIND_CN[it.kind] || it.kind;
+      if (cats.indexOf(c) < 0) cats.push(c);
+    });
+    document.getElementById('mk-f-cat').innerHTML = '<option value="">全部</option>' +
+      cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+    ['cat', 'pri', 'sort'].forEach(function (k) {
+      document.getElementById('mk-f-' + k).addEventListener('change', function () {
+        filter[k] = this.value;
+        renderGrid();
+      });
+    });
+  })();
+
+  renderGrid();
+  syncEditor();
+
+  /* ---------- 视图切换 ---------- */
+  var tabs = document.querySelectorAll('.viewtabs .vt');
+  function showView(v) {
+    document.getElementById('viewDoc').hidden = v !== 'doc';
+    document.getElementById('viewMock').hidden = v !== 'mock';
+    Array.prototype.forEach.call(tabs, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-view') === v);
+    });
+    if (history.replaceState) history.replaceState(null, '', v === 'mock' ? '#mock' : '#');
+    window.scrollTo(0, 0);
+  }
+  Array.prototype.forEach.call(tabs, function (b) {
+    b.addEventListener('click', function () { showView(b.getAttribute('data-view')); });
+  });
+  if (location.hash === '#mock') showView('mock');
+})();
+</script>
+
+</body>
+</html>

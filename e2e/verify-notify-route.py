@@ -324,6 +324,35 @@ with sync_playwright() as pw:
         pg.locator('#nr-tpl-body').input_value())
     pg.fill('#nr-tpl-body', body_before)
 
+    # v291：{药品名称} / {服药方式} 是用药专属变量，其余场景不该露出
+    chk('用药场景变量条含「服药方式」',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{服药方式}"]').count() == 1)
+    chk('用药场景变量条 11 个、对照表 11 行',
+        pg.locator('.nr-vars .nr-var').count() == 11 and
+        pg.locator('.nr-vartable .nr-varrow').count() == 11,
+        '%d / %d' % (pg.locator('.nr-vars .nr-var').count(),
+                     pg.locator('.nr-vartable .nr-varrow').count()))
+    pg.click('[data-act="notify-tpl-scene"][data-s="water"]')
+    pg.wait_for_timeout(400)
+    chk('切到喝水后变量条不含两个用药专属变量',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{药品名称}"]').count() == 0 and
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{服药方式}"]').count() == 0,
+        pg.locator('.nr-vars').inner_text())
+    chk('切到喝水后对照表也不含这两个',
+        '药品名称' not in pg.locator('.nr-vartable').inner_text() and
+        '服药方式' not in pg.locator('.nr-vartable').inner_text(),
+        pg.locator('.nr-vartable').inner_text()[:160])
+    chk('切到喝水后变量条 9 个、对照表 9 行',
+        pg.locator('.nr-vars .nr-var').count() == 9 and
+        pg.locator('.nr-vartable .nr-varrow').count() == 9,
+        '%d / %d' % (pg.locator('.nr-vars .nr-var').count(),
+                     pg.locator('.nr-vartable .nr-varrow').count()))
+    pg.click('[data-act="notify-tpl-scene"][data-s="med"]')
+    pg.wait_for_timeout(400)
+    chk('切回用药后两个专属变量恢复',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{药品名称}"]').count() == 1 and
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{服药方式}"]').count() == 1)
+
     pg.click('[data-act="notify-tpl-mailmode"][data-m="plain"]')
     pg.wait_for_timeout(300)
     chk('切纯文本后预览同步', '邮件（纯文本）' in pg.locator('#nr-tpl-preview').inner_text())

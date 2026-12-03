@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-03 · 对应代码版本 **v290**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-03 · 对应代码版本 **v291**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -339,6 +339,7 @@
 | 板块总控自动保存（v285，前端） | 「板块总控」所有改动（板块启用开关 / 渠道勾选 / 免打扰开关 / 免打扰与小结时间 input）改动后即 `notifyRouteSaveCore(true)` 静默保存，**无「保存通知设置」按钮**（改说明「改动自动保存」）；`notifyRouteSave` = `notifyRouteSaveCore(false)` + render（仅全局总开关用，弹「已保存」提示） |
 | `lb_notify_tpl_load` / `_save`（v211） | 文案模板存 `notify_tpl_<uid>`：`{scenes:{…}, mail:{color,footer}}`，11 场景白名单，零迁移。**v284 起 `mail.color` 支持任意 hex（`#RRGGBB`）**，旧四关键字仍兼容，校验走 `lb_mail_color_ok` |
 | `lb_notify_text_render`（v211 / v257） | 模板渲染：**11 个变量**（v257 加 `{药品名称}`），source 优先、kind 兜底；**不做转义**（转义只在邮件 HTML 分支）。v257 的 `{药品名称}` 只给药名本身——值来自排程条目新增的 `medName`（`api/schedule.php` 用药段两处产出：时段条 + 复诊条；同刻多药合并后由 `lb_notify_merge_med` 用「、」拼接）。不要拿 `{正文}` 代替它：正文带剂量、单位与服药时刻 |
+| 变量按场景过滤（v291，前端） | `notifyRouteTplUserBodyHtml()` 的变量条与对照表共用一份数组：`{药品名称}` / `{服药方式}` **只在 `notifyTplScene === 'med'` 时输出**，其余 10 个场景只列 9 个通用变量。**`notifyTplVars()` 的键不能删**——删了历史模板里残留的占位符会被当未知变量原样露出（值仍为空串即可）。后端 `lb_notify_text_render` 的 11 键映射不变，非用药事件本就取到空串 |
 | `lb_notify_board_of`（v211） | 事件 → 板块 id；habit 三兄弟靠 source 区分 |
 | `lb_notify_effective_row`（v216 实例优先 / 批 4 交集 / v265 空数组语义） | 事件生效配置：move 板块带 sport 时实例优先（实例渠道**替换**板块，不是交集）；**habit/task/debt/med/countdown 五板块走「事件自带渠道 × 板块渠道」交集**（v242 起补齐 med/countdown），交集空则全关；level=board/instance/habit。**v265：事件渠道是空数组 = 「此条一个渠道都不走」，不再回落板块默认**；只有键不存在（老数据）才回落 |
 | 弹窗通知三件套（v242） | habit/task/med/debt/countdown 五弹窗统一「notify 总开关（`data-role="notify-switch"`，document 级 click 委托）+ `notifyPlan.channels` 渠道勾选 + `notifyNote` 备注」；倒数日弹窗（`countdownModal`/`saveCountdownForm`/`normalizeCountdowns` 白名单 + `remindItems` 倒数日本地条目 + `remindKind` 的 `cd-` 前缀映射）为 v242 补齐 |
@@ -514,6 +515,7 @@
 | 2026-12-03 | v288 | 1 / 9.4 / 14 / 附 | **习惯提醒三修 + 每周N次每日推送（缺陷问题表五条）**：①周几时间框改 `data-wtime`+`data-wd`（原 `data-wtime-<天>` 撞 `[data-wtime]`，改的时间永远存不进，保存写回 07:00）；老习惯回填回落 `suggestTime`；②周日排序统一周一→周日、存储同序；③weekly 新增 `notifyPlan.weeklyTime`（默认 20:00），每天推一次带周进度、本周达标即停、周一恢复，进 ICS；④每 N 天不改口径（已实现，轮内每天催）；⑤时间行加「第N次提醒」、target 上限 9。顺带修 `api/ics.php` `$emit` 倒序bug（过点发过去事件/未到点一条不出） | 会话：缺陷问题表 |
 | 2026-12-03 | v289 | 1 / 9.4 / 14 / 附 | **周几「多日多次」时间跟随 + 时间框同宽（陛下报：每天都要重填）**：①口径 `notifyPlan.wd` **缺键 = 跟随基准日**（展示序第一个选中日）；保存时与基准日完全一致的天**不落键**，改基准日它们自动跟；改过任一行转「单独设置」，并给「恢复跟随 周X」入口。三处回落一致：`notifyPlanOf` / `api/schedule.php` / `api/ics.php`，后端按 `(d+6)%7` 取首日、不看数组顺序。②周几型 ICS 的 UID 加星期后缀（跟随后各天时间相同，`habit-id-时刻` 会撞 UID）；③修 DTSTART 起点未对齐 `BYDAY`（原按今天 +7 天推，星期对不上，一直错）；④「每周 N 次」的时间框改成与「每 N 天」同宽。测试：verify-habit-sched 36、test-schedule 167、test-ics 83、ics-export-matrix 14、ics-subscribe 9 | 会话：缺陷问题表（跟进） |
 | 2026-12-03 | v290 | 1 / 14 | **线上走查修复：新勾的天不跟随**（测试账号实测）。根因：`schedRender` 里基准日只做了「显示对齐」（DOM 补到 target 行），没写回 `schedDraft.timesWd`——基准日仍是短数组，与其它天长度不等，改基准日时的「谁在跟随」比较全部失败。改为对齐后写回（**只补不截**，避免目标次数清空时截掉已填时段）。补 3 条用例锁死「新勾的天默认跟随 / 改基准日立即同步 / 标跟随」。测试 verify-habit-sched 39 | 会话：缺陷问题表（线上复核） |
+| 2026-12-03 | v291 | 9.4 / 14 | **用药专属变量不再外露（陛下点名，文案变量总览的 01 号缺口）**：`{药品名称}` / `{服药方式}` 此前在 11 个场景的变量条与对照表都显示，非用药场景插进去只能得到空白。改：`notifyRouteTplUserBodyHtml()` 里那一份变量数组按场景过滤——`notifyTplScene === 'med'` 才含这两项，其余 10 场景只列 9 个通用变量；按钮条与对照表共用该数组，一处过滤两处生效。**`notifyTplVars()` 的键保留不动**（删了历史模板里残留的占位符会被当未知变量原样露出）。后端 `lb_notify_text_render` 保持 11 键映射（非用药事件取到空串）。测试：verify-notify-route 106（+6：用药 11/11、切喝水后按钮与表均为 9 且不含这两项、切回恢复）、regression 30、mobile-nav 44。预览稿 `docs/文案编辑器变量总览.html` 同步（缺口 01 转「已修」、实景子页面按新口径过滤）。SW → v291 | 会话：文案变量按场景过滤 |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |

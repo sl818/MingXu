@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=290">
+<link rel="stylesheet" href="assets/app.css?v=291">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=290">
+<link rel="stylesheet" href="assets/theme-v2.css?v=291">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v290';
+  const APP_VERSION = 'v291';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -16394,7 +16394,12 @@
       return '<button type="button" class="nr-chip' + (s[0] === notifyTplScene ? ' on' : '') +
         '" data-act="notify-tpl-scene" data-s="' + s[0] + '">' + s[1] + '</button>';
     }).join('');
-    const vars = ['{标题}', '{正文}', '{药品名称}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}', '{服药方式}'];
+    /* v291：{药品名称} / {服药方式} 是用药专属变量，只在「用药」场景露出。
+       只过滤「按钮条 + 对照表」两处；notifyTplVars() 的键必须保留——
+       历史模板里残留的占位符若失去键，会被当成未知变量原样露出。 */
+    const medOnly = ['{药品名称}', '{服药方式}'];
+    const vars = ['{标题}', '{正文}', '{药品名称}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}', '{服药方式}']
+      .filter(function (v) { return notifyTplScene === 'med' || medOnly.indexOf(v) < 0; });
     const vv = notifyTplVars();
     const varRows = vars.map(function (v) {
       return '<div class="nr-varrow"><code>' + v + '</code><span>' +
@@ -25959,7 +25964,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=290', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=291', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
