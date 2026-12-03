@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>明序 · 邮件 HTML 卡片样式预览</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --ink: #1c2430;
+    --sub: #5a6472;
+    --line: #e6e9ef;
+    --brand: #2C68FF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 40px 24px 80px; }
+  header.page h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: .5px; }
+  header.page p { margin: 0; color: var(--sub); font-size: 14px; }
+  .note {
+    background: #eef3ff; border: 1px solid #dbe6ff; border-radius: 10px;
+    padding: 14px 18px; font-size: 13px; color: #33508f; margin: 20px 0 8px;
+  }
+  .note b { color: #1c2430; }
+  .demo {
+    background: #fbfcfe; border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 18px; margin: 16px 0 0; font-size: 13px;
+  }
+  .demo .t { font-weight: 700; margin-bottom: 8px; color: var(--ink); }
+  .demo .row { display: flex; gap: 8px; margin: 3px 0; }
+  .demo .k { color: #8892a0; flex: 0 0 56px; }
+  .demo .v { color: #3a4450; word-break: break-all; }
+  .demo .hint { color: #8892a0; font-size: 12px; margin-top: 8px; }
+  .controls {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(245,246,248,.92); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line); padding: 12px 0; margin: 16px 0 8px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+  }
+  .controls .grp { display: flex; align-items: center; gap: 8px; }
+  .controls .lab { font-size: 13px; color: var(--sub); }
+  .swatch { width: 26px; height: 26px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; padding: 0; transition: transform .08s; }
+  .swatch.on { border-color: var(--ink); transform: scale(1.12); }
+  .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; font-size: 13px; color: var(--sub); }
+  .switch input { width: 15px; height: 15px; cursor: pointer; }
+  .sec { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px 18px; margin-top: 22px; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .sec-head h2 { font-size: 17px; margin: 0; }
+  .sec-head .key { font-size: 11px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: #f0f2f5; color: #6b7480; border-radius: 6px; padding: 2px 7px; }
+  .sec-head .desc { width: 100%; margin: 6px 0 0; font-size: 13px; color: var(--sub); }
+  .canvas { margin-top: 16px; background: #eef0f4; border: 1px dashed #cfd5de; border-radius: 10px; padding: 12px; overflow-x: auto; }
+  details.src { margin-top: 14px; }
+  details.src summary { cursor: pointer; font-size: 12px; color: #6b7480; user-select: none; }
+  details.src pre { background: #f7f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-size: 11.5px; line-height: 1.5; overflow-x: auto; white-space: pre-wrap; word-break: break-all; color: #4a5462; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <h1>明序 · 邮件 HTML 卡片样式预览</h1>
+    <p>样式外壳 × 文案内容彻底解耦 —— 7 套外壳共用同一份文案（不落地代码）。</p>
+  </header>
+
+  <div class="note">
+    <b>现状</b>：邮件卡片只有一种样式（经典白卡），可变项仅「主题色」与「页脚文字」。<br>
+    <b>本稿</b>：7 套可选样式。样式外壳<b>只负责视觉</b>（顶条 / 圆角 / 布局 / logo 图片 / 配色 / 字号），
+    <b>不写死任何文字</b>——站点名、标题、引导语、正文、来源、页脚 slogan 全部来自文案编辑器（/站点配置）。<br>
+    <b>最终决策（v284）</b>：只保留「样式 1 经典白卡」，顶部色条改 <code>&lt;input type="color"&gt;</code> 选色器（用户在文案编辑器自选 hex）；本稿其余 6 套为探索稿，未落地。
+  </div>
+
+  <div class="demo">
+    <div class="t">示例文案（以下 7 套样式共用这一份，只换外壳）</div>
+    <div class="row"><span class="k">站点名</span><span class="v" id="dv-site"></span></div>
+    <div class="row"><span class="k">标题</span><span class="v" id="dv-title"></span></div>
+    <div class="row"><span class="k">正文</span><span class="v" id="dv-body"></span></div>
+    <div class="row"><span class="k">页脚</span><span class="v" id="dv-footer"></span></div>
+    <div class="hint">← 这些文字全部来自文案编辑器（含引导语「您的用药提醒时间到了…」、来源标注、页脚 slogan），样式外壳不碰它们。</div>
+  </div>
+
+  <div class="controls">
+    <div class="grp">
+      <span class="lab">主题色</span>
+      <button class="swatch on" data-c="blue"  style="background:#2C68FF" title="蓝"></button>
+      <button class="swatch"      data-c="green" style="background:#0c6e42" title="绿"></button>
+      <button class="swatch"      data-c="amber" style="background:#8a5808" title="金"></button>
+      <button class="swatch"      data-c="red"   style="background:#b3261e" title="红"></button>
+    </div>
+    <label class="switch"><input type="checkbox" id="logo-switch" checked> 显示明序 logo</label>
+    <span class="lab" id="hint">切换后所有卡片实时重绘</span>
+  </div>
+
+  <div id="cards"></div>
+</div>
+
+<script>
+  var PALETTE = { blue: '#2C68FF', green: '#0c6e42', amber: '#8a5808', red: '#b3261e' };
+  var curColor = 'blue';
+  var showLogo = true;
+
+  /* 示例文案：全部来自文案编辑器/站点配置，样式函数只接收、不写死 */
+  var DEMO = {
+    siteName: '明序Todo',
+    title: '提醒您 · 该吃药了 · 08:00',
+    body: '您的用药提醒时间到了，接下来请服用：\n阿莫西林 · 每次 1 片\n记得饭后服用，用温水送服。\n\n提醒来源：用药',
+    footer: '明序 · 个人工作/生活一站式高效工具'
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* 明序 logo：蓝渐变圆角方块 + 白色 M 形。内联 SVG（预览最佳效果）。
+     落地邮件时改用 base64 PNG 内嵌（icon-192.png），规避 Outlook 不支持 SVG。 */
+  var _seq = 0;
+  function logoSvg(sz) {
+    var id = 'mxg' + (++_seq);
+    var s = sz || 40;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + s + '" height="' + s + '" viewBox="0 0 1024 1024" style="display:block">'
+      + '<defs><linearGradient id="' + id + '" x1="0" y1="283" x2="0" y2="737" gradientUnits="userSpaceOnUse">'
+      + '<stop offset="0" stop-color="#4daaf0"/><stop offset="0.5" stop-color="#2863c8"/><stop offset="1" stop-color="#0b2e9b"/>'
+      + '</linearGradient></defs>'
+      + '<path fill="url(#' + id + ')" d="M370 283H654C707 283 747 325 747 378V640C747 693 707 737 654 737H370C317 737 277 693 277 640V378C277 325 317 283 370 283Z"/>'
+      + '<g fill="#fff">'
+      + '<path d="M371 504 399 425C404 411 414 404 426 404 435 404 441 408 448 416L515 490C523 499 533 501 542 491L620 412C627 405 635 403 643 404 657 405 667 415 667 429V584C667 599 657 609 643 609 628 609 617 599 617 584V496C617 488 614 485 608 490L544 558C533 569 520 568 510 557L444 484C439 479 435 479 432 485L427 500C426 504 425 505 421 505Z"/>'
+      + '<path d="M357 527H425C432 527 437 532 437 538 437 545 432 550 425 550H357C350 550 345 545 345 538 345 532 350 527 357 527Z"/>'
+      + '<path d="M356 584H438C445 584 450 589 450 595 450 602 445 607 438 607H356C349 607 344 602 344 595 344 589 349 584 356 584Z"/>'
+      + '</g></svg>';
+  }
+  function logoOnWhite(sz, pad, radius) {
+    return '<span style="display:inline-block;background:#ffffff;border-radius:' + (radius || 10) + 'px;padding:' + (pad || 5) + 'px;line-height:0">' + logoSvg(sz || 32) + '</span>';
+  }
+  var FF = "-apple-system,Segoe UI,Helvetica,Arial,'PingFang SC','Microsoft YaHei',sans-serif";
+
+  /* 通用件：品牌行（logo + 站点名，table 布局）、页脚分隔线 */
+  function brandRow(d, textColor, gapBottom) {
+    var mb = gapBottom === undefined ? 14 : gapBottom;
+    if (!showLogo) return '';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 ' + mb + 'px"><tr>'
+      + '<td style="vertical-align:middle;width:' + (d.logo || 36) + 'px">' + logoSvg(d.logo || 36) + '</td>'
+      + '<td style="vertical-align:middle;padding-left:10px;font-size:14px;font-weight:700;color:' + (textColor || '#1c2430') + '">' + d.siteName + '</td>'
+      + '</tr></table>';
+  }
+  function foot(d) {
+    if (!d.footer) return '';
+    return '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' + d.footer + '</div>';
+  }
+
+  /* ============ 7 套样式（外壳只摆位，文字全部来自 d.*） ============ */
+
+  /* 1 · 经典白卡（现有款升级：加 logo 品牌行） */
+  function s_classic(d) {
+    return '<div style="margin:0;padding:18px;background:#f4f6fa;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">'
+      + '<div style="height:4px;background:' + d.color + '"></div>'
+      + '<div style="padding:18px 22px 20px">'
+      + brandRow(d)
+      + '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' + d.title + '</div>'
+      + '<div style="font-size:14px;line-height:1.7;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div></div></div>';
+  }
+
+  /* 2 · 品牌顶栏（明序蓝渐变横幅） */
+  function s_brand(d) {
+    return '<div style="margin:0;padding:18px;background:#eef2f9;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">'
+      + '<div style="background:#2863c8;background:linear-gradient(120deg,#4daaf0,#2863c8 55%,#0b2e9b);padding:16px 22px">'
+      + '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+      + '<td style="vertical-align:middle">' + (showLogo ? logoOnWhite(30, 4, 8) : '') + '</td>'
+      + '<td style="vertical-align:middle;padding-left:12px;font-size:17px;font-weight:700;color:#ffffff">' + d.siteName + '</td>'
+      + '</tr></table></div>'
+      + '<div style="padding:20px 22px">'
+      + '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' + d.title + '</div>'
+      + '<div style="font-size:14px;line-height:1.7;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div></div></div>';
+  }
+
+  /* 3 · 左侧色条（信纸风） */
+  function s_rail(d) {
+    return '<div style="margin:0;padding:18px;background:#f4f6fa;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e6e9ef;border-left:6px solid ' + d.color + '">'
+      + '<div style="padding:18px 22px 20px">'
+      + brandRow(d)
+      + '<div style="font-size:17px;font-weight:700;color:#1c2430;margin-bottom:10px">' + d.title + '</div>'
+      + '<div style="font-size:14px;line-height:1.7;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div></div></div>';
+  }
+
+  /* 4 · 渐变圆角（浅渐变底 + 居中 logo） */
+  function s_soft(d) {
+    return '<div style="margin:0;padding:18px;background:#eef2f9;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e9ef">'
+      + '<div style="background:#f4f8ff;background:linear-gradient(180deg,#eef4ff,#ffffff);padding:22px 22px 18px;text-align:center">'
+      + (showLogo ? '<div style="margin:0 auto 10px;display:inline-block">' + logoSvg(48) + '</div>' : '')
+      + '<div style="font-size:13px;color:' + d.color + ';letter-spacing:2px;margin-bottom:4px">' + d.siteName + '</div>'
+      + '<div style="font-size:18px;font-weight:700;color:#1c2430">' + d.title + '</div>'
+      + '</div>'
+      + '<div style="padding:16px 24px 20px">'
+      + '<div style="font-size:14px;line-height:1.8;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div>'
+      + '<div style="height:4px;background:' + d.color + '"></div>'
+      + '</div></div>';
+  }
+
+  /* 5 · 极简商务（细边框 + 下划线标题） */
+  function s_minimal(d) {
+    return '<div style="margin:0;padding:18px;background:#f4f6fa;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:6px;border:1px solid #d9dee6">'
+      + '<div style="padding:22px 24px 20px">'
+      + brandRow(d)
+      + '<div style="font-size:17px;font-weight:700;color:#1c2430;padding-bottom:8px;margin-bottom:12px;border-bottom:2px solid ' + d.color + '">' + d.title + '</div>'
+      + '<div style="font-size:14px;line-height:1.8;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div></div></div>';
+  }
+
+  /* 6 · 大色块横幅（主题色大色块 + 白字标题） */
+  function s_banner(d) {
+    return '<div style="margin:0;padding:18px;background:#f4f6fa;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">'
+      + '<div style="background:' + d.color + ';padding:20px 22px">'
+      + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px"><tr>'
+      + '<td style="vertical-align:middle">' + (showLogo ? logoOnWhite(30, 4, 8) : '') + '</td>'
+      + '<td style="vertical-align:middle;padding-left:12px;font-size:14px;font-weight:700;color:#ffffff">' + d.siteName + '</td>'
+      + '</tr></table>'
+      + '<div style="font-size:18px;font-weight:700;color:#ffffff;line-height:1.4">' + d.title + '</div>'
+      + '</div>'
+      + '<div style="padding:20px 22px">'
+      + '<div style="font-size:14px;line-height:1.8;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div></div></div>';
+  }
+
+  /* 7 · 渐变顶条 · 图文同行（陛下提供的样式，邮件兼容修正版：
+     ① flex+gap → table 两列（Outlook 不支持 flex）
+     ② 渐变顶条 → 加纯色 fallback（Outlook 不支持渐变）
+     ③ 外链 logo → 预览用内联 SVG，落地改 base64 PNG 内嵌
+     文字（站点名+标题一行、引导语正文、slogan 页脚）全部来自文案编辑器 */
+  function s_gradient(d) {
+    return '<div style="margin:0;padding:14px;background:#f4f6fa;font-family:' + FF + '">'
+      + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6e9ef">'
+      + '<div style="height:5px;background:#60a5fa;background:linear-gradient(90deg,#60a5fa,#a78bfa)"></div>'
+      + '<div style="padding:20px 22px">'
+      + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>'
+      + '<td style="vertical-align:middle;width:30px">' + (showLogo ? logoSvg(30) : '') + '</td>'
+      + '<td style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:#1c2430">' + d.siteName + ' ' + d.title + '</td>'
+      + '</tr></table>'
+      + '<div style="font-size:14px;line-height:1.7;color:#333b48">' + d.body + '</div>'
+      + foot(d)
+      + '</div></div></div>';
+  }
+
+  var STYLES = [
+    { key: 'classic',  name: '经典白卡',           desc: '现有款升级：顶部 4px 色条 + 灰底白卡，加 logo 品牌行，最稳妥、改动最小。', fn: s_classic },
+    { key: 'brand',    name: '品牌顶栏',           desc: '明序蓝渐变横幅 + 白衬底 logo + 白字站点名，品牌识别度最高。', fn: s_brand },
+    { key: 'rail',     name: '左侧色条',           desc: '信纸风：主题色左竖条 + 细边框，克制轻量，适合高频到点提醒。', fn: s_rail },
+    { key: 'soft',     name: '渐变圆角',           desc: '大圆角 + 顶部浅渐变 + 居中大 logo + 底部色条，柔和平易，适合小结/成就类。', fn: s_soft },
+    { key: 'minimal',  name: '极简商务',           desc: '细边框 + 下划线标题 + 小 logo，最克制，适合正式通知（密码/账号类）。', fn: s_minimal },
+    { key: 'banner',   name: '大色块横幅',         desc: '主题色大色块 + 白字标题 + logo，视觉冲击强，适合紧急/重要提醒。', fn: s_banner },
+    { key: 'gradient', name: '渐变顶条 · 图文同行', desc: '陛下提供的样式（邮件兼容修正版）：蓝紫渐变顶条 + logo 与标题同行 + slogan 页脚。顶条为固定蓝紫渐变，不随主题色变化。', fn: s_gradient }
+  ];
+
+  function buildData() {
+    var c = PALETTE[curColor] || PALETTE.blue;
+    return {
+      siteName: esc(DEMO.siteName),
+      title: esc(DEMO.title),
+      body: esc(DEMO.body).replace(/\n/g, '<br>'),
+      footer: esc(DEMO.footer),
+      color: c
+    };
+  }
+
+  function renderAll() {
+    document.getElementById('dv-site').textContent = DEMO.siteName;
+    document.getElementById('dv-title').textContent = DEMO.title;
+    document.getElementById('dv-body').textContent = DEMO.body;
+    document.getElementById('dv-footer').textContent = DEMO.footer;
+    var box = document.getElementById('cards');
+    var html = '';
+    STYLES.forEach(function (s, i) {
+      var out = s.fn(buildData());
+      html += '<section class="sec">'
+        + '<div class="sec-head"><h2>样式 ' + (i + 1) + ' · ' + s.name + '</h2>'
+        + '<span class="key">' + s.key + '</span></div>'
+        + '<p class="desc">' + s.desc + '</p>'
+        + '<div class="canvas">' + out + '</div>'
+        + '<details class="src"><summary>查看 HTML 源码</summary><pre>' + esc(out) + '</pre></details>'
+        + '</section>';
+    });
+    box.innerHTML = html;
+  }
+
+  document.querySelectorAll('.swatch').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.swatch').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      curColor = b.getAttribute('data-c');
+      renderAll();
+    });
+  });
+  document.getElementById('logo-switch').addEventListener('change', function (e) {
+    showLogo = e.target.checked;
+    renderAll();
+  });
+
+  renderAll();
+</script>
+</body>
+</html>

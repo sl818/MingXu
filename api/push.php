@@ -849,6 +849,15 @@ function lb_notify_clip(string $s, int $limit): string
     return lb_push_clip($s, $limit * 4);
 }
 
+/* 主题色字段校验：合法 hex 或旧四关键字才接受（模板保存用，与 mailer.php 同口径） */
+if (!function_exists('lb_mail_color_ok')) {
+    function lb_mail_color_ok(string $color): bool
+    {
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $color) === 1
+            || in_array($color, ['blue', 'green', 'amber', 'red'], true);
+    }
+}
+
 function lb_notify_tpl_defaults(): array
 {
     $scenes = [];
@@ -898,7 +907,7 @@ function lb_notify_tpl_load(PDO $pdo, int $uid): array
         }
     }
     $mail = isset($j['mail']) && is_array($j['mail']) ? $j['mail'] : [];
-    if (isset($mail['color']) && preg_match('/^[a-z]{1,16}$/', (string)$mail['color']) === 1) {
+    if (isset($mail['color']) && lb_mail_color_ok((string)$mail['color'])) {
         $out['mail']['color'] = (string)$mail['color'];
     }
     if (isset($mail['footer'])) {
@@ -926,7 +935,7 @@ function lb_notify_tpl_save(PDO $pdo, int $uid, array $in): array
         }
     }
     $mail = isset($in['mail']) && is_array($in['mail']) ? $in['mail'] : [];
-    if (isset($mail['color']) && preg_match('/^[a-z]{1,16}$/', (string)$mail['color']) === 1) {
+    if (isset($mail['color']) && lb_mail_color_ok((string)$mail['color'])) {
         $cur['mail']['color'] = (string)$mail['color'];
     }
     if (isset($mail['footer'])) {

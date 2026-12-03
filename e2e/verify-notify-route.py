@@ -267,6 +267,20 @@ with sync_playwright() as pw:
         SAVED['prefs'] is not None and 'boards' in SAVED['prefs'] and SAVED['prefs']['quiet']['start'] == '22:30',
         json.dumps(SAVED['prefs'], ensure_ascii=False)[:200])
 
+    print('\n[3c] 渠道一键总开关（v284）')
+    masters = pg.locator('[data-act="notify-channel-master"]')
+    chk('三个渠道一键开关都存在', masters.count() == 3, str(masters.count()))
+    def master_on(ch):
+        return 'on' in (pg.locator('[data-act="notify-channel-master"][data-ch="%s"]' % ch).get_attribute('class') or '')
+    chk('初始三渠道开关都灭（各有板块未全开）',
+        not master_on('wecom') and not master_on('mail') and not master_on('browser'))
+    # 点「邮件」一键开关 → 走开启 → 邮箱未配置 → 被配置门拦下，开关保持灭
+    pg.click('[data-act="notify-channel-master"][data-ch="mail"]')
+    pg.wait_for_timeout(700)
+    toast_txt = pg.locator('#toasts .nbar').last.inner_text() if pg.locator('#toasts .nbar').count() else ''
+    chk('未配置渠道一键开启被拦（开关保持灭）', not master_on('mail'))
+    chk('拦下给出去配置邮箱的提示', '还没配置邮箱' in toast_txt, toast_txt[:120])
+
     print('\n[3b] 全局总开关')
     chk('默认开启', 'on' in (pg.locator('[data-act="notify-global-toggle"]').get_attribute('class') or ''))
     pg.click('[data-act="notify-global-toggle"]')
@@ -314,16 +328,22 @@ with sync_playwright() as pw:
     pg.click('[data-act="notify-tpl-mailmode"][data-m="html"]')
     pg.wait_for_timeout(300)
     chk('HTML 卡片预览存在', pg.locator('.nr-mailprev').count() == 1)
-    pg.click('[data-act="notify-tpl-color"][data-c="green"]')
+    # v284：主题色由 4 个固定色块改成 <input type="color"> 选色器，可填任意 hex
+    pg.evaluate("""() => {
+      const el = document.getElementById('nr-tpl-color');
+      el.value = '#0c6e42';
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
     pg.wait_for_timeout(300)
-    chk('主题色切换生效',
-        'on' in (pg.locator('[data-act="notify-tpl-color"][data-c="green"]').get_attribute('class') or ''))
+    chk('选色器换色生效（绿色）',
+        '#0c6e42' in (pg.locator('.nr-mailprev').inner_html() or ''))
     pg.fill('#nr-tpl-footer', '测试页脚')
     pg.click('[data-act="notify-tpl-save"]')
     pg.wait_for_timeout(900)
-    chk('保存带上邮件模式与页脚',
+    chk('保存带上邮件模式、页脚与选色',
         SAVED['templates']['templates']['mail']['mode'] == 'html' and
-        SAVED['templates']['templates']['mail']['footer'] == '测试页脚',
+        SAVED['templates']['templates']['mail']['footer'] == '测试页脚' and
+        SAVED['templates']['templates']['mail']['color'] == '#0c6e42',
         json.dumps(SAVED['templates'].get('templates', {}).get('mail', {}), ensure_ascii=False))
 
     print('\n[5] 用户通知数据列表（卡片网格，对齐设计稿）')
@@ -551,6 +571,17 @@ with sync_playwright() as pw:
     chk('预览用假值渲染（能看到 123456）', '123456' in site_txt, site_txt[:160])
     chk('预览里有 HTML 卡片', pg.locator('#nr-st-preview .nr-mailprev').count() == 1,
         str(pg.locator('#nr-st-preview .nr-mailprev').count()))
+    chk('站点邮件面板有主题色选色器', pg.locator('#nr-st-color').count() == 1,
+        str(pg.locator('#nr-st-color').count()))
+    # v284：站点邮件主题色也走选色器，可填任意 hex
+    pg.evaluate("""() => {
+      const el = document.getElementById('nr-st-color');
+      el.value = '#b3261e';
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    pg.wait_for_timeout(400)
+    chk('站点邮件选色器换色生效',
+        '#b3261e' in (pg.locator('#nr-st-preview .nr-mailprev').inner_html() or ''))
     # v268 首版三处修正：实时预览 / 变量插入生效 / 试发按场景
     pg.fill('#nr-st-body', '你的验证码是 {验证码}，{有效期}内有效')
     pg.wait_for_timeout(400)

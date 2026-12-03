@@ -87,6 +87,11 @@ chk('合法模板保存成功', !empty($good['ok']), json_encode($good, JSON_UNE
 $load2 = lb_site_mail_tpl_load();
 chk('保存后能读回来', strpos((string)($load2['scenes']['register_code']['body'] ?? ''), '{验证码}') !== false);
 chk('卡片配色一起存了', ($load2['mail']['color'] ?? '') === 'green', json_encode($load2['mail'] ?? null));
+/* v284：站点邮件主题色支持任意 hex，非法值不覆盖 */
+lb_site_mail_tpl_save(['mail' => ['color' => '#0C6E42']]);
+chk('站点邮件 hex 主题色读回', (lb_site_mail_tpl_load()['mail']['color'] ?? '') === '#0C6E42');
+lb_site_mail_tpl_save(['mail' => ['color' => 'not-a-color!']]);
+chk('站点邮件非法主题色不覆盖', (lb_site_mail_tpl_load()['mail']['color'] ?? '') === '#0C6E42');
 
 /* ------------------------------------------------------------------ */
 echo PHP_EOL . "[3] 渲染" . PHP_EOL;

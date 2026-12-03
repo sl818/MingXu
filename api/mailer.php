@@ -615,12 +615,31 @@ function lb_mail_recipient(PDO $pdo, int $uid): string
     return filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '';
 }
 
+/* 邮件卡片主题色：接受 #RRGGBB（大小写均可）或旧四关键字，一律返回合法 hex */
+if (!function_exists('lb_mail_color')) {
+    function lb_mail_color(string $color): string
+    {
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $color) === 1) {
+            return strtolower($color);
+        }
+        $palette = ['blue' => '#2C68FF', 'green' => '#0c6e42', 'amber' => '#8a5808', 'red' => '#b3261e'];
+        return $palette[$color] ?? $palette['blue'];
+    }
+}
+/* 主题色字段校验：合法 hex 或旧四关键字才接受（模板保存用） */
+if (!function_exists('lb_mail_color_ok')) {
+    function lb_mail_color_ok(string $color): bool
+    {
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $color) === 1
+            || in_array($color, ['blue', 'green', 'amber', 'red'], true);
+    }
+}
+
 /** 通知邮件的 HTML 卡片：内联样式为主，客户端兼容性优先；调用方传入的 title/body/footer 会先转义 */
 function lb_notify_mail_card(string $title, string $body, string $footer = '', string $color = 'blue',
                              bool $bodyIsHtml = false): string
 {
-    $palette = ['blue' => '#2C68FF', 'green' => '#0c6e42', 'amber' => '#8a5808', 'red' => '#b3261e'];
-    $c = $palette[$color] ?? $palette['blue'];
+    $c = lb_mail_color($color);
     $t = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
     /* v268：$bodyIsHtml = true 时正文已是调用方拼好的安全 HTML（站点邮件模板要把
        重置链接变成可点的 <a>），不再二次转义——否则链接与换行都会坏掉。 */
@@ -725,7 +744,7 @@ function lb_site_mail_tpl_load(): array
         }
     }
     $mail = isset($j['mail']) && is_array($j['mail']) ? $j['mail'] : [];
-    if (isset($mail['color']) && preg_match('/^[a-z]{1,16}$/', (string)$mail['color']) === 1) {
+    if (isset($mail['color']) && lb_mail_color_ok((string)$mail['color'])) {
         $out['mail']['color'] = (string)$mail['color'];
     }
     if (isset($mail['footer'])) {
@@ -761,7 +780,7 @@ function lb_site_mail_tpl_save(array $in): array
         }
     }
     $mail = isset($in['mail']) && is_array($in['mail']) ? $in['mail'] : [];
-    if (isset($mail['color']) && preg_match('/^[a-z]{1,16}$/', (string)$mail['color']) === 1) {
+    if (isset($mail['color']) && lb_mail_color_ok((string)$mail['color'])) {
         $cur['mail']['color'] = (string)$mail['color'];
     }
     if (isset($mail['footer'])) {

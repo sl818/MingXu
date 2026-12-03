@@ -139,6 +139,11 @@ chk('标题被转义', strpos($card, '&lt;x&gt;') !== false && strpos($card, '<x
 chk('换行转成 br', strpos($card, '阿莫西林 1片<br') !== false);
 chk('主题色生效', strpos($card, '#0c6e42') !== false);
 chk('页脚写入', strpos($card, '明序 · 测试') !== false);
+/* v284：主题色支持任意 hex（选色器），大小写归一；非法值回落默认蓝 */
+$card_hex = lb_notify_mail_card('标题', '正文', '', '#B3261E');
+chk('自定义 hex 主题色生效（大小写归一）', strpos($card_hex, '#b3261e') !== false);
+$card_bad = lb_notify_mail_card('标题', '正文', '', '不存在的色');
+chk('非法主题色回落默认蓝', strpos($card_bad, '#2C68FF') !== false);
 
 echo PHP_EOL . '[8] 提醒邮件收件人 = 账号邮箱，不是发件邮箱（v260）' . PHP_EOL;
 if (!extension_loaded('pdo_sqlite')) {

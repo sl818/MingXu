@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=283">
+<link rel="stylesheet" href="assets/app.css?v=284">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=283">
+<link rel="stylesheet" href="assets/theme-v2.css?v=284">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v283';
+  const APP_VERSION = 'v284';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -16269,6 +16269,17 @@
     return !row || row.on !== false;
   }
 
+  /* v284：该渠道是否在所有板块都开着（渠道一键总开关的状态；全开才 ON） */
+  function notifyChannelAllOn(ch) {
+    if (!notifyRoute || !notifyRoute.boards) return false;
+    let all = true;
+    NOTIFY_BOARDS.forEach(function (def) {
+      const eff = notifyBoardChannels(def.id).ch;
+      if (!eff[ch]) all = false;
+    });
+    return all;
+  }
+
   function notifyRouteBoardsHtml() {
     const boards = (notifyRoute && notifyRoute.boards) || {};
     const rows = NOTIFY_BOARDS.map(function (def) {
@@ -16308,6 +16319,16 @@
         '<label>从 <input type="time" id="nr-quiet-start" value="' + esc(q.start) + '"></label>' +
         '<label>到 <input type="time" id="nr-quiet-end" value="' + esc(q.end) + '"></label>' +
         '<span class="nr-note-inline">命中时段跳过、不补发；开始晚于结束即跨夜</span>' +
+        '<span class="nr-master-wrap">' +
+          '<span class="nr-gl">渠道一键开关</span>' +
+          NOTIFY_CHANNELS.map(function (c) {
+            const allOn = notifyChannelAllOn(c[0]);
+            return '<span class="nr-master-ch"><b>' + c[1] + '</b>' +
+              '<button type="button" class="nr-sw' + (allOn ? ' on' : '') +
+                '" data-act="notify-channel-master" data-ch="' + c[0] + '"' +
+                ' title="一键' + (allOn ? '关闭' : '打开') + '所有板块的' + c[1] + '渠道"></button></span>';
+          }).join('') +
+        '</span>' +
       '</div>' +
       '<div class="nr-global">' +
         '<span class="nr-gl">每日小结时刻</span>' +
@@ -16338,7 +16359,6 @@
       return '<div class="nr-varrow"><code>' + v + '</code><span>' +
         esc(String(vv[v] === undefined ? '' : vv[v])) + '</span></div>';
     }).join('');
-    const colors = [['blue', '蓝'], ['green', '绿'], ['amber', '金'], ['red', '红']];
     return       '<div class="nr-chips">' + chips + '</div>' +
       '<div class="nr-tpl-grid">' +
         '<div class="nr-tpl-form">' +
@@ -16356,10 +16376,8 @@
               '" data-act="notify-tpl-mailmode" data-m="html">HTML 卡片</button>' +
             '<button type="button" class="nr-chip' + (mail.mode === 'plain' ? ' on' : '') +
               '" data-act="notify-tpl-mailmode" data-m="plain">纯文本</button>' +
-            colors.map(function (c) {
-              return '<button type="button" class="nr-color c-' + c[0] + (mail.color === c[0] ? ' on' : '') +
-                '" data-act="notify-tpl-color" data-c="' + c[0] + '" title="主题色：' + c[1] + '"></button>';
-            }).join('') +
+            '<label class="nr-colorpick">主题色 <input type="color" id="nr-tpl-color" value="' +
+              notifyColorHex(mail.color) + '"></label>' +
             '<label class="nr-foot">页脚 <input type="text" id="nr-tpl-footer" maxlength="60" value="' +
               esc(mail.footer || '') + '"></label>' +
           '</div>' +
@@ -16436,10 +16454,16 @@
     });
   }
 
+  /* 主题色：接受 #RRGGBB 或旧关键字，返回 hex（与后端 lb_mail_color 同口径） */
+  function notifyColorHex(color) {
+    if (/^#[0-9a-fA-F]{6}$/.test(color || '')) return String(color).toLowerCase();
+    const palette = { blue: '#2C68FF', green: '#0c6e42', amber: '#8a5808', red: '#b3261e' };
+    return palette[color] || palette.blue;
+  }
+
   /* 与后端 lb_notify_mail_card 同款（内联样式）；两边改一处必须同步另一处 */
   function notifyMailCardHtml(title, body, footer, color, bodyIsHtml) {
-    const palette = { blue: '#2C68FF', green: '#0c6e42', amber: '#8a5808', red: '#b3261e' };
-    const c = palette[color] || palette.blue;
+    const c = notifyColorHex(color);
     const t = esc(title);
     const b = bodyIsHtml ? body : esc(body).replace(/\n/g, '<br>');
     const f = esc(footer || '');
@@ -16792,7 +16816,6 @@
         '" data-act="notify-site-scene" data-s="' + id + '">' + esc(name) + '</button>';
     }).join('');
     const vars = siteMailTplVars.length ? siteMailTplVars : Object.keys(SITE_TPL_FAKE);
-    const colors = [['blue', '蓝'], ['green', '绿'], ['amber', '金'], ['red', '红']];
     return '<div class="nr-chips">' + chips + '</div>' +
       '<p class="nr-note">这两封邮件<b>全站一份</b>，普通用户看不到也改不了。' +
       '验证码正文必须含 <code>{验证码}</code>，重置链接正文必须含 <code>{重置链接}</code>，否则保存会被拦下。</p>' +
@@ -16810,10 +16833,8 @@
               '" data-act="notify-site-mailmode" data-m="html">HTML 卡片</button>' +
             '<button type="button" class="nr-chip' + (mail.mode === 'plain' ? ' on' : '') +
               '" data-act="notify-site-mailmode" data-m="plain">纯文本</button>' +
-            colors.map(function (c) {
-              return '<button type="button" class="nr-color c-' + c[0] + (mail.color === c[0] ? ' on' : '') +
-                '" data-act="notify-site-color" data-c="' + c[0] + '" title="主题色：' + c[1] + '"></button>';
-            }).join('') +
+            '<label class="nr-colorpick">主题色 <input type="color" id="nr-st-color" value="' +
+              notifyColorHex(mail.color) + '"></label>' +
             '<label class="nr-foot">页脚 <input type="text" id="nr-st-footer" maxlength="60" value="' +
               esc(mail.footer || '') + '"></label>' +
           '</div>' +
@@ -16867,10 +16888,12 @@
     const title = (document.getElementById('nr-st-title') || {}).value || '';
     const body = (document.getElementById('nr-st-body') || {}).value || '';
     const footer = (document.getElementById('nr-st-footer') || {}).value || '';
+    const color = (document.getElementById('nr-st-color') || {}).value || '';
     siteMailTpl.scenes = siteMailTpl.scenes || {};
     siteMailTpl.scenes[siteMailTplScene] = { title: title, body: body };
     siteMailTpl.mail = siteMailTpl.mail || {};
     siteMailTpl.mail.footer = footer;
+    if (color) siteMailTpl.mail.color = color;
     try {
       const r = await cloudApi('site_mail_tpl_save', { scenes: siteMailTpl.scenes, mail: siteMailTpl.mail });
       if (r && r.tpl) siteMailTpl = r.tpl;
@@ -17015,8 +17038,9 @@
       body: val('nr-tpl-body'),
       browser: val('nr-tpl-browser')
     };
+    const colorEl = document.getElementById('nr-tpl-color');
     t.mail = {
-      color: (t.mail && t.mail.color) || 'blue',
+      color: (colorEl && colorEl.value) || (t.mail && t.mail.color) || 'blue',
       footer: val('nr-tpl-footer'),
       mode: (t.mail && t.mail.mode) === 'plain' ? 'plain' : 'html'
     };
@@ -24569,6 +24593,33 @@
       notifyRoute.quiet.on = !notifyRoute.quiet.on;
       render();
     },
+    /* v284：渠道一键总开关——一键把该渠道在所有板块全部打开 / 关闭。
+       开启先过配置门（渠道没配好不动作）；关闭直接生效。改完立即保存。 */
+    'notify-channel-master': el => {
+      const ch = el.dataset.ch;
+      if (!notifyRoute || !notifyRoute.boards || !ch) return;
+      const apply = function (val) {
+        NOTIFY_BOARDS.forEach(function (def) {
+          const row = notifyRoute.boards[def.id];
+          if (!row) return;
+          row.channels = row.channels || {};
+          row.channels[ch] = val;
+        });
+      };
+      if (notifyChannelAllOn(ch)) {
+        apply(false);
+        notifyRouteSave();
+        return;
+      }
+      notifyChannelReady(ch).then(function (st) {
+        if (!st.ok) {
+          notifyGateToast(st.reason, st.denied ? '' : 'config');
+          return;
+        }
+        apply(true);
+        notifyRouteSave();
+      });
+    },
     'notify-board-toggle': el => {
       const id = el.dataset.b;
       const def = NOTIFY_BOARDS.filter(x => x.id === id)[0];
@@ -24631,13 +24682,6 @@
       render();
       notifySiteTplSync();
     },
-    'notify-site-color': el => {
-      if (!siteMailTpl) return;
-      siteMailTpl.mail = siteMailTpl.mail || {};
-      siteMailTpl.mail.color = el.dataset.c || 'blue';
-      render();
-      notifySiteTplSync();
-    },
     'notify-site-save': () => { notifySiteTplSave(); },
     'notify-site-reset': () => { notifySiteTplReset(); },
     'notify-site-test': () => { notifySiteTplTest(); },
@@ -24665,16 +24709,6 @@
       t.mail.mode = el.dataset.m === 'plain' ? 'plain' : 'html';
       document.querySelectorAll('[data-act="notify-tpl-mailmode"]').forEach(function (b) {
         b.classList.toggle('on', b.dataset.m === t.mail.mode);
-      });
-      notifyTplPreview();
-    },
-    'notify-tpl-color': el => {
-      if (!notifyRoute || !notifyRoute.templates) return;
-      const t = notifyRoute.templates;
-      t.mail = t.mail || {};
-      t.mail.color = el.dataset.c || 'blue';
-      document.querySelectorAll('[data-act="notify-tpl-color"]').forEach(function (b) {
-        b.classList.toggle('on', b.dataset.c === t.mail.color);
       });
       notifyTplPreview();
     },
@@ -25142,6 +25176,24 @@
     }
   });
 
+  /* v284：主题色选色器（<input type="color">）走 change 事件、不挂 click 委托——
+     否则 preventDefault 会拦住系统取色器。选完即时刷新预览，保存时再落库。 */
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (!t || t.type !== 'color') return;
+    if (t.id === 'nr-tpl-color') {
+      if (!notifyRoute || !notifyRoute.templates) return;
+      notifyRoute.templates.mail = notifyRoute.templates.mail || {};
+      notifyRoute.templates.mail.color = t.value || 'blue';
+      notifyTplPreview();
+    } else if (t.id === 'nr-st-color') {
+      if (!siteMailTpl) return;
+      siteMailTpl.mail = siteMailTpl.mail || {};
+      siteMailTpl.mail.color = t.value || 'blue';
+      notifySiteTplSync();
+    }
+  });
+
   document.addEventListener('submit', e => {
     const form = e.target;
     if (form.id === 'task-form') {
@@ -25406,7 +25458,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=283', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=284', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

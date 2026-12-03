@@ -264,6 +264,11 @@ lb_notify_tpl_save($pdo18, 18, ['mail' => ['mode' => 'plain']]);
 chk('可切换为纯文本', lb_notify_tpl_load($pdo18, 18)['mail']['mode'] === 'plain');
 lb_notify_tpl_save($pdo18, 18, ['mail' => ['mode' => 'xxx']]);
 chk('非法模式不覆盖原值', lb_notify_tpl_load($pdo18, 18)['mail']['mode'] === 'plain');
+/* v284：主题色支持任意 hex（选色器），非法值不覆盖 */
+lb_notify_tpl_save($pdo18, 18, ['mail' => ['color' => '#8A5808']]);
+chk('自定义 hex 主题色读回', lb_notify_tpl_load($pdo18, 18)['mail']['color'] === '#8A5808');
+lb_notify_tpl_save($pdo18, 18, ['mail' => ['color' => 'bad-color-!']]);
+chk('非法主题色不覆盖原值', lb_notify_tpl_load($pdo18, 18)['mail']['color'] === '#8A5808');
 
 $evMed = ['kind' => 'med', 'source' => 'med', 'id' => 'm1', 'time' => '08:00',
     'title' => '该吃药了', 'body' => '阿莫西林 1片', 'priority' => '紧急'];
