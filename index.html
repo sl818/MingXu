@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=289">
+<link rel="stylesheet" href="assets/app.css?v=290">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=289">
+<link rel="stylesheet" href="assets/theme-v2.css?v=290">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v289';
+  const APP_VERSION = 'v290';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -20092,11 +20092,19 @@
       if (first !== undefined && !Array.isArray(schedDraft.timesWd[String(first)])) {
         schedDraft.timesWd[String(first)] = ['07:00'];
       }
-      const firstArr = first === undefined ? ['07:00'] : alignTimes(schedDraft.timesWd[String(first)]);
+      const baseRaw = (first !== undefined && Array.isArray(schedDraft.timesWd[String(first)]))
+        ? schedDraft.timesWd[String(first)] : ['07:00'];
+      const firstArr = first === undefined ? ['07:00'] : alignTimes(baseRaw);
+      /* v289：对齐后的数组要写回草稿。不写回的话基准日还是「没补齐」的短数组，
+         与其它天的长度不一致，改基准日时的「谁在跟随」判定会全部失败（线上实测）。
+         只补不截：目标次数输入框清空时会临时按 1 行对齐，若顺手截掉多余时间，
+         用户把次数改回来时已填的时段就没了——超出部分原样留在草稿里。 */
+      if (first !== undefined) schedDraft.timesWd[String(first)] = firstArr.concat(baseRaw.slice(firstArr.length));
       const wdParts = order.map(function (d) {
         const k = String(d);
-        if (!Array.isArray(schedDraft.timesWd[k])) schedDraft.timesWd[k] = firstArr.slice();
-        const arr = alignTimes(schedDraft.timesWd[k]);
+        const raw = Array.isArray(schedDraft.timesWd[k]) ? schedDraft.timesWd[k] : firstArr.slice();
+        const arr = alignTimes(raw);
+        schedDraft.timesWd[k] = arr.concat(raw.slice(arr.length));
         const follow = d !== first && schedWdSame(arr, firstArr);
         const tag = d === first
           ? '<span style="color:var(--muted)">基准</span>'
@@ -25951,7 +25959,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=289', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=290', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

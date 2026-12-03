@@ -271,6 +271,19 @@ def main():
         chk('跟随关系保存后重开仍在（值同步）', sun2 == '08:30', str(sun2))
         chk('跟随关系保存后重开仍是「跟随」', tag2 is not None and '跟随' in tag2 and '恢复' not in tag2, str(tag2))
 
+        print('[6.5] v290：新勾的天默认跟随，改基准日立即同步')
+        pg.evaluate("() => document.querySelector('#schedExtra [data-day=\"2\"]').click()")   # 补选周二
+        pg.wait_for_timeout(300)
+        tue_before = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd=\"2\"][data-wtime=\"0\"]'); return el ? el.value : null; }")
+        chk('新勾的天默认取基准日时间', tue_before == '08:30', str(tue_before))
+        pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wd="1"][data-wtime="0"]');
+            el.value = '09:40'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
+        pg.wait_for_timeout(200)
+        tue_after = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd=\"2\"][data-wtime=\"0\"]'); return el ? el.value : null; }")
+        tue_tag = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd-tag=\"2\"]'); return el ? el.textContent.trim() : null; }")
+        chk('改基准日与新勾的天同步', tue_after == '09:40', str(tue_after))
+        chk('新勾的天标「跟随」', tue_tag is not None and tue_tag.startswith('跟随'), str(tue_tag))
+
         print('[7] 无 JS 报错')
         chk('无 pageerror', not errs, ' / '.join(errs[:2]))
 
