@@ -284,6 +284,28 @@ def main():
         chk('改基准日与新勾的天同步', tue_after == '09:40', str(tue_after))
         chk('新勾的天标「跟随」', tue_tag is not None and tue_tag.startswith('跟随'), str(tue_tag))
 
+        print('[6.6] v293：一键全部跟随基准日')
+        pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wd="3"][data-wtime="0"]');
+            el.value = '06:00'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
+        pg.wait_for_timeout(250)
+        n_btn = pg.locator('#notifyExtra [data-follow-all]').count()
+        chk('有单独设置的天时出现「全部跟随」按钮', n_btn == 1, str(n_btn))
+        pg.click('#notifyExtra [data-follow-all]')
+        pg.wait_for_timeout(350)
+        diff = pg.evaluate("""() => {
+            const get = (d) => [0,1,2].map(i => { const el = document.querySelector('#notifyExtra [data-wd="' + d + '"][data-wtime="' + i + '"]'); return el ? el.value : null; });
+            const base = get(1);
+            const out = {};
+            [...new Set([...document.querySelectorAll('#notifyExtra [data-wd]')].map(e => e.dataset.wd))].forEach(d => {
+                const v = get(d); if (JSON.stringify(v) !== JSON.stringify(base)) out[d] = v;
+            });
+            return out;
+        }""")
+        chk('一键后所有天与基准一致', not diff, str(diff))
+        chk('按钮消失（改成说明文字）', pg.locator('#notifyExtra [data-follow-all]').count() == 0)
+        tags = pg.evaluate("""() => [...document.querySelectorAll('#notifyExtra [data-wd-tag]')].map(e => e.textContent.trim())""")
+        chk('标签全部为基准/跟随', all('恢复' not in t for t in tags), str(tags))
+
         print('[7] 无 JS 报错')
         chk('无 pageerror', not errs, ' / '.join(errs[:2]))
 

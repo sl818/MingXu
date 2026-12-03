@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v290（2026-12-03）
+最后更新：v293（2026-12-03）
 
 ---
 
@@ -283,6 +283,7 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v260 | 12-01 | **提醒邮件收件人修正（陛下实测）**：邮件渠道配好后提醒不进账号邮箱、进了发件邮箱。根因 `lb_mail_send_to_user()` 收件人写死 `$cfg['user']`（SMTP 登录账号），SMTP 层又强制 `from === user`，提醒全被投回发件箱；`mail_test` 用的是 `users.email`，两条路径口径从 v121 起不一致。新增 `lb_mail_recipient()` 取 `users.email`，账号邮箱缺失/非法才回落 SMTP 账号；配置页文案改成「测试邮件与到点提醒都只发到你的账号邮箱」。测试：`test-mailer.php` 56（新增 7 项）、`test-push-tick.php` 53、`test-notify-prefs.php` 94、`test-notify-channel.php` 27 全绿。**包已生成待上传**，上传后跑 `python tools/smoke_test.py --expect v260`。SW → v260 |
 | v290 | 12-03 | **线上复核补丁（测试账号走查发现）**：v289 的「跟随」在真实环境不生效——新勾的天不会跟随基准日。根因 `schedRender`：基准日只按 target 做 DOM 对齐，未写回 `schedDraft.timesWd`，导致基准日数组长度与其它天不同，逐行比较直接判「不跟随」。改为对齐后写回，且**只补不截**（目标次数输入框清空时会临时按 1 行对齐，截断会丢已填时段）。补用例：新勾的天默认跟随 / 改基准日立即同步 / 标记跟随（verify-habit-sched 39）。同时代码复查了 v288/v289 的 schedule.php 周配额、ics.php UID 与起点、保存时的落键规则，未再发现逻辑问题。SW → v290 |
 | v291 | 12-03 | **用药专属变量不再外露（陛下点名）**：`{药品名称}` / `{服药方式}` 只应在「用药」场景出现，此前 11 个场景的变量条与对照表都列，非用药场景插进去只得到空白。改：`notifyRouteTplUserBodyHtml()` 的变量数组按场景过滤（`notifyTplScene === 'med'` 才含这两项，其余场景 9 个），按钮条与对照表共用一处过滤。**`notifyTplVars()` 的键保留**，否则历史模板里的占位符会原样露出。测试 verify-notify-route 106、regression 30、mobile-nav 44。SW → v291 |
+| v293 | 12-03 | **「全部跟随 周X」一键条（陛下点名）**：周几时间区上方加一条——还有单独设置的天就出按钮，点一下把基准日整组时间复制到其余天（保存时它们不落键，从此永久跟随）；全部跟随则换成说明文字，不留死按钮。改某天后局部刷新该条，不重建输入框。测试 verify-habit-sched 43 全绿。SW → v293 |
 | v292 | 12-03 | **v292 出包（陛下点名）**：内容 = v291 全量（用药专属变量只在「用药」场景露出），仅版本号 bump 四处。本轮同时把本地 13 个未推提交同步到 origin/main（远端原停在 v283），以 v292 为基线重新打包。上传后跑 `python tools/smoke_test.py --expect v292`。SW → v292 |
 | v289 | 12-03 | **周几「多日多次」时间跟随（陛下报：每天都要重填）**：每周固定几天的提醒时间改成「**缺键 = 跟随基准日**」——展示序第一个选中日当基准，其余天与基准一致时标「跟随 周X」、保存不落键，改基准日它们自动跟着变；改过任一行自动转「单独设置」，并给「恢复跟随 周X」入口（陛下要的入口）。三处回落一致：`notifyPlanOf` / `api/schedule.php` / `api/ics.php`，后端按 `(d+6)%7` 取首日、不看数组顺序。另两件顺带：①周几型 ICS 的 UID 加星期后缀（跟随后各天时间相同，`habit-id-时刻` 会撞 UID）；②修 DTSTART 起点未对齐 `BYDAY`（原来从今天起 +7 天推，星期对不上，一直错只是没断言）；③「每周 N 次」的时间框改成与「每 N 天」同宽。测试 verify-habit-sched 36、test-schedule 167、test-ics 83、ics-export-matrix 14、ics-subscribe 9 全绿。SW → v289 |
 | v288 | 12-03 | **习惯提醒五条缺陷（陛下《缺陷问题表》，先复述后落地）**：①**周几时间丢失**——时间框生成 `data-wtime-<天>` 却用 `[data-wtime]` 委托，属性名永不匹配，改的时间进不了草稿、保存按 07:00 写回（自批 5 起就没生效过）；同时老习惯（无 `notifyPlan`）回填只读新键、不回落 `suggestTime`，首存即被 07:00 覆盖。两条都修，并全站排查同类（仅此一处动态属性名；其余 12 个弹窗都读 DOM）。②**周日排第一**：改周一→周日（展示 + 存储），自定义通知「每周 X」文案同改。③**每周 N 次**：新增 `notifyPlan.weeklyTime`（默认 20:00，进 `sanitizeNotifyPlan` 白名单防被 normalize 洗掉），`api/schedule.php` 每天推一次、正文 `每周N次 · 已完成 x 次 · 还剩 y 次未完成`（走模板 `{正文}`），按「本周一至今 checks ≥ perWeek」当天停推、周一恢复；`api/ics.php` 同步进日历。④每 N 天不改口径（已实现，轮内每天催）。⑤时间行加「第N次提醒」（含周几×多次），`target` 上限收到 9（模块锚点卡仍 99）。顺带修 `api/ics.php` `$emit` 倒序 bug：过点发过去事件、未到点一条不出（与前端 buildICS 相反）。测试：test-schedule 164、test-ics 80、test-habit-notify 93、test-push-tick 63、verify-habit-sched 26、verify-habit-daytip 42、verify-notify-route 100、verify-ics-subscribe 9 全绿。SW → v288 |

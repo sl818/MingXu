@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=292">
+<link rel="stylesheet" href="assets/app.css?v=293">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=292">
+<link rel="stylesheet" href="assets/theme-v2.css?v=293">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v292';
+  const APP_VERSION = 'v293';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -14411,6 +14411,34 @@
       ? '<span style="color:var(--muted)">跟随 周' + WD[first] + '</span>'
       : '<a href="#" data-follow="' + day + '" style="color:var(--action)">恢复跟随 周' + WD[first] + '</a>';
   }
+  /* v293：「一键全部跟随基准日」的条。渲染与局部刷新共用一套 HTML，
+     否则用户改完某天，按钮要等下一次整体重绘才出现。 */
+  function schedSyncBarHtml() {
+    if (!schedDraft) return '';
+    const WD = ['日', '一', '二', '三', '四', '五', '六'];
+    const order = schedWdOrder(schedDraft.days);
+    const first = order[0];
+    if (order.length < 2 || first === undefined) return '';
+    const map = schedDraft.timesWd || {};
+    const base = map[String(first)] || ['07:00'];
+    const pend = order.filter(function (d) {
+      return d !== first && !schedWdSame(map[String(d)] || [], base);
+    }).length;
+    return '<div data-follow-bar style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px">' + (pend
+      ? '<button type="button" class="btn new" data-follow-all="1" style="font-size:12px;padding:3px 10px">' +
+        '全部跟随 周' + WD[first] + '</button>' +
+        '<span style="font-size:11px;color:var(--muted)">还有 ' + pend + ' 天是单独设置</span>'
+      : '<span style="font-size:12px;color:var(--muted)">所有天都已跟随 周' + WD[first] + '</span>') + '</div>';
+  }
+  function schedSyncBarRefresh() {
+    const host = document.querySelector('#notifyExtra [data-follow-bar]');
+    const html = schedSyncBarHtml();
+    if (!host) return;
+    if (!html) { host.remove(); return; }
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    if (box.firstElementChild) host.replaceWith(box.firstElementChild);
+  }
 
   /* 这一天「有没有被要求」——纯函数，不看是否已达成。
      周条算历史日必须用这个，不能用 habitDueOn（后者对 weekly 含动态判断）。 */
@@ -20105,23 +20133,30 @@
          只补不截：目标次数输入框清空时会临时按 1 行对齐，若顺手截掉多余时间，
          用户把次数改回来时已填的时段就没了——超出部分原样留在草稿里。 */
       if (first !== undefined) schedDraft.timesWd[String(first)] = firstArr.concat(baseRaw.slice(firstArr.length));
-      const wdParts = order.map(function (d) {
+      /* 先把每天的「对齐后数组 + 是否跟随」算出来，再决定要不要出「一键全部跟随」 */
+      const dayInfo = order.map(function (d) {
         const k = String(d);
         const raw = Array.isArray(schedDraft.timesWd[k]) ? schedDraft.timesWd[k] : firstArr.slice();
         const arr = alignTimes(raw);
         schedDraft.timesWd[k] = arr.concat(raw.slice(arr.length));
-        const follow = d !== first && schedWdSame(arr, firstArr);
+        return { d: d, arr: arr, follow: d !== first && schedWdSame(arr, firstArr) };
+      });
+      /* v293：存量习惯（旧版本把每天存成了独立值）逐天点太麻烦，给一个一键入口。
+         只在「还有单独设置的天」时出现，全部跟随了就换成一行说明，不留死按钮。 */
+      const syncBar = schedSyncBarHtml();
+      const wdParts = dayInfo.map(function (x) {
+        const d = x.d;
         const tag = d === first
           ? '<span style="color:var(--muted)">基准</span>'
-          : follow
+          : x.follow
             ? '<span style="color:var(--muted)">跟随 周' + WD[first] + '</span>'
             : '<a href="#" data-follow="' + d + '" style="color:var(--action)">恢复跟随 周' + WD[first] + '</a>';
         return '<div class="field"><div style="display:flex;align-items:baseline;gap:8px">' +
           '<span>周' + WD[d] + ' · ' + tgt + ' 次提醒</span>' +
           '<span data-wd-tag="' + d + '" style="font-size:11px">' + tag + '</span></div>' +
-          timeRows(schedDraft.timesWd[k], 'wtime', d) + '</div>';
+          timeRows(schedDraft.timesWd[String(d)], 'wtime', d) + '</div>';
       }).join('');
-      body += wdParts;
+      body += syncBar + wdParts;
     } else if (schedDraft.kind === 'weekly') {
       /* v288：每周 N 次改成每天定点推送一次，内容带本周进度；
          本周凑够 N 次后当天起停推，下周一自动恢复（服务端按「本周一至今累计」判）。
@@ -20148,6 +20183,23 @@
      若在重建里反复 addEventListener，同一个按钮会叠上多层 handler，
      点一次触发 N 次， toggle 就会被偶数次执行而"看起来没反应"。 */
   document.addEventListener('click', function (e) {
+    /* v293：一键全部跟随基准日 */
+    const fa = e.target.closest('#notifyExtra [data-follow-all]');
+    if (fa && schedDraft) {
+      e.preventDefault();
+      const order = schedWdOrder(schedDraft.days);
+      const first = order[0];
+      if (first !== undefined) {
+        schedDraft.timesWd = schedDraft.timesWd || {};
+        const base = (schedDraft.timesWd[String(first)] || ['07:00']).slice();
+        order.forEach(function (d) {
+          if (d === first) return;
+          schedDraft.timesWd[String(d)] = base.slice();
+        });
+      }
+      schedRender();
+      return;
+    }
     /* v289：「恢复跟随 周X」——把该天时间整组复制回基准日，再走一次渲染 */
     const fw = e.target.closest('#notifyExtra [data-follow]');
     if (fw && schedDraft) {
@@ -20268,6 +20320,7 @@
       } else {
         schedWdTagRefresh(Number(d));
       }
+      schedSyncBarRefresh();
     }
   });
 
@@ -25964,7 +26017,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=292', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=293', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
