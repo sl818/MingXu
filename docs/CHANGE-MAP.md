@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-03 · 对应代码版本 **v287**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-03 · 对应代码版本 **v288**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -62,14 +62,16 @@
 | `met(h,d)` / `dayStats` / `rateOver` / `habitDayAcc` | 达标与完成率口径 |
 | `QUIT_CHECKIN_FROM` / `quitNeedsCheckin(h,d)` | v204 起戒除类（quit）必须主动打卡：生效日 2026-11-27 起写 `checks` 才算守住；戒烟（smoke）与生效日前历史走老口径。改动要同步 `habitDayMark` / `streakOn` / `quitStreak` / `habitBest` / 三个按钮 handler。**v214 起**：当天有失守时 `habit-ok` / `quit-mark` 先逐次撤销失守（一次一条），撤完再点才写 `checks`——因为 `met()` 对 quit 先判失守短路，不撤失守就永远不达标（v204 漏了这条，多次模式会卡死）。**v255 起**：`addCraving(hid,kind,day)` 多了第三个可选参数——补记某天时事件写该日 12:00（不是 `Date.now()`），`habit-no` 必须传 `selectedDate`；同日多条按秒顺延并重排 `cravings`（`lastSmokeTs`/`undoCraving` 依赖 t 升序）。不传 `day` = 实时记录，行为不变；时间戳而非新日期字段，是因为 `normalizeCravings` 是白名单、`mergeStates` 按 id+t 并集 |
 | `normalizeState` | 习惯清洗**就在它内部**（约 1384 行起）：频率、截止时刻、目标数；没有单独的 `normalizeHabits` |
+| `schedDraft` / `initSchedForm` / `saveHabitForm` | **提醒时间矩阵（`notifyPlan`）的草稿**，只在弹窗里、不进 state。**v288 三件事**：①周几时间框属性统一为 `data-wtime`（第几次）+ `data-wd`（天）——原来生成 `data-wtime-<天>` 却用 `[data-wtime]` 委托，改的时间永远进不了草稿、保存按 07:00 写回（「时间丢失」根因）；②老习惯（无 `notifyPlan`）回填时用旧 `suggestTime` 补齐，不再一律 07:00；③weekly 新增 `notifyPlan.weeklyTime`（默认 20:00），**必须同时在 `sanitizeNotifyPlan` 白名单里**，否则 `normalizeState` 每次加载就把它洗掉。时间行带「第N次提醒」序号；`target` 上限收到 9（模块锚点卡仍 99） |
+| 周几排序 | **展示序 = 周一→周日**（`(x+6)%7`），存储也按这个序写。v288 起 `schedOf` 与保存都按此排；以前按 0-6 升序，选了周日就会让它排第一。自定义通知的「每周 X」文案同理 |
 
 **改判定必须同步** `algoModal`（考核算法弹窗是代码镜像，不同步就等于文档在撒谎）。
 
 测试：`verify-habit-btn`(31)、`verify-quit-multi`(32)、`verify-habit-month`(38)、
 `verify-habit-deadline`(16)、`verify-habit-feedback`(16)、`verify-quit-checkin`(21，v204 主动打卡 + v214 多次模式逐次撤销)、
-`verify-habit-sched`(13，v219 节奏 sched：四选一表单/weekdays off/老数据 notifyFreq 兼容)、
+`verify-habit-sched`(26，v219 节奏 sched：四选一表单/weekdays off/老数据 notifyFreq 兼容；v288 起含每周N次推送时间留存、周日排最后、周几时间不丢、时间行序号)、
 `verify-quit-backfill`(18，v255 补卡：戒除失守必须落在选中日期，含多次模式与撤销)、
-`verify-habit-daytip`(37，v257 周条角标 + 日结气泡；v261 起含「过去日 1/5 与 0/5 判未完成、今天仍进行中」)、
+`verify-habit-daytip`(42，v257 周条角标 + 日结气泡；v261 起含「过去日 1/5 与 0/5 判未完成、今天仍进行中」)、
 `verify-quit-cal-daytip`(33，v259 戒烟月历气泡：抽烟/忍住/买烟、格子零改动、未来日不可点)。
 注：前四个脚本里找 `.pips .pip` / `.habit-done` 的断言在 v2 卡片改版后已腐化，改前版本同样失败，不算回归信号；
 `verify-habit-month` 的 14 项失败同为模块化改版后的既有腐化（基线对照已确认），不计入回归信号。
@@ -321,6 +323,7 @@
 | 位置 | 说明 |
 | --- | --- |
 | `lb_schedule_day` 等（`api/schedule.php`） | 算出「某天几点该提醒什么」；只产出事件，不发 |
+| 习惯 weekly 排程（v288） | 每周 N 次不再「只进日报」：`api/schedule.php` 与 `api/ics.php` 都改成**每天**按 `notifyPlan.weeklyTime`（默认 20:00）产出/进日历，按「**本周一至今 `checks` 累计 ≥ perWeek**」当天起停推、下周一自动恢复；正文 = `每周N次 · 已完成 x 次 · 还剩 y 次未完成`（经模板 `{正文}` 渲染）。ICS 无法表达「本周达成即停」，达成后日历仍有条目（陛下 2026-12-03 拍板：无所谓）。同版修 `api/ics.php` 的 `$emit` 倒序 bug：原来「边发边推」，当天已过点的时刻会写一条过去事件、当天未到的时刻一条都不出（与前端 `buildICS` 相反），现在统一为先推进到下一次再写 |
 | 事件字段（v211） | 13 个产出点统一带 `source`（med/task/habit/water/move/breathe/report/notice/countdown/debt）+ `priority`（紧急/当日/日常）；任务另带 `tag`/`taskPriority`，习惯带 `habitType`，运动带 `sport`，还款带 `due`。**只增不改**，去重键仍是 `日期\|kind\|id\|时间`；`push_preview` 已对齐五源并透传这些字段 |
 | `lb_push_tick_run()`（`api/push.php`） | 每分钟调度。发送前过板块闸门（基础板块 on=false 整条跳过、渠道按 11 板块矩阵过滤）；文案走模板渲染 |
 | 通道 | `wecom`（企业微信）、`mail`（邮件）。加通道只需往 `$senders` 里加一项，不动调度核心；`browser` 只是板块数据列，服务端不发送 |
@@ -506,6 +509,7 @@
 | 2026-12-03 | v285 | 9.4 / 附 / 14 | **邮件卡片补明序 logo + 通知路由全自动保存（陛下报两处）**：①邮件卡片此前只改了选色器、漏了 logo——补回品牌行（logo + 站点名）：后端 `lb_mail_site_name`（`lb_setting('site_mail_name','明序')`）+ `lb_mail_logo_img`（base64 PNG 内嵌 `icons/icon-192.png`，运行时读 + 静态缓存，规避邮件客户端屏蔽外链图 / Outlook 不支持 SVG），`lb_notify_mail_card` 顶部色条下加 table 品牌行；前端 `notifyLogoHtml`（内联 SVG）+ `notifyMailCardHtml` 同步加品牌行。②通知路由页「板块总控」所有改动改自动保存——板块启用开关 / 渠道勾选 / 免打扰开关 / 免打扰与小结时间 input 改动后即 `notifyRouteSaveCore(true)` 静默保存，移除「保存通知设置」按钮改说明「改动自动保存」；`notifyRouteSave` 拆成 `notifyRouteSaveCore(silent)` + 包装（全局总开关仍弹提示）；时间 input 走 change 事件委托自动保存。测试：test-mailer 60（+2 logo）、verify-notify-route 100（+1 自动保存 +1 logo 预览）、test-site-mail 28、test-push 28、test-push-tick 63、test-notify-prefs 96、regression 30、mobile-nav 44 全绿。SW → v285 | 会话：邮件 logo 与自动保存 |
 | 2026-12-03 | v286 | 9.4 / 附 / 14 | **邮件卡片头部改「logo + 标题」同行、删独立站点名行（陛下报）**：v285 卡片是「logo + 站点名」品牌行 + 独立标题行，陛下要红框的站点名文字删掉、那个位置放标题（文案编辑部的 title）。改：`lb_notify_mail_card` 与前端 `notifyMailCardHtml` 头部合并成一行——logo 左侧、标题右侧（17px 粗体），站点名不再作为可见文字（仅留 logo 的 `alt`）；logo 取不到时标题退化为单独一行。测试：test-mailer 61（标题同行断言、站点名断言改「明序」仅 alt+页脚两处）、verify-notify-route 100、test-site-mail 28、test-push-tick 63 全绿。SW → v286 | 会话：邮件卡片头部改标题同行 |
 | 2026-12-03 | v287 | 3 / 9.1 / 14 | **待办抽屉日期选择器改日期范围 + 时间下拉（陛下三条）**：①编辑态「开始」「截止」两字段合并成一行「时间范围」（`dtpRangeFieldHtml`），四个 hidden 原样保留；②面板重写为范围选择——一个日历点两下定起止、区间色带连续（`.dtp-grid.rng` gap:0 + 整格底色，伪元素跨 gap 会留缝）、跨天时止时间沿用起时间、底栏可切「单日」只设一端；③时间改右上角输入框 + 下拉列表（`.dtp-tl`），点框才展开、自动填 `dtpNextHalf()`（严格晚于此刻的下一个半小时整点）、今天只列此刻之后；④**逆序拦截**：第二次点更早日期 → 右上角 `notify('warn','截止日不能早于开始日')`，不形成区间并把该日转成新起点（只拦不放会把用户卡死）；`saveTaskForm` 另加兜底校验；`normalizeState` 改为「缺键才补 startDate，空串保留」以支持只设截止。⑤修 `closeModal` 未收面板导致 ESC 关抽屉后面板残留。测试：verify-task-drawer 59（[3] 段重写）、verify-task-subtasks 43（断言「开始/截止」→「时间范围」）、regression 30、mobile-nav 44 全绿。预览稿 `docs/task-drawer-dtp-range-preview.html` | 会话：待办抽屉日期范围 |
+| 2026-12-03 | v288 | 1 / 9.4 / 14 / 附 | **习惯提醒三修 + 每周N次每日推送（缺陷问题表五条）**：①周几时间框改 `data-wtime`+`data-wd`（原 `data-wtime-<天>` 撞 `[data-wtime]`，改的时间永远存不进，保存写回 07:00）；老习惯回填回落 `suggestTime`；②周日排序统一周一→周日、存储同序；③weekly 新增 `notifyPlan.weeklyTime`（默认 20:00），每天推一次带周进度、本周达标即停、周一恢复，进 ICS；④每 N 天不改口径（已实现，轮内每天催）；⑤时间行加「第N次提醒」、target 上限 9。顺带修 `api/ics.php` `$emit` 倒序bug（过点发过去事件/未到点一条不出） | 会话：缺陷问题表 |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |
 | 2026-11-30 | v248 | 9.6 / 14 | **对话框紧凑化（陛下看截图反馈：太大、不要分割、不想滚轮）**：`adminUserModal` 去掉五个 `.panel` 分割卡片，改紧凑单列——每个功能一行（输入框 + 按钮同排），小标题行内联状态徽标，宽度 780→720，长说明压成一句；保存/确认按钮按配色铁律用红 `.btn.primary`。`verify-admin-user.py` 43/43 复绿（id 未动），改后详情图重截，包重打。版本号不变（v248 未上传，无缓存问题） | 会话：用户管理改版落地 |
 | 2026-11-30 | v248 | 12（发布）/ 14 | **打包事故复盘与根治（线上 500 → 已恢复）**：①事故链——Windows 打包权限位 0600 → root 解压 → www 读不了 api/ → require 全 Permission denied → 除 status 外全 500；.bak 只回滚前端，形成 v245 前端 + v248 后端混搭；assets/ 同被覆盖致硬刷新后 CSS 全 403。②根治——`tools/make_release.py` 显式写 644 权限位（writestr + ZipInfo），新增 `--head` 从已提交内容打包（配套「来源一律 HEAD」铁律）；DEPLOY.md 更新流程补「含 api/ 必补权限 + curl 冒烟」与事故复盘。③恢复——全站 chown/chmod + HEAD 两文件重传，线上已回 v248（外网实测：首页/接口/CSS 全 200）。④HEAD 的 v248 为紧凑版对话框 + 裸输入框；输入框皮肤修复（4 处 label.field 包装）仍在工作区，与并行会话 v249 气泡工作混在一起，待其提交后随正式包上线 | 会话：用户管理改版落地 |

@@ -337,6 +337,29 @@ chk('478：组数 9 被夹到上限 5（兜底出 5 条）',
     substr_count($btCap['text'], 'UID:habit-h_breathe-') === 5,
     (string)substr_count($btCap['text'], 'UID:habit-h_breathe-'));
 
+/* v288：每周 N 次进订阅日历，按「每日推送时间」（默认 20:00）每天一条。
+   ICS 无法表达「本周达成即停」，达成后日历仍有条目——陛下 2026-12-03 拍板：无所谓。 */
+$wkHabit = static function (array $np = []): array {
+    return ['habits' => [[
+        'id' => 'hw9', 'name' => '健身', 'icon' => '🏃', 'type' => 'build', 'target' => 1,
+        'notify' => true,
+        'sched' => ['kind' => 'weekly', 'perWeek' => 3],
+        'notifyPlan' => array_merge(['channels' => ['wecom']], $np),
+    ]]];
+};
+$wkIcs = lb_ics_build($wkHabit(), $now);
+chk('每周 N 次：默认 20:00 进订阅',
+    strpos($wkIcs['text'], 'DTSTART;TZID=Asia/Shanghai:20261025T200000') !== false,
+    (string)substr($wkIcs['text'], (int)strpos($wkIcs['text'], 'DTSTART'), 60));
+chk('每周 N 次：UID 带习惯 id 与时刻',
+    strpos($wkIcs['text'], 'UID:habit-hw9-20:00') !== false);
+chk('每周 N 次：每天重复',
+    strpos($wkIcs['text'], 'FREQ=DAILY') !== false);
+$wkIcs2 = lb_ics_build($wkHabit(['weeklyTime' => '21:15']), $now);
+chk('每周 N 次：用自定义推送时间',
+    strpos($wkIcs2['text'], 'DTSTART;TZID=Asia/Shanghai:20261025T211500') !== false,
+    (string)substr($wkIcs2['text'], (int)strpos($wkIcs2['text'], 'DTSTART'), 60));
+
 echo "\n" . str_repeat('=', 46) . "\n";
 echo 'PASS ' . $pass . ' / ' . ($pass + count($fails)) . "\n";
 if ($fails) {

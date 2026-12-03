@@ -150,11 +150,16 @@ chk('选中日没配时间组则当天静默（不回落 daily）',
     count(lb_schedule_day(['habits' => [$wdEmpty]], D)) === 0);
 
 $flex = habitCh([
-    'sched' => ['kind' => 'weekly'],
-    'notifyPlan' => ['daily' => ['08:00']],
+    'sched' => ['kind' => 'weekly', 'perWeek' => 3],
+    'notifyPlan' => ['channels' => ['wecom'], 'daily' => ['08:00']],
 ]);
-chk('weekly 弹性配额不单独排程（走日报）',
-    count(lb_schedule_day(['habits' => [$flex]], D)) === 0);
+$flexPlan = lb_schedule_day(['habits' => [$flex]], D);
+chk('weekly 每天按 weeklyTime 推一次（v288，不再只走日报）',
+    count($flexPlan) === 1 && ($flexPlan[0]['time'] ?? '') === '20:00',
+    implode(' | ', array_map(static function ($x) { return $x['time']; }, $flexPlan)));
+chk('weekly 正文带本周进度',
+    strpos((string)($flexPlan[0]['body'] ?? ''), '每周3次') !== false,
+    (string)($flexPlan[0]['body'] ?? ''));
 
 /* ================================================================ [3] interval 轮次 */
 echo PHP_EOL . "[3] 习惯矩阵 · interval 轮次" . PHP_EOL;

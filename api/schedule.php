@@ -315,12 +315,22 @@ function lb_schedule_day(array $state, string $date): array
         $kind = $sched ? (string)($sched['kind'] ?? 'daily') : 'daily';
         $dow = (int)date('w', strtotime($date));   // 0=周日，与前端一致
         $due = true;
+        /* v288：每周 N 次改成「每天定点推一次」，但本周一至今累计达标后当天起停推，
+           下周一自动恢复（count 按周一重新累计，无需额外状态）。 */
+        $weeklyPer = 0;
+        $weeklyDone = 0;
         if ($kind === 'weekdays') {
             $days = isset($sched['days']) && is_array($sched['days'])
                 ? array_map('intval', $sched['days']) : [];
             $due = in_array($dow, $days, true);
         } elseif ($kind === 'weekly') {
-            $due = false;   // 弹性配额不单独排程，未完成项走每日日报
+            $weeklyPer = max(1, min(7, (int)($sched['perWeek'] ?? 3)));
+            $monOff = ($dow + 6) % 7;   // 本周一距今天几天
+            for ($i = 0; $i <= $monOff; $i++) {
+                $ds = date('Y-m-d', strtotime($date) - ($monOff - $i) * 86400);
+                $weeklyDone += isset($state['checks'][$ds][$hid]) ? (float)$state['checks'][$ds][$hid] : 0;
+            }
+            $due = $weeklyDone < $weeklyPer;
         } elseif ($kind === 'interval') {
             /* 以 anchor 分轮：轮内任一天打卡即本轮完成，剩余日不排（绝不拿上次完成日推算） */
             $iv = max(2, min(60, (int)($sched['intervalDays'] ?? 3)));
@@ -358,6 +368,9 @@ function lb_schedule_day(array $state, string $date): array
             }
         } elseif ($kind === 'interval') {
             $times = [ (string)($np['intervalTime'] ?? '09:00') ];
+        } elseif ($kind === 'weekly') {
+            /* v288：每周 N 次的每日推送时间（单值），默认 20:00 */
+            $times = [ (string)($np['weeklyTime'] ?? '20:00') ];
         } else {
             if (isset($np['daily']) && is_array($np['daily'])) {
                 $times = $np['daily'];
@@ -379,17 +392,24 @@ function lb_schedule_day(array $state, string $date): array
         $count = isset($checks[$hid]) ? (float)$checks[$hid] : 0;
         $notifyNote = trim((string)($h['notifyNote'] ?? ''));
         $icon = (string)($h['icon'] ?? '');
-        /* 多次型催促：第 i 个时间点前若已完成次数 ≥ i，该条不发（次数覆盖时间点） */
+        /* 多次型催促：第 i 个时间点前若已完成次数 ≥ i，该条不发（次数覆盖时间点）。
+           v288：weekly 的配额是「整周」的，不能用当日次数覆盖时间点，单独按周配额判。 */
         $slotIdx = 0;
         foreach ($times as $slot) {
             $slotIdx++;
-            if ($count >= $slotIdx) {
+            if ($kind !== 'weekly' && $count >= $slotIdx) {
                 continue;
             }
             $left = max(0, $target - (int)round($count));
             $body = $target > 1
                 ? '今天已完成 ' . (string)(int)round($count) . '/' . (string)$target . ' · 还差 ' . (string)$left . ($unit !== '' ? $unit : '次')
                 : '今天的习惯还没打卡';
+            if ($kind === 'weekly') {
+                /* 文案经通知模板的 {正文} 渲染，措辞按陛下 2026-12-03 确认 */
+                $wleft = max(0, $weeklyPer - (int)round($weeklyDone));
+                $body = '每周' . (string)$weeklyPer . '次 · 已完成 ' . (string)(int)round($weeklyDone)
+                    . ' 次 · 还剩 ' . (string)$wleft . ' 次未完成';
+            }
             if ((bool)($h['type'] === 'quit')) {
                 $body = $target > 1
                     ? '今天已失守 ' . (string)(int)round($count) . '/' . (string)$target . ' 次'

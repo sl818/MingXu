@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=287">
+<link rel="stylesheet" href="assets/app.css?v=288">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=287">
+<link rel="stylesheet" href="assets/theme-v2.css?v=288">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v287';
+  const APP_VERSION = 'v288';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -14340,6 +14340,9 @@
       if (Object.keys(wd).length) out.wd = wd;
     }
     if (TIME_RE.test(String(np.intervalTime || ''))) out.intervalTime = String(np.intervalTime);
+    /* v288：每周 N 次的每日推送时间。不加进白名单的话，
+       normalizeState 每次加载都会把它洗掉——正是「保存成功、重开就没了」那类坑。 */
+    if (TIME_RE.test(String(np.weeklyTime || ''))) out.weeklyTime = String(np.weeklyTime);
     return Object.keys(out).length ? out : null;
   }
 
@@ -14363,6 +14366,8 @@
       out.daily = (Array.isArray(np.daily) && np.daily.length) ? np.daily : ['07:00'];
     }
     if (s.kind === 'interval') out.intervalTime = np.intervalTime || '09:00';
+    /* v288：每周 N 次 = 每天定点推一次（内容带本周进度），默认 20:00 */
+    if (s.kind === 'weekly') out.weeklyTime = TIME_RE.test(String(np.weeklyTime || '')) ? String(np.weeklyTime) : '20:00';
     return out;
   }
 
@@ -15947,7 +15952,8 @@
       return d + ' ' + t + ' · 单次' + (noticePast(n) ? ' · 已过期' : '');
     }
     if (n.mode === 'weekly') {
-      const ws = (n.weeks || []).slice().sort();
+      /* v288：按展示序（周一 → 周日）排，周日放最后。以前 .sort() 是 0-6 升序，周日会排第一 */
+      const ws = (n.weeks || []).slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });
       if (!ws.length) return '每周 · 还没选星期';
       return '每周' + ws.map(function (w) { return WEEK_CN[w]; }).join('、') + ' ' + t;
     }
@@ -19992,9 +19998,19 @@
       while (a.length < tgt) a.push('07:00');
       return a;
     };
-    const timeRows = function (arr, attr) {
-      return alignTimes(arr).map(function (t, i) {
-        return '<input type="time" value="' + t + '" data-' + attr + '="' + i + '" style="margin-bottom:6px">';
+    /* v288：多次目标的时间行加「第一次提醒…」序号——否则几个时间框长得一样，
+       用户分不清哪个是第几次。单行时不加标签，避免废话。
+       weekday 的时间行还要带 data-wd（天），因为是「按天 × 按次」两级矩阵。 */
+    const timeRows = function (arr, attr, dayKey) {
+      const list = alignTimes(arr);
+      const CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      return list.map(function (t, i) {
+        const lab = list.length > 1
+          ? '<span style="font-size:12px;color:var(--muted);min-width:74px">第' + (CN[i] || (i + 1)) + '次提醒</span>'
+          : '';
+        const dk = (dayKey === undefined || dayKey === null) ? '' : ' data-wd="' + dayKey + '"';
+        return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' + lab +
+          '<input type="time" value="' + t + '" data-' + attr + '="' + i + '"' + dk + ' style="flex:1"></div>';
       }).join('');
     };
     const chRows = function () {
@@ -20031,16 +20047,26 @@
     /* 提醒区：渠道 + 时间矩阵（按节奏适配） */
     let body = '<div class="field"><span>通知渠道</span><div>' + chRows() + '</div></div>';
     if (schedDraft.kind === 'weekdays') {
-      /* 每个选中日各配各的时间（口径已锁：选中日 × 当日次数） */
-      const wdParts = schedDraft.days.slice().sort(function (a, b) { return a - b; }).map(function (d) {
+      /* 每个选中日各配各的时间（口径已锁：选中日 × 当日次数）
+         v288：按展示序（周一 → 周日）排，周日放最后。以前按 0-6 升序，
+         选了周日就会让它排在第一位。 */
+      const WD = ['日', '一', '二', '三', '四', '五', '六'];
+      const ord = function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); };
+      const wdParts = schedDraft.days.slice().sort(ord).map(function (d) {
         if (!schedDraft.timesWd) schedDraft.timesWd = {};
         if (!Array.isArray(schedDraft.timesWd[String(d)])) schedDraft.timesWd[String(d)] = ['07:00'];
-        return '<div class="field"><span>周' + ['日', '一', '二', '三', '四', '五', '六'][d] +
-          ' · ' + tgt + ' 次提醒</span>' + timeRows(schedDraft.timesWd[String(d)], 'wtime-' + d) + '</div>';
+        return '<div class="field"><span>周' + WD[d] +
+          ' · ' + tgt + ' 次提醒</span>' + timeRows(schedDraft.timesWd[String(d)], 'wtime', d) + '</div>';
       }).join('');
       body += wdParts;
     } else if (schedDraft.kind === 'weekly') {
-      body += '<div class="hint" style="background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px">每周 N 次不单独设提醒——哪天做都行，未完成会进<b>每日日报</b>汇总。上方渠道与备注仍保留。</div>';
+      /* v288：每周 N 次改成每天定点推送一次，内容带本周进度；
+         本周凑够 N 次后当天起停推，下周一自动恢复（服务端按「本周一至今累计」判）。 */
+      if (!TIME_RE.test(String(schedDraft.weeklyTime || ''))) schedDraft.weeklyTime = '20:00';
+      body += '<div class="field"><span>每天推送时间</span>' +
+        '<input type="time" data-wktime="1" value="' + schedDraft.weeklyTime + '" style="max-width:150px">' +
+        '<p style="font-size:11px;color:var(--muted);margin:6px 0 0">每天在这个时间推送一次，内容带本周进度；' +
+        '本周完成 ' + schedDraft.perWeek + ' 次后停推，下周一恢复。</p></div>';
     } else if (schedDraft.kind === 'interval') {
       body += '<div class="field"><span>本轮要求日的提醒时间</span>' +
         timeRows([schedDraft.timesInterval || '09:00'], 'itime') + '</div>';
@@ -20117,8 +20143,11 @@
       if (sw.dataset.sw === 'intervalDays') schedDraft.intervalDays = Math.max(2, Math.min(60, v || 3));
       return;
     }
-    /* 批 5：时间矩阵与渠道的编辑（全部走委托，重建不丢） */
-    const t = e.target.closest('#notifyExtra [data-dtime],#notifyExtra [data-wtime],#notifyExtra [data-itime],#notifyExtra [data-channel]');
+    /* 批 5：时间矩阵与渠道的编辑（全部走委托，重建不丢）
+       v288：原来写的是 [data-wtime]，而生成的是 data-wtime-<天>——属性名永远对不上，
+       周几的时间改了也进不了草稿，保存时按默认 07:00 写回，表现为「时间丢失」。
+       现在统一成静态属性名 data-wtime（次）+ data-wd（天）。 */
+    const t = e.target.closest('#notifyExtra [data-dtime],#notifyExtra [data-wtime],#notifyExtra [data-itime],#notifyExtra [data-wktime],#notifyExtra [data-channel]');
     if (!t || !schedDraft) return;
     if (t.dataset.channel) {
       schedDraft.channels = schedDraft.channels || [];
@@ -20133,8 +20162,11 @@
       schedDraft.timesDaily[Number(t.dataset.dtime)] = t.value;
     } else if (t.dataset.itime !== undefined) {
       schedDraft.timesInterval = t.value;
-    } else if (t.dataset.wtime) {
-      const d = String(t.dataset.wtime);
+    } else if (t.dataset.wktime !== undefined) {
+      schedDraft.weeklyTime = t.value;
+    } else if (t.dataset.wtime !== undefined) {
+      const d = String(t.dataset.wd || '');
+      if (!/^[0-6]$/.test(d)) return;
       schedDraft.timesWd = schedDraft.timesWd || {};
       schedDraft.timesWd[d] = schedDraft.timesWd[d] || [];
       schedDraft.timesWd[d][Number(t.dataset.wtime)] = t.value;
@@ -20152,7 +20184,30 @@
       if (Array.isArray(np.daily)) schedDraft.timesDaily = np.daily.slice();
       if (np.wd && typeof np.wd === 'object') schedDraft.timesWd = JSON.parse(JSON.stringify(np.wd));
       if (np.intervalTime) schedDraft.timesInterval = String(np.intervalTime);
+      if (np.weeklyTime) schedDraft.weeklyTime = String(np.weeklyTime);
       if (Array.isArray(np.channels)) schedDraft.channels = np.channels.slice();
+    }
+    /* v288：老习惯（只有 suggestTime/notifyFreq，没有 notifyPlan）首次用新版弹窗编辑时，
+       以前只读 notifyPlan，回填不到就按默认 07:00 显示，一保存就把原时间覆盖掉。
+       这里用旧的 suggestTime 补空缺——只在「确实没配过」时补，不覆盖已有值。 */
+    const legacyT = TIME_RE.test(String((h && h.suggestTime) || '')) ? String(h.suggestTime) : '';
+    if (legacyT) {
+      if (schedDraft.kind === 'weekdays') {
+        schedDraft.timesWd = schedDraft.timesWd || {};
+        (schedDraft.days || []).forEach(function (d) {
+          const k = String(d);
+          if (!Array.isArray(schedDraft.timesWd[k]) || !schedDraft.timesWd[k].length) schedDraft.timesWd[k] = [legacyT];
+        });
+      } else if (schedDraft.kind === 'daily') {
+        if (!Array.isArray(schedDraft.timesDaily) || !schedDraft.timesDaily.length) schedDraft.timesDaily = [legacyT];
+      } else if (schedDraft.kind === 'interval') {
+        if (!schedDraft.timesInterval) schedDraft.timesInterval = legacyT;
+      } else if (schedDraft.kind === 'weekly') {
+        if (!schedDraft.weeklyTime) schedDraft.weeklyTime = legacyT;
+      }
+    }
+    if (schedDraft.kind === 'weekly' && !TIME_RE.test(String(schedDraft.weeklyTime || ''))) {
+      schedDraft.weeklyTime = '20:00';
     }
     schedRender();
   }
@@ -20211,7 +20266,7 @@
         '<div class="sep"></div>' +
           gtitleHtml('目标与记录', '') +
           '<div class="grid g3">' +
-            '<label class="field"><span>目标次数 / 天</span><input name="target" type="number" min="1" max="99" value="' + (Number(h.target) || 1) + '"></label>' +
+            '<label class="field"><span>目标次数 / 天</span><input name="target" type="number" min="1" max="' + (isModuleAnchor(h) ? 99 : 9) + '" value="' + (Number(h.target) || 1) + '"></label>' +
             '<label class="field"><span>单位</span><input name="unit" maxlength="4" value="' + esc(h.unit || '次') + '"></label>' +
             '<label class="field"><span>截止时刻（可选，仅单次目标）</span><input type="time" name="deadline" value="' + esc(h.deadline || '') + '"></label>' +
           '</div>' +
@@ -20881,8 +20936,10 @@
       icon: get('icon') || '✅',
       type: type,
       /* 批 5：戒除类 target 不再强制 1——它只决定通知时间行数（每日多次戒除需要 N 行），
-         met 的戒除语义（有无失守）不读 target，行为不受影响（BUG-① 复现测试护航） */
-      target: clamp(parseInt(get('target'), 10) || 1, 1, 99),
+         met 的戒除语义（有无失守）不读 target，行为不受影响（BUG-① 复现测试护航）
+         v288：上限收到 9（陛下定：个位数极限，没有两位数使用场景）；
+         模块锚点卡（喝水杯数等）仍按旧上限，它们的目标由模块配置派生。 */
+      target: clamp(parseInt(get('target'), 10) || 1, 1, isModuleAnchor({ id: id }) ? 99 : 9),
       unit: get('unit') || '次',
       /* 截止时刻：类型不是保持、或目标 >1 时一律存空，避免出现无意义的组合 */
       deadline: '',
@@ -20895,7 +20952,23 @@
     };
     /* 小习惯 2.0：写回节奏草稿 + 更新时间戳（多端合并按它判新旧） */
     if (document.getElementById('schedKind')) {
-      payload.sched = schedDraft || { kind: 'daily' };
+      /* v288：只写 sched 自己的字段。以前把整个 schedDraft 塞进去，
+         timesDaily/timesWd/intervalTime/channels 这些展示用键也被写进 sched（脏数据，不丢但脏）。 */
+      const sd = schedDraft || { kind: 'daily' };
+      if (sd.kind === 'weekdays') {
+        const ord = function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); };
+        payload.sched = { kind: 'weekdays', days: (sd.days || []).slice().sort(ord) };
+      } else if (sd.kind === 'weekly') {
+        payload.sched = { kind: 'weekly', perWeek: clamp(Math.round(Number(sd.perWeek) || 3), 1, 7) };
+      } else if (sd.kind === 'interval') {
+        payload.sched = {
+          kind: 'interval',
+          intervalDays: clamp(Math.round(Number(sd.intervalDays) || 3), 2, 60),
+          anchor: /^\d{4}-\d{2}-\d{2}$/.test(String(sd.anchor || '')) ? String(sd.anchor) : ''
+        };
+      } else {
+        payload.sched = { kind: 'daily' };
+      }
       /* 批 5：通知计划——按节奏取对应时间矩阵，行数与目标次数对齐 */
       if (schedDraft) {
         const tEl = document.querySelector('#habit-form [name="target"]');
@@ -20920,6 +20993,11 @@
         if (schedDraft.kind === 'interval') {
           np.intervalTime = /^\d{2}:\d{2}$/.test(String(schedDraft.timesInterval || ''))
             ? schedDraft.timesInterval : '09:00';
+        }
+        if (schedDraft.kind === 'weekly') {
+          /* v288：每周 N 次的每日推送时间（单值），默认 20:00 */
+          np.weeklyTime = TIME_RE.test(String(schedDraft.weeklyTime || ''))
+            ? String(schedDraft.weeklyTime) : '20:00';
         }
         payload.notifyPlan = np;
       }
@@ -23291,7 +23369,6 @@
       if (np) {
         const sched = (h.sched && typeof h.sched === 'object') ? h.sched : null;
         const kind = sched ? String(sched.kind || 'daily') : 'daily';
-        if (kind === 'weekly') return;           /* 弹性配额不进日历 */
         const hm0 = String(h.icon || '🔔') + ' ' + String(h.name || '习惯');
         const emit = (st, rrule, stepDays) => {
           const s = String(st || '');
@@ -23315,6 +23392,10 @@
         } else if (kind === 'interval') {
           const iv = clamp(Math.round(Number(sched.intervalDays)) || 3, 2, 60);
           emit(np.intervalTime || '09:00', 'FREQ=DAILY;INTERVAL=' + iv, iv);
+        } else if (kind === 'weekly') {
+          /* v288：每周 N 次按每日推送时间进日历（与推送同口径）；
+             ICS 无法表达「本周达成即停」，达成后日历里仍会有条目（陛下 2026-12-03 拍板：无所谓）。 */
+          emit(np.weeklyTime || '20:00', 'FREQ=DAILY', 1);
         } else {
           const times = Array.isArray(np.daily) ? np.daily : ['07:00'];
           times.forEach(t => emit(t, 'FREQ=DAILY', 1));
@@ -25755,7 +25836,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=287', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=288', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -278,6 +278,45 @@ $hMonthly2['id'] = 'h13';
 $hMonthly2['notifyMonthday'] = ($dm === 31 ? 1 : $dm + 1);
 chk('monthly 非今天不提醒', count(lb_schedule_day(['habits' => [$hMonthly2]], D)) === 0);
 
+/* ---------------- 每周 N 次（v288）：每天定点推、本周达标即停 ----------------
+   口径：按「本周一至今打卡累计 ≥ N」判；达成后本周不再排，下周一自然恢复。
+   时间取 notifyPlan.weeklyTime（默认 20:00），文案经模板 {正文} 渲染。 */
+echo PHP_EOL . "[7.1] 每周 N 次（v288）" . PHP_EOL;
+$hWk = [
+    'id' => 'hw1', 'name' => '健身', 'type' => 'build', 'target' => 1, 'unit' => '次',
+    'sched' => ['kind' => 'weekly', 'perWeek' => 3],
+    'notifyPlan' => ['channels' => ['wecom'], 'weeklyTime' => '20:00'],
+];
+$wkPlan = lb_schedule_day(['habits' => [$hWk]], D);
+chk('weekly 每天按 20:00 推一条', times($wkPlan) === ['20:00 habit:hw1'], implode(' | ', times($wkPlan)));
+chk('weekly 正文带周进度',
+    strpos((string)($wkPlan[0]['body'] ?? ''), '每周3次 · 已完成 0 次 · 还剩 3 次未完成') !== false,
+    (string)($wkPlan[0]['body'] ?? ''));
+chk('weekly 事件带习惯级渠道', ($wkPlan[0]['channels'] ?? null) === ['wecom']);
+
+$hWk2 = $hWk;
+$hWk2['id'] = 'hw2';
+$hWk2['notifyPlan']['weeklyTime'] = '21:30';
+chk('weekly 用自定义推送时间', has(lb_schedule_day(['habits' => [$hWk2]], D), '21:30 habit:hw2'));
+
+$dMon = date('Y-m-d', strtotime(D) - 3 * 86400);          // 本周一（D 是周四）
+$dTue = date('Y-m-d', strtotime(D) - 2 * 86400);
+$wkOne = lb_schedule_day(['habits' => [$hWk], 'checks' => [$dMon => ['hw1' => 1]]], D);
+chk('weekly 本周 1/3 仍推', count($wkOne) === 1, implode(' | ', times($wkOne)));
+chk('weekly 进度按本周累计', strpos((string)($wkOne[0]['body'] ?? ''), '已完成 1 次') !== false,
+    (string)($wkOne[0]['body'] ?? ''));
+
+$wkFull = lb_schedule_day(['habits' => [$hWk], 'checks' => [
+    $dMon => ['hw1' => 1], $dTue => ['hw1' => 1], D => ['hw1' => 1],
+]], D);
+chk('weekly 本周凑够 3 次后停推', count($wkFull) === 0, implode(' | ', times($wkFull)));
+
+$dLastSun = date('Y-m-d', strtotime($dMon) - 1);           // 上周日
+$wkLastWeek = lb_schedule_day(['habits' => [$hWk], 'checks' => [
+    $dLastSun => ['hw1' => 3],
+]], D);
+chk('weekly 上周做够不影响本周（周一重新累计）', count($wkLastWeek) === 1, implode(' | ', times($wkLastWeek)));
+
 /* ---------------- 待办时间块：推送正文带上「14:30–16:00」 ---------------- */
 $block = ['tasks' => [[
     'id' => 'tb1', 'title' => '项目评审会', 'status' => 'todo', 'due' => D,

@@ -177,11 +177,59 @@ def main():
         pg.evaluate("() => document.querySelector('#schedKind [data-sched=\"weekly\"]').click()")
         pg.wait_for_timeout(300)
         pg.click('#habit-form button[type="submit"]')
+        pg.wait_for_timeout(400)
+        # 改节奏会弹确认气泡（v252）：必须点「确定」，否则保存不会发生
+        if pg.locator('[data-pop-yes]').count():
+            pg.click('[data-pop-yes]')
         pg.wait_for_timeout(900)
         pg.evaluate("() => { const b = document.querySelector('[data-act=\"habit-edit\"][data-id=\"h_old\"]') || document.querySelector('[data-act=\"habit-edit\"]'); if (b) b.click(); }")
         pg.wait_for_timeout(800)
         sel2 = pg.evaluate("() => { const b = document.querySelector('#schedKind [data-sched].on'); return b ? b.dataset.sched : null; }")
         chk('改成 weekly 后保存并回填', sel2 == 'weekly', str(sel2))
+
+        print('[6.1] v288：每周 N 次的每日推送时间（默认 20:00，可改并留存）')
+        wt = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wktime]'); return el ? el.value : null; }")
+        chk('weekly 默认推送时间 = 20:00', wt == '20:00', str(wt))
+        pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wktime]');
+            el.value = '21:15'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
+        pg.click('#habit-form button[type="submit"]')
+        pg.wait_for_timeout(900)
+        pg.evaluate("() => { const b = document.querySelector('[data-act=\"habit-edit\"][data-id=\"h_old\"]') || document.querySelector('[data-act=\"habit-edit\"]'); if (b) b.click(); }")
+        pg.wait_for_timeout(800)
+        wt2 = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wktime]'); return el ? el.value : null; }")
+        chk('weekly 推送时间改 21:15 后重开仍在', wt2 == '21:15', str(wt2))
+
+        print('[6.2] v288：每周固定几天——周日排最后、时间改完不再丢')
+        pg.evaluate("() => document.querySelector('#schedKind [data-sched=\"weekdays\"]').click()")
+        pg.wait_for_timeout(300)
+        pg.evaluate("() => document.querySelector('#schedExtra [data-day=\"0\"]').click()")   # 补选周日
+        pg.wait_for_timeout(300)
+        order = pg.evaluate("""() => [...document.querySelectorAll('#notifyExtra .field > span')]
+            .map(s => s.textContent.trim()).filter(s => s.indexOf('周') === 0)""")
+        chk('周日排在最后一位', len(order) >= 2 and order[-1].startswith('周日'), str(order))
+        chk('第一位不是周日', bool(order) and not order[0].startswith('周日'), str(order))
+        pg.evaluate("""() => { const el = document.querySelector('#notifyExtra [data-wd="0"]');
+            el.value = '21:30'; el.dispatchEvent(new Event('input', {bubbles: true})); }""")
+        pg.click('#habit-form button[type="submit"]')
+        pg.wait_for_timeout(400)
+        if pg.locator('[data-pop-yes]').count():
+            pg.click('[data-pop-yes]')
+        pg.wait_for_timeout(900)
+        pg.evaluate("() => { const b = document.querySelector('[data-act=\"habit-edit\"][data-id=\"h_old\"]') || document.querySelector('[data-act=\"habit-edit\"]'); if (b) b.click(); }")
+        pg.wait_for_timeout(800)
+        wd0 = pg.evaluate("() => { const el = document.querySelector('#notifyExtra [data-wd=\"0\"]'); return el ? el.value : null; }")
+        chk('周日时间改 21:30 后重开仍在', wd0 == '21:30', str(wd0))
+
+        print('[6.3] v288：每天多次的时间行带「第一次提醒」序号')
+        lbl = pg.evaluate("""() => { const el = document.querySelector('#habit-form [name="target"]');
+            el.value = '3'; el.dispatchEvent(new Event('input', {bubbles: true}));
+            return [...document.querySelectorAll('#notifyExtra .field > span')].map(s => s.textContent.trim())
+              .filter(s => s.indexOf('次提醒') >= 0); }""")
+        pg.wait_for_timeout(300)
+        lbl = pg.evaluate("""() => [...document.querySelectorAll('#notifyExtra span')]
+            .map(s => s.textContent.trim()).filter(s => /^第[一二三四五六七八九1-9]次提醒$/.test(s))""")
+        chk('出现「第一次提醒」', '第一次提醒' in lbl, str(lbl))
+        chk('出现「第三次提醒」', '第三次提醒' in lbl, str(lbl))
 
         print('[7] 无 JS 报错')
         chk('无 pageerror', not errs, ' / '.join(errs[:2]))

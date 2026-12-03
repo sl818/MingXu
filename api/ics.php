@@ -447,14 +447,12 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
             continue;
         }
         /* 批 6：2.0 矩阵路径——有 notifyPlan 按 notifyPlanOf 同口径的回落生成多 VEVENT；
-           weekly 弹性型不进日历（哪天做都行）；quit 带 notifyPlan 解禁。 */
+           v288：weekly 改按「每日推送时间」进日历（与推送同口径，默认 20:00）；
+                 ICS 无法表达「本周达成即停」，达成后日历里仍有条目；quit 带 notifyPlan 解禁。 */
         $np = isset($h['notifyPlan']) && is_array($h['notifyPlan']) ? $h['notifyPlan'] : null;
         if ($np !== null) {
             $sched = isset($h['sched']) && is_array($h['sched']) ? $h['sched'] : null;
             $kind = $sched ? (string)($sched['kind'] ?? 'daily') : 'daily';
-            if ($kind === 'weekly') {
-                continue;
-            }
             $name = trim((string)($h['name'] ?? '习惯'));
             $icon = (string)($h['icon'] ?? '🔔');
             $title = ($icon !== '' ? $icon . ' ' : '') . ($name !== '' ? $name : '习惯');
@@ -465,16 +463,19 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
                     return;
                 }
                 $start = $todayDate->setTime((int)$mm[1], (int)$mm[2]);
+                /* v288：先把起点推到「下一次」，再写一条。
+                   原来是「边发边推」——当天已过点的时刻会写出一条过去的事件，
+                   当天还没到的时刻则一条都不写（与前端 buildICS 口径相反）。 */
                 while ($start <= $now) {
-                    /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突 */
-                    $out[] = lb_ics_event(
-                        'habit-' . $hid . '-' . $st,
-                        $start, $start->modify('+15 minutes'),
-                        $title, $note, $rrule
-                    );
-                    $count++;
                     $start = $start->modify($step);
                 }
+                /* 多时间事件用时间做 id 后缀，避免同习惯多 VEVENT 冲突 */
+                $out[] = lb_ics_event(
+                    'habit-' . $hid . '-' . $st,
+                    $start, $start->modify('+15 minutes'),
+                    $title, $note, $rrule
+                );
+                $count++;
             };
             if ($kind === 'weekdays') {
                 $days = isset($sched['days']) && is_array($sched['days'])
@@ -489,6 +490,8 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
             } elseif ($kind === 'interval') {
                 $iv = max(2, min(60, (int)($sched['intervalDays'] ?? 3)));
                 $emit((string)($np['intervalTime'] ?? '09:00'), 'FREQ=DAILY;INTERVAL=' . $iv, '+' . $iv . ' days');
+            } elseif ($kind === 'weekly') {
+                $emit((string)($np['weeklyTime'] ?? '20:00'), 'FREQ=DAILY', '+1 day');
             } else {
                 foreach (($np['daily'] ?? ['07:00']) as $t) {
                     $emit((string)$t, 'FREQ=DAILY', '+1 day');
