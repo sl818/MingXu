@@ -7,7 +7,7 @@
 >
 > 现状口径以本文件 + `DESIGN.md` 为准；视觉值以 `DESIGN.md` 为唯一出处。
 
-最后更新：2026-11-27（v203）· 适用范围：`index.html` / `assets/*.css` / `service-worker.js`
+最后更新：2026-12-04（v297，仅补 §1 文档地图一行）· 适用范围：`index.html` / `assets/*.css` / `service-worker.js`
 
 ---
 
@@ -25,6 +25,7 @@
 | 功能怎么用（给用户看） | [../../README.md](../../README.md) |
 | 单文件要不要拆、每阶段验收 | [../REFACTOR-PLAN.md](../REFACTOR-PLAN.md) |
 | 设计类文档总索引与时效 | [README.md](README.md) |
+| 通知文案可用变量（20 个）与实景预览 | [../设计资料预览/文案编辑器变量总览.html](../设计资料预览/文案编辑器变量总览.html) |
 | 视觉规范（令牌、字阶、组件态、禁止项） | [../../DESIGN.md](../../DESIGN.md) |
 | 主题 v2 的需求与执行记录 | [THEME-V2-PLAN.md](THEME-V2-PLAN.md) |
 | 最近的评审结论与待办 | [REVIEW-2026-11-23.md](REVIEW-2026-11-23.md) |

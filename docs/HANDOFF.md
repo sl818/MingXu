@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v294（2026-12-03）
+最后更新：v297（2026-12-04）
 
 ---
 
@@ -11,7 +11,7 @@
 已上线稳定运行。17 个页面 + 两布局 + 单一主题（浅/深） + 云端账号 + 历史版本 + 日历订阅 + 手机推送。
 **v135 起六套皮肤全部下线，改为唯一主题**：暖纸底 / 白卡 / 一支红，样式层拆成
 `app.css`（骨架与组件，未改）+ `assets/theme-v2.css`（令牌与笔触）。
-技术债集中在「主文件 22,624 行单文件」和「备份未异地」两处，不影响使用。
+技术债集中在「主文件 26,108 行单文件」和「备份未异地」两处，不影响使用。
 
 ---
 
@@ -286,7 +286,7 @@ curl -sS "https://your-domain.example/service-worker.js" | grep CACHE
 | v294 | 12-03 | **习惯弹窗「通知渠道」文字折行（陛下截图，方案 A）**：`chRows()` 原来手写 `inline-flex` 且没有 `nowrap`，中文按最小可断行宽排版——「企业微信」两行、「邮件」两行、「浏览器」三行，整块高 162px。改用全站统一的 `.chan-row`（flex + gap 16 + 子 label `white-space:nowrap` + 浅底框），与任务/用药/债务/倒数日同款，整块 152px。全站扫过 `inline-flex` 仅此一处，无同类。测试 verify-habit-sched 43、notify-route 106、batch2 51、regression 30 全绿。SW → v294 |
 | v295 | 12-04 | **文案变量扩充 · 批 1（陛下定，方案 A）**：新增 9 个模板变量——`{任务截止}`（`今天 18:00`/`今天`，排程只挑当天到期）`{任务优先级}` `{标签}` `{子任务进度}` `{习惯进度}` `{习惯剩余}` `{习惯截止}` `{日期}` `{星期}`。`schedule.php` 补字段（待办 dueTime/子任务计数、习惯 target/unit/count/deadline、喝水杯数、478 组数）；`{日期}/{星期}` 由 tick 与预览统一注入；`push_preview` 白名单补 9 字段（含 mealText，顺带修 `{服药方式}` 对照表恒空）；变量条升级为按场景白名单（用药 13 / 待办 15 / 习惯 14 / 喝水·478 13 / 其余 11）。测试：habit-notify 103、test-schedule 167、test-push 28、push-tick 63、verify-notify-route 114、regression 30、mobile-nav 44 全绿。SW → v295 |
 | v296 | 12-04 | **文案变量扩充 · 批 2（运动三项）**：`{运动模式}` `{运动目标}` `{上次运动}`。后端新增 `lb_move_meta()`（PHP 侧模式表，与前端 MOVE_TYPES 双份维护）、`lb_move_last_value()`（排除墓碑/待填/跳过）、`lb_move_num()`；运动事件带 moveName/moveTarget/moveUnit/moveLast，预览白名单同步；变量条运动场景 11→14。测试：habit-notify 111、test-schedule 167、test-push 28、push-tick 63、verify-notify-route 117、regression 30、mobile-nav 44 全绿。SW → v296 |
-| v297 | 12-04 | **线上走查修复**：点数据列表任一张卡片后，新增的模板变量（标签/任务优先级/任务截止/子任务进度/习惯进度/习惯剩余/习惯截止/运动三项）在对照表与预览里全部变空。根因 `notifyPlanRows()` 白名单拼行丢了字段，改为整条铺开。测试 verify-notify-route 121、regression 30、mobile-nav 44 全绿。同批走查确认后端 push_preview 20 字段下发正确。SW → v297 |
+| v297 | 12-04 | **线上走查修复**：点数据列表任一张卡片后，新增的模板变量（标签/任务优先级/任务截止/子任务进度/习惯进度/习惯剩余/习惯截止/运动三项）在对照表与预览里全部变空。根因 `notifyPlanRows()` 白名单拼行丢了字段，改为整条铺开。测试 verify-notify-route 121、regression 30、mobile-nav 44 全绿。同批走查确认后端 push_preview 20 字段下发正确；预览页移入 `docs/设计资料预览/`（README / SITE-STRUCTURE / check-doc-anchors 同步）。SW → v297 |
 | v293 | 12-03 | **「全部跟随 周X」一键条（陛下点名）**：周几时间区上方加一条——还有单独设置的天就出按钮，点一下把基准日整组时间复制到其余天（保存时它们不落键，从此永久跟随）；全部跟随则换成说明文字，不留死按钮。改某天后局部刷新该条，不重建输入框。测试 verify-habit-sched 43 全绿。SW → v293 |
 | v292 | 12-03 | **v292 出包（陛下点名）**：内容 = v291 全量（用药专属变量只在「用药」场景露出），仅版本号 bump 四处。本轮同时把本地 13 个未推提交同步到 origin/main（远端原停在 v283），以 v292 为基线重新打包。上传后跑 `python tools/smoke_test.py --expect v292`。SW → v292 |
 | v289 | 12-03 | **周几「多日多次」时间跟随（陛下报：每天都要重填）**：每周固定几天的提醒时间改成「**缺键 = 跟随基准日**」——展示序第一个选中日当基准，其余天与基准一致时标「跟随 周X」、保存不落键，改基准日它们自动跟着变；改过任一行自动转「单独设置」，并给「恢复跟随 周X」入口（陛下要的入口）。三处回落一致：`notifyPlanOf` / `api/schedule.php` / `api/ics.php`，后端按 `(d+6)%7` 取首日、不看数组顺序。另两件顺带：①周几型 ICS 的 UID 加星期后缀（跟随后各天时间相同，`habit-id-时刻` 会撞 UID）；②修 DTSTART 起点未对齐 `BYDAY`（原来从今天起 +7 天推，星期对不上，一直错只是没断言）；③「每周 N 次」的时间框改成与「每 N 天」同宽。测试 verify-habit-sched 36、test-schedule 167、test-ics 83、ics-export-matrix 14、ics-subscribe 9 全绿。SW → v289 |
@@ -393,14 +393,15 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 
 | 层 | 工具 | 规模 |
 |---|---|---|
-| 后端逻辑 | `e2e/test-{ics,schedule,push,push-tick,backup}.php` | 76 / 154 / 28 / 44 / 快照 |
-| 通知与邮件（v211 起） | `e2e/test-{notify-prefs,notify-channel,mailer}.php` | 81 / 27 / 45（mailer 共 49 项，4 项需 openssl，本地基线同样跳过） |
+| 后端逻辑 | `e2e/test-{ics,schedule,push,push-tick,backup}.php` | 83 / 167 / 28 / 63 / 快照 |
+| 通知与邮件（v211 起） | `e2e/test-{notify-prefs,notify-channel,mailer}.php` | 96 / 27 / 50（mailer 共 54 项，4 项需 openssl，本地基线同样跳过） |
 | 后端 HTTP | `e2e/verify-api-http.py` | 33 项 |
 | 前后端等价 | `e2e/verify-ics-subscribe.py` | 9 项 |
 | 状态合并（纯 node，无需浏览器） | `e2e/test-merge.mjs` | 10 项（含 v142 新增的 `skips` 两条） |
 | 前端 E2E | `regression-v3` / `verify-v15` / `verify-nav-order` / `verify-mobile-nav` / `verify-batch2~4` | 30 / 35 / 17 / 44 / 51 / 60 / 20 |
 | 单功能 | `verify-{ics-ui,push-ui,trend-v41,summary-v42,cmd-v43,stockcheck-v40}` | 各 24–43 项 |
-| 通知路由页（v211 起） | `e2e/verify-notify-route.py` | 31 项（`verify-notify-matrix.py` 随旧矩阵 UI 退役删除） |
+| 通知路由页（v211 起） | `e2e/verify-notify-route.py` | 121 项（v297；`verify-notify-matrix.py` 随旧矩阵 UI 退役删除） |
+| 习惯通知矩阵（v229 起） | `e2e/test-habit-notify.php` | 111 项（含 v295/v296 的 18 条变量用例） |
 | 日历重构 | `verify-calendar-v47.py` | 48 项（月视图待办 / 周视图时间线 / 布局重排 / 手机适配） |
 | 对比度 | `audit-contrast-v33` / `audit-stock-contrast` / `audit-cmd-contrast` | 468 次取样 |
 | 线上 | `e2e/live/full-v43.py` / `mobile-v43.py` | 32 / 12 项 |
