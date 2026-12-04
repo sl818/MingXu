@@ -108,9 +108,13 @@ class H(SimpleHTTPRequestHandler):
                 {'id': 'm1', 'time': '08:00', 'kind': 'med', 'source': 'med', 'priority': '紧急',
                  'title': '该吃药了', 'body': '阿莫西林 1片', 'channels': ['wecom']},
                 {'id': 't1', 'time': '09:00', 'kind': 'task', 'source': 'task', 'priority': '当日',
-                 'title': '该做这件事了', 'body': '交周报', 'channels': []},
+                 'title': '该做这件事了', 'body': '交周报', 'channels': [],
+                 # v295/v296：模板变量字段（点卡片后不能丢）
+                 'tag': '工作', 'taskPriority': '紧急', 'dueTime': '18:00',
+                 'subtaskDone': 1, 'subtaskTotal': 3, 'date': '2026-11-27'},
                 {'id': 'h_water', 'time': '10:30', 'kind': 'habit', 'source': 'water', 'priority': '日常',
-                 'title': '喝水', 'body': '今天还差 4 杯'},
+                 'title': '喝水', 'body': '今天还差 4 杯',
+                 'target': 9, 'unit': '杯', 'count': 5, 'date': '2026-11-27'},
                 {'id': 'c1', 'time': '12:00', 'kind': 'countdown', 'source': 'countdown', 'priority': '当日',
                  'title': '生日', 'body': '还有 3 天'},
                 {'id': 'n1', 'time': '15:00', 'kind': 'notice', 'source': 'notice', 'priority': '当日',
@@ -499,6 +503,21 @@ with sync_playwright() as pw:
     after_prev = pg.locator('#nr-tpl-preview').inner_text()
     chk('模板预览换成该条内容', '今天还差 4 杯' in after_prev and '今天还差 4 杯' not in before_prev,
         after_prev[:80])
+    # v297：点卡片后新增变量不能变空（notifyPlanRows 白名单漏字段的真实回归）
+    pg.click('[data-act="notify-tpl-scene"][data-s="water"]')
+    pg.wait_for_timeout(500)
+    rows_txt = pg.locator('.nr-vartable').inner_text()
+    chk('点卡片后 {习惯进度} 仍有值', '5/9杯' in rows_txt, rows_txt[:160])
+    pg.click('[data-act="notify-plan-item"][data-id="t1"]')
+    pg.wait_for_timeout(400)
+    pg.click('[data-act="notify-tpl-scene"][data-s="task"]')
+    pg.wait_for_timeout(500)
+    rows_task = pg.locator('.nr-vartable').inner_text()
+    chk('点卡片后 {标签} / {任务优先级} 仍有值', '工作' in rows_task and '紧急' in rows_task, rows_task[:200])
+    chk('点卡片后 {任务截止} 是「今天 18:00」', '今天 18:00' in rows_task, rows_task[:200])
+    chk('点卡片后 {子任务进度} 是「还剩 2 项」', '还剩 2 项' in rows_task, rows_task[:200])
+    pg.click('[data-act="notify-plan-clear"]')
+    pg.wait_for_timeout(300)
     pg.click('[data-act="notify-plan-clear"]')
     pg.wait_for_timeout(400)
     chk('清除选择后取消高亮', pg.locator('.nr-card.on').count() == 0)

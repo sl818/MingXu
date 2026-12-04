@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=296">
+<link rel="stylesheet" href="assets/app.css?v=297">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=296">
+<link rel="stylesheet" href="assets/theme-v2.css?v=297">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v296';
+  const APP_VERSION = 'v297';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -16760,7 +16760,11 @@
     const rows = [];
     (notifyPlan || []).forEach(function (it) {
       const src = String(it.source || it.kind || '');
-      rows.push({
+      /* v297：**先整条铺开再覆盖归一化字段**。原来是白名单拼行，v295/v296 新增的
+         模板变量（标签 / 截止时刻 / 子任务 / 习惯进度 / 运动目标…）全被丢掉，
+         表现就是「点一张卡片，变量对照表里这些行突然变空」。以后 push_preview
+         再加字段，这里不用跟着改。 */
+      rows.push(Object.assign({}, it, {
         id: String(it.id || '') || (String(it.kind || '') + '-' + String(it.time || '')),
         time: String(it.time || ''),
         kind: String(it.kind || ''),
@@ -16773,7 +16777,7 @@
         /* v261：条目级渠道原样带上来。null = 没设置（走板块）；[] = 一个都不走 */
         channels: Array.isArray(it.channels) ? it.channels : null,
         local: false
-      });
+      }));
     });
     if (typeof remindItems === 'function') {
       let local = [];
@@ -26076,7 +26080,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=296', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=297', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
