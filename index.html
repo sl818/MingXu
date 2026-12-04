@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=302">
+<link rel="stylesheet" href="assets/app.css?v=304">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=302">
+<link rel="stylesheet" href="assets/theme-v2.css?v=304">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v302';
+  const APP_VERSION = 'v304';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1611,6 +1611,8 @@
     data.navOrderAt = Math.max(0, Math.round(Number(data.navOrderAt) || 0));
     data.countdowns = normalizeCountdowns(data.countdowns);
     data.doses = isPlainObject(data.doses) ? data.doses : {};
+    /* v304：站内通知流水（新顶层字段，三处同步之一）。老数据没有这个键 → 规范化成空流水 */
+    data.notifyLog = notifyLogNorm(data.notifyLog);
     migrateState(data);
     /* 四个常驻模块（v170）：放在 migrateState 之后、Object.assign(seedState) 之前，
        这样「老数据只有 habits」时能从锚点提取，而 seedState 的默认值不会覆盖用户的配置。 */
@@ -2512,6 +2514,11 @@
 
     // 身体档案
     out.bodyProfile = Object.assign({}, remote.bodyProfile || {}, local.bodyProfile || {});
+
+    /* v304：站内通知流水（新顶层字段，三处同步之三）。
+       条目按 id 并集，readAt / doneAt 取较晚（Q6-B）——已读状态同步云端后，
+       两端各读一部分也不会互相把对方的「已读」抹掉。 */
+    out.notifyLog = notifyLogMerge(remote.notifyLog, local.notifyLog);
 
     return out;
   }
@@ -5622,6 +5629,342 @@
     return items;
   }
 
+  /* ============================================================
+     站内通知中心（v304）
+     ------------------------------------------------------------
+     陛下定：已读 / 全部已读**进 state 同步云端**（新顶层字段 state.notifyLog）；
+     面板是可翻历史的「消息流水」；角标 = 未读优先（无未读回落今天未完成数并降级）。
+     数据源仍是 todayTodoItems()（零新口径）——流水只负责把出现过的事项留档。
+     站内面板只展示、不外发，**不走通知路由**（那套只决定发不发信）。
+     ============================================================ */
+  const NOTIFY_LOG_KEEP_DAYS = 30;        /* Q4：保留最近 30 天 */
+  const NOTIFY_LOG_KEEP_MAX = 200;        /* Q4：最多 200 条 */
+  const NOTIFY_CENTER_PAGE = 30;          /* 面板「加载更早」每页条数 */
+  let notifyCenterShown = NOTIFY_CENTER_PAGE;
+
+  const NOTIFY_KIND_BY_VIEW = {
+    meds: 'med', board: 'task', habits: 'habit', water: 'water',
+    breathe: 'breathe', calendar: 'countdown', money: 'debt'
+  };
+  const NOTIFY_KIND_ICON = {
+    med: 'pill', task: 'board', habit: 'habits', water: 'water',
+    breathe: 'breathe', countdown: 'calendar', debt: 'money'
+  };
+  const NOTIFY_VIEW_LABEL = {
+    meds: '用药管理', board: '待办看板', habits: '习惯', water: '喝水',
+    breathe: '478呼吸法', calendar: '打卡日历', money: '清债'
+  };
+  /* 有模块开关的页面：模块关闭会让整块从 todayTodoItems 消失，
+     完成态推断必须放过它们，否则会被误记成「做完了」（Q10-A 的保护条件之一） */
+  const NOTIFY_MODULE_OF_VIEW = { meds: 'meds', water: 'water', breathe: 'breathe', money: 'money' };
+
+  function notifyLogNow() {
+    const d = new Date();
+    return fmt(d) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function notifyLogLater(a, b) {
+    const x = String(a || ''), y = String(b || '');
+    return x > y ? x : y;
+  }
+
+  /* 规范化：normalizeState / repairBackup 共用（顶层字段三处同步之二） */
+  function notifyLogNorm(raw) {
+    const out = { items: [], updatedAt: '' };
+    if (!raw || typeof raw !== 'object') return out;
+    const list = Array.isArray(raw.items) ? raw.items : [];
+    const seen = {};
+    list.forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      const id = String(x.id || '').trim();
+      if (!id || seen[id]) return;
+      seen[id] = 1;
+      out.items.push({
+        id: id,
+        key: String(x.key || ''),
+        kind: String(x.kind || ''),
+        view: String(x.view || ''),
+        title: String(x.title || '').slice(0, 120),
+        body: String(x.body || '').slice(0, 120),
+        at: String(x.at || ''),
+        readAt: String(x.readAt || ''),
+        doneAt: String(x.doneAt || '')
+      });
+    });
+    out.updatedAt = String(raw.updatedAt || '');
+    return out;
+  }
+
+  /* 合并（Q6-B）：条目按 id 并集；readAt / doneAt **取较晚**（一侧为空取非空）。
+     标题 / 正文 / at 以 at 较晚的一侧为主，避免旧文案盖掉新口径。 */
+  function notifyLogMerge(remote, local) {
+    const r = notifyLogNorm(remote), l = notifyLogNorm(local);
+    const map = {};
+    r.items.forEach(function (x) { map[x.id] = x; });
+    l.items.forEach(function (x) {
+      const cur = map[x.id];
+      if (!cur) { map[x.id] = x; return; }
+      const newer = String(x.at || '') > String(cur.at || '') ? x : cur;
+      const merged = Object.assign({}, newer);
+      merged.readAt = notifyLogLater(cur.readAt, x.readAt);
+      merged.doneAt = notifyLogLater(cur.doneAt, x.doneAt);
+      map[x.id] = merged;
+    });
+    const items = Object.keys(map).map(function (k) { return map[k]; });
+    items.sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+    return { items: items, updatedAt: notifyLogLater(r.updatedAt, l.updatedAt) };
+  }
+
+  function notifyLog() {
+    if (!state.notifyLog || !Array.isArray(state.notifyLog.items)) {
+      state.notifyLog = { items: [], updatedAt: '' };
+    }
+    return state.notifyLog;
+  }
+  function notifyLogUnreadCount() {
+    try {
+      return notifyLog().items.filter(function (x) { return !x.readAt; }).length;
+    } catch (e) { return 0; }
+  }
+
+  /* 条目进入流水的时刻：事项自带时刻且已过点就用它，否则用「发现时刻」。
+     绝不用未来时刻——否则相对时间会显示成负数。 */
+  function notifyLogAtFor(d, time) {
+    const now = new Date();
+    const hm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    const t = String(time || '');
+    return (/^\d{2}:\d{2}$/.test(t) && t <= hm) ? (d + 'T' + t) : notifyLogNow();
+  }
+
+  /* 裁剪（Q4）：保留最近 30 天 + 最多 200 条，超出从最旧的开始丢。
+     纯函数（不碰 state），e2e 通过 window.__lbNotifyLog.prune 直接单测。 */
+  function notifyLogPrune(items) {
+    const list = Array.isArray(items) ? items.slice() : [];
+    const cutoff = fmt(new Date(Date.now() - (NOTIFY_LOG_KEEP_DAYS - 1) * 86400000));
+    const kept = list.filter(function (x) {
+      const day = String((x && x.at) || '').slice(0, 10);
+      return !day || day >= cutoff;       /* 没有 at 的条目不裁（老数据兜底） */
+    });
+    kept.sort(function (a, b) {
+      return String((b && b.at) || '').localeCompare(String((a && a.at) || ''));
+    });
+    return kept.length > NOTIFY_LOG_KEEP_MAX ? kept.slice(0, NOTIFY_LOG_KEEP_MAX) : kept;
+  }
+
+  /* 巡检（Q3-A）：写入新出现的事项 + 推断完成（Q10-A）+ 裁剪（Q4）。
+     幂等：稳态下什么都不写，不会因为每分钟跑一次而反复触发云同步。 */
+  function notifyLogSync() {
+    if (mode === 'landing' || !cloud.user || !cloud.ready) return;
+    let live = [];
+    try { live = todayTodoItems(); } catch (e) { return; }
+    const log = notifyLog();
+    const d = todayStr();
+    const suffix = '|' + d;
+    let changed = false;
+
+    const liveByKey = {};
+    live.forEach(function (x) { liveByKey[x.key] = x; });
+    const have = {};
+    log.items.forEach(function (x) {
+      if (String(x.id || '').slice(-suffix.length) === suffix) have[x.key] = x;
+    });
+
+    /* 1) 新出现的事项 → 追加；已有的只同步标题（口径会变：「已过点」→「待服」），不动 at / readAt / doneAt */
+    live.forEach(function (x) {
+      const cur = have[x.key];
+      if (cur) {
+        const title = String(x.text || '');
+        if (cur.title !== title) { cur.title = title; changed = true; }
+        if (cur.view !== x.view) { cur.view = x.view; changed = true; }
+        return;
+      }
+      const kind = NOTIFY_KIND_BY_VIEW[x.view] || 'habit';
+      log.items.push({
+        id: x.key + suffix,
+        key: x.key,
+        kind: kind,
+        view: x.view,
+        title: String(x.text || ''),
+        body: NOTIFY_VIEW_LABEL[x.view] || '',
+        at: notifyLogAtFor(d, x.time),
+        readAt: '',
+        doneAt: ''
+      });
+      changed = true;
+    });
+
+    /* 2) 完成推断（Q10-A）：**只推断当天**（跨天消失是换天不是完成），
+       且模块关闭（整块断源）不算完成 */
+    log.items.forEach(function (it) {
+      if (String(it.id || '').slice(-suffix.length) !== suffix) return;
+      if (it.doneAt) return;
+      if (liveByKey[it.key]) return;
+      const mod = NOTIFY_MODULE_OF_VIEW[it.view];
+      if (mod && !isModuleOn(mod)) return;
+      it.doneAt = notifyLogNow();
+      changed = true;
+    });
+
+    /* 3) 裁剪（Q4）：最近 30 天 + 最多 200 条 */
+    const before = log.items.length;
+    log.items = notifyLogPrune(log.items);
+    if (log.items.length !== before) changed = true;
+
+    if (!changed) return;
+    log.updatedAt = notifyLogNow();
+    save();
+    updateShell();
+  }
+
+  function notifyLogMarkRead(id) {
+    const log = notifyLog();
+    let hit = null;
+    log.items.forEach(function (x) {
+      if (x.id === id && !x.readAt) { x.readAt = notifyLogNow(); hit = x; }
+    });
+    if (hit) {
+      log.updatedAt = notifyLogNow();
+      save();
+      updateShell();
+    }
+    return hit;
+  }
+
+  /* Q5-A：一次把**全部未读**（含更早日期）标为已读 */
+  function notifyLogReadAll() {
+    const log = notifyLog();
+    const now = notifyLogNow();
+    let n = 0;
+    log.items.forEach(function (x) { if (!x.readAt) { x.readAt = now; n++; } });
+    if (n) {
+      log.updatedAt = now;
+      save();
+      updateShell();
+    }
+    return n;
+  }
+
+  function notifyLogRelTime(iso) {
+    const s = String(iso || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return '';
+    const t = parseD(s.slice(0, 10));
+    if (!t || isNaN(t.getTime())) return '';
+    t.setHours(Number(s.slice(11, 13)), Number(s.slice(14, 16)), 0, 0);
+    const now = new Date();
+    const diff = Math.round((now - t) / 60000);
+    if (diff < 1) return '刚刚';
+    if (diff < 60) return diff + ' 分钟前';
+    if (diff < 1440) return Math.round(diff / 60) + ' 小时前';
+    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dd = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    const days = Math.round((d0 - dd) / 86400000);
+    if (days === 1) return '昨天 ' + s.slice(11, 16);
+    if (days > 1 && days < 7) return days + ' 天前';
+    return (t.getMonth() + 1) + '月' + t.getDate() + '日';
+  }
+  function notifyLogDayLabel(iso) {
+    const day = String(iso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '更早';
+    const t = parseD(day);
+    const now = new Date();
+    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dd = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    const days = Math.round((d0 - dd) / 86400000);
+    if (days === 0) return '今天';
+    if (days === 1) return '昨天';
+    return (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][t.getDay()];
+  }
+
+  function notifyCenterItemHtml(x) {
+    const cls = ['nc-item'];
+    if (!x.readAt) cls.push('is-unread');
+    if (x.doneAt) cls.push('is-done');
+    if (!x.doneAt && /已过点|已逾期/.test(String(x.title || ''))) cls.push('is-over');
+    const tag = x.doneAt ? '<em class="nc-tag done">已完成</em>'
+      : (/已过点/.test(String(x.title || '')) ? '<em class="nc-tag over">已过点</em>'
+        : (/已逾期/.test(String(x.title || '')) ? '<em class="nc-tag over">已逾期</em>' : ''));
+    return '<button type="button" class="' + cls.join(' ') + '" data-act="notify-item" data-id="' + esc(x.id) + '">' +
+      '<span class="nc-ico">' + icon(NOTIFY_KIND_ICON[x.kind] || 'today') + '</span>' +
+      '<span class="nc-main">' +
+        '<span class="nc-title"><span>' + esc(x.title) + '</span>' + tag + '</span>' +
+        '<span class="nc-body">' + esc(x.body || NOTIFY_VIEW_LABEL[x.view] || '') + '</span>' +
+      '</span>' +
+      '<span class="nc-side"><time class="nc-time">' + esc(notifyLogRelTime(x.at)) + '</time><i class="nc-dot"></i></span>' +
+    '</button>';
+  }
+
+  function notifyCenterHtml() {
+    const log = notifyLog();
+    const d = todayStr();
+    const suffix = '|' + d;
+    let live = [];
+    try { live = todayTodoItems(); } catch (e) { live = []; }
+    const liveOrder = {};
+    live.forEach(function (x, i) { liveOrder[x.key] = i; });
+
+    const all = log.items.slice();
+    const today = all.filter(function (x) { return String(x.id || '').slice(-suffix.length) === suffix; })
+      .sort(function (a, b) {
+        const da = !!a.doneAt, db = !!b.doneAt;
+        if (da !== db) return da ? 1 : -1;                 /* 未完成在前，已完成留档在后 */
+        const ia = liveOrder[a.key], ib = liveOrder[b.key];
+        if (ia !== undefined && ib !== undefined) return ia - ib;   /* 都未完成：按 todayTodoItems 的优先级 */
+        return String(b.at || '').localeCompare(String(a.at || ''));
+      });
+    const olderAll = all.filter(function (x) { return String(x.id || '').slice(-suffix.length) !== suffix; })
+      .sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+    const olderShown = olderAll.slice(0, notifyCenterShown);
+    const rest = olderAll.length - olderShown.length;
+
+    let body = '';
+    if (today.length) body += '<div class="nc-group">今天</div>' + today.map(notifyCenterItemHtml).join('');
+    const buckets = [];
+    olderShown.forEach(function (x) {
+      const day = String(x.at || '').slice(0, 10);
+      let b = buckets[buckets.length - 1];
+      if (!b || b.day !== day) { b = { day: day, list: [] }; buckets.push(b); }
+      b.list.push(x);
+    });
+    buckets.forEach(function (b) {
+      body += '<div class="nc-group">' + esc(notifyLogDayLabel(b.list[0].at)) + '</div>' +
+        b.list.map(notifyCenterItemHtml).join('');
+    });
+    if (!body) {
+      body = '<div class="nc-empty"><b>还没有通知</b>今天该做的都做完了，有新的待处理事项会出现在这里。</div>';
+    } else {
+      body += '<div class="nc-note">流水保留最近 ' + NOTIFY_LOG_KEEP_DAYS + ' 天 · 最多 ' + NOTIFY_LOG_KEEP_MAX + ' 条</div>';
+    }
+
+    const unread = notifyLogUnreadCount();
+    return '<div class="nc-head">' +
+        '<h3>通知中心</h3>' +
+        '<span class="nc-count">' + live.length + ' 项未完成 · ' + unread + ' 条未读</span>' +
+        '<span class="nc-sp"></span>' +
+        '<button type="button" class="nc-readall" data-act="notify-readall"' + (unread ? '' : ' disabled') + '>全部已读</button>' +
+        '<button type="button" class="nc-x" data-act="close-modal" aria-label="关闭">' +
+          '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '</div>' +
+      '<div class="nc-list">' + body + '</div>' +
+      '<div class="nc-foot"><button type="button" class="nc-more" data-act="notify-more"' + (rest ? '' : ' disabled') + '>' +
+        (rest ? '加载更早（还有 ' + rest + ' 条）' : '没有更早的了') + '</button></div>';
+  }
+
+  /* 面板开着时只重绘面板内容，不动整页（否则会打断滚动位置） */
+  function notifyCenterRefresh() {
+    const card = document.querySelector('#modal-root .nc-card');
+    if (!card) return;
+    card.innerHTML = notifyCenterHtml();
+  }
+
+  function notifyCenterModal() {
+    if (mode === 'landing' || !cloud.user) { notify('info', '登录后可用'); return; }
+    notifyLogSync();                        /* 先补一次，保证面板是最新的 */
+    notifyCenterShown = NOTIFY_CENTER_PAGE;
+    openModal('<div class="modal-card nc-card" role="dialog" aria-label="通知中心">' + notifyCenterHtml() + '</div>');
+    /* 窄屏贴底成 bottom sheet 要改遮罩的摆放方式（CSS 无 :has 依赖，直接打类） */
+    const bd = document.querySelector('#modal-root .modal-backdrop');
+    if (bd) bd.classList.add('nc-backdrop');
+  }
+
   /* 最多铺 3 条，剩下的折成「还有 N 条」——
      提醒来源从 3 类扩到 6 类之后，全铺开会把首屏整块顶下去 */
   function remindBannerHtml() {
@@ -5993,6 +6336,17 @@
      只挂两个函数引用，不参与产品逻辑，也不改变任何默认行为。 */
   window.__lbNotify = notify;
   window.__lbToast = toast;
+
+  /* e2e 钩子（v304）：通知流水的纯函数单测口。
+     snapshot 只读快照；norm / merge / prune 都是不碰 state 的纯函数；
+     sync 触发一次巡检（幂等）。不暴露 state 本身，也不参与产品逻辑。 */
+  window.__lbNotifyLog = {
+    snapshot: function () { return JSON.parse(JSON.stringify(notifyLog())); },
+    norm: function (raw) { return notifyLogNorm(raw); },
+    merge: function (remote, local) { return notifyLogMerge(remote, local); },
+    prune: function (items) { return notifyLogPrune(items); },
+    sync: function () { notifyLogSync(); }
+  };
 
 
   /* ============================================================
@@ -18259,13 +18613,22 @@
     }
     const b = document.getElementById('shell-badge');
     if (b) {
-      let n = 0;
-      /* v300：数字 = 今天还没做完的事项数（todayTodoItems），与发信排程无关 */
-      try { n = (mode !== 'landing' && cloud.user) ? todayTodoItems().length : 0; } catch (e) {}
+      let n = 0, muted = false;
+      /* v304（陛下定 Q1-C）：有未读 → 显示**未读条数**（红）；
+         无未读 → 回落「今天还没做完的事项数」并降级为中性色。
+         数据仍来自 todayTodoItems()（零新口径），未读数来自 state.notifyLog。 */
+      try {
+        if (mode !== 'landing' && cloud.user) {
+          const unread = notifyLogUnreadCount();
+          if (unread > 0) { n = unread; }
+          else { n = todayTodoItems().length; muted = true; }
+        }
+      } catch (e) { n = 0; }
+      /* v300 起：点「今日不再提醒」后数字保留、只把红色降级为中性色；跨天自动恢复 */
+      try { if (remindDismissedOn()) muted = true; } catch (e) {}
       b.hidden = !n;
       b.textContent = n > 99 ? '99+' : String(n);
-      /* v300：点「今日不再提醒」后数字保留，只把红色降级为中性色；跨天自动恢复 */
-      try { b.classList.toggle('is-muted', !!remindDismissedOn()); } catch (e) {}
+      b.classList.toggle('is-muted', muted);
     }
     const tb = st.querySelector('[data-act="theme"]');
     if (tb) {
@@ -18388,6 +18751,8 @@
     if (view === 'settings') mountNavDrag();
     updateSyncIndicator();
     remindSync();
+    /* v304：站内通知流水巡检（幂等，稳态下不写 state、不触发云同步） */
+    try { notifyLogSync(); } catch (e) { /* 流水失败不能影响渲染 */ }
   }
 
   function bindView() {
@@ -23521,6 +23886,8 @@
       cravings: normalizeCravings(data.cravings),
       packs: normalizePacks(data.packs),
       notices: normalizeNotices(data.notices),
+      /* v304：站内通知流水（新顶层字段，三处同步之二——漏这里导入备份会丢已读状态） */
+      notifyLog: notifyLogNorm(data.notifyLog),
       countdowns: normalizeCountdowns(data.countdowns),
       cardOrder: normalizeCardOrder(data.cardOrder),
       cardOrderAt: Math.max(0, Math.round(Number(data.cardOrderAt) || 0)),
@@ -25678,20 +26045,30 @@
         btn.setAttribute('aria-label', btn.title);
       }
     },
-    /* v300：顶栏铃铛 —— 跳到「今天最该处理的那一项」所在页面
-       （排序：用药已过点 > 待办已逾期 > 用药未到点 > 习惯未到点 > 其他） */
-    'shell-remind': () => {
-      let items = [];
-      try { items = todayTodoItems(); } catch (e) { items = []; }
-      const first = items[0];
-      if (!first) { notify('info', '今天没有未完成的事项'); return; }
-      if (VIEWS[first.view] && first.view !== view) {
-        view = first.view;
-        state.view = view;
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+    /* v304（陛下定 Q2-A）：顶栏铃铛 = 站内通知中心入口。
+       原 v300 的「跳到排序第一项 + toast」改由面板内条目点击承担。 */
+    'shell-remind': () => { notifyCenterModal(); },
+    /* 面板条目：标记已读 → 关面板 → 跳到对应页面处理 */
+    'notify-item': el => {
+      const id = el.dataset.id || '';
+      const hit = notifyLogMarkRead(id);
+      const log = notifyLog();
+      const item = hit || log.items.filter(function (x) { return x.id === id; })[0];
+      closeModal();
+      if (item && item.view && VIEWS[item.view]) {
+        goView(item.view);
+        notify('info', '已跳到「' + (NOTIFY_VIEW_LABEL[item.view] || item.view) + '」');
       }
-      notify('info', '先处理：' + first.text);
+    },
+    /* Q5-A：全部已读 = 全部未读（含更早日期） */
+    'notify-readall': () => {
+      const n = notifyLogReadAll();
+      notifyCenterRefresh();
+      if (n) notify('ok', '已全部标为已读');
+    },
+    'notify-more': () => {
+      notifyCenterShown += NOTIFY_CENTER_PAGE;
+      notifyCenterRefresh();
     },
     /* 导航顺序：只在同组内换位。写的是**完整一份 key 数组**，
        合并时才能整份覆盖，不会拼出两端交错的顺序（同 cardOrder）。 */
@@ -26303,8 +26680,9 @@
   setInterval(() => {
     if (cloud.pending && cloud.user && !cloud.pushing && !cloud.conflict) cloudPush();
   }, 45000);
-  /* 每分钟看一次有没有该提醒的；只在页面还活着时有效，关掉网页要靠日历订阅 */
-  setInterval(() => { notifyPing(false); }, 60000);
+  /* 每分钟看一次有没有该提醒的；只在页面还活着时有效，关掉网页要靠日历订阅。
+     v304：顺带巡检站内通知流水（新出现的事项入流水、完成的补 doneAt、裁剪）。 */
+  setInterval(() => { notifyPing(false); try { notifyLogSync(); } catch (e) {} }, 60000);
 
   /* 浏览器主动问「要不要装」时先拦下来存着，改由设置页/今日页的按钮触发，
      不然 Chrome 会自己弹一条很难看的横条 */
@@ -26335,7 +26713,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=302', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=304', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
