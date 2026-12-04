@@ -8,6 +8,7 @@
    ============================================================ */
 
 /* ===== 1. 令牌 · 浅色（默认） ===== */
+:root{--shell-max:none;}
 :root{
   --bg:#fbf3e7;
   --bg-glow:#fde8e8;
@@ -205,14 +206,14 @@
 
 /* ===== 3. 骨架：左侧菜单栏 272 / 顶栏 46 / 主区 1120 ===== */
 /* 左侧菜单栏排版 */
-:root[data-layout="wide"] .app{grid-template-columns:272px minmax(0,1fr);}
-:root[data-layout="wide"] .sidebar{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .app{grid-template-columns:272px minmax(0,1fr);}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar{
   width:272px;height:100vh;padding:16px 12px 12px;gap:0;
   flex-direction:column;align-items:stretch;
   background:var(--side-bg);border-right:1px solid var(--line-soft,#f4eadb);border-bottom:0;
   box-shadow:none;
 }
-:root[data-layout="wide"] .side-foot{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .side-foot{
   flex-direction:column;gap:2px;margin:0;padding-top:10px;
   border-top:1px solid var(--line-soft,#f4eadb);
 }
@@ -241,14 +242,14 @@
   margin:0 0 0 auto;padding:0;border:0;
   flex-direction:row;align-items:center;gap:8px;flex:none;
 }
-.main{max-width:none;padding:20px 28px 28px;}
-:root[data-layout="top"] .main{max-width:none;padding:20px 28px 32px;}
-:root[data-layout="wide"] .sync-indicator,
+.main{max-width:var(--shell-max,none);padding:20px 28px 28px;}
+:root[data-layout="top"] .main{max-width:var(--shell-max,none);padding:20px 28px 32px;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sync-indicator,
 :root[data-layout="top"] .sync-indicator{display:inline-flex!important;}
 /* 右栏彻底作废；主列的本周概览恢复显示 */
 .rail{display:none!important;}
-:root[data-layout="wide"] .today-grid{display:block;}
-:root[data-layout="wide"] .today-lower .week-panel{display:block;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid{display:block;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-lower .week-panel{display:block;}
 
 /* ===== 4. 组件笔触 ===== */
 /* 底色与光斑分开写：背景色单独成属性，避免被 app.css 的 background 简写整条覆盖，
@@ -318,7 +319,7 @@ body{
 .habit-count,.stat-card b,.vital-status .vnum,.move-ring-txt b{font-family:var(--font-sans);font-variant-numeric:tabular-nums;}
 
 /* 覆盖 v1 里带 id 的宽屏规则：顶栏版不再更宽 */
-:root[data-layout="top"] #main{max-width:none!important;}
+:root[data-layout="top"] #main{max-width:var(--shell-max,none)!important;}
 
 @media (max-width:1180px){
   .app{grid-template-columns:218px minmax(0,1fr);}
@@ -420,28 +421,28 @@ body{
 }
 
 /* 侧栏加宽后：导航项与分组标题同步放大一档（272px 有空间） */
-:root[data-layout="wide"] .nav-item{height:32px;font-size:14px;padding:0 10px;}
-:root[data-layout="wide"] .brand-text b{font-size:16px;}
-:root[data-layout="wide"] .side-user{margin-top:6px;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item{height:32px;font-size:14px;padding:0 10px;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .brand-text b{font-size:16px;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .side-user{margin-top:6px;}
 
 /* ===== 6. 宽布局的两处硬编码覆盖（app.css 里写死了主色与 max-width:none） ===== */
-:root[data-layout="wide"] .nav-item.active{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item.active{
   background:var(--side-active-bg);color:var(--side-active-text);
   font-weight:600;box-shadow:none;
 }
-:root[data-layout="wide"] .nav-item.active svg{opacity:1;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item.active svg{opacity:1;}
 /* 宽布局：主列填满可用宽度（陛下要求「填满屏幕」，不做居中留白） */
-:root[data-layout="wide"] .main{
-  width:100%;max-width:none;margin:0;padding:20px 28px 32px;
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .main{
+  width:100%;max-width:var(--shell-max,none);margin:0 auto;padding:20px 28px 32px;
 }
 /* v256：页脚贴底的前提是先让主列撑满行高。
-   app.css 里 `:root[data-layout="wide"] .app{align-items:start}` 是 v116 从内联样式
+   app.css 里 `:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .app{align-items:start}` 是 v116 从内联样式
    原样搬过来的，服务的是当年「左栏 228 + 主列 + 右栏 280」三区布局；右栏早已作废
    （.rail 被 display:none 干掉），这条只剩副作用：主列不拉伸 → 高度等于内容 →
    .site-footer 的 margin-top:auto 没有剩余空间可用（实测解析成 0px），页脚跟着内容
    停在中段。改成 stretch 后主列撑满行高，页脚自然落到底。
    .sidebar 自带 height:100vh，拉伸对它没有影响。 */
-:root[data-layout="wide"] .app{align-items:stretch;}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .app{align-items:stretch;}
 
 /* 主列填满后：网格允许更多列，避免每行只有两张大卡显得空 */
 .habit-grid{grid-auto-rows:minmax(0,auto);}
@@ -1724,3 +1725,114 @@ body{
   .qtl-i{grid-template-columns:78px 16px 1fr}
   .qtl-st{grid-column:3;padding:0 0 10px 12px}
 }
+
+/* ============================================================
+   v298 · 侧栏壳（平铺 / 留白）
+   ------------------------------------------------------------
+   平铺 = 侧栏 + 内容铺满可用宽度；留白 = 侧栏 + 内容 1600 居中。
+   折叠是壳能力（body.side-collapsed），与内容宽度无关。
+   顶栏固定 60，侧栏从顶栏下缘开始，主区用 padding-left 同步补位。
+   ============================================================ */
+:root{--shell-top-h:60px;--shell-side-w:280px;}
+:root[data-layout="framed"]{--shell-max:1600px;}
+:root[data-layout="flat"]{--shell-max:none;}
+
+:root:is([data-layout="flat"],[data-layout="framed"]) body{padding-top:var(--shell-top-h);}
+body[data-view="landing"] .shell-top{display:none!important;}
+
+/* 顶栏 */
+.shell-top{display:none;}
+:root:is([data-layout="flat"],[data-layout="framed"]) .shell-top{
+  display:flex;align-items:center;gap:10px;
+  position:fixed;top:0;left:0;right:0;z-index:90;
+  height:var(--shell-top-h);padding:0 20px;
+  background:var(--surface);border-bottom:1px solid var(--line);
+  transition:background .2s ease,border-color .2s ease;
+}
+@supports (backdrop-filter:blur(12px)){
+  :root:is([data-layout="flat"],[data-layout="framed"]) .shell-top{
+    background:color-mix(in srgb,var(--surface) 82%,transparent);
+    backdrop-filter:saturate(180%) blur(12px);
+  }
+}
+.shell-top .st-menu{position:relative;width:32px;height:32px;border:0;border-radius:8px;background:transparent;
+  display:grid;place-items:center;cursor:pointer;color:var(--muted);
+  transition:color .2s ease,background .2s ease;}
+.shell-top .st-menu:hover{color:var(--text);background:var(--surface-2);}
+.shell-top .st-menu:active{transform:scale(.92);}
+.shell-top .st-menu .ic{position:absolute;inset:0;display:grid;place-items:center;
+  transition:opacity .15s ease,transform .2s cubic-bezier(.16,1,.3,1);}
+.shell-top .st-menu .ic-menu{opacity:0;transform:rotate(-90deg) scale(.6);}
+.shell-top .st-menu .ic-x{opacity:1;transform:none;}
+:root:is([data-layout="flat"],[data-layout="framed"]) body.side-collapsed .shell-top .st-menu .ic-menu{opacity:1;transform:none;}
+:root:is([data-layout="flat"],[data-layout="framed"]) body.side-collapsed .shell-top .st-menu .ic-x{opacity:0;transform:rotate(90deg) scale(.6);}
+.shell-top .st-menu svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.shell-top .st-title{font:600 15px/1 var(--font-sans,system-ui);color:var(--text);}
+.shell-top .st-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.shell-top .st-search{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;cursor:pointer;
+  border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);
+  font:12.5px/1 var(--font-sans,system-ui);
+  transition:color .2s ease,border-color .2s ease,background .2s ease;}
+.shell-top .st-search:hover{color:var(--text);border-color:var(--line-strong);background:var(--surface-2);}
+.shell-top .st-search kbd{font:600 9.5px/1 var(--font-sans,system-ui);border:1px solid var(--line);
+  border-radius:4px;padding:2px 4px;background:var(--surface-2);margin-left:6px;color:var(--muted);}
+.shell-top .st-btn{position:relative;width:32px;height:32px;border:0;border-radius:8px;background:transparent;
+  display:grid;place-items:center;cursor:pointer;color:var(--muted);
+  transition:color .2s ease,background .2s ease,transform .15s ease;}
+.shell-top .st-btn:hover{color:var(--text);background:var(--surface-2);}
+.shell-top .st-btn:active{transform:scale(.92);}
+.shell-top .st-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.shell-top .st-add{width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:transparent;
+  display:grid;place-items:center;cursor:pointer;color:var(--muted);
+  transition:color .2s ease,border-color .2s ease,background .2s ease,transform .15s ease;}
+.shell-top .st-add:hover{color:var(--text);border-color:var(--line-strong);background:var(--surface-2);}
+.shell-top .st-add:active{transform:scale(.92);}
+.shell-top .st-add svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;}
+.shell-top .st-badge{position:absolute;top:3px;right:3px;min-width:15px;height:15px;border-radius:99px;
+  background:var(--accent);color:#fff;font:600 9.5px/15px var(--font-sans,system-ui);text-align:center;padding:0 4px;}
+.shell-top .st-user{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 5px;cursor:pointer;
+  border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);
+  font:12.5px/1 var(--font-sans,system-ui);
+  transition:border-color .2s ease,background .2s ease;}
+.shell-top .st-user:hover{border-color:var(--line-strong);background:var(--surface-2);}
+.shell-top .st-user i{width:24px;height:24px;border-radius:50%;background:var(--surface-2);color:var(--text);
+  font:600 11px/24px var(--font-sans,system-ui);font-style:normal;text-align:center;flex:none;}
+
+/* 壳：侧栏固定 280，主区让位 */
+:root:is([data-layout="flat"],[data-layout="framed"]) .app{
+  display:block;padding-left:var(--shell-side-w);min-height:100vh;
+  transition:padding-left .25s cubic-bezier(.16,1,.3,1);
+}
+:root:is([data-layout="flat"],[data-layout="framed"]) body.side-collapsed .app{padding-left:0;}
+:root:is([data-layout="flat"],[data-layout="framed"]) .sidebar{
+  position:fixed;top:var(--shell-top-h);left:0;z-index:60;
+  width:var(--shell-side-w);height:calc(100vh - var(--shell-top-h));
+  border-right:1px solid var(--line);background:var(--surface);
+  transform:none;
+  transition:transform .25s cubic-bezier(.16,1,.3,1),background .25s ease,border-color .25s ease;
+}
+:root:is([data-layout="flat"],[data-layout="framed"]) body.side-collapsed .sidebar{transform:translateX(-100%);pointer-events:none;}
+:root[data-layout="framed"] .main{box-sizing:border-box;}
+
+/* 侧栏菜单：200ms 右移 + 柔和高亮；选中项常驻左标识 */
+:root:is([data-layout="flat"],[data-layout="framed"]) .nav-item{position:relative;
+  transition:transform .2s cubic-bezier(.16,1,.3,1),background-color .2s ease,color .2s ease;}
+:root:is([data-layout="flat"],[data-layout="framed"]) .nav-item:hover{transform:translateX(4px);}
+:root:is([data-layout="flat"],[data-layout="framed"]) .nav-item.active::before{
+  content:"";position:absolute;left:0;top:50%;width:3px;height:16px;margin-top:-8px;
+  border-radius:0 2px 2px 0;background:var(--accent);
+}
+
+@media (max-width:1100px){
+  :root:is([data-layout="flat"],[data-layout="framed"]) body{padding-top:0;}
+  :root:is([data-layout="flat"],[data-layout="framed"]) .shell-top{display:none;}
+  :root:is([data-layout="flat"],[data-layout="framed"]) .app{padding-left:0;}
+  :root:is([data-layout="flat"],[data-layout="framed"]) .sidebar{display:none;}
+}
+
+/* v298：排版选择卡片 —— 两套（平铺 / 留白），旧顶栏按需追加 */
+.layout-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+.layout-pv-flat,.layout-pv-framed{align-items:stretch;}
+.layout-pv-flat .pv-side,.layout-pv-framed .pv-side{width:14px;height:100%;background:var(--accent);border-radius:3px;flex:none;}
+.layout-pv-flat .pv-body{flex:1;height:100%;background:var(--accent-soft);border-radius:3px;}
+.layout-pv-framed .pv-body{width:56%;height:100%;background:var(--accent-soft);border-radius:3px;margin:0 auto;}

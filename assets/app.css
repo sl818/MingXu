@@ -2419,7 +2419,7 @@ body{font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;transiti
    只有 3.9:1，11.5px 小字不达标），而是和 --text 做 78% / 85% 混合，
    实测 5.2:1 与 4.8:1；深色模式下混入的 --text 变浅，方向同样正确。
    ============================================================ */
-/* 未登录态必须盖掉站内布局：`:root[data-layout="wide"] .sidebar` 同样是 (0,3,0)，
+/* 未登录态必须盖掉站内布局：`:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar` 同样是 (0,3,0)，
    而且加载在本段之后——只写 `.app.landing .sidebar` 会被它按顺序反压回来。
    这里带上 body[data-view="landing"]，把特异性抬到 (0,3,1)。 */
 body[data-view="landing"]{background:var(--bg)}
@@ -3266,66 +3266,66 @@ body.modal-open{overflow:hidden;}
 /* ================================================================
    第三布局：wide 三区（左栏 228 + 主列自适应 + 右栏 280）
    ================================================================ */
-:root[data-layout="wide"] .app{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .app{
   display:grid;grid-template-columns:228px minmax(0,1fr);
   min-height:100vh;align-items:start;
 }
-:root[data-layout="wide"] .sidebar{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar{
   position:sticky;top:0;height:100vh;overflow-y:auto;
   display:flex;flex-direction:column;gap:2px;
   padding:20px 13px 14px;border-right:1px solid var(--line);
   background:var(--surface);
 }
-:root[data-layout="wide"] .sidebar::-webkit-scrollbar{width:0}
-:root[data-layout="wide"] .brand{padding:0 8px 14px;border-bottom:none;gap:10px}
-:root[data-layout="wide"] .brand-text b{font-size:15px}
-:root[data-layout="wide"] .brand-text small{font-size:9px;letter-spacing:.1em}
-:root[data-layout="wide"] .logo{width:34px;height:34px}
-:root[data-layout="wide"] .nav{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar::-webkit-scrollbar{width:0}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .brand{padding:0 8px 14px;border-bottom:none;gap:10px}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .brand-text b{font-size:15px}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .brand-text small{font-size:9px;letter-spacing:.1em}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .logo{width:34px;height:34px}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav{
   flex:1 1 auto;display:flex;flex-direction:column;gap:2px;
   padding:6px 0 0;overflow:visible;
 }
-:root[data-layout="wide"] .nav-item{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item{
   justify-content:flex-start;padding:9px 12px;border-radius:10px;
   font-size:13px;gap:10px;width:100%;
 }
-:root[data-layout="wide"] .nav-item svg{width:17px;height:17px;flex:none}
-:root[data-layout="wide"] .nav-item.active{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item svg{width:17px;height:17px;flex:none}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item.active{
   background:var(--accent);color:var(--on-accent);font-weight:600;
   box-shadow:0 6px 16px -10px color-mix(in srgb,var(--accent) 70%,transparent);
 }
-:root[data-layout="wide"] .nav-item.active svg{opacity:.95}
-:root[data-layout="wide"] .main{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item.active svg{opacity:.95}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .main{
   width:100%;max-width:none;margin:0;padding:24px 28px 56px;
 }
 /* wide 主列约 860px，Hero 内部等比压缩，保证战报与圆环同排不挤（仅在非手机宽度生效） */
 @media (min-width:701px){
-  :root[data-layout="wide"] .hero{padding:24px 26px;border-radius:20px}
-  :root[data-layout="wide"] .hero::before{left:26px;right:26px}
-  :root[data-layout="wide"] .hero h1{font-size:24px}
-  :root[data-layout="wide"] .hero-week{gap:16px;padding:0 16px}
-  :root[data-layout="wide"] .hw-big b{font-size:25px}
-  :root[data-layout="wide"] .hw-big span{font-size:11px}
-  :root[data-layout="wide"] .hw-meta{font-size:11px}
-  :root[data-layout="wide"] .hw-head{font-size:10px}
-  :root[data-layout="wide"] .hw-strip{height:56px;gap:6px}
-  :root[data-layout="wide"] .hw-track i{max-width:16px}
-  :root[data-layout="wide"] .hw-wd{font-size:9.5px}
-  :root[data-layout="wide"] .hw-num{font-size:9.5px}
-  :root[data-layout="wide"] .hero-ring{width:100px;height:100px}
-  :root[data-layout="wide"] .hero-pct b{font-size:25px}
-  :root[data-layout="wide"] .hero-chips{margin-top:14px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero{padding:24px 26px;border-radius:20px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero::before{left:26px;right:26px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero h1{font-size:24px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero-week{gap:16px;padding:0 16px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-big b{font-size:25px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-big span{font-size:11px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-meta{font-size:11px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-head{font-size:10px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-strip{height:56px;gap:6px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-track i{max-width:16px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-wd{font-size:9.5px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hw-num{font-size:9.5px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero-ring{width:100px;height:100px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero-pct b{font-size:25px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .hero-chips{margin-top:14px}
 }
 /* 导航分组标题 */
 .nav-group{display:none}
-:root[data-layout="wide"] .nav-group{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-group{
   display:block;font-size:10px;letter-spacing:.14em;font-weight:600;
   color:var(--muted);padding:14px 12px 5px;
 }
 /* 侧栏账户卡片 */
 .side-user{display:none}
-:root[data-layout="wide"] .side-user{display:block;margin-top:auto;padding-top:14px}
-:root[data-layout="wide"] .side-foot{display:none}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .side-user{display:block;margin-top:auto;padding-top:14px}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .side-foot{display:none}
 .su-card{
   display:flex;align-items:center;gap:9px;padding:9px 10px;
   border:1px solid var(--line);border-radius:12px;background:var(--surface-2);
@@ -3355,17 +3355,17 @@ body.modal-open{overflow:hidden;}
 .today-grid{display:block}
 .today-col{min-width:0}
 .rail{display:none}
-:root[data-layout="wide"] .today-grid{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid{
   display:grid;grid-template-columns:minmax(0,1fr) 280px;
   gap:22px;align-items:start;
 }
-:root[data-layout="wide"] .rail{
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .rail{
   display:flex;flex-direction:column;gap:13px;
   position:sticky;top:24px;
 }
 /* wide 布局下右栏已承担本周概览，主列不再重复 */
-:root[data-layout="wide"] .today-lower .week-panel{display:none}
-:root[data-layout="wide"] .today-lower{grid-template-columns:1fr}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-lower .week-panel{display:none}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-lower{grid-template-columns:1fr}
 .rail-card{
   background:var(--surface);border:1px solid var(--line);
   border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);
@@ -3432,37 +3432,37 @@ body.modal-open{overflow:hidden;}
 /* ============ 同步指示器：自动淡出 ============ */
 .sync-indicator{position:fixed;right:18px;bottom:20px;z-index:70;display:inline-flex;align-items:center;gap:6px;max-width:min(300px,calc(100vw - 36px));padding:7px 11px;border:1px solid var(--line-strong);border-radius:999px;background:color-mix(in srgb,var(--surface) 94%,transparent);color:var(--muted);font:inherit;font-size:10px;line-height:1.2;box-shadow:0 8px 24px -14px rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;transition:opacity .45s ease,transform .45s ease;}
 .sync-indicator.is-faded{opacity:0;transform:translateY(5px);pointer-events:none}
-:root[data-layout="wide"] .sync-indicator{display:none!important}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sync-indicator{display:none!important}
 
 /* ============ 响应式 ============ */
 @media (max-width:1180px){
-  :root[data-layout="wide"] .today-grid{grid-template-columns:minmax(0,1fr) 248px;gap:18px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid{grid-template-columns:minmax(0,1fr) 248px;gap:18px}
 }
 @media (max-width:960px){
-  :root[data-layout="wide"] .app{grid-template-columns:200px minmax(0,1fr)}
-  :root[data-layout="wide"] .sidebar{padding:16px 10px 12px}
-  :root[data-layout="wide"] .main{padding:20px 20px 48px}
-  :root[data-layout="wide"] .today-grid{grid-template-columns:1fr}
-  :root[data-layout="wide"] .rail{display:none}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .app{grid-template-columns:200px minmax(0,1fr)}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar{padding:16px 10px 12px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .main{padding:20px 20px 48px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid{grid-template-columns:1fr}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .rail{display:none}
 }
 @media (max-width:700px){
-  :root[data-layout="wide"] .app{display:block}
-  :root[data-layout="wide"] .sidebar{
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .app{display:block}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar{
     position:sticky;top:0;height:auto;min-height:0;overflow:visible;
     flex-direction:row;align-items:center;gap:10px;padding:10px 14px;
     border-right:none;border-bottom:1px solid var(--line);
   }
-  :root[data-layout="wide"] .nav{flex-direction:row;padding:0;gap:3px;overflow-x:auto;flex:1 1 auto}
-  :root[data-layout="wide"] .nav::-webkit-scrollbar{display:none}
-  :root[data-layout="wide"] .nav-item{width:auto;flex:none;padding:7px 11px;font-size:12px;white-space:nowrap}
-  :root[data-layout="wide"] .nav-item.active{background:var(--accent);color:var(--on-accent)}
-  :root[data-layout="wide"] .nav-group{display:none}
-  :root[data-layout="wide"] .side-user{display:none}
-  :root[data-layout="wide"] .brand{padding:0;border-bottom:none}
-  :root[data-layout="wide"] .main{padding:16px 14px 56px}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav{flex-direction:row;padding:0;gap:3px;overflow-x:auto;flex:1 1 auto}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav::-webkit-scrollbar{display:none}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item{width:auto;flex:none;padding:7px 11px;font-size:12px;white-space:nowrap}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-item.active{background:var(--accent);color:var(--on-accent)}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .nav-group{display:none}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .side-user{display:none}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .brand{padding:0;border-bottom:none}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .main{padding:16px 14px 56px}
               }
 @media (max-width:560px){
-  :root[data-layout="wide"] .sidebar{display:none}
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .sidebar{display:none}
     }
 /* v33：提醒面板与安装提示 */
 .remind-item.remind-more{color:var(--text);font-weight:500}

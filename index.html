@@ -19,8 +19,11 @@
   try{
     var lay = localStorage.getItem('lifeboard.layout');
     /* v87 删掉「左侧导航条」，老用户存的 side 一律退回 top */
-    if(['top','wide'].indexOf(lay) < 0) lay = 'top';
+    /* v298：flat / framed 为侧栏壳两套；旧的 wide 归一为 flat */
+    if (lay === 'wide') lay = 'flat';
+    if (['top','flat','framed'].indexOf(lay) < 0) lay = 'top';
     document.documentElement.setAttribute('data-layout', lay);
+    try{ if(localStorage.getItem('lifeboard.side')==='off') document.documentElement.className += ' side-boot'; }catch(e){}
     var m = localStorage.getItem('lifeboard.theme.mode');
     /* v2：只有浅色 / 深色两态，取消按时钟判断的「自动」 */
     if (m !== 'dark') m = 'light';
@@ -39,13 +42,27 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=297">
+<link rel="stylesheet" href="assets/app.css?v=298">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=297">
+<link rel="stylesheet" href="assets/theme-v2.css?v=298">
 </head>
 <body>
+<header class="shell-top" id="shell-top">
+  <button type="button" class="st-menu" data-act="shell-side" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏">
+    <span class="ic ic-x"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+    <span class="ic ic-menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
+  </button>
+  <span class="st-title" id="shell-title">仪表盘</span>
+  <div class="st-right">
+    <button type="button" class="st-search" data-act="search-open"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>搜索…<kbd>Ctrl K</kbd></button>
+    <button type="button" class="st-add" data-act="quick-add" aria-label="快速添加" title="快速添加"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="st-btn" data-act="shell-remind" aria-label="提醒" title="今日提醒"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="st-badge" id="shell-badge" hidden></span></button>
+    <button type="button" class="st-btn" data-act="theme" aria-label="明暗" title="切换深色"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
+    <button type="button" class="st-user" data-act="cloud-account" id="shell-user"><i>?</i><span>未登录</span></button>
+  </div>
+</header>
 <div class="app landing">
   <header class="sidebar">
     <div class="brand">
@@ -342,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v297';
+  const APP_VERSION = 'v298';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1719,7 +1736,10 @@
   let layout = (function () {
     try {
       const l = localStorage.getItem(LAYOUT_KEY);
-      return l === 'wide' ? l : 'top';   /* v87 起没有 side 了 */
+      /* v298：新增 flat（平铺）/ framed（留白）；旧的 wide 归一到 flat，top 保留兼容 */
+      if (l === 'flat' || l === 'framed') return l;
+      if (l === 'wide') return 'flat';
+      return 'top';
     } catch (e) { return 'top'; }
   })();
   let dragId = null;
@@ -17386,7 +17406,15 @@
      一旦允许记录组里插进「统计」，标题会重复出现，整个左栏就散了。 */
   function navOrderHtml() {
     const list = orderedNav();
-    const isDefault = list.every(function (n, i) { return n.key === NAV[i].key; });
+    /* v298：默认顺序按「分组序」算，不能直接比 NAV 原始数组（分组改过后两者不同，
+       否则默认状态下「恢复默认」按钮也不会变灰） */
+    const defList = NAV.filter(function (n) {
+      return ['meds', 'quit', 'water', 'move', 'breathe', 'money'].indexOf(n.key) < 0 || isModuleOn(n.key);
+    }).slice().sort(function (a, b) {
+      return NAV_GROUPS.indexOf(a.group) - NAV_GROUPS.indexOf(b.group);
+    });
+    const isDefault = list.length === defList.length &&
+      list.every(function (n, i) { return n.key === defList[i].key; });
     /* 今日置顶、不参与拖拽：单独一条，标「固定」 */
     const todayNav = list.filter(function (n) { return n.key === 'today'; })[0];
     const pinned = todayNav
@@ -17446,22 +17474,28 @@
       '<div class="page-head"><div><h2>设置</h2><p>外观、主题与账号。</p></div></div>' +
       '<div class="settings-wrap">' +
       '<div class="panel"><h3>排版</h3>' +
-        '<p class="muted-sm" style="margin-bottom:2px">选择导航布局；选择会记住。</p>' +
+        '<p class="muted-sm" style="margin-bottom:2px">左侧栏固定、可收起；两套只差内容宽度。选择会记住。</p>' +
         '<div class="layout-grid">' +
-          '<button class="layout-card' + (layout === 'top' ? ' active' : '') + '" data-act="set-layout" data-layout="top">' +
-            '<span class="layout-preview layout-pv-top"><i></i><i></i><i></i></span>' +
-            '<span class="layout-name">顶部导航条' + (layout === 'top' ? ' <i>✓</i>' : '') + '</span>' +
-            '<span class="layout-desc">内容全宽 · 横向导航</span>' +
+          '<button class="layout-card' + (layout === 'flat' ? ' active' : '') + '" data-act="set-layout" data-layout="flat">' +
+            '<span class="layout-preview layout-pv-flat"><i class="pv-side"></i><i class="pv-body"></i></span>' +
+            '<span class="layout-name">平铺' + (layout === 'flat' ? ' <i>✓</i>' : '') + '</span>' +
+            '<span class="layout-desc">左侧栏 · 内容铺满</span>' +
           '</button>' +
-          '<button class="layout-card' + (layout === 'wide' ? ' active' : '') + '" data-act="set-layout" data-layout="wide">' +
-            '<span class="layout-preview layout-pv-wide"><i></i><i></i><i></i><i></i></span>' +
-            '<span class="layout-name">左侧菜单栏' + (layout === 'wide' ? ' <i>✓</i>' : '') + '</span>' +
-            '<span class="layout-desc">左栏分组 · 内容定宽 1210</span>' +
+          '<button class="layout-card' + (layout === 'framed' ? ' active' : '') + '" data-act="set-layout" data-layout="framed">' +
+            '<span class="layout-preview layout-pv-framed"><i class="pv-side"></i><i class="pv-body"></i></span>' +
+            '<span class="layout-name">留白' + (layout === 'framed' ? ' <i>✓</i>' : '') + '</span>' +
+            '<span class="layout-desc">两侧留白 · 内容定宽 1600</span>' +
           '</button>' +
+          (layout === 'top' ?
+            '<button class="layout-card" data-act="set-layout" data-layout="top">' +
+              '<span class="layout-preview layout-pv-top"><i></i><i></i><i></i></span>' +
+              '<span class="layout-name">顶部导航条 <i>旧</i></span>' +
+              '<span class="layout-desc">当前使用的旧版排版</span>' +
+            '</button>' : '') +
         '</div>' +
       '</div>' +
       '<div class="panel"><h3>导航顺序</h3>' +
-        '<p class="muted-sm" style="margin-bottom:2px">三种排版和手机「更多」抽屉共用这一个顺序。' +
+        '<p class="muted-sm" style="margin-bottom:2px">两套排版和手机「更多」抽屉共用这一个顺序。' +
           '只能在组内上下调：「记录」组在前、「回顾」组在后。</p>' +
         navOrderHtml() +
       '</div>' +
@@ -17497,15 +17531,15 @@
     /* 今日改名「仪表盘」，group 用不在 NAV_GROUPS 里的 '顶'：orderedNav 的 indexOf 返回 -1，
        天然排最前、且不落进任何分组（设置页排序里也不参与拖拽）。 */
     { key: 'today', label: '仪表盘', icon: 'today', group: '顶', wideLabel: '仪表盘' },
-    { key: 'meds', label: '用药', icon: 'pill', group: '记录', wideLabel: '用药管理' },
-    { key: 'quit', label: '戒烟', icon: 'quit', group: '记录', wideLabel: '戒烟' },
-    { key: 'water', label: '喝水', icon: 'water', group: '记录', wideLabel: '喝水' },
-    { key: 'move', label: '运动', icon: 'move', group: '记录', wideLabel: '运动' },
-    { key: 'breathe', label: '478呼吸法', icon: 'breathe', group: '记录', wideLabel: '478呼吸法' },
+    { key: 'meds', label: '用药', icon: 'pill', group: '健康', wideLabel: '用药管理' },
+    { key: 'quit', label: '戒烟', icon: 'quit', group: '健康', wideLabel: '戒烟' },
+    { key: 'water', label: '喝水', icon: 'water', group: '健康', wideLabel: '喝水' },
+    { key: 'move', label: '运动', icon: 'move', group: '健康', wideLabel: '运动' },
+    { key: 'breathe', label: '478呼吸法', icon: 'breathe', group: '健康', wideLabel: '478呼吸法' },
     { key: 'board', label: '待办', icon: 'board', group: '记录', wideLabel: '待办看板' },
     { key: 'money', label: '清债', icon: 'money', group: '记录', wideLabel: '清债' },
     { key: 'habits', label: '习惯', icon: 'habits', group: '记录', wideLabel: '习惯' },
-    { key: 'weight', label: '体重', icon: 'weight', group: '记录', wideLabel: '体重与 BMI' },
+    { key: 'weight', label: '体重', icon: 'weight', group: '健康', wideLabel: '体重与 BMI' },
     { key: 'essays', label: '随笔', icon: 'essay', group: '记录', wideLabel: '随笔' },
     { key: 'calendar', label: '日历', icon: 'calendar', group: '回顾', wideLabel: '打卡日历' },
     { key: 'stats', label: '统计', icon: 'stats', group: '回顾', wideLabel: '数据统计' },
@@ -17562,7 +17596,7 @@
 
   /* 实际导航顺序：NAV 常量只管「有哪些页 + 默认顺序」，顺序全部由这里算。
      跟 PINNED_IDS / orderedPinnedIds 是同一个分工——常量管集合，顺序单独算。 */
-  const NAV_GROUPS = ['记录', '回顾', '设置'];
+  const NAV_GROUPS = ['记录', '健康', '回顾', '设置'];
   function orderedNav() {
     const pref = Array.isArray(state.navOrder) ? state.navOrder : [];
     const rank = function (k) {
@@ -18060,6 +18094,50 @@
     return ctl;
   }
 
+
+  /* v298：侧栏壳的顶栏同步（标题 / 账号 / 提醒角标 / 折叠态） */
+  function updateShell() {
+    const st = document.getElementById('shell-top');
+    if (!st) return;
+    if (!window.__sideInit) {
+      window.__sideInit = 1;
+      try {
+        if (localStorage.getItem('lifeboard.side') === 'off') document.body.classList.add('side-collapsed');
+      } catch (e) {}
+    }
+    const cur = orderedNav().filter(function (n) { return n.key === view; })[0];
+    const title = document.getElementById('shell-title');
+    if (title) title.textContent = (cur && (cur.wideLabel || cur.label)) || '仪表盘';
+    const u = document.getElementById('shell-user');
+    if (u) {
+      const mail = (cloud.user && (cloud.user.email || cloud.user.display_name)) || '';
+      u.innerHTML = '<i>' + esc((mail || '?').slice(0, 1).toUpperCase()) + '</i><span>' + esc(mail || '未登录') + '</span>';
+    }
+    const b = document.getElementById('shell-badge');
+    if (b) {
+      let n = 0;
+      try { n = (mode !== 'landing' && cloud.user) ? remindItems().length : 0; } catch (e) {}
+      b.hidden = !n;
+      b.textContent = n;
+    }
+    const tb = st.querySelector('[data-act="theme"]');
+    if (tb) {
+      const dark = themeMode === 'dark';
+      tb.innerHTML = dark
+        ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>';
+      tb.title = dark ? '切换浅色' : '切换深色';
+      tb.setAttribute('aria-label', tb.title);
+    }
+    const menu = st.querySelector('.st-menu');
+    if (menu) {
+      const off = document.body.classList.contains('side-collapsed');
+      menu.setAttribute('aria-expanded', off ? 'false' : 'true');
+      menu.title = off ? '展开侧栏' : '收起侧栏';
+      menu.setAttribute('aria-label', menu.title);
+    }
+  }
+
   function render() {
     /* v209：view 兜底 —— 停用的模块不能通过书签/旧入口进入，回仪表盘 */
     if (['meds', 'quit', 'water', 'move', 'breathe', 'money'].indexOf(view) >= 0 && !isModuleOn(view)) {
@@ -18097,7 +18175,8 @@
       remindStop();
       return;
     }
-    const wide = document.documentElement.dataset.layout === 'wide';
+    const _lay = document.documentElement.dataset.layout;
+    const wide = (_lay === 'wide' || _lay === 'flat' || _lay === 'framed');
     const navItem = n => '<button class="nav-item ' + (view === n.key ? 'active' : '') + '" data-nav="' + n.key + '">' +
       icon(n.icon) + '<span>' + (wide && n.wideLabel ? n.wideLabel : n.label) + '</span></button>';
     if (wide) {
@@ -18137,6 +18216,8 @@
         su.innerHTML = '';
       }
     }
+    updateShell();
+
     const mnav = $('#mobile-nav');
     if (mnav) {
       mnav.innerHTML = MOBILE_NAV.map(n => {
@@ -25432,11 +25513,32 @@
     },
     'set-layout': el => {
       const next = el.dataset.layout;
-      layout = next === 'wide' ? 'wide' : 'top';
+      layout = (next === 'flat' || next === 'framed') ? next : 'top';
       document.documentElement.setAttribute('data-layout', layout);
       try { localStorage.setItem(LAYOUT_KEY, layout); } catch (e) {}
       render();
-      notify('info', '排版：' + (layout === 'top' ? '顶部导航条' : '左侧菜单栏'));
+      const name = layout === 'framed' ? '留白' : (layout === 'flat' ? '平铺' : '顶部导航条');
+      notify('info', '排版：' + name);
+    },
+    /* v298：侧栏壳折叠（平铺 / 留白共用），状态只存本地 */
+    'shell-side': () => {
+      const off = document.body.classList.toggle('side-collapsed');
+      try { localStorage.setItem('lifeboard.side', off ? 'off' : 'on'); } catch (e) {}
+      const btn = document.querySelector('.shell-top .st-menu');
+      if (btn) {
+        btn.setAttribute('aria-expanded', off ? 'false' : 'true');
+        btn.title = off ? '展开侧栏' : '收起侧栏';
+        btn.setAttribute('aria-label', btn.title);
+      }
+    },
+    /* v298：顶栏铃铛 —— 跳到今日提醒条（有则滚过去并高亮） */
+    'shell-remind': () => {
+      const bar = document.querySelector('.remind-bar');
+      if (!bar) { notify('info', '今天没有需要处理的提醒'); return; }
+      bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      bar.style.transition = 'box-shadow .3s';
+      bar.style.boxShadow = '0 0 0 3px var(--accent-soft)';
+      setTimeout(() => { bar.style.boxShadow = ''; }, 1400);
     },
     /* 导航顺序：只在同组内换位。写的是**完整一份 key 数组**，
        合并时才能整份覆盖，不会拼出两端交错的顺序（同 cardOrder）。 */
@@ -26080,7 +26182,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=297', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=298', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

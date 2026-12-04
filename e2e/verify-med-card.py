@@ -187,7 +187,7 @@ with sync_playwright() as p:
     pg.screenshot(path='design/shots/medcard-v2-saved.png')
 
     # ---------- 6. wide 布局 / 手机 ----------
-    for layout in ('wide',):
+    for layout in ('flat',):
         pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(1000)
         pg.click(f'[data-act="set-layout"][data-layout="{layout}"]'); pg.wait_for_timeout(900)
         pg.click('.nav-item[data-nav="today"]'); pg.wait_for_timeout(1500)
@@ -200,7 +200,7 @@ with sync_playwright() as p:
         rec(f'[{layout}] 两列且无溢出', w['cols'] == 2 and w['ovf'] <= 1, json.dumps(w, ensure_ascii=False))
         pg.screenshot(path=f'design/shots/medcard-v2-{layout}.png')
         pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(900)
-        pg.click('[data-act="set-layout"][data-layout="top"]'); pg.wait_for_timeout(800)
+        pg.click('[data-act="set-layout"][data-layout="framed"]'); pg.wait_for_timeout(800)
     ctx.close()
 
     mctx = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)

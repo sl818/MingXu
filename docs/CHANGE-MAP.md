@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-04 · 对应代码版本 **v297**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-04 · 对应代码版本 **v298**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -246,6 +246,10 @@
 | 位置 | 说明 |
 | --- | --- |
 | `NAV` / `MORE_PAGES` / `orderedNav` | 17 个页面；手机上部分进「更多」抽屉 |
+| 布局值域（v298） | `top`（旧顶栏，兼容不出卡）/ `flat`（平铺）/ `framed`（留白）；旧 `wide` 读取时归一为 `flat`。设置页只出「平铺 / 留白」两张卡，当前是 `top` 时追加兼容卡 |
+| 内容宽度（v298） | **唯一来源 `--shell-max`**：`top`/`flat` = `none`，`framed` = `1600`。定义在 `theme-v2.css` 顶部；`app.css` 里的 1240/1200 已被主题层覆盖，别再去那里改 |
+| 侧栏壳（v298） | `.shell-top`（固定 60，菜单键/页名/搜索/＋/铃铛/明暗/账号）+ `.sidebar`（`fixed; top:60; width:280`）+ 主区 `padding-left` 过渡。折叠走 `body.side-collapsed`，状态存 `lifeboard.side`，**两套布局共用** |
+| 侧栏动效（v298） | 菜单项悬停向右位移 4px（`transform`）+ `--surface-2` 高亮，200ms `cubic-bezier(.16,1,.3,1)`；选中项 `::before` 3px 左条常驻。改值时注意壳规则带 `:root:is(...)` 权重，折叠态要同等前缀才盖得住 |
 | 弹窗关闭口径（v244） | `openModal` 里遮罩 mousedown 只在「非表单弹窗」注册：卡片是 `<form class="modal-card">` 或带 `data-keep-open="1"`（账号资料、盘点库存两个 div 型特例）时**点遮罩不关**，防填一半误触丢失；**ESC / 取消 / × / 保存后自动关全保留**。新增表单弹窗默认自动被拦（判据是 `<form>`），div 型有输入的要补 `data-keep-open`。`closeModal` 的 `data-must-settle` 强制逻辑（运动补数据）不变。**v280 起改为「有改动才拦」（空表单点遮罩可关），见日志 v280** |
 | 主题 | **只有 1 套**（暖纸 / 白卡 / 一支红笔），分浅色与深色两态；v135 起六套皮肤机制已全部删除 |
 | 明暗切换 | `<html data-theme="light\|dark">`，首屏内联脚本按 localStorage 设置（v2 起**取消按时间自动判断**），防闪白 |
@@ -552,6 +556,7 @@
 | 2026-12-01 | v258 | 9.4 / 附 | **通知路由新增 `{药品名称}` 模板变量（陛下点名）**：用药场景的文案模板多一个只输出药名的变量，值 = 用户填的药名本身，**不带剂量、单位、服药时刻**（那些仍在 `{正文}` 里）。链路四处：①`api/schedule.php` 用药段两处产出（每个时段条 + 长期疗程复诊条）补 `medName`；②`lb_notify_merge_med` 同刻多药合并时用「、」拼接药名，合并条也有这个变量；③`lb_notify_text_render` 变量表 +1（11 个），`push_preview` 下发 `medName` 供前端取值；④前端 `notifyRouteTplHtml` 变量条插入 `{药品名称}`、`notifyTplVars` 从选中条目取 `sample.medName`、`notifyBrowserTpl` 显式置空（浏览器本地通知按类目聚合，拿不到单味药名，留空比留占位符好）。测试：`test-habit-notify.php` 86（新增 4 项：字段下发 / 只给药名 / 不含剂量时刻 / 合并顿号）、`verify-notify-route.py` 58（新增 2 项：变量条存在 / 点变量插入光标处）、`test-schedule.php` 154、`test-push.php` 28、`test-push-tick.php` 53、`test-ics.php` 76、`verify-habit-notify.py` 86 全绿。**v257 被并行会话（周条角标 `0329dfb`）占用，顺延 v258**。SW → v258，包已生成待上传 | 会话：通知模板变量 |
 | 2026-12-01 | v260 | 9.4 / 附 | **提醒邮件收件人修正（陛下实测发现，v260 修）**：配置了邮件渠道后，提醒没有进账号绑定邮箱，而是进了 SMTP 发件邮箱。根因在 `api/mailer.php` 的 `lb_mail_send_to_user()`：收件人写成 `$cfg['user']`（SMTP 登录账号），而 SMTP 层又强制 `from === user`，于是每封提醒都被投回发件箱自己；`mail_test` 接口却用 `users.email`，两条路径口径从 v121 起就不一致。修法：新增 `lb_mail_recipient($pdo,$uid)` 取 `users.email`（过滤非法值），主路径用它当收件人；账号邮箱缺失或非法时才回落 SMTP 账号（宁可按老路径送达，也不静默不发）。前端配置页文案同步改成「测试邮件与到点提醒都只发到你的账号邮箱 X，发件邮箱只负责发、不当作收件箱」。测试：`test-mailer.php` 56（新增 [8] 七项：取 users.email / 空串 / 非法 / 用户不存在 / 两个用户各取各的邮箱 / 源码不再出现 `lb_mail_send($cfg, $cfg['user']` / 已改用 `lb_mail_recipient`），`test-push-tick.php` 53、`test-notify-prefs.php` 94、`test-notify-channel.php` 27 全绿。SW → v260，包已生成待上传；上传后跑 `python tools/smoke_test.py --expect v260` | 会话：邮件收件人修正 |
 | 2026-11-30 | v250 | 9.6 / 14 | **v250 补丁包（陛下点名）**：输入框皮肤修复（4 处 label.field 包装，见 22:18 前记录）已随并行会话 v249 提交入库；本版仅版本号 bump v249→v250（四处，diff 核验仅版本号）。内容 = v249 全量 + 修复。`make_release.py --worktree --allow-dirty` 打包（工作区含本轮收尾文档），包内验证：版本 v250 / 修复 4 处 / 权限全 644 / 25 文件依赖核对过。**上传后必跑** `python tools/smoke_test.py --expect v250`。SW → v250 | 会话：用户管理改版落地 |
+| 2026-12-04 | v298 | 9 / 附 / 14 | **侧栏壳 + 留白布局（陛下定，P0–P5 一次落地）**：①宽度收口——`theme-v2.css` 四处 `max-width:none` 改为 `var(--shell-max,none)`，`--shell-max` 成为唯一来源（此前 app.css 定义 1240/1200、主题层全抹平，改一处不生效）；②新增布局值 `flat`（平铺）/`framed`（留白），旧 `wide` 读取时归一为 `flat`，`top` 保留兼容不出卡；③壳：`.shell-top` 固定 60 顶栏（菜单键/页名/搜索/＋/铃铛/明暗/账号），侧栏改 `fixed; top:60; width:280`，主区 `padding-left` 同步过渡，`body.side-collapsed` 折叠（250ms，两套布局共用）；④侧栏菜单悬停 200ms 右移 4px + 柔和高亮，选中项常驻 3px 左条；⑤设置页排版改两张卡（平铺/留白），当前为 `top` 时追加一张旧版兼容卡；⑥导航新增「健康」组（用药/戒烟/喝水/运动/478/体重），`NAV_GROUPS` 四组，`navOrderHtml` 的默认顺序改为按分组序比较（否则默认态「恢复默认」按钮不变灰）。测试：regression-v3 28/28、verify-v15 44/44、verify-nav-order 17/17、verify-mobile-nav 44/44、batch3 60/60；`_check_script.mjs` 无缺失 handler。P0 单独做过像素比对（1440 整页 diff = 0）。SW → v298 | 会话：侧栏壳与留白布局 |
 | 2026-12-01 | v256 | 3 / 9 / 附 | **待办列内滚动 + 全站页脚贴底（陛下两项需求）**：①四列高度封顶、卡片列表在列内滚动——`.board` 新增 `--col-max:clamp(340px,100vh−470px,780px)`、`.col` 加 `max-height`、`.col-body` 加 `flex:1 1 auto/overflow-y:auto/overscroll-behavior:contain`，列头在滚动容器外天然固定；`≤960px` 单列堆叠不套内部滚动。实测 27 条任务 1440×900：列高 1650→430、文档 2239→1019。**坑：`scrollbar-width`/`scrollbar-color` 与 `::-webkit-scrollbar` 不能混写**——Chrome 见到标准属性就整段忽略伪元素定制，滑块退回系统观感（几乎看不见）。②页脚贴底——根因是 `:root[data-layout="wide"] .app{align-items:start}`（v116 从内联样式搬来，服务已作废的「左栏+主列+右栏」三区）让主列不拉伸，`.site-footer{margin-top:auto}` 没有剩余空间可吃（实测解析 0px）；改 `stretch` 后全站生效，功能模块页页脚距视口底 220px→32px；打印时 `margin-top` 归零防空白页。③配套 `dragAutoScroll()`：原生 HTML5 拖拽不会自己滚，指针进入 `.col-body` 上下 44px 边带按偏离量线性加速（卡片与容器两处 dragover 都要调，卡片那条 `stopPropagation`）。测试：board-v2 20、task-drawer 51、task-subtasks 43、archive 52、regression 30、mobile-nav 44、batch3 60、v15 35 全绿；三套对比度审计 0 处低于 AA（34 个 `.habit-done` 元素缺失为既有）。截图与对比页：`docs/待办列内滚动-前后对比.html` + `docs/images/{before,after}-board-*.png`。**v255 被并行会话（戒烟补卡修复 `254820a`）占用，按规矩顺延 v256**。SW → v256，**已上线 v256**（冒烟 6/6，四文件 md5 与 HEAD 相符） | 会话：待办列内滚动 + 页脚贴底 |
 
 ---

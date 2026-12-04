@@ -28,8 +28,10 @@ def chk(name, ok, detail=''):
         print('  ✗ %s  << %s' % (name, detail))
 
 
-DEFAULT = ['today', 'meds', 'quit', 'water', 'move', 'breathe', 'board', 'money', 'habits',
-           'weight', 'essays', 'calendar', 'stats', 'modules', 'notifyroute', 'config', 'settings']
+# v298：新增「健康」组，6 个健康模块从「记录」挪入
+DEFAULT = ['today', 'board', 'money', 'habits', 'essays',
+           'meds', 'quit', 'water', 'move', 'breathe', 'weight',
+           'calendar', 'stats', 'modules', 'notifyroute', 'config', 'settings']
 NAV_ORDER_JS = "() => [...document.querySelectorAll('#nav .nav-item')].map(b => b.dataset.nav)"
 
 
@@ -84,9 +86,10 @@ with sync_playwright() as p:
     print('\n[2] 设置页的排序面板')
     go(pg, 'settings')
     n = names(pg)
-    chk('共 17 行（今日 + 记录 10 + 回顾 2 + 设置 4）', len(n) == 17, str(len(n)))
-    chk('顺序：仪表盘置顶 + 三组',
-        n == ['仪表盘', '用药', '戒烟', '喝水', '运动', '478呼吸法', '待办', '清债', '习惯', '体重', '随笔',
+    chk('共 17 行（今日 + 记录 4 + 健康 6 + 回顾 2 + 设置 4）', len(n) == 17, str(len(n)))
+    chk('顺序：仪表盘置顶 + 四组',
+        n == ['仪表盘', '待办', '清债', '习惯', '随笔',
+              '用药', '戒烟', '喝水', '运动', '478呼吸法', '体重',
               '日历', '统计', '模块', '通知路由', '配置', '设置'], str(n))
     chk('今日置顶行没有拖拽手柄',
         pg.locator('.no-row', has_text='仪表盘').locator('.drag-handle').count() == 0)
@@ -104,7 +107,7 @@ with sync_playwright() as p:
     chk('导航条跟着变', keys2.index('stats') + 1 == keys2.index('calendar'), str(keys2))
 
     print('\n[4] 两种排版都用同一个顺序')
-    for lay in ('wide', 'top'):
+    for lay in ('flat', 'framed'):
         pg.evaluate("(l) => document.querySelector('[data-act=\"set-layout\"][data-layout=\"'+l+'\"]').click()", lay)
         pg.wait_for_timeout(600)
         got = pg.evaluate(NAV_ORDER_JS)

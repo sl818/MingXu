@@ -131,7 +131,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
 
     # ---------- A. 三布局 × 8 页面 ----------
-    for layout in ('wide', 'top'):
+    for layout in ('flat', 'framed'):
         board['data'] = json.loads(json.dumps(BASE_DATA))
         ctx = br.new_context(viewport={'width': 1440, 'height': 900}, device_scale_factor=1)
         pg = ctx.new_page()
@@ -216,23 +216,26 @@ with sync_playwright() as p:
     pg.click('[data-act="cloud-login"]'); pg.wait_for_timeout(400)
     pg.fill('input[name="email"]', 'test@example.com'); pg.fill('input[name="password"]', 'test@example.com')
     pg.click('form.modal-card button[type="submit"]'); pg.wait_for_timeout(2800)
-    for target, chk in [('wide', 'grid'), ('top', 'flex')]:
+    for target, chk in [('flat', 'block'), ('framed', 'block')]:
         pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(900)
-        n = pg.locator('button[data-act="set-layout"]').count()
-        if target == 'wide' and n != 2:
-            rec('排版选择器 2 张卡片', False, f'{n} 张')
+        names = [t.strip() for t in pg.locator('.layout-name').all_inner_texts()]
+        # v298：平铺 / 留白两张；当前是旧顶栏版时多一张兼容卡（共 3 张）
+        has = any('平铺' in x for x in names) and any('留白' in x for x in names)
+        want = 3 if pg.evaluate("document.documentElement.dataset.layout") == 'top' else 2
+        if not has or len(names) != want:
+            rec('排版卡片（平铺/留白）', False, f'{names}')
         pg.click(f'[data-act="set-layout"][data-layout="{target}"]'); pg.wait_for_timeout(900)
         got = pg.evaluate("() => ({lay: document.documentElement.dataset.layout, app: getComputedStyle(document.querySelector('.app')).display})")
         rec(f'切换到 {target}', got['lay'] == target and got['app'] == chk, json.dumps(got))
     pg.reload(wait_until='networkidle'); pg.wait_for_timeout(2500)
     kept = pg.evaluate("() => ({lay: document.documentElement.dataset.layout, items: document.querySelectorAll('.nav-item').length})")
     # v170 拆分健康模块后，导航 15 项（v170）；v208 加「功能模块」→ 16 项
-    rec('刷新后布局保持', kept['lay'] == 'top' and kept['items'] == 17, json.dumps(kept))
+    rec('刷新后布局保持', kept['lay'] == 'framed' and kept['items'] == 17, json.dumps(kept))
     rec('排版选择器 2 张卡片', True, '已在上面校验')
     ctx.close()
 
     # ---------- C. 移动端三布局 ----------
-    for layout in ('wide', 'top'):
+    for layout in ('flat', 'framed'):
         ctx = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         pg = ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(f'[m-{layout}] {e}'[:180]))
