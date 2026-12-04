@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>文案编辑器 · 变量总览（明序 v287）</title>
+<title>文案编辑器 · 变量总览（明序 v296）</title>
 <style>
   :root{
     --bg:#f4f6fa; --panel:#ffffff; --line:#e3e8f0; --line-strong:#cfd7e4;
@@ -288,6 +288,23 @@
     box-shadow:0 10px 30px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.18s;z-index:60;
   }
   .mk-toast.on{opacity:1;transform:translate(-50%,0)}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:860px){.two-col{grid-template-columns:1fr}}
+  .mini-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px;box-shadow:var(--shadow)}
+  .mini-card h4{margin:0 0 8px;font-size:13px}
+  .mini-card ol,.mini-card ul{margin:0;padding-left:18px;font-size:12.5px;color:#4b5563;line-height:1.85}
+  .mini-card code{font-family:var(--mono);font-size:11.5px;background:#f1f4f9;border-radius:4px;padding:1px 5px;color:#334155}
+  .st{display:inline-block;font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 7px;border:1px solid #e3e8f0;background:#f1f4f9;color:#4b5563;white-space:nowrap}
+  .st.todo{background:var(--amber-soft);color:#7a4b06;border-color:#f2cf9a}
+  .st.half{background:var(--blue-soft);color:#1749a8;border-color:#cfe0ff}
+  .st.heavy{background:#eef2f8;color:#4b5563;border-color:#dbe3ee}
+  .st.done{background:var(--green-soft);color:#0a6b3f;border-color:#bfe6d3}
+  .st.cut{background:var(--red-soft);color:#8f1d15;border-color:#e7c4c1}
+  .mock .nr-var.pending{border-style:dashed;color:#75644e}
+  .mock .nr-var.pending::after{content:'';display:inline-block;width:4px;height:4px;border-radius:50%;background:#d97706;margin-left:4px;vertical-align:1px}
+  .mock .mk-pending{display:inline-flex;align-items:center;gap:5px;margin:2px 0 0;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer}
+  .mock .mk-pending input{width:12px;height:12px;accent-color:#8a5808}
+  .mock .mk-pendval{color:#b6bfcc;font-style:italic}
 </style>
 </head>
 <body>
@@ -298,7 +315,7 @@
       <div class="logo">明</div>
       <div>
         <h1>文案编辑器 · 变量总览</h1>
-        <p>通知路由 → 文案模板 · 全部场景与可用变量对照 · 对应线上 v287</p>
+        <p>通知路由 → 文案模板 · 全部场景与可用变量对照 · 对应代码 v296</p>
       </div>
     </div>
     <div class="top-right">
@@ -308,9 +325,9 @@
       </div>
       <div class="pills">
         <span class="pill">11 个提醒场景</span>
-        <span class="pill">11 个提醒变量</span>
+        <span class="pill">20 个提醒变量</span>
         <span class="pill">2 个站点邮件场景 · 5 变量</span>
-        <span class="pill warn">只读盘点 · 未改产品代码</span>
+        <span class="pill">已落地 v295 / v296</span>
       </div>
     </div>
   </div>
@@ -328,10 +345,10 @@
   <div id="viewDoc">
   <div class="stats">
     <div class="stat"><div class="k">提醒文案场景</div><div class="v">11<small>个</small></div><div class="d">10 个有排程产出 + 1 个测试消息</div></div>
-    <div class="stat"><div class="k">提醒可用变量</div><div class="v">11<small>个</small></div><div class="d">其中 2 个仅用药场景有值</div></div>
+    <div class="stat"><div class="k">提醒可用变量</div><div class="v">20<small>个</small></div><div class="d">11 个旧 + 9 个 v295 + 3 个 v296</div></div>
     <div class="stat"><div class="k">站点邮件变量</div><div class="v">5<small>个</small></div><div class="d">管理员专属，2 个场景各用 4 个</div></div>
     <div class="stat"><div class="k">通知板块</div><div class="v">11<small>块</small></div><div class="d">戒烟板块有矩阵、暂无场景</div></div>
-    <div class="stat"><div class="k">处理缺口</div><div class="v">10<small>条</small></div><div class="d">1 条已修（v291）· 9 条待定</div></div>
+    <div class="stat"><div class="k">处理缺口</div><div class="v">10<small>条</small></div><div class="d">3 条已修（v291/v295）· 7 条待定</div></div>
   </div>
 
   <section>
@@ -366,10 +383,11 @@
   </section>
 
   <section>
-    <h2><span class="n">02</span>11 个变量的含义与取值<span class="sub">api/push.php 变量表逐个对照</span></h2>
+    <h2><span class="n">02</span>20 个变量的含义与取值<span class="sub">api/push.php 变量表逐个对照 · 前 11 个自 v211/v258，后 9 个 v295，运动 3 个 v296</span></h2>
     <p class="sec-note">
       变量按钮的插入规则：<b>默认插入正文框</b>；若光标当前停在标题、正文或浏览器文案任一框内，则插入到那个框；
       插入后只重刷右侧预览，不整页重绘（否则刚插的字会被状态里的旧值盖掉）。
+      本节这 <b>20 个都已实现</b>（v296）；变量条按场景过滤，哪些场景能看到哪些变量见第 04 节。
     </p>
     <div class="tbl-wrap">
       <table>
@@ -393,15 +411,27 @@
           <tr><td><span class="key">{浏览器文案}</span></td><td>浏览器通知专用的那句</td><td class="v">服务端 ev['browser'] ——排程事件里<b>没有这个字段</b>，故在企微/邮件里恒为空；浏览器通道里它等于提醒原文</td><td>仅「浏览器文案」框</td></tr>
           <tr><td><span class="key">{药品名称}</span><span class="only">仅用药</span></td><td>药名本身</td><td class="v">ev['medName']：只给药名，<b>不带剂量、单位、服药时刻</b>（那些在 {正文} 里）；同刻多药合并时用「、」拼接</td><td>用药（含复诊条）</td></tr>
           <tr><td><span class="key">{服药方式}</span><span class="only">仅用药</span></td><td>饭前 / 饭后 + 时间</td><td class="v">ev['mealText']：如「饭后 30 分钟」；药品未设置饭前饭后时为空串</td><td>用药（含复诊条）</td></tr>
+          <tr><td><span class="key">{任务截止}</span></td><td>今天 / 今天 18:00</td><td class="v">ev['dueTime']：排程只挑「due = 当天」的任务，日期部分恒为「今天」（方案 A）</td><td>待办</td></tr>
+          <tr><td><span class="key">{任务优先级}</span></td><td>高 / 中 / 低 / 普通</td><td class="v">ev['taskPriority']：任务自身优先级，与通知级 {优先级} 不同义</td><td>待办</td></tr>
+          <tr><td><span class="key">{标签}</span></td><td>工作 / 生活 / 健康</td><td class="v">ev['tag']：任务表单里的标签，没填为空串</td><td>待办</td></tr>
+          <tr><td><span class="key">{子任务进度}</span></td><td>还剩 3 项 / 已全部完成 / 空</td><td class="v">ev['subtaskTotal'] − ev['subtaskDone']：空标题子任务不计；没有子任务时为空串</td><td>待办</td></tr>
+          <tr><td><span class="key">{习惯进度}</span></td><td>3/5 页</td><td class="v">ev['count'] + '/' + ev['target'] + ev['unit']；<b>target ≤ 1 时留空</b>（0/1 是噪音）</td><td>习惯 / 喝水 / 478</td></tr>
+          <tr><td><span class="key">{习惯剩余}</span></td><td>还差 2 页 / 已达标</td><td class="v">max(0, target − count) + unit，与 {习惯进度} 同口径；单次型留空</td><td>习惯 / 喝水 / 478</td></tr>
+          <tr><td><span class="key">{习惯截止}</span></td><td>22:00</td><td class="v">ev['deadline']：只有单目标养成型才有值，其余为空串（模板里自己写「前」）</td><td>习惯</td></tr>
+          <tr><td><span class="key">{日期}</span></td><td>2026-12-04</td><td class="v">ev['date']：由 tick 与 push_preview 统一注入，产出点不用各改一遍</td><td>全部 11 个场景</td></tr>
+          <tr><td><span class="key">{星期}</span></td><td>周五</td><td class="v">由 {日期} 换算（lb_notify_weekday_cn），周日=周日</td><td>全部 11 个场景</td></tr>
+          <tr><td><span class="key">{运动目标}</span></td><td>8000 步 / 5 公里 / 30 分钟</td><td class="v">ev['moveTarget'] + ev['moveUnit']；单位按实例的 tIdx 取（距离/时长/步数）</td><td>运动</td></tr>
+          <tr><td><span class="key">{运动模式}</span></td><td>每日步数 / 跑步 / 健走 / 跳绳</td><td class="v">ev['moveName']：来自 PHP 侧 lb_move_meta()，与前端 MOVE_TYPES 双份维护</td><td>运动</td></tr>
+          <tr><td><span class="key">{上次运动}</span></td><td>5.2 公里 / 3200 步</td><td class="v">ev['moveLast']：上一次有效记录的主指标，排除墓碑 / 待填 / 跳过；无记录为空串</td><td>运动</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
   <section>
-    <h2><span class="n">03</span>场景 × 变量矩阵<span class="sub">每格是该场景下变量的真实取值</span></h2>
+    <h2><span class="n">03</span>场景 × 变量矩阵<span class="sub">原有 11 个变量 · 每格是该场景下的真实取值</span></h2>
     <p class="sec-note">
-      「（空）」= 该变量在此场景解析为空字符串，写进文案就是空白，不报错。
+      「（空）」= 该变量在此场景解析为空字符串，写进文案就是空白，不报错。v295/v296 新增的 9+3 个变量不在这张表里（列太多），逐项取值见第 04 节。
       <b>{场景} ≡ {来源} ≡ {功能}</b> 合并成一列，因为后端三者取的是同一个值。
     </p>
     <div class="tbl-wrap">
@@ -426,13 +456,153 @@
   </section>
 
   <section>
-    <h2><span class="n">04</span>逐个场景看一遍<span class="sub">触发来源、可用专属变量、真实文案长什么样</span></h2>
+    <h2><span class="n">04</span>本轮新增的变量<span class="sub">12 个已落地（v295 / v296）· 2 个撤下</span></h2>
+    <p class="sec-note">
+      两条判断标准：① 值必须在<b>排程时刻</b>可得（<code>api/schedule.php</code> 产出事件那一步）；② 用户自定义文案后不丢结构信息。
+      落地分两批：<b>批 1（v295）</b> 九个零新元数据的，<b>批 2（v296）</b> 三个运动的（需要 PHP 侧模式表）。
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:112px">变量</th>
+            <th style="width:190px">渲染示例</th>
+            <th>值来源（排程时刻可取的字段）</th>
+            <th style="width:146px">适用场景</th>
+            <th style="width:104px">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="key">{任务截止}</span></td>
+            <td class="v">今天 / 今天 18:00</td>
+            <td class="v">tasks[].due + dueTime。<b>排程只挑「due = 当天」的任务</b>（逾期的不排），所以值域只有「今天」与「今天 HH:MM」；目前两者都不进事件、也不在正文里</td>
+            <td>待办</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{运动目标}</span></td>
+            <td class="v">8000 步 / 5 公里 / 30 分钟</td>
+            <td class="v">sport.tVal + MOVE_TYPES[key].targets[tIdx].unit。事件里只有 sport / mode，<b>目标值没下发</b></td>
+            <td>运动</td>
+            <td><span class="st done">已实现 v296</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{运动已完成}</span></td>
+            <td class="v">3200 步 / 已完成 0 次</td>
+            <td class="v"><b>实测不可行</b>：排程前只要当天有任何一条记录就整条跳过（<code>if ($done) continue;</code>），所以提醒发出时必然是 0 条。建议改用 <code>{上次运动}</code>（上次的距离 / 时长 / 日期）</td>
+            <td>运动</td>
+            <td><span class="st heavy">建议撤下</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{运动模式}</span></td>
+            <td class="v">每日步数 / 跑步 / 健走 / 跳绳</td>
+            <td class="v">MOVE_TYPES[mode].name；mode 已随事件下发，只差映射成中文名</td>
+            <td>运动</td>
+            <td><span class="st done">已实现 v296</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{上次运动}</span></td>
+            <td class="v">上次 5.2 公里 · 32 分钟 · 12-01</td>
+            <td class="v"><b>陛下定：取「上一次记录」</b>。遍历 records 取 <code>at</code> 最大的那条（同一条运动、排除 <code>deletedAt</code> 墓碑与 <code>skipped</code>），再按模式取主指标</td>
+            <td>运动</td>
+            <td><span class="st done">已实现 v296</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{习惯进度}</span></td>
+            <td class="v">3/5 次</td>
+            <td class="v">checks[当天][hid] + h.target + h.unit；排程里 $count / $target / $unit 已在手上</td>
+            <td>习惯 / 喝水 / 478</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{习惯剩余}</span></td>
+            <td class="v">还差 2 次（或「还差最后一杯」）</td>
+            <td class="v">$left = target − count，带 unit；现有正文里已写死这句，变量化后可自由改写</td>
+            <td>习惯 / 喝水 / 478</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{任务优先级}</span></td>
+            <td class="v">高 / 中 / 低 / 普通</td>
+            <td class="v">事件里已有 <code>taskPriority</code>（v211 起下发），只差变量表一行</td>
+            <td>待办</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{标签}</span></td>
+            <td class="v">工作 / 生活 / 健康</td>
+            <td class="v">事件里已有 <code>tag</code>（v211 起下发），只差变量表一行</td>
+            <td>待办</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{习惯连续}</span></td>
+            <td class="v">已连续 12 天</td>
+            <td class="v"><b>陛下 2026-12-03 定：不做</b>——习惯类型太多（养成/戒除/戒烟/每周 N 次/每 N 天/单次/多次），连续天数口径无法一套说清，收益不抵复杂度</td>
+            <td>习惯</td>
+            <td><span class="st cut">已撤下</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{习惯截止}</span></td>
+            <td class="v">22:00 前</td>
+            <td class="v">h.deadline（仅「单目标养成型」才有值，其余场景为空串）</td>
+            <td>习惯</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{子任务进度}</span></td>
+            <td class="v">还剩 3 项 / 2/5</td>
+            <td class="v">tasks[].subtasks 未完成数；子任务数组已随任务同步，排程时可直接数</td>
+            <td>待办</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+          <tr>
+            <td><span class="key">{日期}</span> <span class="key">{星期}</span></td>
+            <td class="v">2026-12-03 / 周四</td>
+            <td class="v">排程当天的日期（现在只有 {时间} 是时刻，没有日期）</td>
+            <td>全部 11 个场景</td>
+            <td><span class="st done">已实现 v295</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="two-col" style="margin-top:12px">
+      <div class="mini-card">
+        <h4>落地一个变量要动五处</h4>
+        <ol>
+          <li><code>api/schedule.php</code> 产出点补字段（习惯两条路径、喝水、运动、待办各一处）</li>
+          <li><code>api.php</code> 的 <code>push_preview</code> <b>透传白名单</b>——漏了这步前端预览拿不到值</li>
+          <li><code>api/push.php</code> 的 <code>lb_notify_text_render</code> 变量表</li>
+          <li><code>index.html</code> 的 <code>notifyTplVars()</code> + 变量条（v291 的按场景过滤可直接扩成白名单）</li>
+          <li>测试：<code>test-schedule.php</code> / <code>test-habit-notify.php</code> / <code>verify-notify-route.py</code></li>
+        </ol>
+      </div>
+      <div class="mini-card">
+        <h4>变量条按场景分组后的数量（含日期/星期）</h4>
+        <ul>
+          <li>用药 <b>13</b>（9 通用 + 日期 + 星期 + 药品名称 + 服药方式）</li>
+          <li>待办 <b>15</b>（+ 截止 / 优先级 / 标签 / 子任务）</li>
+          <li>运动 <b>14</b>（+ 目标 / 模式 / 上次运动）</li>
+          <li>习惯 <b>14</b>（+ 进度 / 剩余 / 截止）</li>
+          <li>喝水 / 478 <b>13</b>（+ 进度 / 剩余）；其余场景 <b>11</b></li>
+        </ul>
+        <p style="margin:8px 0 0;font-size:11.5px;color:#6b7280;line-height:1.6">
+          按「本轮全上」估算；分两批上，第一排按钮还能压在两行内。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>逐个场景看一遍<span class="sub">触发来源、可用专属变量、真实文案长什么样</span></h2>
     <p class="sec-note">卡片里的预览条就是「标题 + 换行 + 正文」原文，也就是企微收到的样子（默认模板下）。</p>
     <div class="scenes" id="sceneCards"></div>
   </section>
 
   <section>
-    <h2><span class="n">05</span>变量试算器<span class="sub">选场景 → 改模板 → 看服务端会渲染成什么</span></h2>
+    <h2><span class="n">06</span>变量试算器<span class="sub">选场景 → 改模板 → 看服务端会渲染成什么</span></h2>
     <p class="sec-note">
       这里的替换逻辑照抄后端 <code>strtr</code>：<b>只替换已知变量，未知的花括号原样保留</b>。所以写错成 <code>{药名}</code> 会直接漏到企微文本里。
     </p>
@@ -470,7 +640,7 @@
   </section>
 
   <section>
-    <h2><span class="n">06</span>站点邮件（管理员专属）<span class="sub">5 个变量，2 个场景，全站一份</span></h2>
+    <h2><span class="n">07</span>站点邮件（管理员专属）<span class="sub">5 个变量，2 个场景，全站一份</span></h2>
     <p class="sec-note">
       与提醒文案是两套东西：提醒模板每人一份（<code>notify_tpl_&lt;uid&gt;</code>），站点邮件模板全站一份（<code>app_settings.site_mail_tpl</code>），
       只用于注册验证码与找回密码，且只走邮件通道。
@@ -505,7 +675,7 @@
   </section>
 
   <section>
-    <h2><span class="n">07</span>已发现的口径缺口<span class="sub">10 条 · 1 条已修（v291） · 9 条待定</span></h2>
+    <h2><span class="n">08</span>已发现的口径缺口<span class="sub">10 条 · 3 条已修（v291 / v295） · 7 条待定</span></h2>
     <p class="sec-note">本轮只读盘点，未改任何代码。第 02–04 条会让「预览所见」与「实际收到」不一致；第 01 条已按陛下要求修好（v291），修法与验证见该条正文。</p>
     <div class="gaps">
       <div class="gap fixed">
@@ -536,18 +706,18 @@
           <div class="gd"><span class="lv">中</span>排程事件没有 <code>browser</code> 字段，后端 <code>api/push.php:1067</code> 取 <code>ev['browser']</code> 恒为空。这个变量只适合放在「浏览器文案」框里——浏览器通道渲染时才用提醒原文填它（<code>index.html:5604</code>）。</div>
         </div>
       </div>
-      <div class="gap lv2">
+      <div class="gap fixed">
         <div class="no">05</div>
         <div>
           <div class="gt">前端变量表缺 {服药方式} 的示例值</div>
-          <div class="gd"><span class="lv">低</span>变量条 11 个里含 {服药方式}，但 <code>notifyTplVars()</code> 没有返回这个键，所以对照表那一行永远是空白；实际推送时后端是给值的（<code>api/push.php:1068</code>）。</div>
+          <div class="gd"><span class="lv">已修 v295</span><code>notifyTplVars()</code> 补返回该键；根因是 <code>push_preview</code> 的白名单从来没下发 <code>mealText</code>，现已补进白名单（与 <code>medName</code> 并列），对照表与预览都有值了。</div>
         </div>
       </div>
-      <div class="gap lv2">
+      <div class="gap fixed">
         <div class="no">06</div>
         <div>
           <div class="gt">任务标签与任务自身优先级没有对应变量</div>
-          <div class="gd"><span class="lv">低</span>待办段已把 <code>tag</code> 与 <code>taskPriority</code> 随事件下发（<code>api/schedule.php</code> 待办段），但变量表里没有 <code>{标签}</code>/<code>{任务优先级}</code>，文案无法引用「工作 / 生活」这类标签。</div>
+          <div class="gd"><span class="lv">已修 v295</span>两个字段本来就在事件里（<code>tag</code> / <code>taskPriority</code>），这次只是补了变量表与前端白名单：现在有 <code>{标签}</code> 与 <code>{任务优先级}</code>。</div>
         </div>
       </div>
       <div class="gap lv2">
@@ -586,7 +756,7 @@
   <div id="viewMock" hidden>
     <div class="banner info" style="margin-bottom:14px">
       <span class="tag">子页面</span>
-      <div>按产品原样式复刻的「今日排程 + 文案模板」，<b>数据全是假的</b>。点排程里任意一条就绑定到右侧预览；点<b>「用药」</b>那几条可以看到 <code>{药品名称}</code> / <code>{服药方式}</code> 出现在变量条里，切到喝水、待办它们就消失——这是 v291 起的新行为（第 07 节 01 号缺口已修）。保存 / 恢复按钮只弹提示，<b>不写库、不影响线上</b>。</div>
+      <div>按产品原样式复刻的「今日排程 + 文案模板」，<b>数据全是假的</b>。点排程里任意一条就绑定到右侧预览；点<b>「用药」</b>那几条可以看到 <code>{药品名称}</code> / <code>{服药方式}</code> 出现在变量条里，切到喝水、待办它们就消失——这是 v291 起的新行为（第 08 节 01 号缺口已修）。保存 / 恢复按钮只弹提示，<b>不写库、不影响线上</b>。</div>
     </div>
     <div class="mock-wrap">
       <div class="mock" id="mkRoot">
@@ -651,16 +821,16 @@
     <p class="sec-note">
       样式取自 <code>assets/app.css</code> 的 v211 通知路由段 + <code>assets/theme-v2.css</code> 的令牌（含品牌暖纸底）；
       产品里这块由 <code>notifyRouteTplHtml()</code> 渲染，本页只把数据源换成了假数据。
-      「站点邮件（管理员）」分类本轮未复刻——它只有两个场景、5 个变量，见第 06 节。
+      「站点邮件（管理员）」分类本轮未复刻——它只有两个场景、5 个变量，见第 07 节。
     </p>
   </div>
 
   <div class="mk-toast" id="mkToast"></div>
 
   <footer>
-    统计口径：提醒变量 11 个（<code>api/push.php:1058-1071</code>）；场景键 11 个（<code>lb_notify_tpl_scenes()</code>）；站点邮件变量 5 个（<code>api/mailer.php:715</code>）。<br>
+    统计口径：提醒变量 20 个（<code>api/push.php</code> 的 <code>lb_notify_text_render()</code> 变量表，v211/v258 起 11 个 + v295 九个 + v296 三个）；场景键 11 个（<code>lb_notify_tpl_scenes()</code>）；站点邮件变量 5 个（<code>api/mailer.php:715</code>）。<br>
     每格示例值按产出点拼法还原：用药 134-145 行、待办 221-227、习惯 302-307、喝水 466-472、运动 552-558、478 611-617、小结 777-791、自定义 854-859、倒数日 930-935、还款 1026-1031。<br>
-    对应代码版本 v287（<code>service-worker.js</code> 的 <code>CACHE</code>）；本页为只读盘点稿，未改动任何产品代码。生成于 2026-12-03。
+    对应代码版本 v296（<code>service-worker.js</code> 的 <code>CACHE</code>）。批 1（v295）与批 2（v296）已落地，本页同步到实现后的口径；生成于 2026-12-04。
   </footer>
 </div>
 
@@ -947,19 +1117,33 @@
     { id:'med-2',  scene:'med',       time:'09:00', kind:'med',      src:'med',      pri:'紧急', title:'今天复诊', body:'二甲双胍 今天复诊', med:'二甲双胍', meal:'饭后 30 分钟' },
     { id:'med-3',  scene:'med',       time:'12:30', kind:'med',      src:'med',      pri:'紧急', title:'该吃药了', body:'维生素D 1 粒（每天 12:30）', med:'维生素D', meal:'' },
     { id:'rpt-1',  scene:'report',    time:'08:20', kind:'report',   src:'report',   pri:'日常', title:'今日待办早报', body:'今天 6 项待办，已完成 2 项，还剩 4 项\n· 工作 3 项\n· 生活 1 项', med:'', meal:'' },
-    { id:'task-1', scene:'task',      time:'09:00', kind:'task',     src:'task',     pri:'当日', title:'该做这件事了', body:'整理季度报表\n09:00–10:00\n记得先导出上月数据', med:'', meal:'' },
+    { id:'task-1', scene:'task',      time:'09:00', kind:'task',     src:'task',     pri:'当日', title:'该做这件事了', body:'整理季度报表\n09:00–10:00\n记得先导出上月数据', med:'', meal:'', dueTime:'18:00', tag:'工作', taskPri:'高', subTotal:5, subDone:2 },
     { id:'cd-1',   scene:'countdown', time:'09:00', kind:'countdown',src:'countdown',pri:'当日', title:'📅 妈妈生日', body:'还有 12 天 · 2026-12-15\n记得提前订蛋糕', med:'', meal:'' },
-    { id:'water-1',scene:'water',     time:'10:00', kind:'habit',    src:'water',    pri:'日常', title:'💧 喝水', body:'该喝水了 · 今天还差 3 杯', med:'', meal:'' },
+    { id:'water-1',scene:'water',     time:'10:00', kind:'habit',    src:'water',    pri:'日常', title:'💧 喝水', body:'该喝水了 · 今天还差 3 杯', med:'', meal:'', target:9, unit:'杯', count:6 },
     { id:'debt-1', scene:'debt',      time:'10:00', kind:'debt',     src:'debt',     pri:'紧急', title:'💳 还款 · 招商信用卡', body:'还有 3 天 · 2026-12-06\n还剩 ¥2,480 · 最低 ¥248', med:'', meal:'' },
-    { id:'br-1',   scene:'breathe',   time:'15:00', kind:'habit',    src:'breathe',  pri:'日常', title:'🌬️ 478 呼吸 · 第 1 组', body:'该做 478 呼吸了 · 今天还差 3 组', med:'', meal:'' },
+    { id:'br-1',   scene:'breathe',   time:'15:00', kind:'habit',    src:'breathe',  pri:'日常', title:'🌬️ 478 呼吸 · 第 1 组', body:'该做 478 呼吸了 · 今天还差 3 组', med:'', meal:'', target:3, unit:'组', count:1 },
     { id:'notice-1',scene:'notice',   time:'16:40', kind:'notice',   src:'notice',   pri:'当日', title:'🔔 自定义提醒', body:'该给阳台的花浇水了', med:'', meal:'' },
-    { id:'move-1', scene:'move',      time:'18:30', kind:'habit',    src:'move',     pri:'日常', title:'🏃 晨跑', body:'该开始运动了（第 1/2 趟）', med:'', meal:'' },
-    { id:'habit-1',scene:'habit',     time:'20:00', kind:'habit',    src:'habit',    pri:'日常', title:'📖 阅读', body:'今天还差 20 页', med:'', meal:'' },
+    { id:'move-1', scene:'move',      time:'18:30', kind:'habit',    src:'move',     pri:'日常', title:'🏃 晨跑', body:'该开始运动了（第 1/2 趟）', med:'', meal:'', moveName:'每日步数', moveTarget:8000, moveUnit:'步', moveLast:'3200' },
+    { id:'habit-1',scene:'habit',     time:'20:00', kind:'habit',    src:'habit',    pri:'日常', title:'📖 阅读', body:'今天还差 20 页', med:'', meal:'', target:20, unit:'页', count:8, deadline:'22:00' },
     { id:'rpt-2',  scene:'report',    time:'20:00', kind:'report',   src:'report',   pri:'日常', title:'今日小结', body:'今日完成 3 项待办\n明日待办 2 条', med:'', meal:'' }
   ];
 
-  /* 产品里的 11 个变量，顺序与变量条一致（含用药专属两项） */
-  var VAR_KEYS = ['{标题}','{正文}','{药品名称}','{时间}','{类目}','{场景}','{来源}','{功能}','{优先级}','{浏览器文案}','{服药方式}'];
+  /* 产品的 20 个变量，顺序与变量条一致（v296 现状） */
+  var VAR_KEYS = ['{标题}','{正文}','{时间}','{类目}','{场景}','{来源}','{功能}','{优先级}','{浏览器文案}',
+    '{日期}','{星期}',
+    '{任务截止}','{任务优先级}','{标签}','{子任务进度}',
+    '{习惯进度}','{习惯剩余}','{习惯截止}',
+    '{运动目标}','{运动模式}','{上次运动}',
+    '{药品名称}','{服药方式}'];
+  /* 与产品 index.html 的 VARS_BY_SCENE 同一份口径 */
+  var VARS_BY_SCENE = {
+    '{药品名称}': ['med'], '{服药方式}': ['med'],
+    '{任务截止}': ['task'], '{任务优先级}': ['task'], '{标签}': ['task'], '{子任务进度}': ['task'],
+    '{习惯进度}': ['habit', 'water', 'breathe'],
+    '{习惯剩余}': ['habit', 'water', 'breathe'],
+    '{习惯截止}': ['habit'],
+    '{运动目标}': ['move'], '{运动模式}': ['move'], '{上次运动}': ['move']
+  };
 
   function defTitle(id) {
     if (id === 'med') return '该吃药了';
@@ -1005,7 +1189,26 @@
       '{来源}': label,
       '{功能}': label,
       '{优先级}': it.pri || '日常',
-      '{浏览器文案}': '浏览器文案示例'
+      '{浏览器文案}': '浏览器文案示例',
+      /* v295 / v296：与后端 lb_notify_text_render 逐字同口径 */
+      '{任务截止}': it.kind === 'task' ? (/^([01]\d|2[0-3]):[0-5]\d$/.test(it.dueTime || '') ? '今天 ' + it.dueTime : '今天') : '',
+      '{任务优先级}': it.taskPri || '',
+      '{标签}': it.tag || '',
+      '{子任务进度}': (it.subTotal || 0) > 0
+        ? ((it.subTotal - (it.subDone || 0)) > 0 ? '还剩 ' + (it.subTotal - (it.subDone || 0)) + ' 项' : '已全部完成')
+        : '',
+      '{习惯进度}': (it.target || 0) > 1 ? ((it.count || 0) + '/' + it.target + (it.unit || '次')) : '',
+      '{习惯剩余}': (it.target || 0) > 1
+        ? (Math.max(0, it.target - (it.count || 0)) > 0
+            ? '还差 ' + Math.max(0, it.target - (it.count || 0)) + (it.unit || '次')
+            : '已达标')
+        : '',
+      '{习惯截止}': it.deadline || '',
+      '{日期}': '2026-12-04',
+      '{星期}': '周五',
+      '{运动目标}': (it.moveTarget || 0) > 0 ? (it.moveTarget + (it.moveUnit ? ' ' + it.moveUnit : '')) : '',
+      '{运动模式}': it.moveName || '',
+      '{上次运动}': it.moveLast ? (it.moveLast + (it.moveUnit ? ' ' + it.moveUnit : '')) : ''
     };
   }
 
@@ -1093,11 +1296,11 @@
       ITEMS.length + ' 条 · ' + Object.keys(cats).length + ' 个类目 · 当前显示 ' + list.length + ' 条';
   }
 
-  /* v291 口径：{药品名称} / {服药方式} 只在「用药」场景露出（与产品一致） */
-  var MED_ONLY = ['{药品名称}', '{服药方式}'];
+  /* 变量条按场景过滤（与产品 v295 的 VARS_BY_SCENE 同口径） */
   function sceneVars() {
     return VAR_KEYS.filter(function (k) {
-      return cur === 'med' || MED_ONLY.indexOf(k) < 0;
+      var only = VARS_BY_SCENE[k];
+      return !only || only.indexOf(cur) >= 0;
     });
   }
 
