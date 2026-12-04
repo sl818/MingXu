@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-04 · 对应代码版本 **v298**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-04 · 对应代码版本 **v299**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -250,6 +250,7 @@
 | 内容宽度（v298） | **唯一来源 `--shell-max`**：`top`/`flat` = `none`，`framed` = `1600`。定义在 `theme-v2.css` 顶部；`app.css` 里的 1240/1200 已被主题层覆盖，别再去那里改 |
 | 侧栏壳（v298） | `.shell-top`（固定 60，菜单键/页名/搜索/＋/铃铛/明暗/账号）+ `.sidebar`（`fixed; top:60; width:280`）+ 主区 `padding-left` 过渡。折叠走 `body.side-collapsed`，状态存 `lifeboard.side`，**两套布局共用** |
 | 侧栏动效（v298） | 菜单项悬停向右位移 4px（`transform`）+ `--surface-2` 高亮，200ms `cubic-bezier(.16,1,.3,1)`；选中项 `::before` 3px 左条常驻。改值时注意壳规则带 `:root:is(...)` 权重，折叠态要同等前缀才盖得住 |
+| 常驻卡列数（v299） | `.vital-grid`（今日页真正用的容器）在 `theme-v2.css` 的「7b」节：默认 2 列、`≥1200` 3 列、`≥1700` 4 列、`≤720` 1 列；**`≥1900` 且 `data-layout="flat"` 时 5 列**（`:root[data-layout="flat"]` 权重高于裸 `.vital-grid`，`framed` 不受影响仍是 4 列）。实测 flat 1920/1980/2280 = 5 列，framed 全程 4 列 |
 | 弹窗关闭口径（v244） | `openModal` 里遮罩 mousedown 只在「非表单弹窗」注册：卡片是 `<form class="modal-card">` 或带 `data-keep-open="1"`（账号资料、盘点库存两个 div 型特例）时**点遮罩不关**，防填一半误触丢失；**ESC / 取消 / × / 保存后自动关全保留**。新增表单弹窗默认自动被拦（判据是 `<form>`），div 型有输入的要补 `data-keep-open`。`closeModal` 的 `data-must-settle` 强制逻辑（运动补数据）不变。**v280 起改为「有改动才拦」（空表单点遮罩可关），见日志 v280** |
 | 主题 | **只有 1 套**（暖纸 / 白卡 / 一支红笔），分浅色与深色两态；v135 起六套皮肤机制已全部删除 |
 | 明暗切换 | `<html data-theme="light\|dark">`，首屏内联脚本按 localStorage 设置（v2 起**取消按时间自动判断**），防闪白 |
@@ -558,6 +559,7 @@
 | 2026-11-30 | v250 | 9.6 / 14 | **v250 补丁包（陛下点名）**：输入框皮肤修复（4 处 label.field 包装，见 22:18 前记录）已随并行会话 v249 提交入库；本版仅版本号 bump v249→v250（四处，diff 核验仅版本号）。内容 = v249 全量 + 修复。`make_release.py --worktree --allow-dirty` 打包（工作区含本轮收尾文档），包内验证：版本 v250 / 修复 4 处 / 权限全 644 / 25 文件依赖核对过。**上传后必跑** `python tools/smoke_test.py --expect v250`。SW → v250 | 会话：用户管理改版落地 |
 | 2026-12-04 | v298 | 9 / 附 / 14 | **侧栏壳 + 留白布局（陛下定，P0–P5 一次落地）**：①宽度收口——`theme-v2.css` 四处 `max-width:none` 改为 `var(--shell-max,none)`，`--shell-max` 成为唯一来源（此前 app.css 定义 1240/1200、主题层全抹平，改一处不生效）；②新增布局值 `flat`（平铺）/`framed`（留白），旧 `wide` 读取时归一为 `flat`，`top` 保留兼容不出卡；③壳：`.shell-top` 固定 60 顶栏（菜单键/页名/搜索/＋/铃铛/明暗/账号），侧栏改 `fixed; top:60; width:280`，主区 `padding-left` 同步过渡，`body.side-collapsed` 折叠（250ms，两套布局共用）；④侧栏菜单悬停 200ms 右移 4px + 柔和高亮，选中项常驻 3px 左条；⑤设置页排版改两张卡（平铺/留白），当前为 `top` 时追加一张旧版兼容卡；⑥导航新增「健康」组（用药/戒烟/喝水/运动/478/体重），`NAV_GROUPS` 四组，`navOrderHtml` 的默认顺序改为按分组序比较（否则默认态「恢复默认」按钮不变灰）。测试：regression-v3 28/28、verify-v15 44/44、verify-nav-order 17/17、verify-mobile-nav 44/44、batch3 60/60；`_check_script.mjs` 无缺失 handler。P0 单独做过像素比对（1440 整页 diff = 0）。SW → v298 | 会话：侧栏壳与留白布局 |
 | 2026-12-01 | v256 | 3 / 9 / 附 | **待办列内滚动 + 全站页脚贴底（陛下两项需求）**：①四列高度封顶、卡片列表在列内滚动——`.board` 新增 `--col-max:clamp(340px,100vh−470px,780px)`、`.col` 加 `max-height`、`.col-body` 加 `flex:1 1 auto/overflow-y:auto/overscroll-behavior:contain`，列头在滚动容器外天然固定；`≤960px` 单列堆叠不套内部滚动。实测 27 条任务 1440×900：列高 1650→430、文档 2239→1019。**坑：`scrollbar-width`/`scrollbar-color` 与 `::-webkit-scrollbar` 不能混写**——Chrome 见到标准属性就整段忽略伪元素定制，滑块退回系统观感（几乎看不见）。②页脚贴底——根因是 `:root[data-layout="wide"] .app{align-items:start}`（v116 从内联样式搬来，服务已作废的「左栏+主列+右栏」三区）让主列不拉伸，`.site-footer{margin-top:auto}` 没有剩余空间可吃（实测解析 0px）；改 `stretch` 后全站生效，功能模块页页脚距视口底 220px→32px；打印时 `margin-top` 归零防空白页。③配套 `dragAutoScroll()`：原生 HTML5 拖拽不会自己滚，指针进入 `.col-body` 上下 44px 边带按偏离量线性加速（卡片与容器两处 dragover 都要调，卡片那条 `stopPropagation`）。测试：board-v2 20、task-drawer 51、task-subtasks 43、archive 52、regression 30、mobile-nav 44、batch3 60、v15 35 全绿；三套对比度审计 0 处低于 AA（34 个 `.habit-done` 元素缺失为既有）。截图与对比页：`docs/待办列内滚动-前后对比.html` + `docs/images/{before,after}-board-*.png`。**v255 被并行会话（戒烟补卡修复 `254820a`）占用，按规矩顺延 v256**。SW → v256，**已上线 v256**（冒烟 6/6，四文件 md5 与 HEAD 相符） | 会话：待办列内滚动 + 页脚贴底 |
+| 2026-12-04 | v299 | 9 / 附 / 14 | **平铺超宽屏 5 列 + v298 交接收尾（陛下点名 bump 出包）**：①`theme-v2.css` 的「7b」节在 `≤720` 那条之后加 `@media (min-width:1900px){:root[data-layout="flat"] .vital-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}`——只对 `flat` 生效，`framed` 仍 4 列（留白 1600/4=376px 的口径不变）。实测 flat 1920/1980/2280 = 5 列（304/316/376px）、framed 全程 4 列、1440 仍 3 列；②v298 的 P0 五项已清（冒烟 6/6、线上 SW v298、推送 `b5b3dc8`、打印态仿真顶栏 `display:none` 无遮挡、三套对比度 0 处低于 AA），P1 第 7 项登录页无 `side-collapsed` 残留、第 8 项确认铃铛角标（本地 `remindItems()`）与通知路由（`push_preview`）**非同源**、口径未统一；③版本号 bump v298→v299（`?v=299` 三处 / `APP_VERSION` / SW `CACHE` / SW `VER`），HANDOFF 流水补 v298 与 v299 两行。测试：`_check_script.mjs` 无缺失 handler、regression-v3 28、verify-v15 44、verify-nav-order 17、verify-mobile-nav 44、verify-batch3 60、check-doc-anchors 通过。SW → v299 | 会话：五列与 v298 收尾 |
 
 ---
 

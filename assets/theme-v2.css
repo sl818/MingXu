@@ -459,6 +459,8 @@ body{
 @media (min-width:1200px){.vital-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media (min-width:1700px){.vital-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
 @media (max-width:720px){.vital-grid{grid-template-columns:1fr;}}
+/* P1 五列：超宽屏平铺布局下，常驻五项一行排开（只对 flat 生效，framed 仍走上面的四列） */
+@media (min-width:1900px){:root[data-layout="flat"] .vital-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}
 
 /* ============================================================
    P1 · 非常驻习惯卡 v2（常驻五项独立维护，本节不影响 vitalCard）
