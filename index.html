@@ -39,11 +39,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=294">
+<link rel="stylesheet" href="assets/app.css?v=295">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=294">
+<link rel="stylesheet" href="assets/theme-v2.css?v=295">
 </head>
 <body>
 <div class="app landing">
@@ -342,7 +342,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v294';
+  const APP_VERSION = 'v295';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -16423,11 +16423,29 @@
         '" data-act="notify-tpl-scene" data-s="' + s[0] + '">' + s[1] + '</button>';
     }).join('');
     /* v291：{药品名称} / {服药方式} 是用药专属变量，只在「用药」场景露出。
-       只过滤「按钮条 + 对照表」两处；notifyTplVars() 的键必须保留——
-       历史模板里残留的占位符若失去键，会被当成未知变量原样露出。 */
-    const medOnly = ['{药品名称}', '{服药方式}'];
-    const vars = ['{标题}', '{正文}', '{药品名称}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}', '{服药方式}']
-      .filter(function (v) { return notifyTplScene === 'med' || medOnly.indexOf(v) < 0; });
+       v295：同一张表扩成「按场景白名单」——只过滤变量条与对照表两处，
+       渲染层（notifyTplVars + 后端变量表）始终是全量键，历史模板里的
+       跨场景占位符照旧能换成空串，不会被当未知变量原样露出。 */
+    const VARS_BY_SCENE = {
+      '{药品名称}': ['med'],
+      '{服药方式}': ['med'],
+      '{任务截止}': ['task'],
+      '{任务优先级}': ['task'],
+      '{标签}': ['task'],
+      '{子任务进度}': ['task'],
+      '{习惯进度}': ['habit', 'water', 'breathe'],
+      '{习惯剩余}': ['habit', 'water', 'breathe'],
+      '{习惯截止}': ['habit']
+    };
+    const vars = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}',
+      '{日期}', '{星期}',
+      '{任务截止}', '{任务优先级}', '{标签}', '{子任务进度}',
+      '{习惯进度}', '{习惯剩余}', '{习惯截止}',
+      '{药品名称}', '{服药方式}']
+      .filter(function (v) {
+        const only = VARS_BY_SCENE[v];
+        return !only || only.indexOf(notifyTplScene) >= 0;
+      });
     const vv = notifyTplVars();
     const varRows = vars.map(function (v) {
       return '<div class="nr-varrow"><code>' + v + '</code><span>' +
@@ -16507,6 +16525,17 @@
     }
     const kind = sample ? String(sample.kind || '') : notifyTplScene;
     const src = sample ? String(sample.source || sample.kind || '') : notifyTplScene;
+    /* v295：新增变量的预览值 —— 口径必须与 api/push.php 的渲染函数逐字一致，
+       否则「预览所见」与「实发」又会分叉（同一个坑 v291 刚踩过）。 */
+    const sTarget = sample ? Number(sample.target || 0) : 0;
+    const sCount = sample ? Number(sample.count || 0) : 0;
+    const sUnit = sample ? String(sample.unit || '') : '';
+    const sTotal = sample ? Number(sample.subtaskTotal || 0) : 0;
+    const sDone = sample ? Number(sample.subtaskDone || 0) : 0;
+    const sDate = sample && sample.date ? String(sample.date) : todayStr();
+    const sDueTime = sample ? String(sample.dueTime || '') : '';
+    const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const dObj = new Date(sDate + 'T00:00:00');
     return {
       '{标题}': sample ? String(sample.title || '') : '标题示例',
       '{正文}': sample ? String(sample.body || '') : '正文示例',
@@ -16518,7 +16547,22 @@
       '{来源}': NOTIFY_SRC_CN[src] || notifyBoardName(notifyTplScene),
       '{功能}': NOTIFY_SRC_CN[src] || notifyBoardName(notifyTplScene),
       '{优先级}': sample ? String(sample.priority || '日常') : '日常',
-      '{浏览器文案}': '浏览器文案示例'
+      '{浏览器文案}': '浏览器文案示例',
+      /* v295：待办 —— due 必然等于当天，所以只拼截止时刻（方案 A） */
+      '{任务截止}': (sample && kind === 'task') ? (/^([01]\d|2[0-3]):[0-5]\d$/.test(sDueTime) ? '今天 ' + sDueTime : '今天') : '',
+      '{任务优先级}': sample ? String(sample.taskPriority || '') : '',
+      '{标签}': sample ? String(sample.tag || '') : '',
+      '{子任务进度}': sTotal > 0 ? ((sTotal - sDone) > 0 ? '还剩 ' + (sTotal - sDone) + ' 项' : '已全部完成') : '',
+      /* v295：习惯 / 喝水 / 478 —— 多次型才给数字，单次型留空 */
+      '{习惯进度}': sTarget > 1 ? (sCount + '/' + sTarget + (sUnit || '次')) : '',
+      '{习惯剩余}': sTarget > 1
+        ? (Math.max(0, sTarget - sCount) > 0 ? '还差 ' + Math.max(0, sTarget - sCount) + (sUnit || '次') : '已达标')
+        : '',
+      '{习惯截止}': sample ? String(sample.deadline || '') : '',
+      '{日期}': sDate,
+      '{星期}': isNaN(dObj.getTime()) ? '' : wk[dObj.getDay()],
+      /* v295：补上此前缺失的 {服药方式} 示例值（缺口 05） */
+      '{服药方式}': sample ? String(sample.mealText || '') : ''
     };
   }
 
@@ -26020,7 +26064,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=294', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=295', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

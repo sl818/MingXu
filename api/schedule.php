@@ -216,6 +216,18 @@ function lb_schedule_day(array $state, string $date): array
         $body = $title . ($slotLabel !== '' ? "\n" . $slotLabel : '')
             . ($note !== '' ? "\n" . $note : '')
             . ($notifyNote !== '' ? "\n" . $notifyNote : '');
+        /* v295：模板变量 {子任务进度} 用。空标题的子任务不计（与前端清洗同口径） */
+        $subTotal = 0;
+        $subDone = 0;
+        foreach ((array)($t['subtasks'] ?? []) as $sx) {
+            if (!is_array($sx) || trim((string)($sx['title'] ?? '')) === '') {
+                continue;
+            }
+            $subTotal++;
+            if (!empty($sx['done'])) {
+                $subDone++;
+            }
+        }
         $out[] = [
             'time' => $slot,
             'kind' => 'task',
@@ -227,6 +239,11 @@ function lb_schedule_day(array $state, string $date): array
             'priority' => '当日',
             'tag' => (string)($t['tag'] ?? ''),
             'taskPriority' => (string)($t['priority'] ?? ''),
+            /* v295：{任务截止} 与 {子任务进度} 的取值来源。
+               due 在这里必然等于当天（上面已过滤），所以模板侧只需再拼截止时刻。 */
+            'dueTime' => (string)($t['dueTime'] ?? ''),
+            'subtaskDone' => $subDone,
+            'subtaskTotal' => $subTotal,
             /* v230：任务级渠道随事件下发（push.php effective_row 与 task 板块取交集） */
             'channels' => (isset($t['notifyPlan']['channels']) && is_array($t['notifyPlan']['channels']))
                 ? array_values($t['notifyPlan']['channels']) : null,
@@ -306,6 +323,11 @@ function lb_schedule_day(array $state, string $date): array
                 'source' => 'habit',
                 'priority' => '日常',
                 'habitType' => (string)($h['type'] ?? 'build'),
+                /* v295：模板变量 —— 这条路径当日已打卡就整条跳过，所以 count 恒为 0 */
+                'target' => max(1, (int)round($target)),
+                'unit' => $unit,
+                'count' => 0,
+                'deadline' => (string)($h['deadline'] ?? ''),
             ];
             continue;
         }
@@ -441,6 +463,11 @@ function lb_schedule_day(array $state, string $date): array
                 'source' => 'habit',
                 'priority' => '日常',
                 'habitType' => (string)($h['type'] ?? 'build'),
+                /* v295：模板变量 {习惯进度}/{习惯剩余}/{习惯截止} 的取值来源 */
+                'target' => $target,
+                'unit' => $unit,
+                'count' => (int)round($count),
+                'deadline' => (string)($h['deadline'] ?? ''),
                 /* 批 4：习惯级渠道随事件下发，push.php 的 effective_row 与板块矩阵取交集；
                    无配置时不带该字段（回落板块默认） */
                 'channels' => (isset($np['channels']) && is_array($np['channels']))
@@ -494,6 +521,10 @@ function lb_schedule_day(array $state, string $date): array
                     /* v211：喝水不再与普通习惯共用 source */
                     'source' => 'water',
                     'priority' => '日常',
+                    /* v295：模板变量（目标杯数 / 已喝杯数） */
+                    'target' => $cups,
+                    'unit' => '杯',
+                    'count' => $done,
                 ];
             }
             continue;
@@ -639,6 +670,10 @@ function lb_schedule_day(array $state, string $date): array
                     /* v211：478 独立来源 */
                     'source' => 'breathe',
                     'priority' => '日常',
+                    /* v295：模板变量（目标组数 / 已完成组数） */
+                    'target' => $groups,
+                    'unit' => '组',
+                    'count' => $doneN,
                 ];
             }
             if ($any) {

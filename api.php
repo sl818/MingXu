@@ -593,6 +593,12 @@ try {
                     lb_schedule_debts($state, $today)
                 );
             }
+            /* v295：{日期}/{星期} 需要事件带日期，与 lb_push_tick_run 同口径 */
+            foreach ($plan as $pi => $pv) {
+                if (!isset($plan[$pi]['date'])) {
+                    $plan[$pi]['date'] = $today;
+                }
+            }
             usort($plan, static function ($a, $b) {
                 return strcmp((string)$a['time'], (string)$b['time']);
             });
@@ -611,11 +617,22 @@ try {
                     'habitType' => (string)($it['habitType'] ?? ''),
                     'sport' => (string)($it['sport'] ?? ''),
                     'medName' => (string)($it['medName'] ?? ''),
+                    /* v295：{服药方式} 的预览值（此前只下发了 medName，缺口 05） */
+                    'mealText' => (string)($it['mealText'] ?? ''),
                     /* v261：条目级渠道原样下发（空数组 = 此条不推送；null/缺省 = 回落板块）。
                        通知路由页要靠它把「条目实际渠道」画出来，以前一律按板块显示。 */
                     'channels' => (isset($it['channels']) && is_array($it['channels']))
                         ? array_values($it['channels']) : null,
                     'due' => (string)($it['due'] ?? ''),
+                    /* v295：模板变量需要的字段 —— 漏一个，前端预览就会显示空值 */
+                    'date' => (string)($it['date'] ?? $today),
+                    'dueTime' => (string)($it['dueTime'] ?? ''),
+                    'subtaskDone' => (int)($it['subtaskDone'] ?? 0),
+                    'subtaskTotal' => (int)($it['subtaskTotal'] ?? 0),
+                    'target' => (int)($it['target'] ?? 0),
+                    'unit' => (string)($it['unit'] ?? ''),
+                    'count' => (int)($it['count'] ?? 0),
+                    'deadline' => (string)($it['deadline'] ?? ''),
                 ];
             }
             lb_json(['ok' => true, 'date' => $today, 'items' => $items]);

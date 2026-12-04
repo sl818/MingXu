@@ -1040,6 +1040,50 @@ function lb_notify_effective_row(array $boards, array $item): array
     return ['on' => $on, 'channels' => $ch, 'level' => $level, 'board' => $bid];
 }
 
+/** v295：模板变量的几个小格式化器（都是纯函数，便于单测） */
+
+/** 周期的中文名，$date 为 Y-m-d */
+function lb_notify_weekday_cn(string $date): string
+{
+    $ts = strtotime($date);
+    if ($ts === false) {
+        return '';
+    }
+    $map = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    return $map[(int)date('w', $ts)] ?? '';
+}
+
+/** {任务截止}：排程只挑「due = 当天」的任务，所以这里只需拼截止时刻（陛下定：方案 A） */
+function lb_notify_task_due_label(array $ev): string
+{
+    $t = (string)($ev['dueTime'] ?? '');
+    return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t) ? '今天 ' . $t : '今天';
+}
+
+/** {习惯进度}：多次型才给「3/5 次」，单次型留空（0/1 是噪音） */
+function lb_notify_habit_progress(array $ev): string
+{
+    $target = (int)($ev['target'] ?? 0);
+    if ($target <= 1) {
+        return '';
+    }
+    $count = max(0, (int)($ev['count'] ?? 0));
+    $unit = (string)($ev['unit'] ?? '');
+    return $count . '/' . $target . ($unit !== '' ? $unit : '次');
+}
+
+/** {习惯剩余}：与 {习惯进度} 同口径 */
+function lb_notify_habit_left(array $ev): string
+{
+    $target = (int)($ev['target'] ?? 0);
+    if ($target <= 1) {
+        return '';
+    }
+    $left = max(0, $target - (int)($ev['count'] ?? 0));
+    $unit = (string)($ev['unit'] ?? '');
+    return $left > 0 ? '还差 ' . $left . ($unit !== '' ? $unit : '次') : '已达标';
+}
+
 /** 渲染成最终发送文本（标题 + 换行 + 正文），未知占位符原样保留 */
 function lb_notify_text_render(array $tpl, array $ev): string
 {
@@ -1068,6 +1112,21 @@ function lb_notify_text_render(array $tpl, array $ev): string
         '{服药方式}' => (string)($ev['mealText'] ?? ''),
         /* v258：只给药名本身——不带剂量、单位、服药时刻（{正文} 才带那些） */
         '{药品名称}' => (string)($ev['medName'] ?? ''),
+        /* v295：待办 / 习惯 / 通用 —— 取不到的字段一律空串，
+           绝不删键：否则历史模板里残留的占位符会被 strtr 原样露出 */
+        '{任务截止}' => lb_notify_task_due_label($ev),
+        '{任务优先级}' => (string)($ev['taskPriority'] ?? ''),
+        '{标签}' => (string)($ev['tag'] ?? ''),
+        '{子任务进度}' => ((int)($ev['subtaskTotal'] ?? 0) > 0
+            ? (((int)$ev['subtaskTotal'] - (int)($ev['subtaskDone'] ?? 0)) > 0
+                ? '还剩 ' . ((int)$ev['subtaskTotal'] - (int)$ev['subtaskDone']) . ' 项'
+                : '已全部完成')
+            : ''),
+        '{习惯进度}' => lb_notify_habit_progress($ev),
+        '{习惯剩余}' => lb_notify_habit_left($ev),
+        '{习惯截止}' => (string)($ev['deadline'] ?? ''),
+        '{日期}' => (string)($ev['date'] ?? date('Y-m-d')),
+        '{星期}' => lb_notify_weekday_cn((string)($ev['date'] ?? date('Y-m-d'))),
     ];
     $title = trim(strtr((string)($scene['title'] ?? '{标题}'), $vars));
     $body = trim(strtr((string)($scene['body'] ?? '{正文}'), $vars));
@@ -1294,6 +1353,12 @@ function lb_push_tick_run(
         }
         /* 单条提醒（药/待办/习惯）+ 待办汇报（report），统一走 lb_schedule_due 判窗口 */
         $plan = array_merge(lb_schedule_day($state, $date), lb_schedule_reports($state, $date, $reportTimes), lb_schedule_notices($state, $date), lb_schedule_countdowns($state, $date), lb_schedule_debts($state, $date));
+        /* v295：{日期}/{星期} 需要事件带日期。在这里统一注入，五个产出点不必各改一遍 */
+        foreach ($plan as $pi => $pv) {
+            if (!isset($plan[$pi]['date'])) {
+                $plan[$pi]['date'] = $date;
+            }
+        }
         $due = lb_schedule_due($plan, $hm, $grace);
         if (!$due) {
             continue;

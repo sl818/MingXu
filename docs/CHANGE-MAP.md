@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-03 · 对应代码版本 **v294**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-04 · 对应代码版本 **v296**（v295 为批 1）（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -339,6 +339,7 @@
 | 板块总控自动保存（v285，前端） | 「板块总控」所有改动（板块启用开关 / 渠道勾选 / 免打扰开关 / 免打扰与小结时间 input）改动后即 `notifyRouteSaveCore(true)` 静默保存，**无「保存通知设置」按钮**（改说明「改动自动保存」）；`notifyRouteSave` = `notifyRouteSaveCore(false)` + render（仅全局总开关用，弹「已保存」提示） |
 | `lb_notify_tpl_load` / `_save`（v211） | 文案模板存 `notify_tpl_<uid>`：`{scenes:{…}, mail:{color,footer}}`，11 场景白名单，零迁移。**v284 起 `mail.color` 支持任意 hex（`#RRGGBB`）**，旧四关键字仍兼容，校验走 `lb_mail_color_ok` |
 | `lb_notify_text_render`（v211 / v257） | 模板渲染：**11 个变量**（v257 加 `{药品名称}`），source 优先、kind 兜底；**不做转义**（转义只在邮件 HTML 分支）。v257 的 `{药品名称}` 只给药名本身——值来自排程条目新增的 `medName`（`api/schedule.php` 用药段两处产出：时段条 + 复诊条；同刻多药合并后由 `lb_notify_merge_med` 用「、」拼接）。不要拿 `{正文}` 代替它：正文带剂量、单位与服药时刻 |
+| 模板变量扩充 · 批 1（v295） | 新增 9 个模板变量：`{任务截止}` `{任务优先级}` `{标签}` `{子任务进度}` `{习惯进度}` `{习惯剩余}` `{习惯截止}` `{日期}` `{星期}`。字段来源：`api/schedule.php` 待办段（`dueTime`/`subtaskDone`/`subtaskTotal`）、习惯两条路径与喝水/478（`target`/`unit`/`count`/`deadline`）；`{日期}`/`{星期}` 由 `push.php` tick 与 `api.php` 的 `push_preview` **统一注入**事件（五个产出点不必各改一遍）。渲染在 `lb_notify_text_render` 的变量表里，口径：`{任务截止}` 方案 A（`今天 18:00`/`今天`，因为排程只挑 due=当天）；`{习惯进度}`/`{习惯剩余}` 仅 `target>1` 才给数字。**新增事件字段必须同步 `push_preview` 白名单**，否则前端预览拿不到值 |
 | 变量按场景过滤（v291，前端） | `notifyRouteTplUserBodyHtml()` 的变量条与对照表共用一份数组：`{药品名称}` / `{服药方式}` **只在 `notifyTplScene === 'med'` 时输出**，其余 10 个场景只列 9 个通用变量。**`notifyTplVars()` 的键不能删**——删了历史模板里残留的占位符会被当未知变量原样露出（值仍为空串即可）。后端 `lb_notify_text_render` 的 11 键映射不变，非用药事件本就取到空串 |
 | `lb_notify_board_of`（v211） | 事件 → 板块 id；habit 三兄弟靠 source 区分 |
 | `lb_notify_effective_row`（v216 实例优先 / 批 4 交集 / v265 空数组语义） | 事件生效配置：move 板块带 sport 时实例优先（实例渠道**替换**板块，不是交集）；**habit/task/debt/med/countdown 五板块走「事件自带渠道 × 板块渠道」交集**（v242 起补齐 med/countdown），交集空则全关；level=board/instance/habit。**v265：事件渠道是空数组 = 「此条一个渠道都不走」，不再回落板块默认**；只有键不存在（老数据）才回落 |
@@ -517,6 +518,7 @@
 | 2026-12-03 | v290 | 1 / 14 | **线上走查修复：新勾的天不跟随**（测试账号实测）。根因：`schedRender` 里基准日只做了「显示对齐」（DOM 补到 target 行），没写回 `schedDraft.timesWd`——基准日仍是短数组，与其它天长度不等，改基准日时的「谁在跟随」比较全部失败。改为对齐后写回（**只补不截**，避免目标次数清空时截掉已填时段）。补 3 条用例锁死「新勾的天默认跟随 / 改基准日立即同步 / 标跟随」。测试 verify-habit-sched 39 | 会话：缺陷问题表（线上复核） |
 | 2026-12-03 | v291 | 9.4 / 14 | **用药专属变量不再外露（陛下点名，文案变量总览的 01 号缺口）**：`{药品名称}` / `{服药方式}` 此前在 11 个场景的变量条与对照表都显示，非用药场景插进去只能得到空白。改：`notifyRouteTplUserBodyHtml()` 里那一份变量数组按场景过滤——`notifyTplScene === 'med'` 才含这两项，其余 10 场景只列 9 个通用变量；按钮条与对照表共用该数组，一处过滤两处生效。**`notifyTplVars()` 的键保留不动**（删了历史模板里残留的占位符会被当未知变量原样露出）。后端 `lb_notify_text_render` 保持 11 键映射（非用药事件取到空串）。测试：verify-notify-route 106（+6：用药 11/11、切喝水后按钮与表均为 9 且不含这两项、切回恢复）、regression 30、mobile-nav 44。预览稿 `docs/文案编辑器变量总览.html` 同步（缺口 01 转「已修」、实景子页面按新口径过滤）。SW → v291 | 会话：文案变量按场景过滤 |
 | 2026-12-03 | v292 | 14 | **出包（陛下点名，仅版本号）**：内容 = v291 全量（含文案变量按场景过滤），四处 bump v291→v292；同时把本地 13 个未推提交同步到 origin/main（远端原停在 v283）。包内回读：index.html 含 `medOnly` 过滤、`APP_VERSION`/SW `CACHE`/`VER` 三处 v292、`?v=292` 三处；28 文件全 644。**未上传**；上传后跑 `python tools/smoke_test.py --expect v292` | 会话：文案变量按场景过滤 |
+| 2026-12-04 | v295 | 9.4 / 14 | **文案变量扩充 · 批 1（陛下定，方案 A）**：新增 9 个变量——待办 `{任务截止}`（今天 18:00 / 今天）、`{任务优先级}`、`{标签}`、`{子任务进度}`（还剩 N 项）；习惯/喝水/478 `{习惯进度}` `{习惯剩余}` `{习惯截止}`；通用 `{日期}` `{星期}`。①`schedule.php` 待办段补 `dueTime`/`subtaskDone`/`subtaskTotal`（子任务空标题不计），习惯两条路径补 `target`/`unit`/`count`/`deadline`，喝水补杯数、478 补组数；②`{日期}`/`{星期}` 由 `push.php` tick 与 `api.php` 预览**统一注入** `date`，五个产出点零改动；③`push_preview` 白名单补 9 个字段（含 `mealText`，顺带修掉缺口 05：`{服药方式}` 对照表此前恒空）；④`lb_notify_text_render` 变量表 +9 键，取不到一律空串、**不删键**；⑤前端 `notifyTplVars` 同步口径，变量条从「用药两项过滤」升级为 **按场景白名单**（`VARS_BY_SCENE`）：用药 13 / 待办 15 / 习惯 14 / 喝水·478 13 / 其余 11。测试：test-habit-notify 103（+10）、test-schedule 167、test-push 28、test-push-tick 63、verify-notify-route 114（+8）、regression 30、mobile-nav 44 全绿。SW → v295 | 会话：文案变量批 1 |
 | 2026-12-03 | v293 | 1 / 14 | **一键全部跟随基准日（陛下点名）**：存量习惯（旧版把每天存成独立值）逐天点「恢复跟随」太麻烦。在周几时间区上方加一条 `data-follow-bar`：还有单独设置的天 → 出「全部跟随 周X」按钮 + 剩余天数说明；全部跟随 → 换成一行说明不留死按钮。改某天后走 `schedSyncBarRefresh` 局部替换，不重建输入框（避免丢焦点）。测试 verify-habit-sched 43 | 会话：缺陷问题表（跟进） |
 | 2026-12-03 | v294 | 1 / 14 | **习惯弹窗「通知渠道」折行修复（陛下截图）**：原来 `chRows()` 手写 `inline-flex` + 默认 `white-space:normal`，中文可在任意字间断行，三个选项被压成 2–3 行、整块 162px。改用全站统一的 `.chan-row`（`app.css` 已有：flex + gap16 + 子 label `nowrap`），结构与任务/用药/债务/倒数日一致，整块 152px 且带浅底框。全站 `inline-flex` 仅此一处，无同类散落。测试 verify-habit-sched 43、notify-route 106、batch2 51、regression 30 | 会话：缺陷问题表（跟进） |
 | 2026-11-30 | v251 | 14 | **v251 出包（陛下点名）**：内容 = 线上 v250 全量 + 详情态间距修复；仅版本号 bump v250→v251（四处）。`make_release.py` 默认 HEAD 模式打包，包内核验：版本三处一致 / 权限全 644 / 25 文件依赖核对过。上传后跑 `python tools/smoke_test.py --expect v251`。SW → v251 | 会话：抽屉详情态 |

@@ -327,9 +327,10 @@ with sync_playwright() as pw:
     # v291：{药品名称} / {服药方式} 是用药专属变量，其余场景不该露出
     chk('用药场景变量条含「服药方式」',
         pg.locator('[data-act="notify-tpl-insert"][data-v="{服药方式}"]').count() == 1)
-    chk('用药场景变量条 11 个、对照表 11 行',
-        pg.locator('.nr-vars .nr-var').count() == 11 and
-        pg.locator('.nr-vartable .nr-varrow').count() == 11,
+    # v295：通用 9 项 + 日期 + 星期 + 两个用药专属 = 13
+    chk('用药场景变量条 13 个、对照表 13 行',
+        pg.locator('.nr-vars .nr-var').count() == 13 and
+        pg.locator('.nr-vartable .nr-varrow').count() == 13,
         '%d / %d' % (pg.locator('.nr-vars .nr-var').count(),
                      pg.locator('.nr-vartable .nr-varrow').count()))
     pg.click('[data-act="notify-tpl-scene"][data-s="water"]')
@@ -342,11 +343,43 @@ with sync_playwright() as pw:
         '药品名称' not in pg.locator('.nr-vartable').inner_text() and
         '服药方式' not in pg.locator('.nr-vartable').inner_text(),
         pg.locator('.nr-vartable').inner_text()[:160])
-    chk('切到喝水后变量条 9 个、对照表 9 行',
-        pg.locator('.nr-vars .nr-var').count() == 9 and
-        pg.locator('.nr-vartable .nr-varrow').count() == 9,
+    # 喝水：9 通用 + 日期 + 星期 + 进度 + 剩余 = 13
+    chk('切到喝水后变量条 13 个、对照表 13 行',
+        pg.locator('.nr-vars .nr-var').count() == 13 and
+        pg.locator('.nr-vartable .nr-varrow').count() == 13,
         '%d / %d' % (pg.locator('.nr-vars .nr-var').count(),
                      pg.locator('.nr-vartable .nr-varrow').count()))
+    chk('喝水场景有 {习惯进度} / {习惯剩余}',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{习惯进度}"]').count() == 1 and
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{习惯剩余}"]').count() == 1)
+    chk('喝水场景没有 {习惯截止}（只给习惯）',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{习惯截止}"]').count() == 0)
+
+    # v295：待办场景的两个专属组
+    pg.click('[data-act="notify-tpl-scene"][data-s="task"]')
+    pg.wait_for_timeout(400)
+    chk('待办场景变量条 15 个（9 通用 + 日期 + 星期 + 4 个待办专属）',
+        pg.locator('.nr-vars .nr-var').count() == 15,
+        str(pg.locator('.nr-vars .nr-var').count()))
+    chk('待办场景含截止 / 优先级 / 标签 / 子任务进度',
+        all(pg.locator('[data-act="notify-tpl-insert"][data-v="%s"]' % v).count() == 1
+            for v in ['{任务截止}', '{任务优先级}', '{标签}', '{子任务进度}']),
+        pg.locator('.nr-vars').inner_text())
+    chk('待办场景不含习惯专属变量',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{习惯进度}"]').count() == 0 and
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{药品名称}"]').count() == 0)
+
+    # v295：习惯场景
+    pg.click('[data-act="notify-tpl-scene"][data-s="habit"]')
+    pg.wait_for_timeout(400)
+    chk('习惯场景变量条 14 个',
+        pg.locator('.nr-vars .nr-var').count() == 14,
+        str(pg.locator('.nr-vars .nr-var').count()))
+    chk('习惯场景含进度 / 剩余 / 截止',
+        all(pg.locator('[data-act="notify-tpl-insert"][data-v="%s"]' % v).count() == 1
+            for v in ['{习惯进度}', '{习惯剩余}', '{习惯截止}']))
+    chk('习惯场景不含 {任务截止}',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{任务截止}"]').count() == 0)
     pg.click('[data-act="notify-tpl-scene"][data-s="med"]')
     pg.wait_for_timeout(400)
     chk('切回用药后两个专属变量恢复',

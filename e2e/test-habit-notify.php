@@ -11,6 +11,7 @@
  *   [6] debt 三层闸（债务级开关 → 全局开关 → 渠道交集）
  *   [7] move 时间矩阵（多趟正文 / 旧 startTime 回落 / 每周选日 / 已记录不催）
  *   [8] 渠道交集实际发送判定（push.php lb_notify_effective_row）
+ *   [9] v295 模板变量（截止/标签/子任务/习惯进度/日期星期）字段与渲染
  *
  * 老路径（suggestTime + notifyFreq）的行为由 test-schedule.php 锁定，这里只抽
  * 两条做锚（quit 无 notifyPlan 不排 / suggestTime 正常排），证明两条路径的分流
@@ -503,6 +504,59 @@ chk('没有通知备注时正文不带空行',
 $_c0 = lb_schedule_countdowns(['countdowns' => [cdCh(['notifyPlan' => null])]], D)[0];
 chk('无渠道配置时 channels 为 null',
     array_key_exists('channels', $_c0) && $_c0['channels'] === null);
+
+/* ================================================================ [9] v295 模板变量 */
+echo PHP_EOL . "[9] v295 模板变量 · 字段下发与渲染" . PHP_EOL;
+
+/* 待办：截止时刻 / 标签 / 任务优先级 / 子任务进度 */
+$t295 = array_merge($task, [
+    'dueTime' => '18:00', 'tag' => '工作', 'priority' => '高',
+    'subtasks' => [
+        ['id' => 's1', 'title' => '收集数据', 'done' => true],
+        ['id' => 's2', 'title' => '写结论', 'done' => false],
+        ['id' => 's3', 'title' => '   ', 'done' => false],   // 空标题不计
+    ],
+]);
+$p295 = lb_schedule_day(['tasks' => [$t295]], D)[0];
+chk('待办事件带 dueTime', ($p295['dueTime'] ?? null) === '18:00');
+chk('待办事件带标签与任务优先级',
+    ($p295['tag'] ?? '') === '工作' && ($p295['taskPriority'] ?? '') === '高');
+chk('子任务计数跳过空标题',
+    ($p295['subtaskTotal'] ?? -1) === 2 && ($p295['subtaskDone'] ?? -1) === 1,
+    ($p295['subtaskTotal'] ?? '-') . '/' . ($p295['subtaskDone'] ?? '-'));
+
+$tpl295 = ['scenes' => [
+    'task' => ['title' => '{标题}', 'body' => '{任务截止}|{任务优先级}|{标签}|{子任务进度}|{日期}|{星期}'],
+    'habit' => ['title' => '{标题}', 'body' => '{习惯进度}|{习惯剩余}|{习惯截止}'],
+    'water' => ['title' => '{标题}', 'body' => '{习惯进度}|{习惯剩余}'],
+]];
+$evTask = array_merge($p295, ['date' => D]);
+chk('待办变量渲染（方案 A：今天 + 时刻）',
+    strpos(lb_notify_text_render($tpl295, $evTask), '今天 18:00|高|工作|还剩 1 项|2026-12-02|周三') !== false,
+    lb_notify_text_render($tpl295, $evTask));
+
+/* 习惯：进度 / 剩余 / 截止 */
+$h295 = habitCh(['target' => 5, 'unit' => '页', 'deadline' => '22:00']);
+$hp = at(lb_schedule_day(['habits' => [$h295]], D), '08:00', 'h1');
+chk('习惯事件带 target / unit / count',
+    ($hp['target'] ?? 0) === 5 && ($hp['unit'] ?? '') === '页' && ($hp['count'] ?? -1) === 0);
+chk('习惯事件带 deadline', ($hp['deadline'] ?? '') === '22:00');
+chk('习惯变量渲染',
+    strpos(lb_notify_text_render($tpl295, array_merge($hp, ['date' => D])), '0/5页|还差 5页|22:00') !== false,
+    lb_notify_text_render($tpl295, array_merge($hp, ['date' => D])));
+
+/* 单目标习惯不硬凑 0/1 */
+$hp1 = at(lb_schedule_day(['habits' => [habitCh(['target' => 1])]], D), '08:00', 'h1');
+chk('单目标习惯的进度与剩余留空',
+    trim((string)lb_notify_text_render($tpl295, array_merge($hp1, ['date' => D]))) !== '',
+    lb_notify_text_render($tpl295, array_merge($hp1, ['date' => D])));
+chk('单目标习惯没有 0/1 这种噪音',
+    strpos(lb_notify_text_render($tpl295, array_merge($hp1, ['date' => D])), '0/1') === false);
+
+/* 写错的变量原样保留（说明「变量表保留全量键」并不掩盖拼写错误） */
+$tplBad = ['scenes' => ['task' => ['title' => '{药名}', 'body' => 'x']]];
+chk('未知变量原样保留', lb_notify_text_render($tplBad, ['kind' => 'task', 'source' => 'task']) === "{药名}\nx",
+    lb_notify_text_render($tplBad, ['kind' => 'task', 'source' => 'task']));
 
 echo PHP_EOL . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" . PHP_EOL;
 echo "通过 {$pass} 项，失败 {$fail} 项" . PHP_EOL;
