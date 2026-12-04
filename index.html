@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=301">
+<link rel="stylesheet" href="assets/app.css?v=302">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=301">
+<link rel="stylesheet" href="assets/theme-v2.css?v=302">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v301';
+  const APP_VERSION = 'v302';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5483,9 +5483,11 @@
      不看板块开关 / 免打扰 / 渠道勾选（那些只决定发不发信）。
      陛下 2026-12-04 定的口径：
      · 用药：今天每个还没吃的服药时刻（没设时刻的药不算）
-     · 待办：今天到期 + 已逾期，未完成、未归档（未到期不算）
+     · 待办：今天到期（taskHitsDay，含每月重复按「几号」展开）+ 已逾期（**仅单次任务**，
+             重复任务的 due 是本轮起点，过期不算逾期 —— 与提醒条 remindItems 同口径）；未到期不算
      · 习惯：今天该做（habitDueOn）且没做满；用药类习惯不重复计（用药已单列）；
              戒烟不做通知与待办；运动没有「应做量」不计；
+             **每周 N 次型计入**（v302：看本周完成度 weekDone < perWeek，与提醒条一致）；
              喝水 / 478 需**用户有相关设置**（v301：保存过设置或启停过，即 updatedAt ≠ createdAt）
      · 倒数日：今天到期；清债：今天是还款日（每笔各算一项）
      · 功能模块关闭（用药 / 清债 / 喝水 / 运动 / 478 / 戒烟）→ 整块不计
@@ -5510,23 +5512,40 @@
       });
     });
 
-    /* 2. 待办 —— 今天到期 + 已逾期；未到期不算 */
+    /* 2. 待办 —— 今天到期 + 已逾期；未到期不算
+       v302：重复任务的 due 是「本轮起点」，过期**不算逾期**（与提醒条 remindItems 同口径，
+       它同样用 `!t.repeat || t.repeat === 'none'` 排除）；今天该不该做交给 taskHitsDay
+       （每月重复按「几号」展开，避免 due 停在过去时漏掉今天这一轮）。 */
     (state.tasks || []).forEach(function (t) {
       if (!t || t.archivedAt) return;
       const st = String(t.status || '');
       if (st === 'done' || st === 'cancelled') return;
       const due = String(t.due || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due > d) return;
-      const late = due < d;
-      items.push({
-        key: 'task-' + String(t.id || ''),
-        text: '「' + String(t.title || '待办') + '」' + (late ? '已逾期' : '今天到期'),
-        view: 'board', time: '', pri: late ? 2 : 5
-      });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return;
+      const isRepeat = !!t.repeat && t.repeat !== 'none';
+      const title = '「' + String(t.title || '待办') + '」';
+      if (taskHitsDay(t, d)) {
+        items.push({
+          key: 'task-' + String(t.id || ''),
+          text: title + '今天到期', view: 'board', time: '', pri: 5
+        });
+        return;
+      }
+      if (!isRepeat && due < d) {
+        items.push({
+          key: 'task-' + String(t.id || ''),
+          text: title + '已逾期', view: 'board', time: '', pri: 2
+        });
+      }
     });
 
-    /* 3. 习惯（含模块类的喝水 / 478；排除用药类习惯、运动、戒烟） */
-    assessmentHabits(d).forEach(function (h) {
+    /* 3. 习惯（含模块类的喝水 / 478；排除用药类习惯、运动、戒烟）
+       v302：不再用 assessmentHabits —— 它会把「每周 N 次」型（isPeriodic）排除掉，
+       而提醒条对带 notifyPlan 的 weekly 习惯是计入的，两边会不一致。
+       改为「今天该做（habitDueOn）」全量取，未完成判定按型分：
+       weekly 看本周完成度（weekDone < perWeek），其余看当日次数（countOf < target）。 */
+    activeHabits(d).filter(function (h) { return habitDueOn(h, d); })
+      .concat(moduleHabits()).forEach(function (h) {
       if (!h || h.med) return;
       if (isQuitSemantics(h)) return;
       const mk = moduleKeyOf(h.id);
@@ -5541,9 +5560,18 @@
         if (!raw) return;
         if (String(raw.updatedAt || '') === String(raw.createdAt || '')) return;
       }
-      const target = Math.max(1, Number(h.target) || 1);
-      const done = countOf(d, h.id);
-      if (done >= target) return;
+      let tail = '';
+      if (isPeriodic(h)) {
+        const s = schedOf(h);
+        const wk = weekDone(h, d);
+        if (wk >= s.perWeek) return;                 // 本周已做够
+        tail = '本周还差 ' + (s.perWeek - wk) + ' 次';
+      } else {
+        const target = Math.max(1, Number(h.target) || 1);
+        const done = countOf(d, h.id);
+        if (done >= target) return;                  // 今天已做满
+        tail = target > 1 ? ('还差 ' + (target - done) + (h.unit ? ' ' + h.unit : ' 次')) : '还没做';
+      }
       let times = [];
       try {
         if (h.notifyPlan) {
@@ -5559,8 +5587,7 @@
       const future = times.some(function (t) { return t > hm; });
       items.push({
         key: 'habit-' + String(h.id || ''),
-        text: '「' + String(h.name || '习惯') + '」' +
-          (target > 1 ? '还差 ' + (target - done) + (h.unit ? ' ' + h.unit : ' 次') : '还没做'),
+        text: '「' + String(h.name || '习惯') + '」' + tail,
         view: mk === 'water' ? 'water' : (mk === 'breathe' ? 'breathe' : 'habits'),
         time: times.length ? times[0] : '', pri: future ? 4 : 5
       });
@@ -26308,7 +26335,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=301', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=302', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
