@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=299">
+<link rel="stylesheet" href="assets/app.css?v=300">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=299">
+<link rel="stylesheet" href="assets/theme-v2.css?v=300">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v299';
+  const APP_VERSION = 'v300';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5474,6 +5474,112 @@
         text: '「' + title + '」' + (days === 0 ? '就是今天' : '还有 ' + days + ' 天'),
         view: 'calendar'
       });
+    });
+    return items;
+  }
+
+  /* v300：顶栏角标的数据源 —— 今天还没做完的业务事项。
+     与通知路由的「发信排程」彻底解耦：这里只问「今天欠你什么事」，
+     不看板块开关 / 免打扰 / 渠道勾选（那些只决定发不发信）。
+     陛下 2026-12-04 定的口径：
+     · 用药：今天每个还没吃的服药时刻（没设时刻的药不算）
+     · 待办：今天到期 + 已逾期，未完成、未归档（未到期不算）
+     · 习惯：今天该做（habitDueOn）且没做满；用药类习惯不重复计（用药已单列）；
+             戒烟不做通知与待办；运动没有「应做量」不计
+     · 倒数日：今天到期；清债：今天是还款日（每笔各算一项）
+     · 功能模块关闭（用药 / 清债 / 喝水 / 运动 / 478 / 戒烟）→ 整块不计
+     · 小结、自定义公告不算
+     排序：用药已过点 > 待办已逾期 > 用药未到点 > 习惯未到点 > 其他 */
+  function todayTodoItems() {
+    const d = todayStr();
+    const now = new Date();
+    const hm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    const HM = /^\d{2}:\d{2}$/;
+    const items = [];
+
+    /* 1. 用药 —— medScheduledFor 内部已按 isModuleOn('meds') 断源 */
+    medScheduledFor(d).forEach(function (s) {
+      if (doseAt(d, s.med.id, s.slot)) return;
+      const slot = String(s.slot || '');
+      const over = HM.test(slot) && slot <= hm;
+      items.push({
+        key: 'med-' + s.med.id + '-' + slot,
+        text: '「' + String(s.med.name || '药') + '」' + slot + (over ? ' 已过点' : ' 待服'),
+        view: 'meds', time: slot, pri: over ? 1 : 3
+      });
+    });
+
+    /* 2. 待办 —— 今天到期 + 已逾期；未到期不算 */
+    (state.tasks || []).forEach(function (t) {
+      if (!t || t.archivedAt) return;
+      const st = String(t.status || '');
+      if (st === 'done' || st === 'cancelled') return;
+      const due = String(t.due || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due > d) return;
+      const late = due < d;
+      items.push({
+        key: 'task-' + String(t.id || ''),
+        text: '「' + String(t.title || '待办') + '」' + (late ? '已逾期' : '今天到期'),
+        view: 'board', time: '', pri: late ? 2 : 5
+      });
+    });
+
+    /* 3. 习惯（含模块类的喝水 / 478；排除用药类习惯、运动、戒烟） */
+    assessmentHabits(d).forEach(function (h) {
+      if (!h || h.med) return;
+      if (isQuitSemantics(h)) return;
+      const mk = moduleKeyOf(h.id);
+      if (mk === 'move' || mk === 'quit') return;
+      const target = Math.max(1, Number(h.target) || 1);
+      const done = countOf(d, h.id);
+      if (done >= target) return;
+      let times = [];
+      try {
+        if (h.notifyPlan) {
+          const plan = notifyPlanOf(h);
+          times = plan.wd ? (plan.wd[String(now.getDay())] || [])
+                : (plan.daily || [plan.intervalTime || '09:00']);
+        } else {
+          times = [String(h.suggestTime || '')];
+        }
+      } catch (e) { times = []; }
+      times = (times || []).map(function (t) { return String(t || ''); })
+        .filter(function (t) { return HM.test(t); }).sort();
+      const future = times.some(function (t) { return t > hm; });
+      items.push({
+        key: 'habit-' + String(h.id || ''),
+        text: '「' + String(h.name || '习惯') + '」' +
+          (target > 1 ? '还差 ' + (target - done) + (h.unit ? ' ' + h.unit : ' 次') : '还没做'),
+        view: mk === 'water' ? 'water' : (mk === 'breathe' ? 'breathe' : 'habits'),
+        time: times.length ? times[0] : '', pri: future ? 4 : 5
+      });
+    });
+
+    /* 4. 倒数日 —— 今天到期 */
+    (state.countdowns || []).forEach(function (c) {
+      if (!c || c.on === false) return;
+      if (String(c.date || '') !== d) return;
+      items.push({
+        key: 'cd-' + String(c.id || ''),
+        text: '「' + String(c.title || '倒数日') + '」就是今天',
+        view: 'calendar', time: HM.test(String(c.time || '')) ? String(c.time) : '', pri: 5
+      });
+    });
+
+    /* 5. 清债 —— 今天是还款日（dayDebts 内部已按 isModuleOn('money') 断源） */
+    dayDebts(d).forEach(function (x) {
+      items.push({
+        key: 'debt-' + String(x.id || x.name || ''),
+        text: '「' + String(x.name || '债务') + '」今天是还款日',
+        view: 'money', time: '', pri: 5
+      });
+    });
+
+    items.sort(function (a, b) {
+      if (a.pri !== b.pri) return a.pri - b.pri;
+      const ta = a.time || '99:99', tb = b.time || '99:99';
+      if (ta !== tb) return ta < tb ? -1 : 1;
+      return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
     });
     return items;
   }
@@ -18116,10 +18222,12 @@
     const b = document.getElementById('shell-badge');
     if (b) {
       let n = 0;
-      /* v299：角标跟随「今日不再提醒」——提醒条已关掉当天，角标数字一并消失（跨天自动恢复） */
-      try { n = (mode !== 'landing' && cloud.user && !remindDismissedOn()) ? remindItems().length : 0; } catch (e) {}
+      /* v300：数字 = 今天还没做完的事项数（todayTodoItems），与发信排程无关 */
+      try { n = (mode !== 'landing' && cloud.user) ? todayTodoItems().length : 0; } catch (e) {}
       b.hidden = !n;
-      b.textContent = n;
+      b.textContent = n > 99 ? '99+' : String(n);
+      /* v300：点「今日不再提醒」后数字保留，只把红色降级为中性色；跨天自动恢复 */
+      try { b.classList.toggle('is-muted', !!remindDismissedOn()); } catch (e) {}
     }
     const tb = st.querySelector('[data-act="theme"]');
     if (tb) {
@@ -25532,14 +25640,20 @@
         btn.setAttribute('aria-label', btn.title);
       }
     },
-    /* v298：顶栏铃铛 —— 跳到今日提醒条（有则滚过去并高亮） */
+    /* v300：顶栏铃铛 —— 跳到「今天最该处理的那一项」所在页面
+       （排序：用药已过点 > 待办已逾期 > 用药未到点 > 习惯未到点 > 其他） */
     'shell-remind': () => {
-      const bar = document.querySelector('.remind-bar');
-      if (!bar) { notify('info', '今天没有需要处理的提醒'); return; }
-      bar.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      bar.style.transition = 'box-shadow .3s';
-      bar.style.boxShadow = '0 0 0 3px var(--accent-soft)';
-      setTimeout(() => { bar.style.boxShadow = ''; }, 1400);
+      let items = [];
+      try { items = todayTodoItems(); } catch (e) { items = []; }
+      const first = items[0];
+      if (!first) { notify('info', '今天没有未完成的事项'); return; }
+      if (VIEWS[first.view] && first.view !== view) {
+        view = first.view;
+        state.view = view;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      notify('info', '先处理：' + first.text);
     },
     /* 导航顺序：只在同组内换位。写的是**完整一份 key 数组**，
        合并时才能整份覆盖，不会拼出两端交错的顺序（同 cardOrder）。 */
@@ -26183,7 +26297,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=299', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=300', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

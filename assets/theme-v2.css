@@ -1792,6 +1792,9 @@ body[data-view="landing"] .shell-top{display:none!important;}
 .shell-top .st-add svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;}
 .shell-top .st-badge{position:absolute;top:3px;right:3px;min-width:15px;height:15px;border-radius:99px;
   background:var(--accent);color:#fff;font:600 9.5px/15px var(--font-sans,system-ui);text-align:center;padding:0 4px;}
+/* v300：点过「今日不再提醒」后角标数字保留，只把红色降级为中性色（跨天自动恢复）
+   用 surface-3 底 + 正文色字 + 发丝描边，明暗两态都稳（不用 --muted 压底，避开小字对比度坑） */
+.shell-top .st-badge.is-muted{background:var(--surface-3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong);}
 .shell-top .st-user{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 5px;cursor:pointer;
   border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);
   font:12.5px/1 var(--font-sans,system-ui);

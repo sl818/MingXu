@@ -11,7 +11,7 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
-**最后更新**：2026-12-04 · 对应代码版本 **v299**（`service-worker.js` 的 `CACHE`）。
+**最后更新**：2026-12-04 · 对应代码版本 **v300**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
 
@@ -251,7 +251,7 @@
 | 侧栏壳（v298） | `.shell-top`（固定 60，菜单键/页名/搜索/＋/铃铛/明暗/账号）+ `.sidebar`（`fixed; top:60; width:280`）+ 主区 `padding-left` 过渡。折叠走 `body.side-collapsed`，状态存 `lifeboard.side`，**两套布局共用** |
 | 侧栏动效（v298） | 菜单项悬停向右位移 4px（`transform`）+ `--surface-2` 高亮，200ms `cubic-bezier(.16,1,.3,1)`；选中项 `::before` 3px 左条常驻。改值时注意壳规则带 `:root:is(...)` 权重，折叠态要同等前缀才盖得住 |
 | 常驻卡列数（v299） | `.vital-grid`（今日页真正用的容器）在 `theme-v2.css` 的「7b」节：默认 2 列、`≥1200` 3 列、`≥1700` 4 列、`≤720` 1 列；**`≥1900` 且 `data-layout="flat"` 时 5 列**（`:root[data-layout="flat"]` 权重高于裸 `.vital-grid`，`framed` 不受影响仍是 4 列）。实测 flat 1920/1980/2280 = 5 列，framed 全程 4 列 |
-| 顶栏铃铛角标（v299） | `updateShell()` 里 `shell-badge` 取 `remindItems().length`，**并跟随「今日不再提醒」**（`remindDismissedOn()` 为真则置 0，跨天自动恢复）——与提醒条 `remindSync()` 同口径。`remind-dismiss` 动作会调 `render()`，而 `updateShell()` 在 `render()` 内，所以点完立即生效、刷新后保持。**角标与通知路由页仍不同源**（本地待办 vs 后端 `push_preview` 全量排程），未统一 |
+| 顶栏铃铛角标（v300） | 数字 = `todayTodoItems().length`（**今天还没做完的业务事项**，与发信排程彻底解耦，不看板块开关 / 免打扰 / 渠道勾选）。口径：用药今天每个未服时刻、待办今天到期 + 已逾期（未到期不算）、习惯今天该做且未做满（用药类习惯不重复计、戒烟与运动不计）、倒数日今天到期、清债今天是还款日（每笔各一项）；功能模块关闭整块不计；小结与自定义公告不计。排序：用药已过点 > 待办已逾期 > 用药未到点 > 习惯未到点 > 其他。**点「今日不再提醒」数字保留**，只加 `.is-muted` 把红色降级为中性色（`surface-3` 底 + 正文色字 + 发丝描边），跨天自动恢复；超 99 显示 `99+`。点铃铛（`shell-remind`）跳到排序第一项所在页面并提示「先处理：…」。今日页提醒条（`remindItems` 口径：9 点后、已到点、最多 3 条）**保留不动**，与角标不同源 |
 | 弹窗关闭口径（v244） | `openModal` 里遮罩 mousedown 只在「非表单弹窗」注册：卡片是 `<form class="modal-card">` 或带 `data-keep-open="1"`（账号资料、盘点库存两个 div 型特例）时**点遮罩不关**，防填一半误触丢失；**ESC / 取消 / × / 保存后自动关全保留**。新增表单弹窗默认自动被拦（判据是 `<form>`），div 型有输入的要补 `data-keep-open`。`closeModal` 的 `data-must-settle` 强制逻辑（运动补数据）不变。**v280 起改为「有改动才拦」（空表单点遮罩可关），见日志 v280** |
 | 主题 | **只有 1 套**（暖纸 / 白卡 / 一支红笔），分浅色与深色两态；v135 起六套皮肤机制已全部删除 |
 | 明暗切换 | `<html data-theme="light\|dark">`，首屏内联脚本按 localStorage 设置（v2 起**取消按时间自动判断**），防闪白 |
@@ -562,6 +562,7 @@
 | 2026-12-01 | v256 | 3 / 9 / 附 | **待办列内滚动 + 全站页脚贴底（陛下两项需求）**：①四列高度封顶、卡片列表在列内滚动——`.board` 新增 `--col-max:clamp(340px,100vh−470px,780px)`、`.col` 加 `max-height`、`.col-body` 加 `flex:1 1 auto/overflow-y:auto/overscroll-behavior:contain`，列头在滚动容器外天然固定；`≤960px` 单列堆叠不套内部滚动。实测 27 条任务 1440×900：列高 1650→430、文档 2239→1019。**坑：`scrollbar-width`/`scrollbar-color` 与 `::-webkit-scrollbar` 不能混写**——Chrome 见到标准属性就整段忽略伪元素定制，滑块退回系统观感（几乎看不见）。②页脚贴底——根因是 `:root[data-layout="wide"] .app{align-items:start}`（v116 从内联样式搬来，服务已作废的「左栏+主列+右栏」三区）让主列不拉伸，`.site-footer{margin-top:auto}` 没有剩余空间可吃（实测解析 0px）；改 `stretch` 后全站生效，功能模块页页脚距视口底 220px→32px；打印时 `margin-top` 归零防空白页。③配套 `dragAutoScroll()`：原生 HTML5 拖拽不会自己滚，指针进入 `.col-body` 上下 44px 边带按偏离量线性加速（卡片与容器两处 dragover 都要调，卡片那条 `stopPropagation`）。测试：board-v2 20、task-drawer 51、task-subtasks 43、archive 52、regression 30、mobile-nav 44、batch3 60、v15 35 全绿；三套对比度审计 0 处低于 AA（34 个 `.habit-done` 元素缺失为既有）。截图与对比页：`docs/待办列内滚动-前后对比.html` + `docs/images/{before,after}-board-*.png`。**v255 被并行会话（戒烟补卡修复 `254820a`）占用，按规矩顺延 v256**。SW → v256，**已上线 v256**（冒烟 6/6，四文件 md5 与 HEAD 相符） | 会话：待办列内滚动 + 页脚贴底 |
 | 2026-12-04 | v299 | 9 / 附 / 14 | **平铺超宽屏 5 列 + v298 交接收尾（陛下点名 bump 出包）**：①`theme-v2.css` 的「7b」节在 `≤720` 那条之后加 `@media (min-width:1900px){:root[data-layout="flat"] .vital-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}`——只对 `flat` 生效，`framed` 仍 4 列（留白 1600/4=376px 的口径不变）。实测 flat 1920/1980/2280 = 5 列（304/316/376px）、framed 全程 4 列、1440 仍 3 列；②v298 的 P0 五项已清（冒烟 6/6、线上 SW v298、推送 `b5b3dc8`、打印态仿真顶栏 `display:none` 无遮挡、三套对比度 0 处低于 AA），P1 第 7 项登录页无 `side-collapsed` 残留、第 8 项确认铃铛角标（本地 `remindItems()`）与通知路由（`push_preview`）**非同源**、口径未统一；③版本号 bump v298→v299（`?v=299` 三处 / `APP_VERSION` / SW `CACHE` / SW `VER`），HANDOFF 流水补 v298 与 v299 两行。测试：`_check_script.mjs` 无缺失 handler、regression-v3 28、verify-v15 44、verify-nav-order 17、verify-mobile-nav 44、verify-batch3 60、check-doc-anchors 通过。SW → v299 | 会话：五列与 v298 收尾 |
 | 2026-12-04 | v299 | 9 / 附 / 14 | **铃铛角标跟随「今日不再提醒」（陛下定）**：`updateShell()` 的角标判定加 `!remindDismissedOn()`——点掉提醒条后角标数字当天一并消失，跨天自动恢复（与提醒条 `remindSync()` 同口径；此前角标不跟随，用户关掉提醒条后数字仍亮着）。`remind-dismiss` 走 `render()` → `updateShell()`，点完立即生效。实测：点前角标 5、点后隐藏（0）且提醒条消失、刷新后仍隐藏。**角标与通知路由页仍不同源**（本地待办 vs 后端 `push_preview`），本轮只补漏项、不统一口径。测试链同 v299 全绿。SW → v299（v299 未上传，改动并入同版本） | 会话：角标跟随关闭提醒 |
+| 2026-12-04 | v300 | 9 / 附 / 14 | **角标改为「今天还没做完的事项」（陛下定口径，站内通知中心暂不做）**：新增 `todayTodoItems()`——用药今天每个未服时刻、待办今天到期 + 已逾期、习惯今天该做且未做满（排除用药类习惯 / 戒烟 / 运动）、倒数日今天到期、清债今天还款日（每笔一项）；功能模块关闭整块不计；小结与公告不计；**不看**板块开关 / 免打扰 / 渠道勾选（那些只决定发不发信）。排序：用药已过点 > 待办已逾期 > 用药未到点 > 习惯未到点 > 其他。`updateShell()` 角标改取它的长度、超 99 显示 `99+`；**回退 v299 的「关闭后归零」**——点「今日不再提醒」数字保留，只加 `.is-muted` 降级为中性色（`theme-v2.css` 新增一条），跨天恢复。`shell-remind` 由「滚到提醒条并高亮」改为「跳到排序第一项所在页面 + 提示先处理什么」。实测：数字 7；关闭后保留 7 且底色 `#f1e5d0`/字色深棕；清标记后回红 `#dc2626`；点击后落到「用药管理」并提示「先处理：「吃药」08:00 已过点」。今日页提醒条保留不动（与角标不同源）。测试：node 无缺失 handler、regression 28、v15 44、nav-order 17、mobile-nav 44、batch3 60。SW → v300 | 会话：角标口径重写 |
 
 ---
 
