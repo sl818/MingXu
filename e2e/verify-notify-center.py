@@ -174,8 +174,13 @@ if run('static'):
     rec('normalizeState 里有 notifyLog', 'data.notifyLog = notifyLogNorm(data.notifyLog);' in src)
     rec('repairBackup 的 out 里有 notifyLog', 'notifyLog: notifyLogNorm(data.notifyLog),' in src)
     rec('mergeStates 里有 notifyLog 合并', 'out.notifyLog = notifyLogMerge(remote.notifyLog, local.notifyLog);' in src)
-    rec('版本号已 bump 到 v304（跳过被占用的 v303）',
-        "APP_VERSION = 'v304'" in src and src.count('?v=304') == 3)
+    m = re.search(r"APP_VERSION = 'v(\d+)'", src)
+    ver = m.group(1) if m else ''
+    rec('版本号同步（APP_VERSION 与 ?v= 一致、出现 3 次）',
+        bool(ver) and src.count('?v=' + ver) == 3,
+        'APP_VERSION=v%s · ?v=%s 出现 %d 次' % (ver, ver, src.count('?v=' + ver)))
+    rec('Hero 入口刷新函数已挂在三处状态变更点',
+        src.count('heroNotifyEntryRefresh();') == 3, '调用 %d 次' % src.count('heroNotifyEntryRefresh();'))
 
 with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
@@ -201,6 +206,56 @@ with sync_playwright() as p:
         b = badge(pg)
         rec('角标 = 未读条数（Q1-C 有未读时）',
             b['text'] == str(len(s['items'])) and not b['hidden'] and not b['muted'], json.dumps(b, ensure_ascii=False))
+
+    # ---------------- Hero 右上角入口（v305，窄屏专用） ----------------
+    if run('hero'):
+        d1440 = pg.evaluate("""() => { const s = document.querySelector('.hero-nc-slot');
+            return s ? getComputedStyle(s).display : 'absent'; }""")
+        rec('PC 桌面端不设入口（1440 下隐藏）', d1440 == 'none', 'display=%s' % d1440)
+
+        pg.set_viewport_size({'width': 390, 'height': 844})
+        pg.wait_for_timeout(700)
+        geo = pg.evaluate("""() => {
+            const btn = document.querySelector('.hero-nc-btn');
+            if (!btn) return null;
+            const card = document.querySelector('.hero').getBoundingClientRect();
+            const date = document.querySelector('.hero-date').getBoundingClientRect();
+            const s = btn.getBoundingClientRect();
+            const ring = document.querySelector('.hero-ring').getBoundingClientRect();
+            const r = x => Math.round(x);
+            return { cardRight: r(card.right), dateTop: r(date.top), dateBottom: r(date.bottom),
+                     btnLeft: r(s.left), btnRight: r(s.right), btnTop: r(s.top), btnBottom: r(s.bottom),
+                     ringTop: r(ring.top),
+                     chips: Array.from(document.querySelectorAll('.hero-chips > *')).map(e => e.textContent.trim()) };
+        }""")
+        rec('390 下 Hero 右上角入口可见', bool(geo), json.dumps(geo, ensure_ascii=False))
+        if geo:
+            rec('与日期行同一行（垂直区间相交）',
+                geo['btnTop'] < geo['dateBottom'] and geo['btnBottom'] > geo['dateTop'],
+                'date %d–%d / btn %d–%d' % (geo['dateTop'], geo['dateBottom'], geo['btnTop'], geo['btnBottom']))
+            gap = geo['cardRight'] - geo['btnRight']
+            rec('贴右侧边缘（距卡片右边 = 卡片内边距，约 16px）', 10 <= gap <= 22,
+                'cardRight=%d btnRight=%d gap=%d' % (geo['cardRight'], geo['btnRight'], gap))
+            rec('在环形进度上方（不压环形进度）', geo['btnBottom'] <= geo['ringTop'],
+                'btnBottom=%d ringTop=%d' % (geo['btnBottom'], geo['ringTop']))
+            rec('「待办 N 条」胶囊保留', any('待办' in c for c in geo['chips']),
+                json.dumps(geo['chips'], ensure_ascii=False))
+
+        unread_now = len([x for x in snap(pg)['items'] if not x['readAt']])
+        badge_txt = pg.evaluate("() => { const b = document.querySelector('.hero-nc-badge'); return b ? b.textContent : ''; }")
+        if unread_now == 0:
+            rec('无未读时不显示角标', badge_txt == '', '角标=%r' % badge_txt)
+        else:
+            rec('入口角标 = 未读条数', badge_txt == (str(unread_now) if unread_now <= 99 else '99+'),
+                '角标=%s 未读=%d' % (badge_txt, unread_now))
+
+        pg.click('.hero-nc-btn')
+        pg.wait_for_timeout(800)
+        rec('点 Hero 入口弹出通知中心面板', pg.evaluate("() => !!document.querySelector('#modal-root .nc-card')"))
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(400)
+        pg.set_viewport_size({'width': 1440, 'height': 900})
+        pg.wait_for_timeout(600)
 
     # ---------------- 面板开合 ----------------
     if run('panel'):

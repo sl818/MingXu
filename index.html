@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=304">
+<link rel="stylesheet" href="assets/app.css?v=305">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=304">
+<link rel="stylesheet" href="assets/theme-v2.css?v=305">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v304';
+  const APP_VERSION = 'v305';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5813,6 +5813,7 @@
     log.updatedAt = notifyLogNow();
     save();
     updateShell();
+    heroNotifyEntryRefresh();
   }
 
   function notifyLogMarkRead(id) {
@@ -5825,6 +5826,7 @@
       log.updatedAt = notifyLogNow();
       save();
       updateShell();
+      heroNotifyEntryRefresh();
     }
     return hit;
   }
@@ -5839,6 +5841,7 @@
       log.updatedAt = now;
       save();
       updateShell();
+      heroNotifyEntryRefresh();
     }
     return n;
   }
@@ -5872,6 +5875,42 @@
     if (days === 0) return '今天';
     if (days === 1) return '昨天';
     return (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][t.getDay()];
+  }
+
+  /* v305：今日页 Hero 右上角的通知中心入口（**仅窄屏**，PC 桌面端不设）。
+     陛下定：铃铛与日期行对齐、贴右边缘；「待办 N 条」胶囊保留；环形进度位置不动。
+     必须放在 .hero-main 之外——窄屏它是 display:contents，放里面会被当成网格项参与布局。
+     复用已有动作 shell-remind（不新增 data-act），未读数与顶栏角标同一口径。 */
+  function heroNotifyEntryHtml() {
+    if (mode === 'landing' || !cloud.user) return '';
+    const n = notifyLogUnreadCount();
+    const num = n > 99 ? '99+' : String(n);
+    return '<div class="hero-nc-slot">' +
+      '<button type="button" class="hero-nc-btn" data-act="shell-remind"' +
+        (n ? ' aria-label="通知中心，' + num + ' 条未读"' : ' aria-label="通知中心"') + '>' +
+        '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>' +
+        (n ? '<span class="hero-nc-badge">' + num + '</span>' : '') +
+      '</button>' +
+    '</div>';
+  }
+
+  /* Hero 入口的角标就地刷新：巡检写入 / 已读 / 全部已读之后都要跟着变。
+     （render 时流水可能还是空的——巡检在 render 尾部才跑——所以不能只靠渲染） */
+  function heroNotifyEntryRefresh() {
+    const slot = document.querySelector('.hero-nc-slot');
+    if (!slot) return;                       /* 不在今日页就没有这个入口 */
+    const btn = slot.querySelector('.hero-nc-btn');
+    if (!btn) return;
+    const n = notifyLogUnreadCount();
+    const num = n > 99 ? '99+' : String(n);
+    btn.setAttribute('aria-label', n ? '通知中心，' + num + ' 条未读' : '通知中心');
+    const badge = btn.querySelector('.hero-nc-badge');
+    if (!n) { if (badge) badge.remove(); return; }
+    if (badge) { badge.textContent = num; return; }
+    const el = document.createElement('span');
+    el.className = 'hero-nc-badge';
+    el.textContent = num;
+    btn.appendChild(el);
   }
 
   function notifyCenterItemHtml(x) {
@@ -7975,6 +8014,8 @@
           '<div class="hero-ring">' + ring(st.ratio, 116, 8, '#d8b25f', 'rgba(246,240,227,.14)') +
             '<div class="hero-pct"><b>' + pct + '%</b><small><span class="pct-long">' + (isToday ? '今日完成度' : '当日完成度') + '</span><span class="pct-short">' + (isToday ? '今日完成' : '当日完成') + '</span></small></div>' +
           '</div>' +
+          /* v305：通知中心入口（窄屏专用，网格 "date nc" 区域；PC 由 CSS 隐藏） */
+          heroNotifyEntryHtml() +
         '</section>' +
 
         /* 按钮不能放进 .muted-sm —— 那层灰字会被继承过来，浅色皮肤下只有 2.4-3.8 的对比度。
@@ -26713,7 +26754,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=304', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=305', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

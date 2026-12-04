@@ -1921,3 +1921,32 @@ body[data-view="landing"] .shell-top{display:none!important;}
 @media print{
   .nc-card{display:none !important}
 }
+
+/* ============================================================
+   v305 · 今日页 Hero 右上角的通知中心入口（仅窄屏）
+   ------------------------------------------------------------
+   陛下定：PC 桌面端不设（顶栏已有铃铛）；「待办 N 条」胶囊保留；环形进度位置不动。
+   网格位置在 app.css 的 ≤700px 段（首行 "date nc"），这里只管显隐与笔触。
+   铃铛与顶栏 .st-btn / .st-badge 同一套视觉语言；无未读时角标不出现、铃铛保持中性。
+   ============================================================ */
+.hero-nc-slot{display:none}
+@media (max-width:700px){
+  .hero-nc-slot{display:block}
+}
+.hero-nc-btn{position:relative;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:9px;
+  background:transparent;color:var(--hero-muted);cursor:pointer;
+  transition:color .2s,background .2s,transform .15s}
+.hero-nc-btn:hover{color:var(--hero-text);background:var(--hero-control-hover)}
+.hero-nc-btn:active{transform:scale(.92)}
+.hero-nc-btn:focus-visible{outline:2px solid var(--action);outline-offset:1px}
+.hero-nc-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.hero-nc-badge{position:absolute;top:0;right:-1px;min-width:15px;height:15px;border-radius:99px;
+  background:var(--accent);color:#fff;font:600 9.5px/15px var(--font-sans,system-ui);text-align:center;padding:0 4px}
+/* 触屏热区：新增可点控件必须加这一组 */
+@media (pointer:coarse){
+  .hero-nc-btn{width:36px;height:36px}
+}
+@media print{
+  .hero-nc-slot{display:none !important}
+}

@@ -3210,7 +3210,7 @@ body.modal-open{overflow:hidden;}
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
     grid-template-areas:
-      "date  date"
+      "date  nc"
       "head  head"
       "sub   ring"
       "chips chips";
@@ -3221,6 +3221,9 @@ body.modal-open{overflow:hidden;}
   }
   .hero-main{display:contents}
   .hero-date{grid-area:date;position:relative;z-index:2;margin:0;gap:6px;row-gap:5px}
+  /* v305：通知中心入口占日期行右侧那一列——贴右边缘、与日期行垂直居中。
+     显隐由 theme-v2.css 管（默认隐藏，仅 ≤700px 显示；PC 桌面端不设）。 */
+  .hero-nc-slot{grid-area:nc;justify-self:end;align-self:center}
   .hero h1{grid-area:head;position:relative;z-index:2;margin:6px 0 0;min-width:0;font-size:20px;line-height:1.26;text-wrap:balance}
   .hero p{grid-area:sub;position:relative;z-index:2;margin:4px 0 0;min-width:0;font-size:12px;line-height:1.55;align-self:center;text-wrap:pretty}
   .hero-chips{grid-area:chips;position:relative;z-index:2;margin:10px 0 0;min-width:0;gap:7px}
