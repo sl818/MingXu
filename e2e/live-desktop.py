@@ -1,12 +1,18 @@
-"""线上环境自检 - 桌面端
+"""线上环境自检 - 桌面端（v300 口径）
 只做「只读遍历 + 本地偏好切换 + 打卡增减往返（净变化 0）」，不新增/删除业务数据。
+
+⚠️ 会真实登录目标站点（单设备登录会踢掉该账号的其它设备），并对今日打卡做 +1/-1 往返。
+   跑之前先确认目标账号可以占用；跑完建议在站点里 logout。
+用法：
+   LB_BASE=https://todo.csl88.top LB_EMAIL=... LB_PWD=... python e2e/live-desktop.py
 """
-import json, time, sys
+import json, os, time, sys
 from playwright.sync_api import sync_playwright
 
-BASE = 'https://your-domain.example'
-EMAIL = 'test@example.com'
-PWD = 'test@example.com'
+BASE = os.environ.get('LB_BASE', 'https://todo.csl88.top')
+EMAIL = os.environ.get('LB_EMAIL', 'test@sl00.top')
+PWD = os.environ.get('LB_PWD', 'test@sl00.top')
+os.makedirs('e2e/live-shots', exist_ok=True)
 
 steps = []   # {name, ok, detail}
 errors = []  # runtime errors
@@ -55,7 +61,6 @@ with sync_playwright() as p:
         habits: n('.habit-card') + n('.vital-card'),
         tasks: n('.task-row'),
         navItems: n('.nav-item'),
-        skin: document.documentElement.getAttribute('data-skin'),
         layout: document.documentElement.getAttribute('data-layout'),
         theme: document.documentElement.getAttribute('data-theme')
       };
@@ -78,42 +83,46 @@ with sync_playwright() as p:
             f'横溢 {ovf} / 新增报错 {newerr}')
         pg.screenshot(path=f'e2e/live-shots/d-{v}.png')
 
-    # ---------- 4. 主题切换（9 套，本地偏好） ----------
+    # ---------- 4. 排版切换（v298 起：top / flat / framed，侧栏壳两套共用） ----------
     pg.click('.nav-item[data-nav="settings"]')
     pg.wait_for_timeout(1200)
-    skins = pg.evaluate("() => [...document.querySelectorAll('[data-act=\"set-skin\"]')].map(e => e.dataset.skin)")
-    rec('设置页主题卡片 9 套', len(skins) == 9, '实际 ' + str(len(skins)))
-    skin_ok = 0
-    for s in skins:
-        pg.click(f'[data-act="set-skin"][data-skin="{s}"]')
-        pg.wait_for_timeout(450)
-        cur = pg.evaluate('() => document.documentElement.getAttribute("data-skin")')
-        if cur == s:
-            skin_ok += 1
-    rec('9 套主题逐一切换生效', skin_ok == 9, f'{skin_ok}/9')
+    cards = pg.evaluate("() => [...document.querySelectorAll('.layout-card')].map(e => e.dataset.layout)")
+    rec('设置页排版卡含平铺 / 留白', 'flat' in cards and 'framed' in cards, str(cards))
 
-    # ---------- 5. 排版切换（双布局） ----------
-    pg.click('[data-act="set-layout"][data-layout="side"]')
+    def shell_state():
+        return pg.evaluate("""() => {
+          const top = document.querySelector('.shell-top');
+          const sb = document.querySelector('.sidebar');
+          const app = document.querySelector('.app');
+          const t = top ? getComputedStyle(top) : null;
+          const s = sb ? getComputedStyle(sb) : null;
+          const a = app ? getComputedStyle(app) : null;
+          return {
+            layout: document.documentElement.getAttribute('data-layout'),
+            topPos: t ? t.position : null,
+            topH: top ? Math.round(top.getBoundingClientRect().height) : null,
+            sbPos: s ? s.position : null,
+            sbW: sb ? Math.round(sb.getBoundingClientRect().width) : null,
+            appPadLeft: a ? a.paddingLeft : null
+          };
+        }""")
+
+    pg.click('.layout-card[data-layout="flat"]')
     pg.wait_for_timeout(900)
-    side_ok = pg.evaluate("""() => {
-      const a = getComputedStyle(document.querySelector('.app'));
-      const s = getComputedStyle(document.querySelector('.sidebar'));
-      return {appDisplay: a.display, sideFlexDir: s.flexDirection,
-              layout: document.documentElement.getAttribute('data-layout')};
-    }""")
-    pg.screenshot(path='e2e/live-shots/d-layout-side.png')
-    pg.click('[data-act="set-layout"][data-layout="top"]')
+    flat_ok = shell_state()
+    pg.screenshot(path='e2e/live-shots/d-layout-flat.png')
+    pg.click('.layout-card[data-layout="framed"]')
     pg.wait_for_timeout(900)
-    top_ok = pg.evaluate("""() => {
-      const a = getComputedStyle(document.querySelector('.app'));
-      const s = getComputedStyle(document.querySelector('.sidebar'));
-      return {appDisplay: a.display, sideFlexDir: s.flexDirection,
-              layout: document.documentElement.getAttribute('data-layout')};
-    }""")
-    rec('排版切换：左侧导航', side_ok['layout'] == 'side' and side_ok['appDisplay'] == 'grid',
-        json.dumps(side_ok, ensure_ascii=False))
-    rec('排版切换：顶部导航', top_ok['layout'] == 'top' and top_ok['appDisplay'] == 'flex',
-        json.dumps(top_ok, ensure_ascii=False))
+    framed_ok = shell_state()
+    pg.screenshot(path='e2e/live-shots/d-layout-framed.png')
+    pg.click('.layout-card[data-layout="flat"]')
+    pg.wait_for_timeout(600)
+    rec('排版切换：平铺（顶栏 fixed 60 + 侧栏 fixed 280）',
+        flat_ok['layout'] == 'flat' and flat_ok['topPos'] == 'fixed' and flat_ok['topH'] == 60
+        and flat_ok['sbPos'] == 'fixed' and flat_ok['sbW'] == 280,
+        json.dumps(flat_ok, ensure_ascii=False))
+    rec('排版切换：留白', framed_ok['layout'] == 'framed' and framed_ok['appPadLeft'] == '280px',
+        json.dumps(framed_ok, ensure_ascii=False))
 
     # ---------- 6. 明暗切换 ----------
     pg.click('[data-act="theme"]')

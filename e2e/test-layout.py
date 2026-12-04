@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""双排版切换测试：顶部导航 <-> 左侧导航，含 localStorage 持久化。"""
+"""布局 / 壳测试（v298 起）：top / flat / framed 三值、顶栏 + 侧栏壳、折叠、持久化、旧 wide 归一。
+自带 mock 服务，不碰真实账号。"""
 import http.server, threading, json, socketserver, secrets, sys
 from playwright.sync_api import sync_playwright
 
@@ -97,19 +98,28 @@ def check(cond, name):
 def layout_state(pg):
     return pg.evaluate("""() => {
         const sb = document.querySelector('.sidebar');
+        const top = document.querySelector('.shell-top');
         const app = document.querySelector('.app');
+        const main = document.querySelector('#main') || document.querySelector('.main');
+        const cs = e => e ? getComputedStyle(e) : null;
+        const s = cs(sb), t = cs(top), a = cs(app), m = cs(main);
         return {
             attr: document.documentElement.getAttribute('data-layout'),
-            sbDir: getComputedStyle(sb).flexDirection,
-            sbDisp: getComputedStyle(sb).display,
-            appDisp: getComputedStyle(app).display
+            collapsed: document.body.classList.contains('side-collapsed'),
+            topPos: t ? t.position : null,
+            topH: top ? Math.round(top.getBoundingClientRect().height) : null,
+            sbPos: s ? s.position : null,
+            sbW: sb ? Math.round(sb.getBoundingClientRect().width) : null,
+            sbTransform: s ? s.transform : null,
+            appPadLeft: a ? a.paddingLeft : null,
+            mainMaxW: m ? m.maxWidth : null
         };
     }""")
 
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', headless=True)
-    pg = b.new_page(viewport={'width': 1360, 'height': 1000})
+    pg = b.new_page(viewport={'width': 1920, 'height': 1080})
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(f'http://127.0.0.1:{port}/index.html', wait_until='networkidle')
@@ -120,41 +130,66 @@ with sync_playwright() as p:
 
     st = layout_state(pg)
     print('初始:', st)
-    check(st['attr'] == 'top', '默认布局 = top')
-    check(st['sbDir'] == 'row' and st['appDisp'] == 'flex', '默认是顶部导航（横向顶栏 + flex 纵向）')
+    check(st['attr'] == 'top', '默认布局 = top（无本地偏好）')
 
-    # 去设置页切到左侧导航
+    # ---------- 设置页排版卡 ----------
     pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(1200)
-    check(pg.locator('.layout-card').count() == 2, '设置页有 2 个排版卡片')
-    pg.screenshot(path='design/shots/layout-settings.png')
-    pg.click('[data-act="set-layout"][data-layout="side"]'); pg.wait_for_timeout(1500)
+    cards = pg.evaluate("() => [...document.querySelectorAll('.layout-card')].map(e => e.dataset.layout)")
+    print('排版卡:', cards)
+    check('flat' in cards and 'framed' in cards, '设置页有「平铺 / 留白」两张卡')
+    check('top' in cards, '当前是 top 时追加旧版兼容卡')
+
+    # ---------- 切平铺 ----------
+    pg.click('.layout-card[data-layout="flat"]'); pg.wait_for_timeout(1500)
     st2 = layout_state(pg)
-    print('切到 side:', st2)
-    check(st2['attr'] == 'side', '切换后 data-layout = side')
-    check(st2['sbDir'] == 'column' and st2['appDisp'] == 'grid', '左侧导航：纵向侧栏 + grid 两列')
-    pg.screenshot(path='design/shots/layout-side.png')
+    print('切到 flat:', st2)
+    check(st2['attr'] == 'flat', '切换后 data-layout = flat')
+    check(st2['topPos'] == 'fixed' and st2['topH'] == 60, '顶栏 fixed 60px')
+    check(st2['sbPos'] == 'fixed' and st2['sbW'] == 280, '侧栏 fixed 280px')
+    check(st2['appPadLeft'] == '280px', '主区左内边距 280px')
+    check(st2['mainMaxW'] == 'none', '平铺：内容不限宽（--shell-max = none）')
 
-    # 切回顶部
-    pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(1000)
-    pg.click('[data-act="set-layout"][data-layout="top"]'); pg.wait_for_timeout(1500)
+    # ---------- 折叠 / 展开 ----------
+    pg.click('.shell-top [data-act="shell-side"]'); pg.wait_for_timeout(700)
     st3 = layout_state(pg)
-    check(st3['attr'] == 'top' and st3['sbDir'] == 'row', '切回顶部导航')
-
-    # 持久化：切到 side 后刷新，应保持 side
-    pg.click('[data-act="set-layout"][data-layout="side"]'); pg.wait_for_timeout(1200)
-    pg.reload(wait_until='networkidle'); pg.wait_for_timeout(2500)
+    print('折叠后:', st3)
+    check(st3['collapsed'], '点菜单键 → body.side-collapsed')
+    check(st3['appPadLeft'] == '0px', '折叠后主区左内边距归零')
+    check('matrix' in str(st3['sbTransform']), '折叠后侧栏滑出视口')
+    pg.click('.shell-top [data-act="shell-side"]'); pg.wait_for_timeout(700)
     st4 = layout_state(pg)
-    print('刷新后:', st4)
-    check(st4['attr'] == 'side' and st4['sbDir'] == 'column', '刷新后保持左侧导航（持久化）')
+    check((not st4['collapsed']) and st4['appPadLeft'] == '280px', '再点一次复原')
 
-    # 恢复默认 top，避免影响用户
+    # ---------- 切留白 ----------
+    pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(1000)
+    pg.click('.layout-card[data-layout="framed"]'); pg.wait_for_timeout(1500)
+    st5 = layout_state(pg)
+    print('切到 framed:', st5)
+    check(st5['attr'] == 'framed', '切换后 data-layout = framed')
+    check(st5['mainMaxW'] == '1600px', '留白：内容定宽 1600（--shell-max）')
+
+    # ---------- 持久化 ----------
+    pg.click('.layout-card[data-layout="flat"]'); pg.wait_for_timeout(1200)
+    pg.reload(wait_until='networkidle'); pg.wait_for_timeout(2500)
+    st6 = layout_state(pg)
+    print('刷新后:', st6)
+    check(st6['attr'] == 'flat' and st6['sbPos'] == 'fixed', '刷新后保持平铺（持久化）')
+
+    # ---------- 旧 wide 归一 ----------
+    pg.evaluate("() => localStorage.setItem('lifeboard.layout','wide')")
+    pg.reload(wait_until='networkidle'); pg.wait_for_timeout(2500)
+    st7 = layout_state(pg)
+    print('旧 wide:', st7)
+    check(st7['attr'] == 'flat', '旧 wide 读取时归一为 flat')
+
+    # 恢复默认 top，避免影响后续
     pg.evaluate("() => localStorage.setItem('lifeboard.layout','top')")
-    print('\\nJS 异常:', len(errs))
+    print('\nJS 异常:', len(errs))
     for e in errs:
         print('  ', e)
     b.close()
 
 srv.shutdown()
 passed = sum(1 for _, ok in results if ok)
-print(f'\\n===== 双布局测试：{passed}/{len(results)} 通过 =====')
+print(f'\n===== 布局 / 壳测试：{passed}/{len(results)} 通过 =====')
 sys.exit(0 if passed == len(results) and not errs else 1)

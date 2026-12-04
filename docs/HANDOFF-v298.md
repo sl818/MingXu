@@ -97,7 +97,7 @@
 | # | 事项 | 说明 |
 |---|---|---|
 | 9 | `docs/HANDOFF.md` 流水 | **已补** v298 一行（含 P0 五项结果与 P1 走查结论） |
-| 10 | 遗留脚本 | `e2e/live-desktop.py`、`e2e/test-layout.py` 仍点 `side` / `wide`，跑必挂（不在常规套件） |
+| 10 | 遗留脚本 | **已修（2026-12-04，未发版）**：`e2e/test-layout.py` 重写为 v300 语义（top/flat/framed、顶栏 fixed 60、侧栏 fixed 280、折叠往返、持久化、旧 wide 归一），自带 mock 服务，**16/16 通过**；`e2e/live-desktop.py` 删掉 v135 已删除的「9 套皮肤」段、布局段改 flat/framed + 壳断言、`BASE`/账号改环境变量（`LB_BASE` / `LB_EMAIL` / `LB_PWD`，默认线上 + 测试账号），语法通过但**未跑**（会真实登录并做打卡往返，需陛下许可） |
 | 11 | 设计稿入库 | `docs/design/` 被 `.gitignore` 的 `design/` 规则忽略，设计稿不入库（已确认） |
 
 ---
