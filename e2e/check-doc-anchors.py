@@ -47,7 +47,9 @@ DOCS = ['docs/ARCHITECTURE.md', 'docs/FRONTEND.md', 'docs/BACKEND.md',
         # 正文必然提到已删除的 themes/*.css，纳进来只会制造固定噪音。
         'docs/design/README.md', 'docs/design/SITE-STRUCTURE.md',
         'docs/design/BRAND.md', 'docs/design/DESIGN-LIB.md',
-        'docs/design/THEME-V2-PLAN.md', 'docs/design/REVIEW-2026-11-23.md']
+        'docs/design/THEME-V2-PLAN.md', 'docs/design/REVIEW-2026-11-23.md',
+        # 设计资料预览 2026-12-04 起（文案编辑器变量总览；引用的都是已落地函数名）
+        'docs/设计资料预览/文案编辑器变量总览.html']
 
 # 待实施文档：描述的是「将要新增」的符号，不是声称现在就有。
 # 对这些文档，除了「已删除」豁免，还豁免「待新增 / 计划引入」行里的符号。
