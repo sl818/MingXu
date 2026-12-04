@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=300">
+<link rel="stylesheet" href="assets/app.css?v=301">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=300">
+<link rel="stylesheet" href="assets/theme-v2.css?v=301">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v300';
+  const APP_VERSION = 'v301';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5485,7 +5485,8 @@
      · 用药：今天每个还没吃的服药时刻（没设时刻的药不算）
      · 待办：今天到期 + 已逾期，未完成、未归档（未到期不算）
      · 习惯：今天该做（habitDueOn）且没做满；用药类习惯不重复计（用药已单列）；
-             戒烟不做通知与待办；运动没有「应做量」不计
+             戒烟不做通知与待办；运动没有「应做量」不计；
+             喝水 / 478 需**用户有相关设置**（v301：保存过设置或启停过，即 updatedAt ≠ createdAt）
      · 倒数日：今天到期；清债：今天是还款日（每笔各算一项）
      · 功能模块关闭（用药 / 清债 / 喝水 / 运动 / 478 / 戒烟）→ 整块不计
      · 小结、自定义公告不算
@@ -5530,6 +5531,16 @@
       if (isQuitSemantics(h)) return;
       const mk = moduleKeyOf(h.id);
       if (mk === 'move' || mk === 'quit') return;
+      /* v301（陛下定）：喝水 / 478 只有「用户有相关设置」才计入角标。
+         判据 = 模块被保存过设置或启停过（updatedAt ≠ createdAt）——
+         saveModuleForm / setModuleOn / saveWaterSettings / saveWaterNotify /
+         saveBreatheSettings 五条路径都会写 updatedAt，所以这个信号是可靠的；
+         只改通知路由里的渠道不碰模块，不算设置。读不到模块快照时按「没设置过」处理。 */
+      if (mk === 'water' || mk === 'breathe') {
+        const raw = (state.modules && state.modules[mk]) || null;
+        if (!raw) return;
+        if (String(raw.updatedAt || '') === String(raw.createdAt || '')) return;
+      }
       const target = Math.max(1, Number(h.target) || 1);
       const done = countOf(d, h.id);
       if (done >= target) return;
@@ -26297,7 +26308,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=300', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=301', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
