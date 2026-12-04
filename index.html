@@ -18116,7 +18116,8 @@
     const b = document.getElementById('shell-badge');
     if (b) {
       let n = 0;
-      try { n = (mode !== 'landing' && cloud.user) ? remindItems().length : 0; } catch (e) {}
+      /* v299：角标跟随「今日不再提醒」——提醒条已关掉当天，角标数字一并消失（跨天自动恢复） */
+      try { n = (mode !== 'landing' && cloud.user && !remindDismissedOn()) ? remindItems().length : 0; } catch (e) {}
       b.hidden = !n;
       b.textContent = n;
     }
