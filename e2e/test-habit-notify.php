@@ -12,6 +12,7 @@
  *   [7] move 时间矩阵（多趟正文 / 旧 startTime 回落 / 每周选日 / 已记录不催）
  *   [8] 渠道交集实际发送判定（push.php lb_notify_effective_row）
  *   [9] v295 模板变量（截止/标签/子任务/习惯进度/日期星期）字段与渲染
+ *   [10] v296 运动模板变量（模式/目标/上次记录）
  *
  * 老路径（suggestTime + notifyFreq）的行为由 test-schedule.php 锁定，这里只抽
  * 两条做锚（quit 无 notifyPlan 不排 / suggestTime 正常排），证明两条路径的分流
@@ -557,6 +558,44 @@ chk('单目标习惯没有 0/1 这种噪音',
 $tplBad = ['scenes' => ['task' => ['title' => '{药名}', 'body' => 'x']]];
 chk('未知变量原样保留', lb_notify_text_render($tplBad, ['kind' => 'task', 'source' => 'task']) === "{药名}\nx",
     lb_notify_text_render($tplBad, ['kind' => 'task', 'source' => 'task']));
+
+/* ================================================================ [10] v296 运动变量 */
+echo PHP_EOL . "[10] v296 运动变量 · 模式 / 目标 / 上次记录" . PHP_EOL;
+
+$spSteps = ['id' => 's9', 'key' => 'steps', 'name' => '每日步数',
+    'freqKind' => 'daily', 'times' => ['08:00'], 'tIdx' => 0, 'tVal' => 8000];
+$ps = lb_schedule_day(moveState([$spSteps]), D)[0];
+chk('运动事件带模式中文名', ($ps['moveName'] ?? '') === '每日步数');
+chk('运动事件带目标与单位', ($ps['moveTarget'] ?? 0) === 8000 && ($ps['moveUnit'] ?? '') === '步');
+chk('没有历史记录时 moveLast 为空', ($ps['moveLast'] ?? 'x') === '');
+
+$tplM = ['scenes' => ['move' => ['title' => '{运动模式}', 'body' => '目标 {运动目标}｜上次 {上次运动}']]];
+$txtM = lb_notify_text_render($tplM, $ps);
+chk('运动变量渲染（目标带单位、无记录留空）',
+    strpos($txtM, '每日步数') === 0 && strpos($txtM, '目标 8000 步') !== false && strpos($txtM, '上次') !== false,
+    $txtM);
+
+/* 上次记录：排除墓碑（deletedAt）与跳过（skipped），取最近一条有效 */
+$recs = [
+    ['id' => 'r1', 'sportId' => 's1', 'key' => 'run', 'd' => '2026-11-30',
+        'at' => '2026-11-30T07:10:00', 'dist' => 5.2, 'dur' => 32],
+    ['id' => 'r2', 'sportId' => 's1', 'key' => 'run', 'd' => '2026-12-01',
+        'at' => '2026-12-01T07:10:00', 'dist' => 9, 'dur' => 50,
+        'deletedAt' => '2026-12-01T08:00:00'],
+    ['id' => 'r3', 'sportId' => 's1', 'key' => 'run', 'd' => '2026-11-29',
+        'at' => '2026-11-29T07:10:00', 'dist' => 7, 'skipped' => true],
+];
+$spRun = ['id' => 's1', 'key' => 'run', 'name' => '晨跑',
+    'freqKind' => 'daily', 'times' => ['07:00'], 'tIdx' => 0, 'tVal' => 5];
+$pr = lb_schedule_day(moveState([$spRun], $recs), D)[0];
+chk('上次运动排除墓碑与跳过', ($pr['moveLast'] ?? '') === '5.2', (string)($pr['moveLast'] ?? ''));
+chk('目标单位按 tIdx 取（0=距离/公里）', ($pr['moveUnit'] ?? '') === '公里');
+chk('目标值格式化不留小数点', ($pr['moveTarget'] ?? 0) === 5);
+
+$spDur = ['id' => 's2', 'key' => 'walk', 'name' => '散步',
+    'freqKind' => 'daily', 'times' => ['18:30'], 'tIdx' => 1, 'tVal' => 30];
+$pd = lb_schedule_day(moveState([$spDur]), D)[0];
+chk('tIdx=1 取时长单位（分钟）', ($pd['moveUnit'] ?? '') === '分钟' && ($pd['moveTarget'] ?? 0) === 30);
 
 echo PHP_EOL . "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" . PHP_EOL;
 echo "通过 {$pass} 项，失败 {$fail} 项" . PHP_EOL;

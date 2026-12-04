@@ -380,6 +380,19 @@ with sync_playwright() as pw:
             for v in ['{习惯进度}', '{习惯剩余}', '{习惯截止}']))
     chk('习惯场景不含 {任务截止}',
         pg.locator('[data-act="notify-tpl-insert"][data-v="{任务截止}"]').count() == 0)
+
+    # v296：运动三项
+    pg.click('[data-act="notify-tpl-scene"][data-s="move"]')
+    pg.wait_for_timeout(400)
+    chk('运动场景变量条 14 个（9 通用 + 日期 + 星期 + 3 个运动专属）',
+        pg.locator('.nr-vars .nr-var').count() == 14,
+        str(pg.locator('.nr-vars .nr-var').count()))
+    chk('运动场景含目标 / 模式 / 上次运动',
+        all(pg.locator('[data-act="notify-tpl-insert"][data-v="%s"]' % v).count() == 1
+            for v in ['{运动目标}', '{运动模式}', '{上次运动}']),
+        pg.locator('.nr-vars').inner_text())
+    chk('运动场景不含待办专属变量',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{任务截止}"]').count() == 0)
     pg.click('[data-act="notify-tpl-scene"][data-s="med"]')
     pg.wait_for_timeout(400)
     chk('切回用药后两个专属变量恢复',

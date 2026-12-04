@@ -1127,6 +1127,14 @@ function lb_notify_text_render(array $tpl, array $ev): string
         '{习惯截止}' => (string)($ev['deadline'] ?? ''),
         '{日期}' => (string)($ev['date'] ?? date('Y-m-d')),
         '{星期}' => lb_notify_weekday_cn((string)($ev['date'] ?? date('Y-m-d'))),
+        /* v296：运动三项 —— 目标带单位，模式给中文名，上次记录只给主指标 */
+        '{运动目标}' => ((int)($ev['moveTarget'] ?? 0) > 0
+            ? (int)$ev['moveTarget'] . ((string)($ev['moveUnit'] ?? '') !== '' ? ' ' . (string)$ev['moveUnit'] : '')
+            : ''),
+        '{运动模式}' => (string)($ev['moveName'] ?? ''),
+        '{上次运动}' => ((string)($ev['moveLast'] ?? '') !== ''
+            ? (string)$ev['moveLast'] . ((string)($ev['moveUnit'] ?? '') !== '' ? ' ' . (string)$ev['moveUnit'] : '')
+            : ''),
     ];
     $title = trim(strtr((string)($scene['title'] ?? '{标题}'), $vars));
     $body = trim(strtr((string)($scene['body'] ?? '{正文}'), $vars));

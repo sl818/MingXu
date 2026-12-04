@@ -633,6 +633,10 @@ try {
                     'unit' => (string)($it['unit'] ?? ''),
                     'count' => (int)($it['count'] ?? 0),
                     'deadline' => (string)($it['deadline'] ?? ''),
+                    'moveName' => (string)($it['moveName'] ?? ''),
+                    'moveTarget' => (int)($it['moveTarget'] ?? 0),
+                    'moveUnit' => (string)($it['moveUnit'] ?? ''),
+                    'moveLast' => (string)($it['moveLast'] ?? ''),
                 ];
             }
             lb_json(['ok' => true, 'date' => $today, 'items' => $items]);

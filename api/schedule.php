@@ -559,6 +559,11 @@ function lb_schedule_day(array $state, string $date): array
                 }
                 $spid = (string)($sp['id'] ?? '');
                 $spkey = (string)($sp['key'] ?? 'steps');
+                /* v296：模板变量 {运动模式} / {运动目标} / {上次运动} */
+                $mm = lb_move_meta()[$spkey] ?? null;
+                $mi = max(0, (int)($sp['tIdx'] ?? 0));
+                $mt = $mm ? ($mm['targets'][$mi] ?? $mm['targets'][0]) : ['', ''];
+                $lastV = lb_move_last_value($records, $spid, $spkey, (string)$mt[0]);
                 if ((string)($sp['freqKind'] ?? 'daily') === 'weekly') {
                     $sel = [];
                     foreach ((array)($sp['weekSel'] ?? []) as $w) {
@@ -597,6 +602,10 @@ function lb_schedule_day(array $state, string $date): array
                         'mode' => $spkey,
                         'body' => '该开始运动了' . ($tot > 1 ? '（第 ' . ($si + 1) . '/' . $tot . ' 趟）' : '')
                             . ($noteN !== '' ? "\n" . $noteN : ''),
+                        'moveName' => $mm['name'] ?? '运动',
+                        'moveTarget' => (int)($sp['tVal'] ?? 0),
+                        'moveUnit' => (string)$mt[1],
+                        'moveLast' => $lastV === null ? '' : lb_move_num($lastV),
                     ];
                 }
             }
@@ -613,6 +622,11 @@ function lb_schedule_day(array $state, string $date): array
                         'priority' => '日常',
                         'sport' => $is['sport'],
                         'mode' => $is['mode'] ?? $is['sport'],
+                        /* v296：模板变量跟着事件走（空值也带着，渲染层统一空串） */
+                        'moveName' => (string)($is['moveName'] ?? ''),
+                        'moveTarget' => (int)($is['moveTarget'] ?? 0),
+                        'moveUnit' => (string)($is['moveUnit'] ?? ''),
+                        'moveLast' => (string)($is['moveLast'] ?? ''),
                     ];
                 }
                 continue;
@@ -865,6 +879,67 @@ function lb_schedule_reports(array $state, string $date, ?array $times = null): 
  *
  * @return array<int, array{time:string, kind:string, id:string, title:string, body:string}>
  */
+/* ---------------------------------------------------------------- 运动模式元数据
+   v296：模板变量 {运动模式} / {运动目标} / {上次运动} 要中文名与目标单位，
+   而 MOVE_TYPES 只在前端 index.html 里。这里保持一份最小映射（只含 name 与
+   targets 的 field/unit，顺序必须与前端一致 —— tIdx 是下标）。
+   ⚠️ 加运动模式时，这里与前端 MOVE_TYPES 要同时改，否则目标单位会错。 */
+function lb_move_meta(): array
+{
+    return [
+        'steps'    => ['name' => '每日步数', 'targets' => [['steps', '步']]],
+        'run'      => ['name' => '跑步',     'targets' => [['dist', '公里'], ['dur', '分钟']]],
+        'walk'     => ['name' => '健走',     'targets' => [['dist', '公里'], ['dur', '分钟']]],
+        'ride'     => ['name' => '骑行',     'targets' => [['dist', '公里'], ['dur', '分钟']]],
+        'rope'     => ['name' => '跳绳',     'targets' => [['dur', '分钟']]],
+        'strength' => ['name' => '力量训练', 'targets' => [['dur', '分钟']]],
+        'ball'     => ['name' => '球类运动', 'targets' => [['dur', '分钟']]],
+        'swim'     => ['name' => '游泳',     'targets' => [['dist', '米'], ['dur', '分钟']]],
+        'yoga'     => ['name' => '瑜伽',     'targets' => [['dur', '分钟']]],
+    ];
+}
+
+/** 数字美化：整数不带小数点，其余保留一位（5.20 → 5.2） */
+function lb_move_num(float $v): string
+{
+    if (floor($v) == $v) {
+        return (string)(int)$v;
+    }
+    return rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.');
+}
+
+/** 上一次记录的主指标值。排除墓碑、待填（pending）与跳过（skipped）——
+   与 moveStatAgg 的口径一致，否则提醒里的数字会和统计页打架。 */
+function lb_move_last_value(array $records, string $spid, string $spkey, string $field): ?float
+{
+    if ($field === '') {
+        return null;
+    }
+    $best = null;
+    $bestAt = '';
+    foreach ($records as $r) {
+        if (!is_array($r) || !empty($r['deletedAt']) || !empty($r['pending']) || !empty($r['skipped'])) {
+            continue;
+        }
+        $rid = (string)($r['sportId'] ?? '');
+        $mine = $rid !== '' ? ($rid === $spid) : ((string)($r['key'] ?? '') === $spkey);
+        if (!$mine) {
+            continue;
+        }
+        $at = (string)($r['at'] ?? '');
+        if ($best !== null && $at < $bestAt) {
+            continue;
+        }
+        $v = (float)($r[$field] ?? 0);
+        if ($v <= 0) {
+            continue;
+        }
+        $best = $v;
+        $bestAt = $at;
+    }
+    return $best;
+}
+
 function lb_schedule_notices(array $state, string $date): array
 {
     if (!lb_ics_is_date($date)) {
