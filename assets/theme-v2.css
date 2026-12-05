@@ -1991,3 +1991,74 @@ body[data-view="landing"] .shell-top{display:none!important;}
 @media print{
   .cf-layer{display:none !important}
 }
+
+/* ============================================================
+   v308 · 任务完成那一刻的过渡：删除线划出 + 整卡变灰（陛下定 Q1–Q5）
+   ------------------------------------------------------------
+   现状为什么没交互感：点勾选后立刻 save() + render()，卡片瞬间换列。
+   做法：动作层先给卡片加 .is-completing（或撤销时 .is-uncompleting），
+   等过渡播完再落库换列（时长由 index.html 的 FX_* 常量控制）。
+
+   · 删除线用**背景渐变 + background-size 过渡**（text-decoration 做不出「从左划出」）
+   · 陛下要求「删除线不要这么长」：
+     - 看板卡片 h4（可多行）→ display:inline + box-decoration-break:clone，
+       背景只覆盖文字宽度，多行每行各自划出
+     - 今日待办行 .task-row-title（单行省略）→ width:fit-content，同样只覆盖文字
+   · 终态（.done）也统一改成背景线，过渡末 → render 后线位不跳动；
+     app.css 里的 text-decoration:line-through 由这里的 text-decoration:none 盖掉
+   · Q1 划线 350ms / 变灰 400ms / 停留 300ms；Q2-A 整卡 62% + 文字转 muted；
+     Q3-B 撤销也播反向过渡；Q4 彩纸点击瞬间喷；Q5 减少动态直接终态
+   ============================================================ */
+.task h4{display:inline;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;
+  text-decoration:none;
+  background-image:linear-gradient(currentColor,currentColor);
+  background-repeat:no-repeat;background-position:0 56%;background-size:0% 1.5px;
+  transition:background-size var(--fx-strike,350ms) cubic-bezier(.2,.8,.3,1),
+             color var(--fx-gray,400ms) ease}
+.task-row-title{width:fit-content;max-width:100%;text-decoration:none;
+  background-image:linear-gradient(currentColor,currentColor);
+  background-repeat:no-repeat;background-position:0 56%;background-size:0% 1.5px;
+  transition:background-size var(--fx-strike,350ms) cubic-bezier(.2,.8,.3,1),
+             color var(--fx-gray,400ms) ease}
+
+/* 终态：已完成 */
+.task.done h4,.task-row.done .task-row-title{background-size:100% 1.5px}
+
+/* 完成那一刻（Q1 / Q2-A） */
+.task.is-completing h4,.task-row.is-completing .task-row-title,
+.dw.is-completing .dw-hd .t b{background-size:100% 1.5px}
+.task.is-completing,.task-row.is-completing,.tk-sub.is-completing{background:var(--surface-2);opacity:.62}
+.task.is-completing h4,.task.is-completing .due,.task.is-completing .prio,
+.task-row.is-completing .task-row-title,.task-row.is-completing .due,
+.tk-sub.is-completing span,.dw.is-completing .dw-hd .t b{color:var(--muted)}
+.task.is-completing .tag,.task-row.is-completing .tag,.tk-sub.is-completing span{opacity:.45}
+
+/* 抽屉标题（详情底栏「标为完成」）：b 是 block，用 fit-content 收窄到文字宽 */
+.dw-hd .t b{width:fit-content;max-width:100%;text-decoration:none;
+  background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;
+  background-position:0 58%;background-size:0% 1.5px;
+  transition:background-size var(--fx-strike,350ms) cubic-bezier(.2,.8,.3,1),color var(--fx-gray,400ms) ease}
+
+/* 子任务：span 是 flex item（flex:1 撑满），背景线会横跨整行 → 改用 text-decoration-color 渐显，
+   长度天然只覆盖文字、零布局风险 */
+.tk-sub span{text-decoration:line-through;text-decoration-color:transparent;
+  transition:text-decoration-color var(--fx-strike,350ms) ease,color var(--fx-gray,400ms) ease}
+.tk-sub.done span,.tk-sub.is-completing span{text-decoration-color:currentColor}
+.tk-sub.is-uncompleting span{text-decoration-color:transparent}
+
+/* 撤销的反向过渡（Q3-B）：删除线收回 + 颜色恢复 */
+.task.is-uncompleting h4,.task-row.is-uncompleting .task-row-title,
+.dw.is-uncompleting .dw-hd .t b{background-size:0% 1.5px}
+.task.is-uncompleting,.task-row.is-uncompleting,.tk-sub.is-uncompleting{background:var(--surface);opacity:1}
+.task.is-uncompleting h4,.task.is-uncompleting .due,.task.is-uncompleting .prio,
+.task-row.is-uncompleting .task-row-title,.task-row.is-uncompleting .due,
+.tk-sub.is-uncompleting span,.dw.is-uncompleting .dw-hd .t b{color:var(--text)}
+.task.is-uncompleting .tag,.task-row.is-uncompleting .tag,.tk-sub.is-uncompleting span{opacity:.9}
+
+/* Q5：减少动态 → 不做过渡，直接终态 */
+@media (prefers-reduced-motion: reduce){
+  .task h4,.task-row-title,.tk-sub span,.task,.task-row,.tk-sub{
+    transition:none !important;
+  }
+}

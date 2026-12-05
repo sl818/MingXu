@@ -142,6 +142,49 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)[:160]))
     login(pg)
 
+    # ---------- v308：完成 / 撤销的过渡 ----------
+    if True:
+        # 完成：先播过渡，状态尚未切换
+        pg.click('.task-check[data-id="t1"]')
+        pg.wait_for_timeout(140)
+        st1 = pg.evaluate("""() => {
+            const c = document.querySelector('article.task[data-id="t1"]');
+            if (!c) return null;
+            const h = c.querySelector('h4');
+            const r = h.getBoundingClientRect();
+            const rng = document.createRange(); rng.selectNodeContents(h);
+            return { completing: c.classList.contains('is-completing'),
+                     checked: c.querySelector('.task-check').classList.contains('on'),
+                     inDoneCol: !!c.closest('.colbox:nth-child(2)'),
+                     h4W: Math.round(r.width), textW: Math.round(rng.getBoundingClientRect().width),
+                     bgSize: getComputedStyle(h).backgroundSize,
+                     opacity: Number(getComputedStyle(c).opacity) };
+        }""")
+        rec('点击后立刻进入 .is-completing', bool(st1) and st1['completing'], json.dumps(st1, ensure_ascii=False))
+        rec('过渡期内状态尚未切换（圆圈未勾、仍在原列）', bool(st1) and not st1['checked'] and not st1['inDoneCol'])
+        rec('删除线只覆盖文字宽度（h4 宽 = 文字宽）', bool(st1) and abs(st1['h4W'] - st1['textW']) <= 2,
+            'h4=%d text=%d' % (st1['h4W'] if st1 else -1, st1['textW'] if st1 else -1))
+        pg.wait_for_timeout(950)
+        st2 = pg.evaluate("""() => {
+            const c = document.querySelector('article.task[data-id="t1"]');
+            return { exists: !!c, checked: c ? c.querySelector('.task-check').classList.contains('on') : null,
+                     doneCls: c ? c.classList.contains('done') : null,
+                     bgSize: c ? getComputedStyle(c.querySelector('h4')).backgroundSize : null };
+        }""")
+        rec('过渡播完才落库（圆圈已勾、卡片带 .done、删除线 100%）',
+            st2['checked'] and st2['doneCls'] and st2['bgSize'].startswith('100%'), json.dumps(st2, ensure_ascii=False))
+        # 撤销：反向过渡
+        pg.click('.task-check[data-id="t1"]')
+        pg.wait_for_timeout(140)
+        st3 = pg.evaluate("""() => { const c = document.querySelector('article.task[data-id="t1"]');
+            return c ? { uncompleting: c.classList.contains('is-uncompleting'), checked: c.querySelector('.task-check').classList.contains('on') } : null; }""")
+        rec('撤销也播反向过渡（Q3-B）', bool(st3) and st3['uncompleting'] and st3['checked'],
+            json.dumps(st3, ensure_ascii=False))
+        pg.wait_for_timeout(700)
+        st4 = pg.evaluate("""() => { const c = document.querySelector('article.task[data-id="t1"]');
+            return c ? { checked: c.querySelector('.task-check').classList.contains('on'), doneCls: c.classList.contains('done') } : null; }""")
+        rec('撤销播完恢复为未完成', bool(st4) and not st4['checked'] and not st4['doneCls'], json.dumps(st4, ensure_ascii=False))
+
     rec('初始没有彩纸层', pg.evaluate(CF)['layers'] == 0)
     pg.click('.task-check[data-id="t1"]')
     pg.wait_for_timeout(260)
@@ -153,8 +196,9 @@ with sync_playwright() as p:
     rec('彩纸层是 fixed（视口坐标）', cf['pos'] == 'fixed')
     rec('每片恰好一个 WAAPI 动画', cf['anims'] == 1, 'anims=%d' % cf['anims'])
     rec('片尺寸 8x12', cf['pieceSize'] == '8pxx12px', cf['pieceSize'])
-    rec('任务确实变成已完成（彩纸不影响功能）',
-        pg.evaluate("() => { const t = (window.__lbNotifyLog ? 1 : 0); return !!document.querySelector('.task-check.on[data-id=\"t1\"]'); }"))
+    pg.wait_for_timeout(900)   # v308：过渡 700ms 后才落库，这里等播完再查
+    rec('任务确实变成已完成（彩纸 + 过渡都不影响功能）',
+        pg.evaluate("() => !!document.querySelector('.task-check.on[data-id=\"t1\"]')"))
     pg.wait_for_timeout(1900)
     cf2 = pg.evaluate(CF)
     rec('飞完整层拿掉', cf2['layers'] == 0 and cf2['pieces'] == 0, json.dumps(cf2, ensure_ascii=False))
@@ -177,6 +221,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(260)
         cf3 = pg.evaluate(CF)
         rec('勾子任务 → 喷彩纸', cf3['layers'] == 1 and cf3['pieces'] == 36, json.dumps(cf3, ensure_ascii=False))
+        pg.wait_for_timeout(900)   # v308：done 类等过渡播完才加
         rec('子任务行标记为 done', pg.evaluate("() => !!document.querySelector('#task-form .tk-sub.done')"))
         pg.wait_for_timeout(1900)
         pg.click('#task-form .tk-sub input[type=checkbox] >> nth=0')
@@ -197,6 +242,8 @@ with sync_playwright() as p:
     pg2.wait_for_timeout(300)
     cfr = pg2.evaluate(CF)
     rec('开启「减少动态」→ 什么都不画', cfr['layers'] == 0 and cfr['pieces'] == 0, json.dumps(cfr, ensure_ascii=False))
+    rec('减少动态下不做过渡（无 .is-completing）',
+        not pg2.evaluate("() => !!document.querySelector('.is-completing, .is-uncompleting')"))
     rec('减少动态下任务照样完成（最终状态直接可见）',
         pg2.evaluate("() => !!document.querySelector('.task-check.on[data-id=\"t2\"]')"))
     ctx2.close()

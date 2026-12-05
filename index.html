@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=307">
+<link rel="stylesheet" href="assets/app.css?v=308">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=307">
+<link rel="stylesheet" href="assets/theme-v2.css?v=308">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v307';
+  const APP_VERSION = 'v308';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5986,6 +5986,35 @@
         count: (window.innerWidth || 1024) <= 700 ? 18 : 36
       });
     } catch (e) { return null; }
+  }
+
+  /* ============================================================
+     v308 · 完成 / 撤销那一刻的过渡（陛下定 Q1–Q5）
+     ------------------------------------------------------------
+     划线 350ms · 变灰 400ms · 完成后再停留 300ms，然后才落库换列。
+     撤销（Q3-B）也播反向过渡，但只等划线+变灰播完（不额外停留）。
+     「减少动态」时不做过渡、直接切终态（Q5）。
+     过渡期间禁用触发按钮防重复点击；apply() 里会 render() 重建 DOM，类自然消失。
+     ============================================================ */
+  const FX_STRIKE = 350, FX_GRAY = 400, FX_HOLD = 300;
+
+  function fxReduced() {
+    try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (e) { return false; }
+  }
+
+  function taskFxRun(el, cls, apply) {
+    const host = (el && el.closest) ? el.closest('.task, .task-row, .tk-sub, .dw') : null;
+    if (!host || fxReduced()) { apply(); return; }
+    if (el.disabled !== undefined) el.disabled = true;
+    host.classList.add(cls);
+    const wait = Math.max(FX_STRIKE, FX_GRAY) + (cls === 'is-completing' ? FX_HOLD : 60);
+    setTimeout(function () {
+      try { apply(); } catch (e) { /* 落库失败也不能把界面卡在过渡态 */ }
+      /* 必须解除禁用：子任务在编辑态不会重建 DOM（apply 只切类名），
+         不解除的话那个勾选框会永久禁用；任务卡片虽被 render 重建，这里也照解一次无副作用 */
+      try { if (el.disabled !== undefined) el.disabled = false; } catch (e2) {}
+    }, wait);
   }
 
   /* v305：今日页 Hero 右上角的通知中心入口（**仅窄屏**，PC 桌面端不设）。
@@ -19554,9 +19583,13 @@
         const cb = row.querySelector('input');
         if (cb) {
           cb.onchange = function () {
-            row.classList.toggle('done', cb.checked);
-            taskSubCount(form);
-            if (cb.checked) confettiDone(cb);   /* v307：勾上才喷，取消勾不喷 */
+            const on = cb.checked;
+            if (on) confettiDone(cb);            /* v307：勾上才喷，取消勾不喷 */
+            taskSubCount(form);                  /* 计数立即跟勾选走 */
+            /* v308：过渡播完才给行加/去 .done（子任务在编辑态，落库等保存） */
+            taskFxRun(cb, on ? 'is-completing' : 'is-uncompleting', function () {
+              row.classList.toggle('done', on);
+            });
           };
         }
         const del = row.querySelector('.tk-sub-del');
@@ -25243,23 +25276,27 @@
     'task-toggle': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
-      const oldStatus = t.status;
-      if (t.status === 'done') {
-        t.status = t.prevStatus || 'todo';
-        t.prevStatus = '';
-        t.doneAt = null;
-        uncompleteRecurringTask(t);
-      } else {
-        t.prevStatus = t.status;
-        t.status = 'done';
-        t.doneAt = el.dataset.date || todayStr();
-        const next = completeRecurringTask(t, t.doneAt);
-        notify('ok', next ? '完成 ✓ 下一次已生成' : '完成 ✓');
-        confettiDone(el);                  /* v307：完成才喷，撤销走 if 分支不喷 */
-      }
-      save();
-      render();
-      taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
+      const completing = t.status !== 'done';
+      if (completing) confettiDone(el);    /* v307：完成才喷，撤销不喷 */
+      /* v308：先在原地播过渡（删除线划出 + 变灰 / 撤销反向），播完才落库换列 */
+      taskFxRun(el, completing ? 'is-completing' : 'is-uncompleting', function () {
+        const oldStatus = t.status;
+        if (t.status === 'done') {
+          t.status = t.prevStatus || 'todo';
+          t.prevStatus = '';
+          t.doneAt = null;
+          uncompleteRecurringTask(t);
+        } else {
+          t.prevStatus = t.status;
+          t.status = 'done';
+          t.doneAt = el.dataset.date || todayStr();
+          const next = completeRecurringTask(t, t.doneAt);
+          notify('ok', next ? '完成 ✓ 下一次已生成' : '完成 ✓');
+        }
+        save();
+        render();
+        taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
+      });
     },
     'task-move': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
@@ -25486,26 +25523,30 @@
     'task-done-toggle': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
-      const oldStatus = t.status;
-      let sub = '';
-      if (t.status === 'done') {
-        t.status = t.prevStatus || 'todo';
-        t.prevStatus = '';
-        t.doneAt = null;
-        uncompleteRecurringTask(t);
-        sub = '「' + (t.title || '') + '」已回到「' + STATUS[t.status] + '」';
-        notify('info', '已改回未开始', sub);
-      } else {
-        t.prevStatus = t.status;
-        t.status = 'done';
-        t.doneAt = todayStr();
-        const next = completeRecurringTask(t, t.doneAt);
-        notify('ok', '已标为完成', next ? '下一次待办已生成' : '');
-        confettiDone(el);                  /* v307：抽屉里标为完成同样喷 */
-      }
-      save();
-      render();
-      taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
+      const completing = t.status !== 'done';
+      if (completing) confettiDone(el);    /* v307：抽屉里标为完成同样喷 */
+      /* v308：过渡挂在抽屉上（.dw-hd 标题划线 + 变灰），播完才落库 */
+      taskFxRun(el, completing ? 'is-completing' : 'is-uncompleting', function () {
+        const oldStatus = t.status;
+        let sub = '';
+        if (t.status === 'done') {
+          t.status = t.prevStatus || 'todo';
+          t.prevStatus = '';
+          t.doneAt = null;
+          uncompleteRecurringTask(t);
+          sub = '「' + (t.title || '') + '」已回到「' + STATUS[t.status] + '」';
+          notify('info', '已改回未开始', sub);
+        } else {
+          t.prevStatus = t.status;
+          t.status = 'done';
+          t.doneAt = todayStr();
+          const next = completeRecurringTask(t, t.doneAt);
+          notify('ok', '已标为完成', next ? '下一次待办已生成' : '');
+        }
+        save();
+        render();
+        taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
+      });
       if ($('#task-drawer') && !$('#task-form')) taskModal(t);   /* 详情态就地刷新 */
     },
     'task-del': el => {
@@ -26868,7 +26909,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=307', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=308', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
