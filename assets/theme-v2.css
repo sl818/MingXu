@@ -1950,3 +1950,29 @@ body[data-view="landing"] .shell-top{display:none!important;}
 @media print{
   .hero-nc-slot{display:none !important}
 }
+
+/* ============================================================
+   v306 · 弹层避开固定顶栏（v298 侧栏壳的层级收口，陛下定 A 方案）
+   ------------------------------------------------------------
+   根因：.modal-backdrop 是 z-index:80，.shell-top 是 z-index:90——
+   抽屉 .dw 虽自带 z-index:810，但被父级（backdrop）的层叠上下文锁在 80 这一层，
+   于是顶部 60px 被顶栏吃掉（抽屉标题行与 × 被遮）；居中弹窗高度接近 88vh 时
+   顶部同样会伸进顶栏。
+   修法：**不动层级**（避免「抽屉盖住顶栏、菜单键仍可点」的错位），
+   改为让弹层从顶栏下沿开始；仅 >1100px 生效（≤1100px 顶栏本就隐藏）。
+   与侧栏 `.sidebar{top:var(--shell-top-h)}` 同一套口径。
+   ============================================================ */
+@media (min-width:1101px){
+  :root:is([data-layout="flat"],[data-layout="framed"]) .dw{
+    top:var(--shell-top-h);
+    height:calc(100vh - var(--shell-top-h));
+  }
+  /* 居中弹窗：把顶栏高度从可用高度里扣掉，居中后顶部自然落在顶栏下沿
+     （数学上视口 ≥500px 时 top ≥ 60px） */
+  :root:is([data-layout="flat"],[data-layout="framed"]) .modal-card{
+    max-height:calc(88vh - var(--shell-top-h));
+  }
+  :root:is([data-layout="flat"],[data-layout="framed"]) .modal-card.nc-card{
+    max-height:min(680px,calc(88vh - var(--shell-top-h)));
+  }
+}
