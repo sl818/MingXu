@@ -1976,3 +1976,18 @@ body[data-view="landing"] .shell-top{display:none!important;}
     max-height:min(680px,calc(88vh - var(--shell-top-h)));
   }
 }
+
+/* ============================================================
+   v307 · 彩纸礼花爆开（Confetti burst）
+   ------------------------------------------------------------
+   配合 index.html 里的 confettiBurst()：彩纸层盖在页面上、不挡点击；
+   彩纸片是一个小长方形，位置与旋转全部由 WAAPI 动画给（不用 canvas）。
+   放在 body 里的层是 fixed（视口坐标）；放在别的容器里的层（.cf-local）是 absolute。
+   ============================================================ */
+.cf-layer{position:fixed;inset:0;z-index:9999;overflow:hidden;pointer-events:none}
+.cf-layer.cf-local{position:absolute;z-index:5}
+.cf-piece{position:absolute;width:8px;height:12px;margin:-6px 0 0 -4px;border-radius:2px;
+  will-change:transform,opacity}
+@media print{
+  .cf-layer{display:none !important}
+}
