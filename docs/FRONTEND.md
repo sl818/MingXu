@@ -1,10 +1,10 @@
 # 前端结构 · index.html
 
-> 单文件，25,783 行 / 约 1.1 MB。这份文档是它的**内部地图**。
+> 单文件，26,937 行 / 约 1.2 MB。这份文档是它的**内部地图**。
 >
 > 配套阅读：`ARCHITECTURE.md`（整体）、`DATA-MODEL.md`（字段含义）。
 
-最后更新：v294（2026-12-03，习惯弹窗渠道行改用统一 .chan-row）
+最后更新：v308（2026-12-05，通知中心 / Hero 入口 / 弹层避开顶栏 / 完成彩纸 / 完成过渡）
 
 ---
 
@@ -96,6 +96,9 @@ let state = seedState();   // 模块级变量，不是 window.state
 - 纯视图状态（当前看板筛选、双击展开的任务 id、用药卡轮播索引）是**独立的模块级变量**，
   刻意不放进 `state`，否则翻个卡都会触发云同步
 - `cloud.*` 是另一个对象，管同步状态，与 `state` 无关
+- **v304 新增顶层字段 `state.notifyLog`**（站内通知中心的消息流水）：`{ items: [{id, key, kind, view, title, body, at, readAt, doneAt}], updatedAt }`，
+  `id = todayTodoItems 的 key + '|' + 日期`。**新顶层字段必改三处**：`normalizeState` / `mergeStates` / `repairBackup`
+  （漏 `repairBackup` 导入备份会丢已读状态）。合并按 id 并集、`readAt` / `doneAt` **取较晚**
 
 ### 3.2 加载时的清洗链
 
@@ -328,7 +331,7 @@ document.addEventListener('click', e => {
 
 ---
 
-## 7. 组件函数索引（305 个顶层函数，按用途分组）
+## 7. 组件函数索引（300 多个顶层函数，按用途分组）
 
 不用全记，知道**去哪找**就行。
 
@@ -887,6 +890,24 @@ v68 之后陆续加的 `cravings` / `packs`（v68）、`notices`（v71）、`car
 - **标题走衬线体**（`var(--font-serif)`）：这是暖调观感的一部分，换成无衬线会立刻变成"工具官网"。
 - **`landing-note` 这段隐私说明被 e2e 锁着文案**（`verify-details1.py` 断言首尾字符串），改文案要同步改测试。
 
+### 7.6 通知中心 · Hero 入口 · 完成动效（v304–v308）
+
+| 函数 | 作用 |
+|---|---|
+| `notifyLogNorm(raw)` | 流水规范化（`normalizeState` / `repairBackup` 共用） |
+| `notifyLogMerge(remote, local)` | 合并：按 id 并集、`readAt` / `doneAt` 取较晚 |
+| `notifyLogPrune(items)` | 裁剪：最近 30 天 + 最多 200 条（纯函数，e2e 直接单测） |
+| `notifyLogSync()` | **巡检写入**（1 分钟定时器 + `render()` 尾部各跑一次，幂等）：新出现的事项入流水、完成推断（只推断当天 + 模块关闭不算完成）、裁剪 |
+| `notifyLogMarkRead(id)` / `notifyLogReadAll()` | 单条已读 / 全部已读（进 state 同步云端） |
+| `notifyCenterModal()` / `notifyCenterHtml()` / `notifyCenterRefresh()` | 面板（挂 `openModal` 的 `.modal-card.nc-card`；窄屏贴底 bottom sheet） |
+| `heroNotifyEntryHtml()` / `heroNotifyEntryRefresh()` | 今日页 Hero 右上角入口（**仅 ≤700px**）+ 角标就地刷新 |
+| `confettiBurst(origin, opts)` / `confettiDone(origin)` | 彩纸礼花（原生 WAAPI，不用 canvas；手机片数减半） |
+| `taskFxRun(el, cls, apply)` | 完成 / 撤销的过渡：先加 `.is-completing` / `.is-uncompleting`，**播完才 `save() + render()`** |
+| `fxReduced()` | 是否命中 `prefers-reduced-motion` |
+
+新增动作（`ACTIONS`）：`notify-item` / `notify-readall` / `notify-more` / `shell-remind`（v304 起改为开面板）。
+`task-toggle` / `task-done-toggle` / 子任务 `cb.onchange` 都改成「先过渡后落库」。
+
 ## 8. 主题系统
 
 ### 8.1 两个属性
@@ -1048,3 +1069,13 @@ const cloud = {
    遍历习惯列表且会跳转/管理的地方，都要想清楚要不要排除它。
 10. **`h_breathe` 会自动补进 `habits`**（`ensureBreathingHabit`），所以
     `activeHabits(d).length` 比你以为的多 1，构造测试数据时要算上。
+11. **`z-index` 写在子元素上没用，要看父级的层叠上下文**（v306 踩）：抽屉 `.dw` 自带 `z-index:810`，
+    但它挂在 `.modal-backdrop`（`z-index:80`）里 → 整层被 v298 的 `.shell-top`（`fixed; z-index:90`）压住，
+    顶部 60px 被吃掉。修法选了**不动层级**、让弹层从顶栏下沿开始（`top:var(--shell-top-h)`）。
+12. **编辑态的 DOM 不会被 `render()` 重建**（v308 踩）：子任务勾选框在过渡期被 `disabled`，
+    `apply()` 只切类名不重建 → 必须显式解除，否则勾选框永久禁用。
+13. **删除线想「从左划出」不能用 `text-decoration`**（v308）：它做不出长度过渡；
+    改用背景渐变 + `background-size` 过渡。但块级标题的背景会横跨整行 → 看板 `h4` 要
+    `display:inline` + `box-decoration-break:clone`（多行每行各自划出），
+    今日待办 `.task-row-title` / 抽屉标题用 `width:fit-content`；flex item（子任务 `span`）改用 `text-decoration-color` 渐显。
+    终态 `.done` 也要统一成同一实现，否则过渡末 → `render()` 后线位会跳一下。
