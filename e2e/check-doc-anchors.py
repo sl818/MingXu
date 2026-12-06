@@ -40,6 +40,9 @@ DOCS = ['docs/ARCHITECTURE.md', 'docs/FRONTEND.md', 'docs/BACKEND.md',
         'docs/架构升级评估对照.md',
         'docs/两万行单文件对策.md',
         'docs/组件规范与日期控件待办.md',
+        # 开工提示词：AI-PROMPT.md 是 2026-12-06 起的现行版本（含三件套与打包三查）；
+        # 给外部AI的开工提示词.md 已标为历史存档，仍纳入检查以免它反向腐化误导。
+        'docs/AI-PROMPT.md',
         'docs/给外部AI的开工提示词.md',
         # 用户管理改版前后对比页 2026-11-30 起（引用的都是已落地函数名）
         'docs/用户管理改版对比.html',
