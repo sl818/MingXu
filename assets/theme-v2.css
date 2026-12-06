@@ -2076,6 +2076,8 @@ body[data-view="landing"] .shell-top{display:none!important;}
 .pack-stat.compact{margin:16px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
 .pack-stat.compact .qc-head{margin-bottom:0}
 .pack-stat.compact .qc-head h3{font-size:13px;font-weight:650}
+/* 紧凑版不再生成「记一笔」（v310 线上验证发现：只靠 CSS 隐藏时按钮仍在 DOM 里，
+   键盘 Tab 还能聚焦到它）。这条留着兜底，防止以后有人改回去。 */
 .pack-stat.compact .qc-head h3 .btn{display:none}
 .pack-stat.compact .qsum-grid{margin-top:12px}
 /* 窄屏：切两列，别把「按有价格的 N 包算」挤成三行 */

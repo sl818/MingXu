@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=310">
+<link rel="stylesheet" href="assets/app.css?v=311">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=310">
+<link rel="stylesheet" href="assets/theme-v2.css?v=311">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v310';
+  const APP_VERSION = 'v311';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -12343,12 +12343,14 @@
       '<div class="qsum"><small>折合每支</small><b>' +
         (r.sticks && r.cost ? '¥' + (r.cost / r.sticks).toFixed(2) : '—') + '</b>' +
         '<span>' + (r.sticks && r.cost ? '共 ' + r.sticks + ' 支 · 按价格折算' : '还没有带价格的记录') + '</span></div>';
+    /* 紧凑版（统计页）不生成「记一笔」——那里是看统计的地方，记一笔回戒烟页。
+       只靠 CSS 隐藏是不够的：按钮还在 DOM 里，键盘 Tab 仍能聚焦到它。 */
     const head =
       '<div class="qc-head">' +
         '<h3><span>买烟记录' + (compact ? ' <span class="muted-sm">（' +
           (r.label === '本月' ? '按月统计' : r.label === '本季' ? '按季统计' : '按年统计') + '）</span>' : '') +
           '</span>' +
-          '<button class="btn primary sm" data-act="pack-new">记一笔</button></h3>' +
+          (compact ? '' : '<button class="btn primary sm" data-act="pack-new">记一笔</button>') + '</h3>' +
         '<div class="qt-tabs">' + tabs + '</div>' +
       '</div>';
     return '<div class="pack-stat' + (compact ? ' compact' : '') + '">' +
@@ -27014,7 +27016,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=310', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=311', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

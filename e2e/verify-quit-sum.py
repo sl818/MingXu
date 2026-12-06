@@ -298,11 +298,14 @@ with sync_playwright() as p:
             tabs: b.querySelectorAll('[data-act="pack-stat-dim"]').length,
             cards: b.querySelectorAll('.qsum').length,
             inQuit: !!(p && (p.querySelector('h3')||{}).textContent.indexOf('戒烟') === 0),
-            beforeSum: !!(p && p.querySelector('.qsum-grid'))
+            beforeSum: !!(p && p.querySelector('.qsum-grid')),
+            hasNewBtn: !!b.querySelector('[data-act="pack-new"]')
         };
     }""")
     chk('统计页戒烟块内有买烟统计', st_ps is not None, str(st_ps))
     chk('是紧凑版（.compact）', (st_ps or {}).get('compact') is True, str(st_ps))
+    chk('紧凑版不生成「记一笔」（v310 线上验证发现：只靠 CSS 隐藏时 Tab 仍能聚焦）',
+        (st_ps or {}).get('hasNewBtn') is False, str(st_ps))
     chk('三档按钮齐 + 四格卡',
         (st_ps or {}).get('tabs') == 3 and (st_ps or {}).get('cards') == 4, str(st_ps))
     chk('它就长在「戒烟」面板里面', (st_ps or {}).get('inQuit') is True, str(st_ps))
