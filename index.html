@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=311">
+<link rel="stylesheet" href="assets/app.css?v=312">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=311">
+<link rel="stylesheet" href="assets/theme-v2.css?v=312">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v311';
+  const APP_VERSION = 'v312';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -13077,6 +13077,11 @@
         '<span>已还<b>¥' + moneyFmt(t.paid) + '</b></span>' +
         '<span>每月还款<b>¥' + moneyFmt(sim.monthly) + '</b></span>' +
       '</div>' +
+      /* v312：口径说明。这里「已还」= 初始总额 − 当前余额，跟「记录」页那 18 笔
+         还款流水之和**不是同一个数**（流水只记你手动记的那些，余额差还可能来自
+         直接编辑余额、或导入的历史数据）。不写清楚，两个「已还」会互相打架。 */
+      '<p class="mh-note">「已还」= 初始总额 ¥' + moneyFmt(t.start) + ' − 当前欠款，' +
+        '含直接改余额的部分；「记录」页的流水合计只统计手动记的还款。</p>' +
     '</div>';
     const curve = '<div class="panel"><h3>剩余欠款 <span class="muted-sm">（按当前计划，' +
       (sim.series.length - 1) + ' 个月归零）</span></h3>' +
@@ -13212,7 +13217,13 @@
         ' + 加速 ' + moneyFmt(extra) + '）。</p></div>';
 
     const snow = '<div class="panel"><h3>一次性多还 <span class="muted-sm">（年终奖、退税这类）</span></h3>' +
-      '<div class="msnow-list">' + (moneyList('snowflakes').slice().sort(function (a, b) {
+      /* 只渲染月份合法的记录：normalizeMoney 会把非法 ym 清洗成空串，
+         但空串仍占一行、ymLabel('') 输出「—」，界面上就是一条「— ¥1500」的幽灵行。
+         脏数据照样算进还清日模拟（那里按 ym === 当月 匹配，空串永远不匹配），
+         所以这里只是一种显示噪声——过滤掉即可，不必动数据。 */
+      '<div class="msnow-list">' + (moneyList('snowflakes').filter(function (x) {
+        return /^\d{4}-\d{2}$/.test(String(x.ym || ''));
+      }).sort(function (a, b) {
         return String(a.ym).localeCompare(String(b.ym));
       }).map(function (x) {
         return '<div class="msnow"><b>' + ymLabel(x.ym) + '</b>' +
@@ -13622,9 +13633,15 @@
         '<button type="button" class="btn new" data-act="money-log-new">记一笔还款</button></div></div>';
     }
     const sum = logs.reduce(function (a, x) { return a + (Number(x.amount) || 0); }, 0);
+    /* v312：日期带年份。原来只显示 MM-DD，跨年时 2025-12-05 与 2026-12-05
+       在同一列表里长得一模一样，根本分不清是哪一年的账。
+       今年内仍显示 MM-DD（列表通常只看近期），跨年才补年份，避免每行都变长。 */
+    const thisYear = String(new Date().getFullYear());
     const rows = logs.map(function (x) {
-      return '<div class="mlog">' +
-        '<span class="mlog-date">' + esc(String(x.date).slice(5)) + '</span>' +
+      const ds = String(x.date || '');
+      const sameYear = ds.slice(0, 4) === thisYear;
+      return '<div class="mlog' + (sameYear ? '' : ' is-old') + '">' +
+        '<span class="mlog-date">' + esc(sameYear ? ds.slice(5) : ds.slice(2)) + '</span>' +
         '<span class="mlog-name">' + esc(x.debtName || '已删除的债') + '</span>' +
         '<span class="mlog-amt">¥' + moneyFmt(x.amount) + '</span>' +
         '<button type="button" class="btn sm" data-act="money-log-undo" data-id="' + esc(x.id) + '">撤销</button>' +
@@ -27016,7 +27033,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=311', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=312', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

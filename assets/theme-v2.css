@@ -2087,3 +2087,20 @@ body[data-view="landing"] .shell-top{display:none!important;}
 @media print{
   .pack-stat .qt-tabs{display:none}
 }
+
+/* ============================================================
+   v312 · 清债两处小修
+   ① 总览「已还」口径说明：与「记录」页流水合计不是同一个数，必须写明来源
+   ② 还款记录跨年时日期补年份（25-12-05），今年内仍是 MM-DD
+   ============================================================ */
+.money-hero .mh-note{margin:10px 0 0;font-size:10.5px;line-height:1.5;color:var(--muted)}
+/* 跨年那几行的日期变成 8 字符（25-12-05），44px 会挤成两行。
+   注意：列宽必须**所有行统一**——每行 .mlog 自己是独立网格，
+   若只给 .is-old 加宽，跨年行的债名会比其它行右移，看着像没对齐。
+   所以这里同时放宽普通行，让整列对齐。 */
+.mlog{grid-template-columns:56px minmax(0,1fr) auto auto}
+.mlog-date{white-space:nowrap}
+.mlog-note{padding-left:66px}
+@media print{
+  .money-hero .mh-note{color:var(--text)}
+}

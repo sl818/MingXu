@@ -2,7 +2,7 @@
 
 这个目录放所有说明文档；项目根目录只留 [README.md](../README.md)（入口）和代码。
 
-**当前版本 v311（2026-12-06；线上 v310）**：`index.html` 27,044 行 + `assets/app.css` 4,910 行 · 20 个 page view · 255 个 action · 1 套主题 × 明暗两态 · 后端 `api.php` 44 个动作 + `api/` 下 9 个 PHP 文件（详见 [BACKEND.md](BACKEND.md) / [SMTP.md](SMTP.md)）。
+**当前版本 v312（2026-12-06；线上 v311）**：`index.html` 27,061 行 + `assets/app.css` 4,910 行 · 20 个 page view · 255 个 action · 1 套主题 × 明暗两态 · 后端 `api.php` 44 个动作 + `api/` 下 9 个 PHP 文件（详见 [BACKEND.md](BACKEND.md) / [SMTP.md](SMTP.md)）。
 
 ---
 
