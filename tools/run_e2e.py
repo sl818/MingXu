@@ -1,0 +1,460 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""明序 · e2e 总闸（一条命令跑完回归，一次给结论）
+
+背景：e2e/ 下 180 个脚本，跑法散在文档与记忆里——要记住哪几个是「必跑」、
+哪个要 PHP、哪个要 playwright、哪些不能串着跑（串成一条会超时被 SIGTERM）。
+漏跑一个就是漏检，而漏跑是静默的。这个脚本把「跑哪些、什么顺序、结果如何」
+收成一条命令。
+
+用法：
+    python tools/run_e2e.py --quick            # 日常收尾：语法 + 文档 + 后端单测 + 集成
+    python tools/run_e2e.py --module habit     # 只跑某模块（+ 语法 + 文档锚点）
+    python tools/run_e2e.py --module habit --with-regression   # 再加主回归三件
+    python tools/run_e2e.py --full             # 全量（含视觉 audit），40–60 分钟
+    python tools/run_e2e.py --list             # 不跑，只列清单
+    python tools/run_e2e.py --plan             # 不跑，只显示将要执行的命令
+
+环境：
+    PHP 不写死路径。按 --php-bin > 环境变量 PHP_BIN > PATH 里的 php
+    > 临时目录 php82/php83/php81 > C:/php/php.exe 依次探测。
+    找不到 PHP 时：后端相关脚本整组记「跳过」（黄色），不冒充通过。
+
+退出码：
+    0 = 无红（可能有黄）    1 = 有红    2 = 参数错误
+
+铁律（与 CHANGE-MAP 附录一致）：
+    · 每个子进程独立超时（默认 300s），超时记红并继续跑下一个，从不重试。
+    · 只跑 verify-/test-/audit-/regression- 前缀与 check-doc-anchors；
+      live-*（连线上站）、shot-*（截图）、inv/estigate/recon（侦察）永不自动跑。
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+E2E = os.path.join(ROOT, 'e2e')
+PY = sys.executable or 'python'
+NODE = shutil.which('node') or 'node'
+
+# ---------------------------------------------------------------- 脚本分组
+# 数据源：docs/CHANGE-MAP.md 附「回归脚本分层」表。改分组要同步那张表。
+
+def py(name):
+    return ('py', name)
+
+
+def php(name):
+    return ('php', name)
+
+
+def mjs(name):
+    return ('node', name)
+
+
+GROUPS = [
+    ('语法', [mjs('_check_script.mjs')]),
+    ('文档', [py('check-doc-anchors.py')]),
+    ('后端单测', [
+        php('e2e/test-ics.php'),
+        php('e2e/test-schedule.php'),
+        php('e2e/test-push.php'),
+        php('e2e/test-push-tick.php'),
+        php('e2e/test-habit-notify.php'),
+        php('e2e/test-notify-channel.php'),
+        php('e2e/test-notify-prefs.php'),
+        php('e2e/test-mailer.php'),
+        php('e2e/test-site-mail.php'),
+        php('e2e/test-backup.php'),
+    ]),
+    ('集成', [
+        py('verify-ics-subscribe.py'),
+        py('verify-api-http.py'),
+    ]),
+    ('主回归', [
+        py('regression-v3.py'),
+        py('verify-v15.py'),
+        py('verify-mobile-nav.py'),
+    ]),
+    ('批次', [
+        py('verify-batch2.py'),
+        py('verify-batch3.py'),
+        py('verify-batch4.py'),
+    ]),
+    ('通知专项', [
+        py('verify-notify-route.py'),
+        py('verify-countdown-notify.py'),
+        py('verify-ics-export-matrix.py'),
+        py('verify-modal-mobile-2a.py'),
+        py('verify-modal-backdrop.py'),
+        py('verify-notify-toast.py'),
+        py('verify-notify-center.py'),
+        py('verify-import-keep.py'),
+    ]),
+    ('视觉', [
+        py('audit-contrast-v33.py'),
+        py('audit-stock-contrast.py'),
+        py('audit-cmd-contrast.py'),
+    ]),
+]
+
+GROUP_OF = {name: {'scripts': scripts} for name, scripts in GROUPS}
+
+# --quick：日常收尾用。只跑不依赖浏览器重度渲染、几十秒内出结论的那几组。
+QUICK_GROUPS = ['语法', '文档', '后端单测', '集成']
+
+# --full：在上面基础上，把 e2e/ 里所有 verify-/test-/audit- 脚本都纳入，
+# 已经出现在分组里的不重复跑。
+FULL_PREFIXES = ('verify-', 'test-', 'audit-', 'regression-')
+FULL_ALLOW = ('check-doc-anchors.py',)
+
+# ---------------------------------------------------------------- 模块映射
+# 数据源：CHANGE-MAP 各节的「测试：」行。保守取「改这个模块最该跑的几个」，
+# 全覆盖留给 --full。模块名用小写英文，与 CHANGE-MAP 章节一一对应。
+
+MODULES = {
+    'habit': ['verify-habit-btn.py', 'verify-habit-daytip.py', 'verify-habit-deadline.py',
+              'verify-habit-feedback.py', 'verify-habit-month.py', 'verify-habit-sched.py',
+              'verify-habit-notify.py'],
+    'quit': ['verify-quit-page.py', 'verify-quit-pack.py', 'verify-quit-sum.py',
+             'verify-quit-cal-daytip.py', 'verify-quit-checkin.py', 'verify-quit-backfill.py',
+             'verify-quit-multi.py'],
+    'task': ['verify-task-drawer.py', 'verify-task-subtasks.py', 'verify-task-board-v2.py',
+             'verify-task-comments.py', 'verify-archive.py'],
+    'money': ['verify-money-v88.py', 'verify-money-v89.py', 'verify-money-v90.py',
+              'verify-money-v91.py', 'verify-money-v92.py', 'verify-money-v94.py',
+              'verify-money-v95.py', 'verify-debt-card.py'],
+    'weight': ['verify-weight-chart.py', 'verify-weight-fat.py'],
+    'essay': ['verify-essay-md-v185.py'],
+    'med': ['verify-med-page.py', 'verify-med-form.py', 'verify-med-card.py',
+            'verify-med-collapse.py', 'verify-med-carousel.py', 'verify-med-stats.py'],
+    'move': ['verify-move.py', 'verify-move-compat-v176.py', 'verify-move-chan-v177.py',
+             'verify-move-freq-notify-v178.py', 'verify-move-modes-v179.py',
+             'verify-move-flow-v181.py', 'verify-move-lock-v183.py',
+             'verify-move-rules-v184.py', 'verify-move-full-v185.py',
+             'verify-move-fixes-v197.py'],
+    'calendar': ['verify-calendar.py', 'verify-calendar-v47.py', 'verify-ics-ui.py',
+                 'verify-ics-v33.py', 'verify-countdown.py', 'verify-remind-v33.py'],
+    'stats': ['verify-stats-v80.py', 'verify-stats-controls.py', 'verify-algo-modal.py',
+              'verify-trend-v41.py', 'verify-summary-v42.py'],
+    'nav': ['verify-nav-order.py', 'verify-three-layouts.py', 'test-layout.py'],
+    'notify': ['verify-notify-route.py', 'verify-notify-toast.py', 'verify-notify-center.py',
+               'verify-modal-mobile-2a.py', 'verify-modal-backdrop.py', 'verify-push-ui.py',
+               'verify-push-lock.py'],
+    'admin': ['verify-admin-user.py', 'verify-profile.py', 'verify-register-code.py'],
+    'data': ['verify-import-keep.py', 'verify-api-http.py'],
+}
+
+# 改任何模块都该顺带跑的安全网（显式 --with-regression 才加，避免每次等太久）
+REGRESSION = ['regression-v3.py', 'verify-v15.py', 'verify-mobile-nav.py']
+
+# ---------------------------------------------------------------- 命令拼装
+
+def find_php(explicit=None):
+    cands = []
+    if explicit:
+        cands.append(explicit)
+    env = os.environ.get('PHP_BIN')
+    if env:
+        cands.append(env)
+    cands.append(shutil.which('php'))
+    tmp = tempfile.gettempdir()
+    for v in ('php82', 'php83', 'php81', 'php8'):
+        cands.append(os.path.join(tmp, v, 'php.exe'))
+    cands += ['C:/php/php.exe', 'C:/php82/php.exe']
+    for c in cands:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def build_cmd(spec, php_bin):
+    kind, name = spec
+    if kind == 'node':
+        target = os.path.join(ROOT, name) if not name.startswith('e2e/') else os.path.join(ROOT, name)
+        return [NODE, target]
+    if kind == 'php':
+        return [php_bin, os.path.join(ROOT, name)]
+    return [PY, os.path.join(ROOT, 'e2e', name)]
+
+
+def script_path(spec):
+    kind, name = spec
+    if kind == 'node':
+        return os.path.join(ROOT, name)
+    if kind == 'php':
+        return os.path.join(ROOT, name)
+    return os.path.join(E2E, name)
+
+
+# 需要 PHP 的 Python 脚本（内部自己探测 tempfile/php82，探测不到就跳过或崩）。
+# 总闸在 PHP 缺失时直接把这几个标黄，避免「崩溃记红」或「静默 exit 0 记绿」两种假信号。
+PHP_DEPENDENT_PY = {'verify-api-http.py', 'verify-ics-subscribe.py', 'verify-habit-notify.py'}
+
+# 纯侦察脚本：只打印数据、不做断言，本来就不该当回归信号（--full 也不收）。
+RECON_ONLY = {
+    'verify-mobile-hero.py', 'mobile-recon.py', 'nav-recon.py', 'modal-recon.py', 'recon.py',
+    'investigate.py', 'investigate2.py', 'investigate3.py', 'login-recon.py', 'login-dump.py',
+    'probe-topnav.py', 'probe-weight-svg.py', 'snap-styles.py', 'capture_styles.py',
+    'analyze_themes.py', 'css_dedupe.py', 'diff-theme-detail.py', 'regression-rebuild.py',
+    'patch-quit.py', 'patch2.py', 'patch3.py', 'strip_inline_skins.py', 'strip_themes.py',
+    'scan-mobile.py', 'full-e2e.py', 'mobile-e2e.py',
+}
+
+# 静默跳过的标志：脚本里出现「跳过/未找到 + 依赖」但 exit 0，总闸据此把绿改黄。
+SKIP_HINTS = ('跳过：找不到', '跳过:找不到', '未找到 php', '未找到 PHP',
+              '跳过（找不到', 'PHP 缺失', 'php 不可用')
+
+PASS_RE = re.compile(r'PASS\s+(\d+)\s*/\s*(\d+)')
+COUNT_RE = re.compile(r'(?:^|\s)(\d+)\s*/\s*(\d+)\s*(?:通过|passed|项)')
+
+
+def parse_count(text):
+    m = PASS_RE.search(text) or COUNT_RE.search(text)
+    if m:
+        return '%s/%s' % (m.group(1), m.group(2))
+    return '—'
+
+
+# ---------------------------------------------------------------- 执行
+
+def run_one(spec, php_bin, timeout):
+    path = script_path(spec)
+    kind, name = spec
+    label = os.path.basename(name)
+    if not os.path.isfile(path):
+        return dict(label=label, state='yellow', note='脚本不存在', secs=0.0, out='')
+    if not php_bin and (kind == 'php' or label in PHP_DEPENDENT_PY):
+        return dict(label=label, state='yellow', note='未找到 PHP', secs=0.0, out='')
+
+    cmd = build_cmd(spec, php_bin)
+    started = time.time()
+    try:
+        proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, timeout=timeout)
+        secs = time.time() - started
+        out = (proc.stdout or b'').decode('utf-8', 'replace')
+        state = 'green' if proc.returncode == 0 else 'red'
+        note = '' if proc.returncode == 0 else 'exit %d' % proc.returncode
+        # 假绿拦截：exit 0 但输出里明确说了「跳过/依赖缺失」→ 降为黄
+        if state == 'green':
+            low = out.lower()
+            for hint in SKIP_HINTS:
+                if hint in out or hint.lower() in low:
+                    state, note = 'yellow', '脚本自行跳过（依赖缺失）'
+                    break
+            # 一个断言都没跑（0/0 或没有 PASS/通过字样）也为可疑：至少提示
+            cnt = parse_count(out)
+            if state == 'green' and cnt != '—' and cnt.startswith('0/'):
+                state, note = 'yellow', '0 项执行'
+    except subprocess.TimeoutExpired as e:
+        secs = time.time() - started
+        raw = e.output or b''
+        out = raw.decode('utf-8', 'replace') if isinstance(raw, bytes) else str(raw)
+        state, note = 'red', '超时 %ds' % timeout
+    except Exception as e:                                    # noqa: BLE001
+        secs = time.time() - started
+        out, state, note = str(e), 'red', '启动失败'
+    return dict(label=label, state=state, note=note, secs=secs,
+                count=parse_count(out), out=out)
+
+
+MARK = {'green': '✓', 'yellow': '▲', 'red': '✗', 'known': '○'}
+
+KNOWN_FILE = os.path.join(ROOT, 'tools', 'e2e-known-red.txt')
+
+
+def load_known():
+    """读已知腐化清单。只认裸文件名，'#' 开头与空行忽略。"""
+    known = set()
+    if not os.path.isfile(KNOWN_FILE):
+        return known
+    with open(KNOWN_FILE, encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            known.add(os.path.basename(line))
+    return known
+
+
+def write_known(known):
+    """把新发现的既有腐化追加进清单（保留原有注释）。"""
+    try:
+        with open(KNOWN_FILE, encoding='utf-8') as fh:
+            text = fh.read()
+        if not text.endswith('\n'):
+            text += '\n'
+        for name in sorted(known):
+            text += name + '\n'
+        with open(KNOWN_FILE, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
+        return True
+    except OSError:
+        return False
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description='明序 e2e 总闸：一条命令跑完回归',
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--quick', action='store_true', help='日常收尾（语法/文档/后端单测/集成）')
+    mode.add_argument('--module', metavar='NAME', help='只跑某模块；可选 ' + ', '.join(sorted(MODULES)))
+    mode.add_argument('--full', action='store_true', help='全量（含视觉），40–60 分钟')
+    # --list / --plan 是修饰开关：可单独用，也可与 --quick/--module/--full 同用
+    ap.add_argument('--list', action='store_true', help='列出分组与脚本，不执行')
+    ap.add_argument('--plan', action='store_true', help='只打印将要执行的命令，不执行')
+    ap.add_argument('--with-regression', action='store_true', help='模块模式额外跑主回归三件')
+    ap.add_argument('--php-bin', help='PHP 可执行文件路径（也可用环境变量 PHP_BIN）')
+    ap.add_argument('--timeout', type=int, default=300, help='单个脚本超时秒数，默认 300')
+    ap.add_argument('--json', action='store_true', help='末尾额外输出 JSON 汇总')
+    ap.add_argument('--accept-known', action='store_true',
+                    help='把本次所有红追加进已知腐化清单（建立基线用，先逐个确认确实无关再开）')
+    args = ap.parse_args()
+
+    # 没给任何模式时：给了 --list / --plan 就以「全量分组」为底，否则报错提示
+    if not (args.quick or args.module or args.full):
+        if not (args.list or args.plan):
+            ap.error('请指定 --quick / --module NAME / --full（或用 --list / --plan 查看）')
+        args.full = True
+
+    php_bin = find_php(args.php_bin)
+
+    # ---- 组装本次要跑的组
+    if args.list:
+        for name, g in GROUP_OF.items():
+            print('\n[%s] %d 个' % (name, len(g['scripts'])))
+            for s in g['scripts']:
+                print('   ', os.path.basename(s[1]))
+        print('\n[模块] %s' % ', '.join(sorted(MODULES)))
+        for m, lst in sorted(MODULES.items()):
+            print('  %-9s %d 个：%s' % (m, len(lst), ', '.join(x[:-3] for x in lst)))
+        return 0
+
+    plan = []                                                   # [(group, [spec])]
+    if args.quick:
+        for gname in QUICK_GROUPS:
+            plan.append((gname, GROUP_OF[gname]['scripts']))
+    elif args.module:
+        key = args.module.strip().lower()
+        if key not in MODULES:
+            sys.stderr.write('未知模块 %r。可选：%s\n' % (args.module, ', '.join(sorted(MODULES))))
+            return 2
+        plan.append(('语法', GROUP_OF['语法']['scripts']))
+        plan.append(('文档', GROUP_OF['文档']['scripts']))
+        plan.append(('模块:' + key, [py(x) for x in MODULES[key]]))
+        if args.with_regression:
+            plan.append(('主回归', [py(x) for x in REGRESSION]))
+    else:                                                       # --full
+        seen = set()
+        for gname, scripts_list in GROUPS:
+            plan.append((gname, scripts_list))
+            for s in scripts_list:
+                seen.add(os.path.basename(s[1]))
+        rest = []
+        for fn in sorted(os.listdir(E2E)):
+            if not (fn.endswith('.py') or fn.endswith('.mjs')):
+                continue
+            if fn in seen or fn.startswith('_') or fn.startswith('gen-'):
+                continue
+            if fn in RECON_ONLY or fn.startswith(('live-', 'shot-', 'shots-', 'audit-archive')):
+                continue                                        # 侦察/截图/线上跑，一律不碰
+            if fn in FULL_ALLOW:
+                rest.append(py(fn))
+                continue
+            if not fn.startswith(FULL_PREFIXES):
+                continue
+            rest.append(py(fn))
+        if rest:
+            plan.append(('补充', rest))
+
+    if args.plan:
+        print('PHP =', php_bin or '（未找到：后端脚本将跳过）')
+        print('PY  =', PY)
+        for gname, scripts in plan:
+            print('\n[%s]' % gname)
+            for s in scripts:
+                print('   ', ' '.join(build_cmd(s, php_bin or 'php')))
+        return 0
+
+    # ---- 执行
+    print('=' * 60)
+    print('明序 e2e 总闸')
+    print('  Python :', PY)
+    print('  PHP    :', php_bin or '未找到（后端脚本记跳过）')
+    print('  超时   : %ds/脚本' % args.timeout)
+    print('=' * 60)
+
+    results = []
+    t0 = time.time()
+    for gname, scripts in plan:
+        print('\n[%s] %d 个脚本' % (gname, len(scripts)))
+        for spec in scripts:
+            r = run_one(spec, php_bin, args.timeout)
+            r['group'] = gname
+            results.append(r)
+            print('  %s %-34s %-7s %5.1fs  %s' % (
+                MARK[r['state']], r['label'], r.get('count', '—'), r['secs'], r['note']))
+            if r['state'] == 'red' and r['out']:
+                tail = [ln for ln in r['out'].strip().splitlines() if ln.strip()][-12:]
+                for ln in tail:
+                    print('      | ' + ln[:160])
+
+    total = time.time() - t0
+    known = load_known()
+    for r in results:
+        if r['state'] == 'red' and r['label'] in known:
+            r['state'] = 'known'
+            r['note'] = (r['note'] + ' · 已知腐化').strip(' ·')
+
+    g = sum(1 for r in results if r['state'] == 'green')
+    y = sum(1 for r in results if r['state'] == 'yellow')
+    rd = [r for r in results if r['state'] == 'red']
+    kn = [r for r in results if r['state'] == 'known']
+
+    print('\n' + '=' * 60)
+    print('汇总：绿 %d / 黄 %d / 红 %d ｜ 已知腐化 %d ｜ 用时 %.1fs'
+          % (g, y, len(rd), len(kn), total))
+    if y:
+        print('  跳过：')
+        for r in results:
+            if r['state'] == 'yellow':
+                print('    ▲ %-34s %s' % (r['label'], r['note']))
+    if kn:
+        print('  已知腐化（不计入退出码，修好后从 tools/e2e-known-red.txt 删掉）：')
+        for r in kn:
+            print('    ○ %s' % r['label'])
+    if rd:
+        print('  新失败（需处理）：')
+        for r in rd:
+            print('    ✗ %-34s %s' % (r['label'], r['note']))
+        print('=' * 60)
+    else:
+        print('无新失败，可以收尾。' if (y or kn) else '全绿，可以收尾。')
+        print('=' * 60)
+
+    if args.json:
+        print(json.dumps(dict(total_secs=round(total, 1), green=g, yellow=y,
+                              red=len(rd), known=len(kn),
+                              items=[{k: v for k, v in r.items() if k != 'out'} for r in results]),
+                         ensure_ascii=False, indent=1))
+
+    # --accept-known：把本次所有红记为「既有腐化」写进清单（建立基线用，谨慎）
+    if args.accept_known and rd:
+        names = [r['label'] for r in rd]
+        if write_known(set(names) - known):
+            print('\n已把 %d 个红写入 %s（下次起判为已知腐化）' % (len(names), KNOWN_FILE))
+        return 0
+
+    return 1 if rd else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

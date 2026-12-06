@@ -22,6 +22,9 @@ DOCS = ['docs/ARCHITECTURE.md', 'docs/FRONTEND.md', 'docs/BACKEND.md',
         'docs/DATA-MODEL.md', 'docs/README.md', 'docs/HANDOFF.md',
         'docs/DEPLOY.md',
         'docs/REFACTOR-PLAN.md', 'docs/CHANGE-MAP.md',
+        # AI 弹药包（函数行号索引）2026-12-06 起；附录 AI-CONTEXT-FUNCS.md 是纯生成物，
+        # 里面的函数名全部来自代码扫描，天然不会出现「文档有、代码无」，故不纳入检查。
+        'docs/AI-CONTEXT.md',
         'docs/RENAME-PLAN.md',
         'docs/MOVE-OPTIMIZATION.md',
         'docs/SMTP.md', 'README.md',
