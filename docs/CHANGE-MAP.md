@@ -11,6 +11,16 @@
 2. **改完登记**：改动触及本表任何条目（函数名改名/删除、新增模块或顶层字段、合并口径变化、
    新增测试脚本、主题/导航口径变化），当场更新对应行 + 在文末日志追加一条，不许攒着。
 
+**两份配套文件（2026-12-06 起，与本表分工明确，开工都该先扫一眼）**：
+
+| 文件 | 答什么问题 | 什么时候读 |
+| --- | --- | --- |
+| `docs/AI-CONTEXT.md`（291 行） | **代码在哪**：78 个模块的行范围、state 27 字段、data-act 统计、模块→测试映射、SOP 三卡 | 想定位函数、或要动 state 顶层字段 / 通知 / 发布时 |
+| `tools/run_e2e.py` | **怎么验**：一条命令跑回归（`--quick` / `--module <名>` / `--full`） | 改完代码收尾必跑 `--quick` |
+
+> 明细函数清单（855 个，含行号与注释首句）在 `docs/AI-CONTEXT-FUNCS.md`，按需查、别通读。
+> 行号是快照：漂了就近 grep 函数名；行数变化超 500 时重跑 `python tools/gen_ai_context.py`。
+
 **最后更新**：2026-12-06 · 对应代码版本 **v312**（`service-worker.js` 的 `CACHE`）。
 下文出现的 `v31` / `v88` / `v127` 等是历史版本锚点，不是当前版本。
 测试项数会随版本变化，**以脚本实测输出为准**，括号里的数字仅作量级参考。
@@ -54,7 +64,8 @@
 | `habitCardV2` 右上徽标 | 前缀按选中日切换：今天「今日…」、历史「当日…」（v262）。养成型历史日另有更硬的判定（未完成 / 已完成 / 无需打卡），见上一条 |
 
 - **一切新通知必须并入通知路由（2026-11-28 陛下定）**：新增/改动任何提醒，一律走路由链路——
-  kind+source 映射到 `lb_notify_boards` 板块（`api/push.php` 的 board_for()），过板块渠道开关、
+  kind+source 映射到 `lb_notify_boards` 板块（`api/push.php` 的 `lb_notify_board_of()`，第 972 行；
+  旧文档曾写作 board_for 这个名字，但该函数在 push.php 里从来不存在，2026-12-06 建 AI-CONTEXT 时核实修正），过板块渠道开关、
   免打扰时段、文案模板（12 场景）与全局渠道配置检测；**禁止绕过路由直发**。习惯 2.0 的
   时间矩阵（每周几×每日次数）、interval 轮次通知的接入映射见 `docs/HABITS-NOTIFY-SPEC.md` §5。
   改通知相关跑 `test-ics.php` / `test-schedule.php` / `test-push.php` / `test-push-tick.php` / `verify-notify-route.py`。| `viewHabits` / `habitManageRows` | 习惯管理页 |
@@ -219,6 +230,12 @@
 `verify-move-freq-notify-v178` / `verify-move-modes-v179` / `verify-move-flow-v181` /
 `verify-move-lock-v183` / `verify-move-rules-v184` / `verify-move-full-v185` /
 `verify-move-fixes-v197`；合并逻辑另有 `e2e/test-merge.mjs`。
+
+**手写 / 导入运动假数据时的三个硬约束（2026-12-06 实测踩过）**：
+
+1. `sports[].tIdx` 必须在 `MOVE_TYPES[key].targets` 长度内 —— `steps`/`rope`/`strength`/`ball` 只有 1 档（`tIdx` 只能是 0），`run`/`walk`/`ride`/`swim` 有 2 档（距离 / 时长）。写超范围会被 `normalizeMoveSport` 打回 0。
+2. `records[].sportId` 必须指向**真实存在的实例 id**。只写 `key` 不写 `sportId` 时，`moveSkippedRecs` / `moveStalePendings` 会退回按 `key` 匹配；一旦写了 `sportId` 却对不上任何实例，这条记录就**永远不会**产生「待补」提示，也进不了补数据列表。
+3. 待补胶囊有两个来源：`moveSkippedRecs`（近 6 天内 `skipped`）+ `moveStalePendings`（`pending` 且 `d !== 今天`）。**今天的 pending 不进胶囊**，由卡片主按钮「记录数据」接管——造数据时想看到胶囊，pending 的日期必须早于今天。
 
 ---
 
@@ -585,6 +602,7 @@
 | 2026-12-06 | v310 | 2 / 附 / 14 | **买烟统计（月/季/年）落到两处（陛下点名，直接落地）**：①**只给总量、不做对比**——买烟是存量动作，包数与金额本身就是答案，加涨跌徽标反而误导，所以整块**没有任何 `qcmp` 徽标**。②四格 = **买烟包数 / 买烟花费 / 平均每包 / 折合每支**；陛下明确**不加「每支成本」**（数据汇总里那张已存在，避免重复）。③窗口 `packStatWindow`：`月`=本月 1 号 00:00、`季`=当季首月 1 号、`年`=1/1，右界一律到**今天 24:00**（`new Date(y,m,d+1)`，含今天）。价格缺失的包**计入包数但不计入金额**（不猜 0 元），副行写「N 包未填」。④**两处复用同一函数** `quitPackStatHtml(dim, compact)`：戒烟页插在「数据汇总」**上方**、独立 `.panel` 包裹（带「记一笔」按钮）；统计页传 `compact=true` 嵌进「戒烟」块内部（`.pack-stat.compact` 用顶部分隔线代替外框、隐藏按钮、标题降级、Tab 保留）。⑤买烟列表面板标题「买烟记录」→**「买烟明细」**，避免与统计块重名；「记一笔」按钮移入统计块标题。⑥状态变量 `quitPackStatDim`（模块级不进 state，默认「月」）；新动作 `pack-stat-dim`（白名单兜底）。⑦CSS 只在 `theme-v2.css` 追加 `.pack-stat*`（≤720px 破两列、打印隐藏 Tab）。**实测**：1440 两处渲染正常；390 两列 140×2、无横向溢出；三档包数单调递增（月 2 → 季 6 → 年 8），均与种子对数。⑧**顺手修的测试脆弱点**：`verify-quit-page` 的 `SUM` 原取 `document.querySelector('.qsum-grid')` 第一个网格，新增块后取错对象 → 改为按「数据汇总」面板标题定位。测试：`verify-quit-sum` **30 → 49 全绿**（新增 16 项买烟统计断言 + 统计页紧凑版 4 项，另把「12 张卡」拆成「状态卡 12 + 合计 16」两条）；quit-page 32、quit-pack 57、quit-cal-daytip 33、quit-checkin 21、quit-backfill 18、regression-v3 28、v15 44、mobile-nav 44、batch3 60、`node _check_script.mjs` 无缺失 handler 全绿。**已上传 v310** | 会话：买烟统计 |
 | 2026-12-06 | v311 | 2 / 附 / 14 | **线上实测（陛下令：测试账号造假数据）抓到一个真实缺陷并修复**：①**做法**——备份测试账号云端数据（rev 1161 / 2 包 / 7 条）→ 临时开戒烟模块 + 写入 22 包（含 3 包无价）+ 2 包去年 + 193 支抽烟 + 66 次忍住 → 线上跑 35 项断言 → **按备份还原**（回读确认 packs 2、cravings 7、`quit.on=false`、导航无戒烟入口、统计页无买烟块，与测试前一致）。②**缺陷**：统计页紧凑版**只靠 CSS `display:none` 藏「记一笔」**，按钮**仍在 DOM 里**，键盘 Tab 能聚焦到看不见的按钮。修法：`compact` 时**根本不生成**该按钮（`(compact ? '' : '<button...>')`），CSS 那条留作兜底并加注释说明原因。③线上其余 34 项全绿：戒烟入口恢复、四格齐全、三档切换、包数/花费单调（月 2→季 22→年 22）、去年 2 包被「年」档正确排除、3 包未填价格时副行写「19 包有价格 · 3 包未填」且平均每包按 19 包算、桌面四列、390px 两列、无横向溢出、无 JS 异常。④新增回归断言 `紧凑版不生成「记一笔」`（校验 DOM 里没有该按钮，不是只看可见性）。测试：`verify-quit-sum` **49 → 50 全绿**、quit-page 32、`node` 无缺失 handler。SW → v311 | 会话：线上实测 |
 | 2026-12-06 | v312 | 4 / 附 / 14 | **清债三处修复（陛下逐条点名，全部要修）**：①**一次性多还的「—」幽灵行**——`normalizeMoney` 把非法 `ym` 清洗成空串，但 `moneyPlanView` 无条件渲染，`ymLabel('')` 输出「—」，界面上就是一条「— ¥1500」。修法：渲染前 `.filter(ym 合法)`；**不动数据**（模拟层按 `ym === 当月` 匹配，空串永不命中，纯粹是显示噪声）。实测 4 条脏数据中 2 条非法，列表中只剩 2 条合法项，`load` 回读仍是 4 条。②**还款记录跨年补年份**——原来只 `slice(5)` 输出 `MM-DD`，2025-12-05 与 2026-12-05 长得一模一样。改为：今年内仍 `MM-DD`（列表通常只看近期，不必每行变长），往年显示 `YY-MM-DD`（`25-06-05`），行上加 `.is-old`。③**总览「已还」口径说明**——KPI 下加 `.mh-note`：「已还」= 初始总额 − 当前欠款（含直接改余额），与「记录」页流水合计不是同一个数。**④顺手修的排版缺陷**：`.mlog` 每行自己是独立网格，只给 `.is-old` 加宽会让跨年行的债名右移、看着没对齐；改为**所有行统一 56px 列宽**（像素实测两行债名起点均为 x=117）。样式只加在 `theme-v2.css`（`.mh-note` / `.mlog` 列宽 / `nowrap`）。**本地 mock 验证 13 项全绿**（含「数据层仍 4 条只是不渲染」「同月同日不同年份可区分」）。回归：debt-card 22、money-v88 20、v89 24、v90 29、v91 34、v92 23、v94 32、intro 24 全绿；v95 23/24 与 budget-actions 21/25 为**改前基线同样失败**（stash 对照确认，锁定旧色号），已写入地图备查。SW → v312 | 会话：清债三修 |
+| 2026-12-06 | 假数据 | 6.1 / 附 / 14 | **运动模块造假数据，并把三个硬约束写进 6.1**（陛下令：造各种模式、各种频率、带历史的假数据，保留不还原）。11 实例 / 356 条有效记录 + 1 墓碑，跨 89 天。7 种可新建模式 + 2 种已下线模式（swim/yoga 验证 `retired` 仍渲染）；频率覆盖每天 / 每周选日 / 单日多次（跳绳 `perDay=2`）；`recMode` 覆盖 fixed 与 manual；字段填满（配速/步频/心率/组数/负重/踏频/均速/心率区间）；特殊状态含 2 条跨天待填 + 1 条今天待填 + 1 条 skipped + 1 条墓碑。**新增 6.1 末段「手写运动假数据三个硬约束」**：①`tIdx` 必须在 `targets` 长度内（steps/rope/strength/ball 只 1 档）；②`records[].sportId` 必须指向真实实例 id，否则待补永远不出现；③今天的 `pending` 不进「待补」胶囊（只认跨天 pending），造数据想看到胶囊必须把日期设在今天之前。**避免重名**：原账号已有「跑步」「每日步数」，新增实例改名「晨跑」「通勤步数」。验证 19/19 全绿。纯数据与文档，**未动 index.html、未 bump 版本、未出包** | 会话：运动假数据 |
 
 ---
 
@@ -604,3 +622,4 @@
 | 文档 | `e2e/check-doc-anchors.py` | — |
 
 跑法见 `docs/DEPLOY.md`；本机解释器与 PHP 路径写在 `HANDOFF.md` 的验证段。
+| 2026-12-06 | 工具 | 表头 / 附 / 14 | **AI 提速三件套之②③：e2e 总闸 + AI 弹药包 + SOP 三卡（陛下批准，纯工具与文档，不碰 index.html，不 bump 版本）**：①**`tools/run_e2e.py` 总闸**——四档 `--quick`（语法/文档/后端单测/集成，约 50s）/ `--module <14 个模块>` / `--full` / `--list`·`--plan`；五个真实坑已处理：PHP 路径五级探测（不写死 `/tmp/php82`，缺失记黄不记绿）、**假绿拦截**（`verify-api-http`/`verify-habit-notify` 缺 PHP 时静默 `exit 0`，据输出「跳过/未找到」降黄）、**假红消除**（`verify-ics-subscribe` 缺 PHP 会崩）、**侦察脚本隔离**（`verify-mobile-hero` 等零断言脚本进 `RECON_ONLY`，`--full` 也不收）、**已知腐化清单** `tools/e2e-known-red.txt`（命中降为 ○ 且不计退出码，解决「一次报二十个红、分不清新引入」）。实测：quick 绿2/黄12/红0；nav 全绿；habit 绿4/黄1/红3（三个红是 `.habit-card .habit-done` 选择器腐化，v2 卡片改版遗留，非本次引入）。②**`docs/AI-CONTEXT.md` 弹药包（291 行）+ `docs/AI-CONTEXT-FUNCS.md` 附录（1522 行）**——双层结构：主文件只放模块目录（78 个模块的行范围/函数数）+ 快速事实 + state 27 字段 + data-act 统计 + 模块→测试映射 + **SOP 三卡**；完整 855 个函数明细进附录按需查（避免「弹药包本身太长、读它就吃掉上下文」）。生成器 `tools/gen_ai_context.py`（`--stats`/`--dry`），只重写 `@@AUTO:*@@` 标记段、幂等（重跑 md5 不变）、不猜职责（无注释就留空）。**行号实测 18/18 精确命中**。③**SOP 三卡**：SOP-1 新增 state 顶层字段（锚 `money` 块，三处同步 + `verify-import-keep`）、SOP-2 新增通知提醒（11 板块 × 3 渠道，禁绕过路由）、SOP-3 发布出包（含**打包前三查**与 smoke 的时序纠正——必须等陛下上传后再跑）。④**顺手修一处文档腐化**：本节第 1 节通知铁律里的 `board_for（旧名，实际不存在）` 在 `api/push.php` 里从来不存在，真实函数是 `lb_notify_board_of()`（第 972 行），建弹药包时核实修正。⑤`e2e/check-doc-anchors.py` 的 `DOCS` 加入 `docs/AI-CONTEXT.md`（附录纯生成物不纳入）。**零发布污染**：`make_release.py` 的 `AUTO` 只收 `tools/*.php`，新增 `.py`/`.txt`/`.md` 均不进包。测试：`check-doc-anchors` 全过、`_check_script.mjs` 通过。**未 bump 版本、未出包** | 会话：AI 提速三件套 |
