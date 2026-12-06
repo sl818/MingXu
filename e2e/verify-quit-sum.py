@@ -26,7 +26,7 @@ def chk(name, ok, detail=''):
         print('  ✗ %s  << %s' % (name, detail))
 
 
-SMOKE = {'id': 'h_smoke', 'name': '戒烟', 'icon': '🚭', 'type': 'smoke', 'target': 0,
+SMOKE = {'id': 'h_drink', 'name': '戒烟', 'icon': '🚭', 'type': 'smoke', 'target': 0,
          'unit': '根', 'color': '#7a8471', 'note': '', 'createdAt': '2026-10-01T08:00:00Z',
          'pinned': True, 'med': False, 'quitStart': '2026-10-01',
          'quitPerDay': 20, 'quitPackPrice': 15, 'quitPackSize': 20}
@@ -51,11 +51,11 @@ def build():
             continue
         for j in range(6 + (i % 4)):
             crav.append({'id': 'c%d' % n, 't': ts(d, 8 + (j * 2) % 13, (j * 17) % 60),
-                         'k': 's', 'h': 'h_smoke', 'g': '', 's': 0})
+                         'k': 's', 'h': 'h_drink', 'g': '', 's': 0})
             n += 1
         for j in range(3):
             crav.append({'id': 'r%d' % n, 't': ts(d, 15, j * 20),
-                         'k': 'r', 'h': 'h_smoke', 'g': '', 's': 0})
+                         'k': 'r', 'h': 'h_drink', 'g': '', 's': 0})
             n += 1
     crav.sort(key=lambda e: e['t'])
     return packs, crav
@@ -171,6 +171,19 @@ with sync_playwright() as p:
         '昨天' in (today_card or {}).get('row', ''), str((today_card or {}).get('row')))
     chk('今日档标注「今天算到现在」',
         '今天算到现在' in (today_card or {}).get('row', ''), str((today_card or {}).get('row')))
+
+    # v309：数值必须真的按窗口统计——今天 00:00 起 vs 昨天整天（不是把两个整天对调）
+    today0 = TODAY
+    t_today = int(today0.timestamp())
+    t_yest0 = int((today0 - timedelta(days=1)).timestamp())
+    want_today = len([e for e in crav if e['k'] == 's' and e['t'] >= t_today])
+    want_yest = len([e for e in crav if e['k'] == 's' and t_yest0 <= e['t'] < t_today])
+    big_today = int(''.join(ch for ch in (today_card or {}).get('big', '') if ch.isdigit()) or 0)
+    chk('今日档大字 = 今天 00:00 起的支数（%d）' % want_today, big_today == want_today,
+        '%s vs want %d' % (big_today, want_today))
+    chk('今日档对比行 = 昨天整天的支数（%d）' % want_yest,
+        ('昨天 %d 支' % want_yest) in (today_card or {}).get('row', ''),
+        str((today_card or {}).get('row')))
     chk('戒烟页无 JS 异常', not errs, str(errs[:2]))
     pg.close()
 
