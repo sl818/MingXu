@@ -184,6 +184,79 @@ with sync_playwright() as p:
     chk('今日档对比行 = 昨天整天的支数（%d）' % want_yest,
         ('昨天 %d 支' % want_yest) in (today_card or {}).get('row', ''),
         str((today_card or {}).get('row')))
+
+    # ---------- v310：买烟统计（月/季/年，只给总量、不做对比） ----------
+    print('\n[2b] 买烟统计：三档总量')
+    ps = pg.evaluate("""() => {
+        const b = document.querySelector('.pack-stat');
+        if (!b) return null;
+        return {
+            tabs: [...b.querySelectorAll('[data-act="pack-stat-dim"]')].map(x => x.textContent.trim()),
+            on: (b.querySelector('[data-act="pack-stat-dim"].on') || {}).textContent || '',
+            title: (b.querySelector('h3') || {}).textContent || '',
+            cards: [...b.querySelectorAll('.qsum')].map(c => ({
+                label: (c.querySelector('small') || {}).textContent || '',
+                big: (c.querySelector(':scope > b') || {}).textContent || '',
+                sub: (c.querySelector('span') || {}).textContent || ''
+            }))
+        };
+    }""")
+    chk('戒烟页有「买烟记录」统计块', ps is not None, str(ps))
+    chk('档位只有 月/季/年 三档',
+        (ps or {}).get('tabs') == ['月', '季', '年'], str((ps or {}).get('tabs')))
+    chk('默认选「月」', (ps or {}).get('on', '').strip() == '月', str((ps or {}).get('on')))
+    chk('标题是「买烟记录」',
+        ((ps or {}).get('title') or '').startswith('买烟记录'), str((ps or {}).get('title')))
+    psl = [c['label'] for c in (ps or {}).get('cards', [])]
+    chk('四格：包数/花费/平均每包/折合每支',
+        psl == ['买烟包数', '买烟花费', '平均每包', '折合每支'], str(psl))
+    chk('不含「每支成本」卡（避免与数据汇总重复）',
+        '每支成本' not in psl, str(psl))
+    chk('这一块没有涨跌徽标', ps and pg.evaluate(
+        "() => document.querySelector('.pack-stat').querySelectorAll('.qcmp').length") == 0)
+
+    # 数值：种子都是 ¥15/20 支，本月内的包数与金额必须对得上
+    mo_packs = [p for p in packs if p['at'] >= int(TODAY.timestamp()) - 6 * 86400]
+    want_mo = len([p for p in packs if datetime.fromtimestamp(p['at']).month == TODAY.month
+                   and datetime.fromtimestamp(p['at']).year == TODAY.year])
+    by_lbl = {c['label']: c for c in (ps or {}).get('cards', [])}
+    chk('本月包数与种子一致（%d 包）' % want_mo,
+        by_lbl.get('买烟包数', {}).get('big') == '%d 包' % want_mo,
+        str(by_lbl.get('买烟包数')))
+    chk('本月花费 = 15 × 包数',
+        by_lbl.get('买烟花费', {}).get('big') == '¥%d' % (15 * want_mo),
+        str(by_lbl.get('买烟花费')))
+    chk('平均每包 ¥15.0',
+        by_lbl.get('平均每包', {}).get('big') == '¥15.0', str(by_lbl.get('平均每包')))
+    chk('折合每支 ¥0.75（15/20）',
+        by_lbl.get('折合每支', {}).get('big') == '¥0.75', str(by_lbl.get('折合每支')))
+
+    # 切档：季 >= 月，年 >= 季（窗口单调扩大）
+    def big_of(label):
+        return pg.evaluate("""() => {
+            const b = document.querySelector('.pack-stat');
+            const c = [...b.querySelectorAll('.qsum')].find(x =>
+                ((x.querySelector('small')||{}).textContent||'').indexOf('买烟包数') === 0);
+            return c ? (c.querySelector(':scope > b')||{}).textContent||'' : '';
+        }""")
+    def num(s):
+        return int(''.join(ch for ch in s if ch.isdigit()) or 0)
+    m_n = num(big_of('买烟包数'))
+    pg.click('[data-act="pack-stat-dim"][data-dim="季"]')
+    pg.wait_for_timeout(400)
+    q_n = num(big_of('买烟包数'))
+    pg.click('[data-act="pack-stat-dim"][data-dim="年"]')
+    pg.wait_for_timeout(400)
+    y_n = num(big_of('买烟包数'))
+    chk('季 >= 月（窗口更大，%d >= %d）' % (q_n, m_n), q_n >= m_n, '%d / %d' % (q_n, m_n))
+    chk('年 >= 季（%d >= %d）' % (y_n, q_n), y_n >= q_n, '%d / %d' % (y_n, q_n))
+    chk('切档后副行写对应范围',
+        pg.evaluate("""() => {
+            const b = document.querySelector('.pack-stat');
+            const c = [...b.querySelectorAll('.qsum')].find(x =>
+                ((x.querySelector('small')||{}).textContent||'').indexOf('买烟包数') === 0);
+            return ((c.querySelector('span')||{}).textContent||'');
+        }""").strip().startswith('本年'))
     chk('戒烟页无 JS 异常', not errs, str(errs[:2]))
     pg.close()
 
@@ -194,7 +267,11 @@ with sync_playwright() as p:
     open_page(pg, 'stats')
     ss = sum_panel(pg, '戒烟')
     chk('统计页有「戒烟」块', ss is not None)
-    chk('统计页也是 12 张卡', len((ss or {}).get('cards', [])) == 12, str(len((ss or {}).get('cards', []))))
+    # v310：买烟统计的 4 格也进了这块，12 张状态卡 + 4 张买烟卡 = 16。
+    # 状态卡本身仍是 12 张，单独断言，免得以后混在一起看不清是谁变了。
+    chk('统计页状态卡仍是 12 张', len((ss or {}).get('cards', [])) - 4 == 12,
+        '%d（含 4 张买烟卡）' % len((ss or {}).get('cards', [])))
+    chk('统计页合计 16 格', len((ss or {}).get('cards', [])) == 16, str(len((ss or {}).get('cards', []))))
     chk('统计页不再画第二根时段条', (ss or {}).get('hourBars') == 0, str((ss or {}).get('hourBars')))
     chk('分析默认折叠（没有 24 根柱）',
         pg.evaluate("() => document.querySelectorAll('.qh-bar').length") == 0,
@@ -211,6 +288,24 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     chk('再点一次收回去',
         pg.evaluate("() => document.querySelectorAll('.qh-bar').length") == 0)
+    # v310：统计页的戒烟块内也要有买烟统计（紧凑版，不重复带外框）
+    st_ps = pg.evaluate("""() => {
+        const b = document.querySelector('.pack-stat');
+        if (!b) return null;
+        const p = b.closest('.panel');
+        return {
+            compact: b.classList.contains('compact'),
+            tabs: b.querySelectorAll('[data-act="pack-stat-dim"]').length,
+            cards: b.querySelectorAll('.qsum').length,
+            inQuit: !!(p && (p.querySelector('h3')||{}).textContent.indexOf('戒烟') === 0),
+            beforeSum: !!(p && p.querySelector('.qsum-grid'))
+        };
+    }""")
+    chk('统计页戒烟块内有买烟统计', st_ps is not None, str(st_ps))
+    chk('是紧凑版（.compact）', (st_ps or {}).get('compact') is True, str(st_ps))
+    chk('三档按钮齐 + 四格卡',
+        (st_ps or {}).get('tabs') == 3 and (st_ps or {}).get('cards') == 4, str(st_ps))
+    chk('它就长在「戒烟」面板里面', (st_ps or {}).get('inQuit') is True, str(st_ps))
     chk('统计页无 JS 异常', not errs2, str(errs2[:2]))
     pg.close()
 

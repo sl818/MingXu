@@ -133,11 +133,22 @@ CONTRAST = """(sel) => {
 PACK_ROWS = "() => document.querySelectorAll('.qpack-list .qpack').length"
 FOLD_TEXT = "() => { const f = document.querySelector('.qpack-fold'); return f ? f.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
 # 只取第一个 .qsum-grid ——「数据汇总」面板；累计成就是另一个 .qsum-grid，不混进来。
-SUM = """() => [...document.querySelector('.qsum-grid').querySelectorAll('.qsum')].map(el => ({
+# v310：戒烟页在「数据汇总」上方新增了「买烟记录」统计块，它也有 .qsum-grid。
+# 不能再取第一个网格，必须按面板标题定位到「数据汇总」。
+SUM = """() => {
+  const p = [...document.querySelectorAll('.panel')].find(x => {
+    const h = x.querySelector('h3');
+    return h && (h.textContent || '').trim().indexOf('数据汇总') === 0;
+  });
+  if (!p) return [];
+  const g = p.querySelector('.qsum-grid');
+  if (!g) return [];
+  return [...g.querySelectorAll('.qsum')].map(el => ({
     label: (el.querySelector('small') || {}).textContent || '',
     big: (el.querySelector(':scope > b') || {}).textContent || '',
     sub: (el.querySelector('span') || {}).textContent || ''
-}))"""
+  }));
+}"""
 
 
 def main():

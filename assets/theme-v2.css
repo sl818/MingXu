@@ -2062,3 +2062,26 @@ body[data-view="landing"] .shell-top{display:none!important;}
     transition:none !important;
   }
 }
+
+/* ============================================================
+   v310 · 买烟统计（月 / 季 / 年）
+   同一块在两处复用：戒烟页独立面板 + 统计页戒烟块内部（.compact）。
+   只给「总量」，不做涨跌——所以没有任何绿色/红色徽标。
+   四格沿用 .qsum / .qsum-grid，视觉上与「数据汇总」的卡保持一致。
+   ============================================================ */
+.pack-stat .qc-head{margin-bottom:0}
+.pack-stat .qc-head h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pack-stat .qsum-grid{margin-top:14px}
+/* 嵌进统计页戒烟块时：不重复画一层卡边框，顶上留一条发丝线把两块分开 */
+.pack-stat.compact{margin:16px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
+.pack-stat.compact .qc-head{margin-bottom:0}
+.pack-stat.compact .qc-head h3{font-size:13px;font-weight:650}
+.pack-stat.compact .qc-head h3 .btn{display:none}
+.pack-stat.compact .qsum-grid{margin-top:12px}
+/* 窄屏：切两列，别把「按有价格的 N 包算」挤成三行 */
+@media (max-width:720px){
+  .pack-stat .qsum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{
+  .pack-stat .qt-tabs{display:none}
+}

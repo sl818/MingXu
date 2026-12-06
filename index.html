@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=309">
+<link rel="stylesheet" href="assets/app.css?v=310">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=309">
+<link rel="stylesheet" href="assets/theme-v2.css?v=310">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v309';
+  const APP_VERSION = 'v310';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -9852,6 +9852,7 @@
       '</div>' +
       quitPacksPanel(h) +
       quitPeriodPanel(h) +
+      '<div class="panel">' + quitPackStatHtml(quitPackStatDim, false) + '</div>' +
       quitSumPanel(h) +
       quitAchievePanel(h) +
       quitTrendPanel(h) +
@@ -12268,6 +12269,92 @@
      v107 起折叠：收起只看最近 5 条，展开每次多 20 条。
      条数是「包」为单位——一包一行，不是一支一行。 */
   const PACK_FOLD = 5, PACK_PAGE = 20;
+
+  /* ===== v310 买烟统计（月 / 季 / 年）=====
+     三档只换统计窗口，面板里永远只给「总量」，不做涨跌、不与上期比——
+     买烟是存量动作，包数和金额本身就是答案，算增减反而容易误读。
+     同一块在两处复用：戒烟页「数据汇总」上方 + 统计页「戒烟」块内部（传 compact）。
+     默认「月」，与原有的「本月消费」口径一致，不会让老用户觉得数字突然变了。 */
+  let quitPackStatDim = '月';
+  const PACK_STAT_DIMS = ['月', '季', '年'];
+
+  /* 某一档的窗口：[起始 00:00, 现在]，以及表头文案。 */
+  function packStatWindow(dim) {
+    const now = new Date();
+    const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let start, label, range;
+    if (dim === '季') {
+      const qm = Math.floor(now.getMonth() / 3) * 3;
+      start = new Date(now.getFullYear(), qm, 1);
+      label = '本季';
+      range = String(qm + 1) + ' 月 — ' + (now.getMonth() + 1) + ' 月';
+    } else if (dim === '年') {
+      start = new Date(now.getFullYear(), 0, 1);
+      label = '本年';
+      range = now.getFullYear() + ' 年';
+    } else {
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      label = '本月';
+      range = (now.getMonth() + 1) + ' 月';
+    }
+    return { start: start, label: label, range: range, end: t0 };
+  }
+
+  /* 窗口内的买烟聚合。价格缺失的包不计入金额（不猜 0 元），但计入包数。 */
+  function packStatOf(dim) {
+    const w = packStatWindow(dim);
+    const s = w.start.getTime() / 1000;
+    const e = new Date(w.end.getFullYear(), w.end.getMonth(), w.end.getDate() + 1).getTime() / 1000;
+    const list = (Array.isArray(state.packs) ? state.packs : []).filter(function (p) {
+      const t = Number(p.at);
+      return t >= s && t < e;
+    });
+    let cost = 0, priced = 0, sticks = 0;
+    list.forEach(function (p) {
+      const pr = Number(p.price) || 0;
+      const sz = Math.max(1, Number(p.size) || 20);
+      sticks += sz;
+      if (pr > 0) { cost += pr; priced++; }
+    });
+    return {
+      packs: list.length, cost: cost, priced: priced, sticks: sticks,
+      avgPack: priced ? cost / priced : null,
+      label: w.label, range: w.range
+    };
+  }
+
+  /* 一块买烟统计。compact = 统计页用（嵌在戒烟块里，标题降到 h4 级别、不带外框）。 */
+  function quitPackStatHtml(dim, compact) {
+    const d = dim || quitPackStatDim;
+    const r = packStatOf(d);
+    const tabs = PACK_STAT_DIMS.map(function (x) {
+      return '<button type="button" class="qt-tab' + (x === d ? ' on' : '') +
+        '" data-act="pack-stat-dim" data-dim="' + x + '">' + x + '</button>';
+    }).join('');
+    /* 四格的副行都写「这一档是什么范围」，比重复主数字更有用。 */
+    const cards =
+      '<div class="qsum"><small>买烟包数</small><b>' + r.packs + ' 包</b>' +
+        '<span>' + r.label + ' · ' + r.range + '</span></div>' +
+      '<div class="qsum"><small>买烟花费</small><b>¥' + Math.round(r.cost) + '</b>' +
+        '<span>' + (r.priced < r.packs ? r.priced + ' 包有价格 · ' + (r.packs - r.priced) + ' 包未填' : r.label + ' 累计支出') +
+        '</span></div>' +
+      '<div class="qsum"><small>平均每包</small><b>' + (r.avgPack === null ? '—' : '¥' + r.avgPack.toFixed(1)) + '</b>' +
+        '<span>' + (r.avgPack === null ? '买烟时填价格就能算' : '按有价格的 ' + r.priced + ' 包算') + '</span></div>' +
+      '<div class="qsum"><small>折合每支</small><b>' +
+        (r.sticks && r.cost ? '¥' + (r.cost / r.sticks).toFixed(2) : '—') + '</b>' +
+        '<span>' + (r.sticks && r.cost ? '共 ' + r.sticks + ' 支 · 按价格折算' : '还没有带价格的记录') + '</span></div>';
+    const head =
+      '<div class="qc-head">' +
+        '<h3><span>买烟记录' + (compact ? ' <span class="muted-sm">（' +
+          (r.label === '本月' ? '按月统计' : r.label === '本季' ? '按季统计' : '按年统计') + '）</span>' : '') +
+          '</span>' +
+          '<button class="btn primary sm" data-act="pack-new">记一笔</button></h3>' +
+        '<div class="qt-tabs">' + tabs + '</div>' +
+      '</div>';
+    return '<div class="pack-stat' + (compact ? ' compact' : '') + '">' +
+      head + '<div class="qsum-grid">' + cards + '</div></div>';
+  }
+
   function quitPacksPanel(h) {
     const spans = packSpans(h);
     const cur = currentSpan(h);
@@ -12320,7 +12407,7 @@
       ? '<button type="button" class="qpack-more" data-act="pack-more">再显示 ' +
           Math.min(PACK_PAGE, rest) + ' 条（还剩 ' + rest + ' 条）</button>'
       : '';
-    return '<div class="panel"><h3>买烟记录 <button class="btn primary sm" data-act="pack-new">记一笔</button></h3>' +
+    return '<div class="panel"><h3>买烟明细</h3>' +
       fold +
       '<div class="qpack-list">' + (rows || '<div class="empty-box">还没有买烟记录，点右上角「记一笔」。</div>') + '</div>' +
       more + '</div>';
@@ -14400,6 +14487,7 @@
                 ? '<button type="button" class="btn sm" data-act="stats-quit-fold">收起分析</button>'
                 : '<button type="button" class="btn sm" data-act="stats-quit-fold">展开分析</button>') +
             '</div>' +
+            quitPackStatHtml(quitPackStatDim, true) +
             quitSumCardsHtml(qhSum, false) +
             (statsQuitOpen ? quitPanelBody(range) : '') +
           '</div>'
@@ -24804,6 +24892,11 @@
       quitCompareDim = (d === '今日' || d === '周' || d === '月' || d === '季' || d === '年') ? d : '月';
       render();
     },
+    'pack-stat-dim': el => {
+      const d = String(el.dataset.dim || '月');
+      quitPackStatDim = (d === '月' || d === '季' || d === '年') ? d : '月';
+      render();
+    },
     'quit-tl-toggle': () => {
       quitTlOpen = !quitTlOpen;
       render();
@@ -26921,7 +27014,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=309', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=310', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
