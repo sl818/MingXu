@@ -145,6 +145,32 @@ with sync_playwright() as p:
     chk('有「周期对比」面板（2 卡）', pc is not None and len(pc) == 2, str(pc))
     pcl = [c['label'] for c in (pc or [])]
     chk('周期对比有抽烟次数 / 买烟消费', pcl == ['抽烟次数', '买烟消费'], str(pcl))
+
+    # v309：档位由 六档（昨日/三日/周/月/季/年）改为 五档（今日/周/月/季/年）
+    tabs = pg.evaluate("""() => [...document.querySelectorAll('[data-act="quit-compare-dim"]')]
+        .map(b => (b.textContent||'').trim())""")
+    chk('档位是 今日/周/月/季/年 五档（无「三日」）',
+        tabs == ['今日', '周', '月', '季', '年'], str(tabs))
+    chk('默认选中「月」',
+        pg.evaluate("""() => (document.querySelector('[data-act="quit-compare-dim"].on')||{}).textContent||''""").strip() == '月')
+
+    # v309：今日档 = 今天(00:00 起，含今天) vs 昨天整天
+    pg.click('[data-act="quit-compare-dim"][data-dim="今日"]')
+    pg.wait_for_timeout(350)
+    today_card = pg.evaluate("""() => {
+        const p = [...document.querySelectorAll('.panel')].find(x => {
+            const h = x.querySelector('h3'); return h && (h.textContent||'').indexOf('周期对比')===0;
+        });
+        const c = p ? p.querySelector('.qcmp-card') : null;
+        if (!c) return null;
+        return { big: (c.querySelector('b')||{}).textContent||'',
+                 row: (c.querySelector('.qcmp-row')||{}).textContent||'' };
+    }""")
+    chk('今日档有对比卡', today_card is not None, str(today_card))
+    chk('今日档对比行写「昨天」',
+        '昨天' in (today_card or {}).get('row', ''), str((today_card or {}).get('row')))
+    chk('今日档标注「今天算到现在」',
+        '今天算到现在' in (today_card or {}).get('row', ''), str((today_card or {}).get('row')))
     chk('戒烟页无 JS 异常', not errs, str(errs[:2]))
     pg.close()
 

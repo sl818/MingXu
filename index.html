@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=308">
+<link rel="stylesheet" href="assets/app.css?v=309">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=308">
+<link rel="stylesheet" href="assets/theme-v2.css?v=309">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -359,7 +359,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v308';
+  const APP_VERSION = 'v309';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1703,8 +1703,9 @@
   let quitCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   /* 抽烟趋势折线图的时间范围：7=周 / 30=月 / 90=季 / 365=年，纯视图状态 */
   let quitTrendRange = 7;
-  /* 周期对比的时间维度：昨日/三日/周/月/季/年，纯视图状态，不进 state。
-     「三日」= 过去 3 个完整日（D-1..D-3），不含今天。 */
+  /* 周期对比的时间维度：今日/周/月/季/年，纯视图状态，不进 state。
+     v309：删掉「三日」；原「昨日」改为「今日」——本期是今天 00:00 到现在（含今天），
+     上期是昨天整天，两侧天数不等，对比行会注明「今天算到现在」。 */
   let quitCompareDim = '月';
   /* 健康恢复时间线是否展开，纯视图开关 */
   let quitTlOpen = false;
@@ -12006,14 +12007,12 @@
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     let curStart, curDays, prevStart, prevDays, labelCur, labelPrev;
-    if (dim === '昨日') {
-      curStart = addDays(today, -1); curDays = 1;
-      prevStart = addDays(today, -2); prevDays = 1;
-      labelCur = '昨日'; labelPrev = '前日';
-    } else if (dim === '三日') {
-      curStart = addDays(today, -3); curDays = 3;
-      prevStart = addDays(today, -6); prevDays = 3;
-      labelCur = '近三日'; labelPrev = '前 3 天';
+    if (dim === '今日') {
+      /* v309：本期 = 今天 00:00 到现在（含今天，实时增长）；上期 = 昨天整天 00:00–24:00。
+         今天是「还没过完的一天」，与完整一天对比时把这一点说清楚，免得读数误判。 */
+      curStart = today; curDays = 1;
+      prevStart = addDays(today, -1); prevDays = 1;
+      labelCur = '今天'; labelPrev = '昨天';
     } else if (dim === '周') {
       const dow = (now.getDay() + 6) % 7;
       const monday = addDays(today, -dow);
@@ -12040,9 +12039,19 @@
       prevStart = pm; prevDays = curDays;
       labelCur = '本月'; labelPrev = '上月同期';
     }
+    /* v309：上期一律截断到本期首日前一天，绝不许压进本期。
+       起因：上期按「上期首日 + 相同天数」取，遇到上期本身更短就会越界——
+       3/31 取上月同期会覆盖到 3/1~3/3，与本期的 3/1~3/3 重复计数，两边都虚高。 */
+    const prevCap = Math.round((curStart - prevStart) / 86400000);
+    if (isFinite(prevCap) && prevCap > 0) prevDays = Math.min(prevDays, prevCap);
     const cur = quitStatRange(h, curStart, curDays);
     const prev = quitStatRange(h, prevStart, prevDays);
-    return { cur: cur, prev: prev, labelCur: labelCur, labelPrev: labelPrev, days: curDays };
+    /* 今日档：本期是没过完的一天，两侧天数天然不等，徽标后补一句口径说明。 */
+    const note = (dim === '今日') ? '今天算到现在' : '';
+    return {
+      cur: cur, prev: prev, labelCur: labelCur, labelPrev: labelPrev,
+      days: curDays, prevDays: prevDays, note: note
+    };
   }
 
   /* 增减徽标：减少=绿（好事），增加=红，持平/无数据=灰。 */
@@ -12060,7 +12069,7 @@
   function quitPeriodPanel(h) {
     const dim = quitCompareDim;
     const r = quitCompare(h, dim);
-    const DIMS = ['昨日', '三日', '周', '月', '季', '年'];
+    const DIMS = ['今日', '周', '月', '季', '年'];
     const tabs = DIMS.map(function (d) {
       return '<button type="button" class="qt-tab' + (d === dim ? ' on' : '') +
         '" data-act="quit-compare-dim" data-dim="' + d + '">' + d + '</button>';
@@ -12075,14 +12084,16 @@
           '<small>抽烟次数</small>' +
           '<b>' + r.cur.smoke + ' 支</b>' +
           '<div class="qcmp-row">' + quitCmpTag(r.cur.smoke, r.prev.smoke) +
-            '<span class="muted-sm">' + r.labelPrev + ' ' + r.prev.smoke + ' 支</span></div>' +
+            '<span class="muted-sm">' + r.labelPrev + ' ' + r.prev.smoke + ' 支' +
+              (r.note ? ' · ' + r.note : '') + '</span></div>' +
         '</div>' +
         '<div class="qcmp-card">' +
           '<small>买烟消费</small>' +
           '<b>¥' + Math.round(r.cur.cost) + '</b>' +
           '<div class="qcmp-row">' + quitCmpTag(r.cur.cost, r.prev.cost) +
             '<span class="muted-sm">' + r.labelPrev + ' ¥' + Math.round(r.prev.cost) +
-              (r.prev.packs ? ' · ' + r.prev.packs + ' 包' : '') + '</span></div>' +
+              (r.prev.packs ? ' · ' + r.prev.packs + ' 包' : '') +
+              (r.note ? ' · ' + r.note : '') + '</span></div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -24789,7 +24800,8 @@
       render();
     },
     'quit-compare-dim': el => {
-      quitCompareDim = String(el.dataset.dim || '月');
+      const d = String(el.dataset.dim || '月');
+      quitCompareDim = (d === '今日' || d === '周' || d === '月' || d === '季' || d === '年') ? d : '月';
       render();
     },
     'quit-tl-toggle': () => {
@@ -26909,7 +26921,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=308', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=309', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
