@@ -16,6 +16,8 @@
 | [DATA-MODEL.md](DATA-MODEL.md)         | `state` 全部字段、迁移链、多端合并规则                     | 加字段 / 改合并 / 查数据 |
 | [REFACTOR-PLAN.md](REFACTOR-PLAN.md)   | **拆分评估**：实测规模、三阶段、成本与限制；第 8 节是按「AI 增删改效率」的重评 | 想动结构时 |
 | [CHANGE-MAP.md](CHANGE-MAP.md)         | **改动地图**：改某个功能要动哪几处、跑哪个测试                | 每次改动前          |
+| [AI-PROMPT.md](AI-PROMPT.md)           | **开工提示词**：每次新对话发给 AI 的那一段（标准版 + 简短版），跨账号可用 | 每次开新会话          |
+| [AI-CONTEXT.md](AI-CONTEXT.md)         | **代码在哪**：78 个模块的行范围、state 字段、data-act 统计、SOP 三卡；明细函数 855 个见 [AI-CONTEXT-FUNCS.md](AI-CONTEXT-FUNCS.md) | 定位函数 / 动 state 字段 |
 | [DEPLOY.md](DEPLOY.md)                 | 宝塔部署、Nginx、HTTPS、备份、定时任务、排错                 | 上线 / 运维         |
 | [HANDOFF.md](HANDOFF.md)               | 当前线上状态、版本流水、已知问题、技术债                        | 接手 / 想知道改过什么    |
 | [MOVE-OPTIMIZATION.md](MOVE-OPTIMIZATION.md) | **运动模块 v185 优化（已实施）**：五条反馈怎么改、「真人走一遍」回归矩阵、文末实施记录与差异 | 改运动模块前        |
