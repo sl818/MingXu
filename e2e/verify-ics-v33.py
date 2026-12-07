@@ -24,14 +24,16 @@ def chk(name, ok, detail=''):
         print('  \u2717 %s  << %s' % (name, detail))
 
 
+# v300 起待办只保留「每月重复」（repeat 归一为 monthly / none），时间取 startTime；
+# 原来的 daily / weekly + repeatTime 已被规范化层丢掉，这里按现口径造数据
 board['data']['tasks'].append({
-    'id': 'r1', 'title': '每周复盘', 'note': '', 'tag': '工作', 'priority': '中',
+    'id': 'r1', 'title': '每月复盘', 'note': '', 'tag': '工作', 'priority': '中',
     'status': 'todo', 'due': '2026-10-25', 'createdAt': '2026-10-01T08:00:00Z',
-    'repeat': 'daily', 'repeatTime': '07:30', 'repeatWeekday': 0, 'repeatDay': 25})
+    'repeat': 'monthly', 'repeatDay': 25, 'startTime': '07:30'})
 board['data']['tasks'].append({
-    'id': 'r2', 'title': '周报', 'note': '发给组长', 'tag': '工作', 'priority': '中',
+    'id': 'r2', 'title': '月报', 'note': '发给组长', 'tag': '工作', 'priority': '中',
     'status': 'todo', 'due': '2026-10-25', 'createdAt': '2026-10-01T08:00:00Z',
-    'repeat': 'weekly', 'repeatTime': '18:00', 'repeatWeekday': 3, 'repeatDay': 25})
+    'repeat': 'monthly', 'repeatDay': 25, 'startTime': '18:00'})
 for h in board['data']['habits']:
     if h['id'] == 'h_plan':
         h['suggestTime'] = '09:00'
@@ -53,7 +55,8 @@ with sync_playwright() as p:
     pg.fill('input[name="password"]', 'test@example.com')
     pg.click('form.modal-card button[type="submit"]')
     pg.wait_for_timeout(2500)
-    nav(pg, 'settings')
+    # v252 起「日历订阅」块在「配置」页（不是设置页）
+    nav(pg, 'config')
     pg.wait_for_timeout(500)
     with pg.expect_download() as dl:
         pg.locator('[data-act="ics-export"]').click()
@@ -80,20 +83,19 @@ dt = events[0].decoded('dtstart')
 chk('dtstart 能解码成本地时间', dt is not None and dt.tzinfo is not None, str(dt))
 
 # 07:30 那条必须落回 07:30，不能被 UTC 换算挪走
-early = [e for e in events if '每周复盘' in str(e.get('summary'))]
+early = [e for e in events if '每月复盘' in str(e.get('summary'))]
 chk('早于 8 点的重复任务仍保持在 07:30',
     bool(early) and early[0].decoded('dtstart').hour == 7 and early[0].decoded('dtstart').minute == 30,
     str(early[0].decoded('dtstart')) if early else '未找到')
 
 print('\n[3] 重复规则')
 r1 = early[0].get('rrule') if early else None
-chk('每日重复被正确解析', r1 is not None and [str(x) for x in r1.get('FREQ', [])] == ['DAILY'], str(r1))
-weekly = [e for e in events if '周报' in str(e.get('summary'))]
-r2 = weekly[0].get('rrule') if weekly else None
-chk('每周重复被正确解析', r2 is not None and [str(x) for x in r2.get('FREQ', [])] == ['WEEKLY'], str(r2))
-chk('每周的星期与设定一致（repeatWeekday=3 → 周三）',
-    r2 is not None and [str(x) for x in r2.get('BYDAY', [])] == ['WE'],
-    str(r2.get('BYDAY')) if r2 else '')
+chk('每月重复被正确解析', r1 is not None and [str(x) for x in r1.get('FREQ', [])] == ['MONTHLY'], str(r1))
+monthly = [e for e in events if '月报' in str(e.get('summary'))]
+r2 = monthly[0].get('rrule') if monthly else None
+chk('重复规则的月份日与设定一致（repeatDay=25 → 25）',
+    r2 is not None and [str(x) for x in r2.get('BYMONTHDAY', [])] == ['25'],
+    str(r2.get('BYMONTHDAY')) if r2 else '')
 
 print('\n[4] 提醒与字段')
 alarms = [c for c in cal.walk('VALARM')]

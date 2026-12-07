@@ -58,7 +58,16 @@ def chk(name, ok, detail=''):
         print('  \u2717 %s  << %s' % (name, detail))
 
 
-DIALOG = {'accept': True}
+def pop_confirm(pg, accept=True):
+    """v252 起确认走 openConfirmPop 气泡（不是原生 confirm）：点气泡里的按钮。"""
+    pg.wait_for_timeout(350)
+    if pg.locator('.pop.on').count() == 0:
+        return ''
+    title = pg.locator('.pop.on .pt').inner_text()
+    pg.locator('.pop.on [data-pop-yes]' if accept else '.pop.on [data-pop-no]').click()
+    pg.wait_for_timeout(700)
+    return title
+
 
 with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
@@ -129,20 +138,18 @@ with sync_playwright() as p:
 
     print('\n[4] 重新生成')
     first = val
-    DIALOG['accept'] = True
     pg.locator('[data-act="ics-reset"]').click()
-    pg.wait_for_timeout(1000)
+    pop_title = pop_confirm(pg, accept=True)
+    chk('重新生成前弹气泡确认', '重新生成订阅链接' in pop_title, pop_title)
     second = pg.locator('#ics-url').input_value()
     chk('确认后地址变了', second != first, second[-16:])
     chk('新地址同样是 64 位 token 且带 .ics',
         bool(__import__('re').search(r'ics=[0-9a-f]{64}\.ics$', second)))
 
-    DIALOG['accept'] = False
     pg.locator('[data-act="ics-reset"]').click()
-    pg.wait_for_timeout(900)
+    pop_confirm(pg, accept=False)
     third = pg.locator('#ics-url').input_value()
     chk('取消确认时地址不变', third == second, third[-16:])
-    DIALOG['accept'] = True
 
     print('\n[5] 状态缓存')
     before = MOCK['status']
@@ -174,6 +181,11 @@ with sync_playwright() as p:
     mpg.evaluate("() => { const b=document.querySelector('[data-act=\"more-go\"][data-view=\"config\"]')"
                  " || document.querySelector('[data-nav=\"config\"]'); if(b) b.click(); }")
     mpg.wait_for_timeout(900)
+    # ics_status 是异步拉的，地址回填前 #ics-url 还不存在；等它出现再量宽度
+    try:
+        mpg.wait_for_selector('#ics-url', timeout=5000)
+    except Exception:
+        pass
     chk('手机端能进到设置并看到订阅块',
         mpg.locator('.ntf-head', has_text='日历订阅').count() == 1)
     chk('手机端无横向溢出',

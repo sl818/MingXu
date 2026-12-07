@@ -24,14 +24,16 @@ def chk(name, ok, detail=''):
 
 
 # ---------- 把 mock 数据调成能触发全部六类提醒 ----------
+# v300 起待办只保留「每月重复」（daily / weekly 会被规范化层归一成 none），
+# 所以这里用 monthly + repeatTime（提醒条读的是 repeatTime，日历读 startTime）
 board['data']['tasks'].append({
     'id': 'r1', 'title': '每周复盘', 'note': '', 'tag': '工作', 'priority': '中',
     'status': 'todo', 'due': '2026-10-25', 'createdAt': '2026-10-01T08:00:00Z',
-    'repeat': 'daily', 'repeatTime': '09:00', 'repeatWeekday': 0, 'repeatDay': 25})
+    'repeat': 'monthly', 'repeatTime': '09:00', 'repeatDay': 25})
 board['data']['tasks'].append({
     'id': 'r2', 'title': '周报', 'note': '', 'tag': '工作', 'priority': '中',
     'status': 'todo', 'due': '2026-10-25', 'createdAt': '2026-10-01T08:00:00Z',
-    'repeat': 'weekly', 'repeatTime': '18:00', 'repeatWeekday': 3, 'repeatDay': 25})
+    'repeat': 'monthly', 'repeatTime': '18:00', 'repeatDay': 25})
 board['data']['tasks'].append({
     'id': 'r3', 'title': '交房租', 'note': '', 'tag': '生活', 'priority': '高',
     'status': 'todo', 'due': '2026-10-25', 'createdAt': '2026-10-01T08:00:00Z',
@@ -123,7 +125,8 @@ with sync_playwright() as p:
     chk('完成逾期任务后降到 5 条', total() == 5, ' | '.join(items()))
 
     # 习惯打卡后，习惯那条也应该消失（打卡按钮在今日页的习惯卡里）
-    inc = pg.locator('[data-id="h_plan"][data-act^="habit-"]')
+    # 目标 1 次的习惯卡渲染的是 habit-ok；用精确选择器，避免前缀匹配点到编辑/撤销
+    inc = pg.locator('[data-act="habit-ok"][data-id="h_plan"]')
     chk('今日页有习惯打卡入口', inc.count() >= 1, 'count=%d' % inc.count())
     inc.first.click()
     pg.wait_for_timeout(600)
@@ -132,7 +135,8 @@ with sync_playwright() as p:
 
     # =========================================================
     print('\n[2] 系统通知开关')
-    nav(pg, 'settings')
+    # v252 起「提醒」面板在「配置」页
+    nav(pg, 'config')
     pg.wait_for_timeout(400)
     chk('设置页有「提醒」面板', pg.locator('h3', has_text='提醒').count() >= 1)
     on_btn = pg.locator('[data-act="notify-on"]')
@@ -193,7 +197,8 @@ with sync_playwright() as p:
     chk('习惯日程已生成', sum(1 for u in uids if u.startswith('habit-')) >= 1,
         str([u for u in uids if u.startswith('habit-')]))
     chk('每天重复写了 FREQ=DAILY', 'RRULE:FREQ=DAILY' in raw)
-    chk('每周重复带 BYDAY', 'RRULE:FREQ=WEEKLY;BYDAY=WE' in raw, 'BYDAY 缺失或指错星期')
+    chk('每月重复带 BYMONTHDAY（repeatDay=25）', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=25' in raw,
+        'BYMONTHDAY 缺失或指错日子')
     chk('每月重复带 BYMONTHDAY', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=1' in raw, 'BYMONTHDAY 缺失')
     chk('有停药日的疗程写了 UNTIL', ';UNTIL=' in raw)
     chk('每个日程都带提醒（VALARM）', raw.count('BEGIN:VALARM') == raw.count('BEGIN:VEVENT'))
@@ -226,7 +231,7 @@ with sync_playwright() as p:
     chk('今日页出现安装提示', tip.count() == 1, 'count=%d' % tip.count())
     chk('提示里写了安装路径', '安装' in (tip.inner_text() if tip.count() else ''))
     chk('设置页有安装面板', pg.locator('.ntf-box', has_text='装到手机桌面').count() >= 0)
-    nav(pg, 'settings')
+    nav(pg, 'config')
     pg.wait_for_timeout(400)
     chk('设置页列出装到桌面一栏',
         any('装到手机桌面' in (x or '') or '已经装到桌面' in (x or '')

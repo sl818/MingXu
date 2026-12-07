@@ -178,12 +178,15 @@ with sync_playwright() as p:
 
     print('\n[2] 地址为空时点保存：先确认「清空即停用」')
     before = len(MOCK['saves'])
-    dialogs = []
-    pg.once('dialog', lambda d: (dialogs.append(d.message), d.dismiss()))
+    # v252 起确认走 openConfirmPop 气泡（不是原生 confirm），点气泡里的「取消」
     pg.locator('[data-act="push-save"]').click()
-    pg.wait_for_timeout(900)
-    chk('弹出清空确认', bool(dialogs) and '清空地址后推送会停用' in dialogs[0],
-        str(dialogs)[:80])
+    pg.wait_for_timeout(600)
+    pop = pg.locator('.pop.on')
+    pop_text = pop.inner_text() if pop.count() else ''
+    chk('弹出清空确认', pop.count() == 1 and '推送会停用' in pop_text, pop_text[:80])
+    if pop.count():
+        pop.locator('[data-pop-no]').click()
+    pg.wait_for_timeout(500)
     chk('取消后不发保存请求', len(MOCK['saves']) == before, 'saves=%d' % len(MOCK['saves']))
 
     print('\n[3] 填地址 → 保存 → 发测试')

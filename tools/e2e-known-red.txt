@@ -13,11 +13,8 @@
 # 初始为空：基线尚未用 --full 实测建立。首次 --full 后把既有腐化项补进来。
 
 # ---- 2026-12-07 建立基线（v313 倒数日独立页时逐个核对）----
-# 三个脚本在「改动前」的 HEAD 版本上同样失败（git stash 对照确认），与倒数日无关：
-#   · verify-ics-v33 / verify-ics-ui 都卡在配置页的推送/订阅按钮（本地 mock 没有开启态）
-#   · verify-remind-v33 断言的是 v300 之前的提醒条口径与「提醒」面板，脚本未跟上
-verify-ics-v33.py
-verify-ics-ui.py
-verify-remind-v33.py
-# 推送页「清空历史」的气泡：基线版本同样失败（2026-12-07 stash 对照），与倒数日无关
-verify-push-ui.py
+# 曾登记 verify-ics-v33 / verify-ics-ui / verify-remind-v33 / verify-push-ui 四条，
+# 理由都是「脚本没跟上 UI 迁移」（面板从设置页迁到配置页、原生 confirm 换成 openConfirmPop、
+# 待办只保留 monthly 重复）。v314 已按现状修好并单跑全绿，按纪律从本文件删除：
+#   verify-ics-v33 16/16 · verify-ics-ui 29/29 · verify-remind-v33 60/60 · verify-push-ui 40/40
+# 记录在这里是为了防止后来者看到「它们以前是红的」又加回来。
