@@ -107,12 +107,13 @@ with sync_playwright() as p:
 
     m = pg.evaluate("""() => {
         const wrap = document.querySelector('.cal-wrap');
+        /* v145 起右侧栏已删（.cal-side 不存在），这里只做侦察：取不到就当 0 */
         const med = document.querySelectorAll('.cal-side > .cal-side-panel')[1];
         const cells = document.querySelectorAll('.cal-grid .cal-cell');
         const cell = cells[0];
         return {
-            wrapBottom: Math.round(wrap.getBoundingClientRect().bottom),
-            medBottom: Math.round(med.getBoundingClientRect().bottom),
+            wrapBottom: wrap ? Math.round(wrap.getBoundingClientRect().bottom) : 0,
+            medBottom: med ? Math.round(med.getBoundingClientRect().bottom) : 0,
             cellH: cell ? Math.round(cell.getBoundingClientRect().height) : 0,
             cellCount: cells.length,
             wdRow: document.querySelector('.cal-wd-row') ? 'yes' : 'no'

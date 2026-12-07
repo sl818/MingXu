@@ -219,15 +219,22 @@
       /* { on, at }：合并时按 at 取较新的状态 —— 否则一端停用、另一端启用会被旧状态盖掉 */
       if (!isPlainObject(state.modulePrefs)) state.modulePrefs = {};
       state.modulePrefs.meds = { on: !!on, at: Date.now() };
+    } else if (key === 'countdown') {
+      /* v313：倒数日只存 {on, updatedAt}。不走 moduleDefaults —— 那套是喝水/运动的配置形状，
+         套上来会写出一份 name='countdown'、icon=✅ 的垃圾。 */
+      if (!isPlainObject(state.modules.countdown)) state.modules.countdown = {};
+      state.modules.countdown.on = on;
+      state.modules.countdown.updatedAt = new Date().toISOString();
     } else {
       if (!isPlainObject(state.modules[key])) state.modules[key] = moduleDefaults(key);
       state.modules[key].on = on;
       state.modules[key].updatedAt = new Date().toISOString();
     }
     /* 锚点习惯归档/恢复：习惯页、完成率、首页卡的 isArchived 过滤自动生效。
-       数据本身（checks/meds/packs/records）一个字节不动。 */
-    const anchorId = key === 'meds' ? 'h_med' : RECORD_IDS[key];
-    const h = (state.habits || []).find(function (x) { return x.id === anchorId; });
+       数据本身（checks/meds/packs/records）一个字节不动。
+       倒数日没有锚点习惯（RECORD_IDS 里没有它），anchorId 为空时整段跳过。 */
+    const anchorId = key === 'meds' ? 'h_med' : (RECORD_IDS[key] || '');
+    const h = anchorId ? (state.habits || []).find(function (x) { return x.id === anchorId; }) : null;
     if (h) {
       if (!on && !h.archivedAt) h.archivedAt = new Date().toISOString();
       if (on) h.archivedAt = '';
@@ -1147,6 +1154,12 @@
     MODULE_KEYS.forEach(function (k) {
       out[k] = isPlainObject(src[k]) ? normalizeModule(k, src[k]) : moduleFromLegacy(k, legacy[RECORD_IDS[k]]);
     });
+    /* v313：倒数日的模块开关。它不在 MODULE_KEYS 里（没有锚点习惯、没有配置表单），
+       不显式清洗就会被下面那段「未知识原样带过」把脏值一起搬过来。 */
+    if (Object.prototype.hasOwnProperty.call(src, 'countdown')) {
+      const cdMod = isPlainObject(src.countdown) ? src.countdown : {};
+      out.countdown = { on: cdMod.on !== false, updatedAt: String(cdMod.updatedAt || '') };
+    }
     Object.keys(src).forEach(function (k) {
       if (typeof out[k] === 'undefined') out[k] = src[k];
     });
@@ -1454,9 +1467,31 @@
     return out;
   }
 
-  /* 倒数日：{id, title, date, note, time, remindDays, on}
+  /* 倒数日：{id, title, date, cat, color, repeat, pin, start, note, time, remindDays, on}
      date 只到天（倒数天数是日期级的，加时刻没意义）；time 只管「几点推通知」。
-     remindDays 是提前几天提醒，0 = 当天；数组可为空（只显示不提醒）。 */
+     remindDays 是提前几天提醒，0 = 当天；数组可为空（只显示不提醒）。
+     v313：cat 分类 / color 每条配色 / repeat 每年重复 / pin 置顶 / start 进度条起点 /
+     updatedAt 供合并按较新取胜（老数据没有就是 0，行为与以前一致）。 */
+  const CD_CAT = [
+    { k: 'birth', n: '生日' }, { k: 'anniv', n: '纪念日' }, { k: 'fest', n: '节日' },
+    { k: 'exam', n: '考试' }, { k: 'other', n: '其他' }
+  ];
+  const CD_CAT_COLOR = { birth: '#e76f6f', anniv: '#c49a6c', fest: '#59a878', exam: '#5b8ed8', other: '#b8a895' };
+  const CD_PALETTE = ['#e76f6f', '#c49a6c', '#59a878', '#5b8ed8', '#a78bd0', '#b8a895'];
+
+  function cdCatOf(v) {
+    const k = String(v || '');
+    return CD_CAT.some(function (c) { return c.k === k; }) ? k : 'other';
+  }
+  function cdCatName(v) {
+    const k = cdCatOf(v);
+    const hit = CD_CAT.filter(function (c) { return c.k === k; })[0];
+    return hit ? hit.n : '其他';
+  }
+  function cdColorOk(v) {
+    return /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '';
+  }
+
   function normalizeCountdowns(raw) {
     if (!Array.isArray(raw)) return [];
     const seen = {};
@@ -1477,6 +1512,13 @@
         id: id,
         title: title.slice(0, 40),
         date: date,
+        /* v313 五个新字段：全部走白名单，脏值回落到安全的默认 */
+        cat: cdCatOf(n.cat),
+        color: cdColorOk(n.color),
+        repeat: n.repeat === 'yearly' ? 'yearly' : '',
+        pin: n.pin === true,
+        start: /^\d{4}-\d{2}-\d{2}$/.test(String(n.start || '')) ? String(n.start) : '',
+        updatedAt: Math.max(0, Math.round(Number(n.updatedAt) || 0)),
         note: String(n.note || '').slice(0, 200),
         time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(n.time || '')) ? String(n.time) : '09:00',
         /* 去重 + 去 0 之外的重复，顺手升序（30,3,1,0 看着乱） */
@@ -2422,12 +2464,20 @@
     rNo.forEach(function (n) { if (n && n.id) seenNo[n.id] = 1; });
     out.notices = rNo.concat(lNo.filter(function (n) { return n && n.id && !seenNo[n.id]; }));
 
-    /* 倒数日：按 id 去重并集。合并后按日期排，跟 normalize 一致。 */
+    /* 倒数日：按 id 去重并集。v313 起条目带 updatedAt —— 两端都有这条时取较新的整条，
+       否则本端刚改的颜色 / 分类 / 置顶会被另一端的旧快照盖回去。
+       老条目没有 updatedAt（= 0）时仍是「云端为主」，不因改规则翻动历史。 */
     const rCd = Array.isArray(remote.countdowns) ? remote.countdowns : [];
     const lCd = Array.isArray(local.countdowns) ? local.countdowns : [];
-    const seenCd = {};
-    rCd.forEach(function (n) { if (n && n.id) seenCd[n.id] = 1; });
-    out.countdowns = rCd.concat(lCd.filter(function (n) { return n && n.id && !seenCd[n.id]; }));
+    const cdMap = {};
+    rCd.forEach(function (n) { if (n && n.id) cdMap[n.id] = n; });
+    lCd.forEach(function (n) {
+      if (!n || !n.id) return;
+      const cur = cdMap[n.id];
+      if (!cur) { cdMap[n.id] = n; return; }
+      if ((Number(n.updatedAt) || 0) > (Number(cur.updatedAt) || 0)) cdMap[n.id] = n;
+    });
+    out.countdowns = Object.keys(cdMap).map(function (k) { return cdMap[k]; });
     out.countdowns.sort(function (a, b) {
       return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0);
     });
@@ -2479,7 +2529,9 @@
     if (lMods || rMods) {
       const lm2 = lMods || {}, rm2 = rMods || {};
       const mergedMods = {};
-      MODULE_KEYS.forEach(function (k) {
+      /* v313：倒数日开关也走「按 updatedAt 取较新」——不加进来它会被下面的
+         「未知识原样带过」按远端优先处理，本端关掉之后同步又被改回开启。 */
+      MODULE_KEYS.concat(['countdown']).forEach(function (k) {
         const a = rm2[k], b = lm2[k];
         if (!isPlainObject(a) && !isPlainObject(b)) return;
         if (!isPlainObject(a)) { mergedMods[k] = b; return; }
@@ -4884,7 +4936,15 @@
     pill: '<path d="M10.5 20.5 20.5 10.5a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
     settings: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/>',
     /* 配置页 = 通知的地盘，用铃铛而不是第二个齿轮 */
-    config: '<path d="M6.2 8.6a5.8 5.8 0 0 1 11.6 0c0 4 1.6 5.6 2.2 6.2H4c.6-.6 2.2-2.2 2.2-6.2z"/><path d="M9.8 18.4a2.2 2.2 0 0 0 4.4 0"/>'
+    config: '<path d="M6.2 8.6a5.8 5.8 0 0 1 11.6 0c0 4 1.6 5.6 2.2 6.2H4c.6-.6 2.2-2.2 2.2-6.2z"/><path d="M9.8 18.4a2.2 2.2 0 0 0 4.4 0"/>',
+    /* v313：倒数日独立页。沙漏不能再用日历图标（侧栏会出两个日历）；
+       后面五枚是卡片行内动作 —— 线性图标才吃 currentColor，emoji 图钉恒为红色、置顶状态看不见。 */
+    countdown: '<path d="M7 3h10M7 21h10"/><path d="M8 3v3.4c0 1.1.5 2.1 1.5 2.7L12 11l-2.5 1.9c-1 .6-1.5 1.6-1.5 2.7V21"/><path d="M16 3v3.4c0 1.1-.5 2.1-1.5 2.7L12 11l2.5 1.9c1 .6 1.5 1.6 1.5 2.7V21"/>',
+    pin: '<path d="M9.5 3.8h5l-.7 4.9 3.7 2.9v1.9H6.5v-1.9l3.7-2.9z"/><path d="M12 13.5V20"/>',
+    pause: '<path d="M9.6 5.6v12.8M14.4 5.6v12.8"/>',
+    play: '<path d="M8.6 5.6l9.8 6.4-9.8 6.4z"/>',
+    pen: '<path d="M4.6 19.4l4.1-1 9.8-9.8a2.1 2.1 0 0 0-3-3l-9.8 9.8z"/><path d="M13.2 6.6l3 3"/>',
+    trash: '<path d="M4.6 7h14.8M9.6 7V4.9h4.8V7M6.6 7l.9 12.1h9l.9-12.1"/><path d="M10.6 10.6v5.8M13.4 10.6v5.8"/>'
   };
   /* P3：图标雪碧图。ICONS 仍是唯一来源——启动时把全部图标注入一次 <symbol>，
      icon() 只发 <use> 引用，重复渲染不再复制路径串。
@@ -5463,24 +5523,23 @@
 
     /* v242：倒数日的浏览器本地通知——口径与后端 lb_schedule_countdowns 一致
        （notify 总开关 / remindDays 档位 / 只对未来发）；
-       板块浏览器渠道由 notifyPing 的 notifyBrowserChannelOn('countdown') 统一过滤。 */
-    (state.countdowns || []).forEach(function (n) {
+       板块浏览器渠道由 notifyPing 的 notifyBrowserChannelOn('countdown') 统一过滤。
+       v313：模块关掉就整块不产；每年重复按「下一次」那天算（cdCycle）。 */
+    if (isModuleOn('countdown')) (state.countdowns || []).forEach(function (n) {
       if (!n || n.on === false || n.notify === false) return;
       const id = String(n.id || '');
       const title = String(n.title || '').trim();
-      const target = String(n.date || '');
       const time = String(n.time || '');
-      if (!id || !title || !/^\d{4}-\d{2}-\d{2}$/.test(target) ||
+      if (!id || !title || !/^\d{4}-\d{2}-\d{2}$/.test(String(n.date || '')) ||
           !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || time > hm) return;
-      const days = Math.round((new Date(target + 'T00:00:00') -
-        new Date(d + 'T00:00:00')) / 86400000);
+      const days = cdCycle(n).days;
       if (days < 0) return;
       const rd = Array.isArray(n.remindDays) ? n.remindDays.map(Number) : [];
       if (rd.indexOf(days) < 0) return;
       items.push({
         key: 'cd-' + id,
         text: '「' + title + '」' + (days === 0 ? '就是今天' : '还有 ' + days + ' 天'),
-        view: 'calendar'
+        view: 'countdown'
       });
     });
     return items;
@@ -5601,14 +5660,14 @@
       });
     });
 
-    /* 4. 倒数日 —— 今天到期 */
-    (state.countdowns || []).forEach(function (c) {
+    /* 4. 倒数日 —— 今天到期（每年重复看「下一次」，模块关掉整块不计） */
+    if (isModuleOn('countdown')) (state.countdowns || []).forEach(function (c) {
       if (!c || c.on === false) return;
-      if (String(c.date || '') !== d) return;
+      if (cdCycle(c).days !== 0) return;
       items.push({
         key: 'cd-' + String(c.id || ''),
         text: '「' + String(c.title || '倒数日') + '」就是今天',
-        view: 'calendar', time: HM.test(String(c.time || '')) ? String(c.time) : '', pri: 5
+        view: 'countdown', time: HM.test(String(c.time || '')) ? String(c.time) : '', pri: 5
       });
     });
 
@@ -5645,19 +5704,19 @@
 
   const NOTIFY_KIND_BY_VIEW = {
     meds: 'med', board: 'task', habits: 'habit', water: 'water',
-    breathe: 'breathe', calendar: 'countdown', money: 'debt'
+    breathe: 'breathe', countdown: 'countdown', money: 'debt'
   };
   const NOTIFY_KIND_ICON = {
     med: 'pill', task: 'board', habit: 'habits', water: 'water',
-    breathe: 'breathe', countdown: 'calendar', debt: 'money'
+    breathe: 'breathe', countdown: 'countdown', debt: 'money'
   };
   const NOTIFY_VIEW_LABEL = {
     meds: '用药管理', board: '待办看板', habits: '习惯', water: '喝水',
-    breathe: '478呼吸法', calendar: '打卡日历', money: '清债'
+    breathe: '478呼吸法', countdown: '倒数日', money: '清债'
   };
   /* 有模块开关的页面：模块关闭会让整块从 todayTodoItems 消失，
      完成态推断必须放过它们，否则会被误记成「做完了」（Q10-A 的保护条件之一） */
-  const NOTIFY_MODULE_OF_VIEW = { meds: 'meds', water: 'water', breathe: 'breathe', money: 'money' };
+  const NOTIFY_MODULE_OF_VIEW = { meds: 'meds', water: 'water', breathe: 'breathe', money: 'money', countdown: 'countdown' };
 
   function notifyLogNow() {
     const d = new Date();
@@ -8835,6 +8894,27 @@
     return txt.length > 8 ? txt.slice(0, 8) + '…' : txt;
   }
 
+  /* v313：某天的倒数日。两种标记分开放：
+       · hit = 就是这一天（目标日）—— 格子里的实心条目；
+       · rem = 提前提醒档位命中的那天 —— 淡一档，只做提示。
+     模块关掉返回空数组；只算「还在提醒」的条目（暂停 / notify 关掉的不进格子）。 */
+  function dayCountdowns(ds) {
+    if (!isModuleOn('countdown')) return [];
+    const out = [];
+    (state.countdowns || []).forEach(function (c) {
+      if (!c || c.on === false || c.notify === false) return;
+      const cy = cdCycle(c);
+      if (cy.target === ds) { out.push({ c: c, kind: 'hit' }); return; }
+      if (cy.days < 0) return;
+      const rd = Array.isArray(c.remindDays) ? c.remindDays.map(Number) : [];
+      /* 提醒日 = 目标日往前推 N 天 */
+      const gap = Math.round((parseD(cy.target).getTime() - parseD(ds).getTime()) / 86400000);
+      if (gap > 0 && rd.indexOf(gap) >= 0) out.push({ c: c, kind: 'rem' });
+    });
+    out.sort(function (a, b) { return (a.kind === b.kind) ? 0 : (a.kind === 'hit' ? -1 : 1); });
+    return out;
+  }
+
   /* ============ 周视图 ============
      0:00–24:00 的时间线。同一时刻的同类条目合并成一块（不然 08:00 十一个药
      会挤成十一条线），点开看清单。数据全部是现算的，没有新增存储。 */
@@ -8960,76 +9040,153 @@
     '</div>';
   }
 
-  /* ===== 倒数日（v76）=====
-     只存一个日期，未来还是过去由「今天」决定 —— 存成状态的话，明天就对不上了。 */
+  /* ===== 倒数日（v76 / v313 独立页）=====
+     只存一个日期，未来还是过去由「今天」决定 —— 存成状态的话，明天就对不上了。
+     v313：从日历页底部卡片抽成独立页。分类 / 每条配色 / 每年重复 / 置顶 / 进度条；
+     提醒仍走通知路由的「倒数日」板块，禁止绕过。 */
   function cdDiff(date) {
     const d = parseD(date);
     if (!d || isNaN(d.getTime())) return 0;
     return Math.round((d.getTime() - parseD(todayStr()).getTime()) / 86400000);
   }
-  function cdSub(n) {
-    if (n > 0) return '还剩 ' + n + ' 天';
-    if (n === 0) return '就是今天';
-    return '已过去 ' + (-n) + ' 天';
+  /* 这条「下一次」是哪天、还有几天、第几次：
+     一次性 → 就是 date 本身；每年重复 → 今年同月日，过了就取明年（2/29 平年落 2/28）。
+     正因为总有「下一次」，每年重复的条目永远不会掉进「已过去」——生日不该显示「已过去 300 天」。 */
+  function cdCycle(c) {
+    const date = String(c.date || '');
+    if (c.repeat !== 'yearly') return { target: date, days: cdDiff(date), nth: 0 };
+    const base = parseD(date);
+    if (!base || isNaN(base.getTime())) return { target: date, days: 0, nth: 0 };
+    const today = todayStr();
+    const at = function (y) {
+      const dim = new Date(y, base.getMonth() + 1, 0).getDate();
+      return fmt(new Date(y, base.getMonth(), Math.min(base.getDate(), dim)));
+    };
+    const year = parseD(today).getFullYear();
+    let t = at(year);
+    if (t < today) t = at(year + 1);
+    return { target: t, days: cdDiff(t), nth: parseD(t).getFullYear() - base.getFullYear() + 1 };
   }
-  function cdDateCn(date) {
-    const d = parseD(date);
-    if (!d || isNaN(d.getTime())) return date;
-    return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日' +
-      (d.getFullYear() !== new Date().getFullYear() ? ' · ' + d.getFullYear() : '');
+  /* 进度条：起点 → 目标日。每年重复取上一轮同月日；一次性取条目的 start（老数据没有就不画）。
+     返回 -1 = 不画。宁可空着，也不编一个假百分比。 */
+  function cdProgress(c, cy) {
+    let start = '';
+    if (c.repeat === 'yearly') {
+      const d = parseD(cy.target);
+      const y = d.getFullYear() - 1;
+      const dim = new Date(y, d.getMonth() + 1, 0).getDate();
+      start = fmt(new Date(y, d.getMonth(), Math.min(d.getDate(), dim)));
+    } else {
+      start = String(c.start || '');
+    }
+    if (!start || start >= cy.target) return -1;
+    const total = Math.round((parseD(cy.target).getTime() - parseD(start).getTime()) / 86400000);
+    if (total <= 0) return -1;
+    const done = Math.round((parseD(todayStr()).getTime() - parseD(start).getTime()) / 86400000);
+    return Math.max(0, Math.min(1, done / total));
   }
-  /* 已过去的那组默认只露 3 条，其余折起来——用一年会攒成一长条 */
-  let cdPastOpen = false;
+  function cdWhenCn(target) {
+    const d = parseD(target);
+    if (!d || isNaN(d.getTime())) return String(target || '');
+    return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · 周' + WEEK_CN[d.getDay()];
+  }
+  function cdColorOf(c) {
+    return cdColorOk(c.color) || CD_CAT_COLOR[cdCatOf(c.cat)] || CD_CAT_COLOR.other;
+  }
 
-  function countdownRow(x) {
-    const c = x.c;
-    const neg = x.n < 0;
-    const today = x.n === 0;
-    return '<div class="cd-item' + (neg ? ' past' : '') + (today ? ' today' : '') +
-        (c.on ? '' : ' off') + '">' +
-      '<div class="cd-num">' + (today
-        ? '<b>今天</b>'
-        : '<b>' + Math.abs(x.n) + '</b><i>' + (neg ? '天前' : '天') + '</i>') + '</div>' +
-      '<div class="cd-main">' +
-        '<b>' + esc(c.title) + '</b>' +
-        '<small>' + esc(cdDateCn(c.date)) + '</small>' +
-        (c.note ? '<em>' + esc(c.note) + '</em>' : '') +
+  /* 一张卡：分类 → 「距离…还有 / 已经过去」→ 大数字 → 日期 → 备注 → 进度条 → 四个动作。
+     底部那行不是装饰：把「提不提醒 / 提几次 / 每年第几次」写出来，卡片高度不齐也不会空出一块。 */
+  function cdCard(c) {
+    const cy = cdCycle(c);
+    const neg = cy.days < 0;
+    const today = cy.days === 0;
+    const lead = today
+      ? '<b>' + esc(c.title) + '</b>'
+      : '距离 <b>' + esc(c.title) + '</b><span class="cd-flag">' + (neg ? '已经过去' : '还有') + '</span>';
+    const tags = [];
+    if (c.on === false) tags.push('<s>提醒已暂停</s>');
+    else if (neg) tags.push('提醒已结束');
+    if (c.repeat === 'yearly') tags.push('每年第 ' + cy.nth + ' 次');
+    if (!neg && c.on !== false) tags.push(c.time + ' 提醒');
+    const p = (neg || today) ? -1 : cdProgress(c, cy);
+    return '<article class="cd-card cat-' + cdCatOf(c.cat) + (neg ? ' past' : '') +
+        (c.pin ? ' is-pin' : '') + '" style="--cd:' + cdColorOf(c) + '" data-id="' + esc(c.id) + '">' +
+      '<div class="cd-card-top"><span class="cd-cat">' + cdCatName(c.cat) + '</span></div>' +
+      '<p class="cd-lead">' + lead + '</p>' +
+      (today
+        ? '<div class="cd-big today"><b>今天</b></div>'
+        : '<div class="cd-big"><b>' + Math.abs(cy.days) + '</b><i>天</i></div>') +
+      '<p class="cd-when">' + esc(cdWhenCn(cy.target)) + '</p>' +
+      (c.note ? '<p class="cd-note">' + esc(c.note) + '</p>' : '') +
+      (p < 0 ? '' : '<div class="cd-bar" title="从起始日到目标日已走 ' + Math.round(p * 100) + '%">' +
+        '<i style="width:' + Math.max(2, Math.round(p * 100)) + '%"></i></div>') +
+      '<div class="cd-card-foot">' +
+        '<span class="cd-foot-tag">' + tags.join(' · ') + '</span>' +
+        '<button type="button" class="icon-btn' + (c.pin ? ' on' : '') + '" data-act="cd-pin" data-id="' + esc(c.id) +
+          '" title="' + (c.pin ? '取消置顶' : '置顶') + '">' + icon('pin') + '</button>' +
+        '<button type="button" class="icon-btn" data-act="cd-toggle" data-id="' + esc(c.id) +
+          '" title="' + (c.on ? '暂停提醒' : '开启提醒') + '">' + icon(c.on ? 'pause' : 'play') + '</button>' +
+        '<button type="button" class="icon-btn" data-act="cd-edit" data-id="' + esc(c.id) +
+          '" title="编辑">' + icon('pen') + '</button>' +
+        '<button type="button" class="icon-btn danger" data-act="cd-del" data-id="' + esc(c.id) +
+          '" title="删除">' + icon('trash') + '</button>' +
       '</div>' +
-      '<div class="cd-acts">' +
-        '<button type="button" class="icon-btn" data-act="cd-toggle" data-id="' + c.id +
-          '" title="' + (c.on ? '暂停提醒' : '开启提醒') + '">' + (c.on ? '⏸' : '▶') + '</button>' +
-        '<button type="button" class="icon-btn" data-act="cd-edit" data-id="' + c.id +
-          '" title="编辑">✎</button>' +
-        '<button type="button" class="icon-btn" data-act="cd-del" data-id="' + c.id +
-          '" title="删除">🗑</button>' +
-      '</div>' +
-    '</div>';
+    '</article>';
   }
 
-  function countdownPanelHtml() {
-    const head = '<h3>倒数日 <button class="btn sm" data-act="cd-new">＋ 新增</button></h3>';
+  function cdSection(title, n, list) {
+    if (!list.length) return '';
+    return '<div class="cd-sec"><div class="cd-sec-t">' + title + ' <b>' + n + '</b></div>' +
+      '<div class="cd-grid">' + list.map(cdCard).join('') + '</div></div>';
+  }
+
+  /* 倒数日页：数值带 + 今天/未来/已过去三组。
+     停用时 render() 的 view 兜底会先把人送回仪表盘，所以这里不用再画一套「已停用」空页。 */
+  function viewCountdown() {
     const list = Array.isArray(state.countdowns) ? state.countdowns : [];
-    if (!list.length) {
-      return '<div class="panel cd-panel cal-side-panel">' + head +
-        '<div class="cd-empty">还没有倒数日。<br>设一个日子，它替你数着。</div>' +
-      '</div>';
+    const items = list.map(function (c) { const cy = cdCycle(c); return { c: c, n: cy.days }; });
+    const today = items.filter(function (x) { return x.n === 0; })
+      .sort(function (a, b) {
+        return (b.c.pin ? 1 : 0) - (a.c.pin ? 1 : 0) || String(a.c.title).localeCompare(b.c.title);
+      });
+    const future = items.filter(function (x) { return x.n > 0; })
+      .sort(function (a, b) { return (b.c.pin ? 1 : 0) - (a.c.pin ? 1 : 0) || a.n - b.n; });
+    const past = items.filter(function (x) { return x.n < 0; }).sort(function (a, b) { return b.n - a.n; });
+    const pinCount = list.filter(function (c) { return c.pin && cdCycle(c).days >= 0; }).length;
+
+    const next = future[0];
+    const nextHtml = next
+      ? '<b>' + next.n + '<i>天</i></b><span>' + esc(next.c.title) + ' · ' +
+        (parseD(next.c.date).getMonth() + 1) + ' 月 ' + parseD(next.c.date).getDate() + ' 日</span>'
+      : '<b>—</b><span>还没有未来的日子</span>';
+
+    let body = '';
+    if (items.length) {
+      body = cdSection('今天', today.length, today.map(function (x) { return x.c; })) +
+        cdSection('未来', future.length, future.map(function (x) { return x.c; })) +
+        cdSection('已过去', past.length, past.map(function (x) { return x.c; }));
+    } else {
+      body = '<div class="panel" style="margin-top:14px"><div class="empty-box">' +
+        '还没有倒数日。<br>设一个日子，它替你数着。<br><br>' +
+        '<button class="btn new" data-act="cd-new">＋ 新增倒数日</button></div></div>';
     }
-    const items = list.map(function (c) { return { c: c, n: cdDiff(c.date) }; });
-    const future = items.filter(function (x) { return x.n >= 0; })
-      .sort(function (a, b) { return a.n - b.n; });
-    const past = items.filter(function (x) { return x.n < 0; })
-      .sort(function (a, b) { return b.n - a.n; });
-    const shown = cdPastOpen ? past : past.slice(0, 3);
-    let html = future.map(countdownRow).join('');
-    if (past.length) {
-      html += '<div class="cd-group">已过去 · ' + past.length + ' 个</div>' +
-        shown.map(countdownRow).join('');
-      if (past.length > 3) {
-        html += '<button type="button" class="cd-more" data-act="cd-past-more">' +
-          (cdPastOpen ? '收起' : '展开全部 ' + past.length + ' 个') + '</button>';
-      }
-    }
-    return '<div class="panel cd-panel cal-side-panel">' + head + '<div class="cd-list">' + html + '</div></div>';
+
+    return '' +
+      '<div class="page-head">' +
+        '<div><h2>倒数日</h2><p>重要的日子记在这里，它替你数着。今天到期的会进今日提醒，也可以在功能模块里整块关掉。</p></div>' +
+        '<div class="page-acts"><button class="btn new" data-act="cd-new">＋ 新增倒数日</button></div>' +
+      '</div>' +
+      '<div class="stat-grid">' +
+        '<div class="stat-card"><small>最近的一个</small>' + nextHtml + '</div>' +
+        '<div class="stat-card"><small>今天</small><b>' + today.length + '<i>个</i></b><span>' +
+          (today.length ? esc(today[0].c.title) : '今天没有日子') + '</span></div>' +
+        '<div class="stat-card"><small>未来</small><b>' + future.length + '<i>个</i></b><span>置顶 ' +
+          pinCount + ' 个排在最前</span></div>' +
+        '<div class="stat-card"><small>已过去</small><b>' + past.length + '<i>个</i></b><span>' +
+          (past.length ? '最近一次 ' + (-past[0].n) + ' 天前' : '还没有过去的日子') + '</span></div>' +
+      '</div>' +
+      body +
+      '<p class="hint">置顶的日子排在所在分组最前，左侧一道蓝条。暂停提醒只是不发通知，天数照常数。</p>';
   }
 
   /* 提醒档位：0 就是当天。默认「当天 + 提前 3 天 + 提前 1 天」，够用又不吵。 */
@@ -9038,13 +9195,30 @@
   function countdownModal(c) {
     const isNew = !c;
     const cur = c || {
-      title: '', date: fmt(new Date(Date.now() + 30 * 86400000)),
-      note: '', time: '09:00', remindDays: [3, 1, 0], on: true
+      title: '', date: fmt(new Date(Date.now() + 30 * 86400000)), cat: 'anniv', color: '',
+      repeat: '', pin: false, note: '', time: '09:00', remindDays: [3, 1, 0], on: true
     };
     const chips = CD_REMIND.map(function (d) {
       const on = (cur.remindDays || []).indexOf(d) >= 0;
       return '<button type="button" class="cd-rd' + (on ? ' on' : '') + '" data-act="cd-rd"' +
         ' data-d="' + d + '">' + (d === 0 ? '当天' : '提前 ' + d + ' 天') + '</button>';
+    }).join('');
+    /* v313：分类 / 每条配色 / 每年重复 / 置顶。
+       颜色是「6 个预设 + 第 7 个自定义」，自定义那格就是习惯表单用的原生 input[type=color]，
+       只是做成圆形色块（点开仍是系统取色器）。 */
+    const curColor = cdColorOf({ color: cur.color, cat: cur.cat });
+    const catChips = CD_CAT.map(function (x) {
+      return '<button type="button" class="cd-rd' + (cdCatOf(cur.cat) === x.k ? ' on' : '') +
+        '" data-act="cd-cat" data-k="' + x.k + '">' + x.n + '</button>';
+    }).join('');
+    const repChips = [['', '一次性'], ['yearly', '每年重复']].map(function (r) {
+      const on = (cur.repeat === 'yearly') === (r[0] === 'yearly');
+      return '<button type="button" class="cd-rd' + (on ? ' on' : '') +
+        '" data-act="cd-rep" data-v="' + r[0] + '">' + r[1] + '</button>';
+    }).join('');
+    const swatches = CD_PALETTE.map(function (col) {
+      return '<button type="button" class="cd-sw' + (col === curColor ? ' on' : '') +
+        '" data-act="cd-swatch" data-color="' + col + '" style="--sw:' + col + '" title="' + col + '"></button>';
     }).join('');
     /* v242：通知三件套（总开关 / 渠道 / 备注）——与 habit/task/med/debt 同构。
        未配置过渠道时默认勾企微+浏览器（与债务弹窗同口径）；
@@ -9061,18 +9235,30 @@
         '<input type="text" name="title" maxlength="40" value="' + esc(cur.title) + '" placeholder="比如：考研、爸爸生日"></label>' +
       '<label class="field"><span>那一天</span>' +
         '<input type="date" name="date" value="' + esc(cur.date) + '"></label>' +
+      '<div class="cd-inline"><span class="cd-remind-label">分类</span>' +
+        '<div class="cd-rd-wrap" data-row="cat">' + catChips + '</div></div>' +
+      '<div class="cd-inline"><span class="cd-remind-label">重复</span>' +
+        '<div class="cd-rd-wrap" data-row="rep">' + repChips + '</div></div>' +
+      '<div class="cd-inline"><span class="cd-remind-label">颜色</span>' +
+        '<div class="cd-colors">' + swatches +
+          '<label class="cd-sw custom" title="自定义颜色">' +
+            '<input type="color" name="color" value="' + esc(curColor) + '"></label>' +
+        '</div></div>' +
+      '<p class="hint" style="margin:0 0 10px">分类只影响标签与默认配色；每年重复只取「月 / 日」，2 月 29 日按 2 月 28 日算。</p>' +
+      '<div class="switch-row"><div><b>置顶</b><small>排在这一组的最前面，左侧一道蓝条</small></div>' +
+        '<div class="sw' + (cur.pin ? ' on' : '') + '" data-role="pin-switch" role="switch" aria-checked="' +
+        (cur.pin ? 'true' : 'false') + '" tabindex="0"></div></div>' +
       '<label class="field"><span>备注（会跟着通知一起发出去，可不填）</span>' +
         '<textarea name="note" rows="2" maxlength="200" placeholder="比如：记得带准考证">' + esc(cur.note) + '</textarea></label>' +
       '<div class="cd-remind">' +
         '<span class="cd-remind-label">提前提醒</span>' +
-        '<div class="cd-rd-wrap">' + chips + '</div>' +
+        '<div class="cd-rd-wrap" data-row="rd">' + chips + '</div>' +
       '</div>' +
       '<div class="cd-time"><label class="field"><span>每次提醒的时刻</span>' +
         '<input type="time" name="time" value="' + esc(cur.time) + '"></label></div>' +
-      '<div class="sep"></div>' +
-      gtitleHtml('提醒', '总开关 · 渠道 · 通知备注') +
+      /* 折叠区标题自带「提醒」二字，上面不再叠一条 gtitle —— 900px 视口会被顶出半截按钮 */
       '<details class="cd-fold">' +
-        '<summary>🔔 提醒 <span class="muted-sm">默认收起，点开编辑</span></summary>' +
+        '<summary>🔔 提醒 <span class="muted-sm">总开关 · 渠道 · 通知备注</span></summary>' +
         switchRowHtml(cur.notify !== false, '到提前提醒的档位那天，按上面的时刻推送') +
         '<div class="cols2">' +
           '<div class="field"><span>通知渠道</span>' +
@@ -9085,7 +9271,9 @@
         '<p class="hint" style="margin:10px 0 0">只对未来提醒；日子过去之后它照常显示「已过去 N 天」，但不再发通知。' +
           '同一天别安排太多提醒——企业微信同一分钟超过 20 条会静默丢弃。</p>' +
       '</details>' +
-      '<div class="modal-actions"><span class="spacer"></span>' +
+      '<div class="modal-actions">' +
+        (isNew ? '' : '<button type="button" class="btn danger" data-act="cd-del" data-id="' + esc(c.id) + '">删除</button>') +
+        '<span class="spacer"></span>' +
         '<button type="button" class="btn ghost" data-act="close-modal">取消</button>' +
         '<button type="submit" class="btn primary">保存</button></div>' +
     '</form>');
@@ -9102,12 +9290,26 @@
     if (!title) { notify('warn', '给它起个名字'); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('warn', '请选一个日期'); return; }
     if (!/^\d{2}:\d{2}$/.test(time)) { notify('warn', '请填提醒时刻'); return; }
-    const remindDays = [].slice.call(form.querySelectorAll('.cd-rd.on'))
+    const remindDays = [].slice.call(form.querySelectorAll('[data-row="rd"] .cd-rd.on'))
       .map(function (b) { return Number(b.dataset.d) || 0; });
+    const catEl = form.querySelector('[data-row="cat"] .cd-rd.on');
+    const repEl = form.querySelector('[data-row="rep"] .cd-rd.on');
+    const colorEl = form.querySelector('[name="color"]');
     const id = form.dataset.id || '';
+    const old = id ? (state.countdowns || []).find(function (x) { return x.id === id; }) : null;
     const payload = {
       title: title, date: date, note: get('note').trim(),
-      time: time, remindDays: remindDays, on: true,
+      time: time, remindDays: remindDays,
+      /* v313：分类 / 配色 / 每年重复 / 置顶 / 进度条起点 / 合并用的 updatedAt */
+      cat: catEl ? catEl.dataset.k : 'other',
+      color: cdColorOk(colorEl ? colorEl.value : ''),
+      repeat: (repEl && repEl.dataset.v === 'yearly') ? 'yearly' : '',
+      pin: !!form.querySelector('[data-role="pin-switch"]').classList.contains('on'),
+      start: old ? String(old.start || '') : todayStr(),
+      updatedAt: Date.now(),
+      /* 「暂停提醒」是提醒状态、不是表单字段：编辑时保持原状，新建默认开启
+         （以前这里写死 on:true，改个名字就把暂停的日子重新打开了） */
+      on: old ? old.on !== false : true,
       /* v242：通知三件套（与 debt/med 同构；渠道未勾则不写 notifyPlan，回落板块默认） */
       notify: (function () {
         const sw = form.querySelector('[data-role="notify-switch"]');
@@ -9124,17 +9326,38 @@
       notifyNote: get('notifyNote').trim().slice(0, 60)
     };
     if (!Array.isArray(state.countdowns)) state.countdowns = [];
+    let added = null;
     if (id) {
       const c = state.countdowns.find(function (x) { return x.id === id; });
       if (c) Object.assign(c, payload);
     } else {
-      state.countdowns.push(Object.assign({ id: uid() }, payload));
+      added = Object.assign({ id: uid() }, payload);
+      state.countdowns.push(added);
     }
     state.countdowns = normalizeCountdowns(state.countdowns);
     save();
     render();
     closeModal();
-    notify('ok', id ? '已保存' : '记下了 · ' + cdSub(cdDiff(date)));
+    if (!added) { notify('ok', '已保存'); return; }
+    const cy = cdCycle(added);
+    notify('ok', '记下了 · ' + (cy.days === 0 ? '就是今天'
+      : (cy.days > 0 ? '还有 ' + cy.days + ' 天' : '已过去 ' + (-cy.days) + ' 天')));
+  }
+
+  /* 取色圆点的选中态：命中某个预设就点亮它，否则点亮第 7 个「自定义」。
+     原生取色器改完值也要回填这里，否则圆点还停在旧颜色上。 */
+  function cdSyncSwatches(form) {
+    const inp = form && form.querySelector('[name="color"]');
+    if (!inp) return;
+    const v = String(inp.value || '').toLowerCase();
+    let hit = false;
+    [].slice.call(form.querySelectorAll('.cd-sw[data-color]')).forEach(function (b) {
+      const on = String(b.dataset.color).toLowerCase() === v;
+      b.classList.toggle('on', on);
+      if (on) hit = true;
+    });
+    const custom = form.querySelector('.cd-sw.custom');
+    if (custom) custom.classList.toggle('on', !hit);
   }
 
   function viewWeek() {
@@ -9225,6 +9448,7 @@
     return {
       head: '<div class="page-head">' +
         '<div><h2>日历</h2><p>月视图看完成度与待办，周视图看每天几点有什么事。点任意一块可以看细节。</p></div>' +
+        '<div class="page-acts"><button class="btn" data-nav="countdown">倒数日 →</button></div>' +
       '</div>',
       panel: '<div class="panel cal-wrap">' +
         '<div class="cal-top">' +
@@ -9266,13 +9490,11 @@
   function viewCalendar() {
     const v = calMode === 'week' ? viewWeek() : viewMonth();
     const y = calMonth.getFullYear(), m = calMonth.getMonth();
-    /* v145：倒数日从右侧 340px 窄栏搬进底部卡片行。
-       原来那一栏在日历 770px 高时只能装下 100px 的卡，右下方是一大片空纸；
-       DESIGN 也写明「任何页面都不允许长出第二列」。 */
+    /* v313：倒数日整块抽成独立页，这里只在页头留一个入口（两个 head 里都写死了按钮）。
+       底部卡片行改成「几张卡就铺几列」（theme-v2 的 auto-fit），不再写死 4 列。 */
     return v.head +
       '<div class="cal-layout">' + v.panel +
         '<div class="cal-cards">' +
-          countdownPanelHtml() +
           monthOverview(y, m) +
         '</div>' +
       '</div>';
@@ -9321,15 +9543,23 @@
         ? '<span class="cal-debts"><i class="cal-debt">还款' +
             (db.length > 1 ? '×' + db.length : '') + '</i></span>'
         : '';
-      /* 待办：桌面显示最多 2 条标题，手机上 CSS 换成「N 项」 */
+      /* 待办：桌面显示最多 2 条标题，手机上 CSS 换成「N 项」。
+         v313：倒数日排在待办前面（硬日子优先）—— 目标日一条，提前提醒日淡一档。 */
+      const cd = dayCountdowns(ds);
       const dt = dayTasks(ds);
-      const dtShown = dt.slice(0, 2);
-      const dtRest = dt.length - dtShown.length;
-      const dtHtml = dt.length
+      const entries = cd.map(function (x) {
+        return '<i class="cal-task is-cd' + (x.kind === 'rem' ? ' is-rem' : '') + '">' +
+          esc(calTaskTitle(x.c.title)) + '</i>';
+      }).concat(dt.map(function (x) {
+        return '<i class="cal-task">' + esc(calTaskTitle(x.title)) + '</i>';
+      }));
+      const evShown = entries.slice(0, 2);
+      const evRest = entries.length - evShown.length;
+      const dtHtml = entries.length
         ? '<span class="cal-tasks">' +
-            '<b class="cal-tasks-num">' + dt.length + ' 项</b>' +
-            dtShown.map(x => '<i class="cal-task">' + esc(calTaskTitle(x.title)) + '</i>').join('') +
-            (dtRest > 0 ? '<i class="cal-task-more">+' + dtRest + '</i>' : '') +
+            '<b class="cal-tasks-num">' + entries.length + ' 项</b>' +
+            evShown.join('') +
+            (evRest > 0 ? '<i class="cal-task-more">+' + evRest + '</i>' : '') +
           '</span>'
         : '';
 
@@ -9339,6 +9569,7 @@
         ' title="' + ds + ' · 完成 ' + st.done + '/' + st.total + (rec ? '' : '（无记录）') +
           (moodInfo ? ' · 心情：' + moodInfo.label : '') +
           (wr ? ' · 体重 ' + wr.weight + ' kg · BMI ' + wr.bmi : '') +
+          (cd.length ? ' · 倒数日 ' + cd.length + ' 项：' + cd.map(x => x.c.title).join('、') : '') +
           (dt.length ? ' · 待办 ' + dt.length + ' 项：' + dt.map(x => x.title).join('、') : '') +
           (db.length ? ' · 还款：' + db.map(x => x.name + ' 剩 ¥' + moneyFmt(x.balance)).join('、') : '') +
           '">' +
@@ -9364,6 +9595,7 @@
     return {
       head: '<div class="page-head">' +
         '<div><h2>日历</h2><p>颜色越深，当天完成度越高；格子里是当天到期的待办，右下角是心情。点击任意一天可以补记。</p></div>' +
+        '<div class="page-acts"><button class="btn" data-nav="countdown">倒数日 →</button></div>' +
       '</div>',
       panel: '<div class="panel cal-wrap">' +
         '<div class="cal-top">' +
@@ -16882,6 +17114,8 @@
       { key: 'water',   icon: '💧', name: '喝水',      desc: '每天喝水量与补水记录' },
       { key: 'move',    icon: '🏃', name: '运动',      desc: '运动打卡、目标与统计' },
       { key: 'quit',    icon: '🚭', name: '戒烟',      desc: '戒烟打卡、烟盒与买烟记录' },
+      { key: 'countdown', icon: '📌', name: '倒数日',  desc: '重要日子、提前提醒与每年重复',
+        warn: '停用后日历里的倒数日与提醒同步停止' },
       { key: 'money',   icon: '💰', name: '清债',      desc: '债务清单与还款计划',
         warn: '停用后还款日历与提醒同步停止' }
     ];
@@ -17255,13 +17489,20 @@
       '{习惯截止}': ['habit'],
       '{运动目标}': ['move'],
       '{运动模式}': ['move'],
-      '{上次运动}': ['move']
+      '{上次运动}': ['move'],
+      /* v313：倒数日专属 —— 只在「倒数日」场景露出 */
+      '{倒数日名称}': ['countdown'],
+      '{剩余天数}': ['countdown'],
+      '{目标日期}': ['countdown'],
+      '{每年第几次}': ['countdown'],
+      '{倒数日分类}': ['countdown']
     };
     const vars = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}',
       '{日期}', '{星期}',
       '{任务截止}', '{任务优先级}', '{标签}', '{子任务进度}',
       '{习惯进度}', '{习惯剩余}', '{习惯截止}',
       '{运动目标}', '{运动模式}', '{上次运动}',
+      '{倒数日名称}', '{剩余天数}', '{目标日期}', '{每年第几次}', '{倒数日分类}',
       '{药品名称}', '{服药方式}']
       .filter(function (v) {
         const only = VARS_BY_SCENE[v];
@@ -17357,6 +17598,11 @@
     const sDueTime = sample ? String(sample.dueTime || '') : '';
     const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     const dObj = new Date(sDate + 'T00:00:00');
+    /* v313：倒数日场景的预览样本 —— 取「离今天最近」的那条 */
+    const cdS = (notifyTplScene === 'countdown')
+      ? ((state.countdowns || []).map(function (c) { return { c: c, cy: cdCycle(c) }; })
+          .sort(function (a, b) { return Math.abs(a.cy.days) - Math.abs(b.cy.days); })[0] || null)
+      : null;
     return {
       '{标题}': sample ? String(sample.title || '') : '标题示例',
       '{正文}': sample ? String(sample.body || '') : '正文示例',
@@ -17390,6 +17636,15 @@
         : '',
       '{日期}': sDate,
       '{星期}': isNaN(dObj.getTime()) ? '' : wk[dObj.getDay()],
+      /* v313：倒数日五项 —— 排程样本里带了就用样本，没带就取「最近的一条」现算，
+         保证在文案编辑器里选到倒数日场景时，对照表不是一片空白 */
+      '{倒数日名称}': sample && sample.cdName ? String(sample.cdName) : (cdS ? String(cdS.c.title || '') : ''),
+      '{剩余天数}': (sample && sample.cdLeft !== undefined && sample.cdLeft !== null && sample.cdLeft !== '')
+        ? String(sample.cdLeft) : (cdS ? String(cdS.cy.days) : ''),
+      '{目标日期}': sample && sample.cdDate ? String(sample.cdDate) : (cdS ? String(cdS.cy.target) : ''),
+      '{每年第几次}': (sample && Number(sample.cdNth) > 0) ? String(sample.cdNth)
+        : (cdS && cdS.c.repeat === 'yearly' ? String(cdS.cy.nth) : ''),
+      '{倒数日分类}': sample && sample.cdCat ? cdCatName(sample.cdCat) : (cdS ? cdCatName(cdS.c.cat) : ''),
       /* v295：补上此前缺失的 {服药方式} 示例值（缺口 05） */
       '{服药方式}': sample ? String(sample.mealText || '') : ''
     };
@@ -18323,7 +18578,7 @@
       '</div>';
   }
 
-  const VIEWS = { today: viewToday, board: viewBoard, money: viewMoney, habits: viewHabits, meds: viewMeds, quit: viewQuit, water: viewWater, move: viewMove, breathe: viewBreathe, weight: viewWeight, essays: viewEssays, calendar: viewCalendar, stats: viewStats, settings: viewSettings, config: viewConfig, more: viewMore, modules: viewModules, notifyroute: viewNotifyRoute };
+  const VIEWS = { today: viewToday, board: viewBoard, money: viewMoney, habits: viewHabits, meds: viewMeds, quit: viewQuit, water: viewWater, move: viewMove, breathe: viewBreathe, weight: viewWeight, essays: viewEssays, calendar: viewCalendar, countdown: viewCountdown, stats: viewStats, settings: viewSettings, config: viewConfig, more: viewMore, modules: viewModules, notifyroute: viewNotifyRoute };
   const NAV = [
     /* 今日改名「仪表盘」，group 用不在 NAV_GROUPS 里的 '顶'：orderedNav 的 indexOf 返回 -1，
        天然排最前、且不落进任何分组（设置页排序里也不参与拖拽）。 */
@@ -18339,6 +18594,8 @@
     { key: 'weight', label: '体重', icon: 'weight', group: '健康', wideLabel: '体重与 BMI' },
     { key: 'essays', label: '随笔', icon: 'essay', group: '记录', wideLabel: '随笔' },
     { key: 'calendar', label: '日历', icon: 'calendar', group: '回顾', wideLabel: '打卡日历' },
+    /* v313：倒数日从日历页底部卡片抽成独立页 */
+    { key: 'countdown', label: '倒数日', icon: 'countdown', group: '回顾', wideLabel: '倒数日' },
     { key: 'stats', label: '统计', icon: 'stats', group: '回顾', wideLabel: '数据统计' },
     /* v208：功能模块独立入口（陛下定：设置页选项太多，不塞进去） */
     { key: 'modules', label: '模块', icon: 'modules', group: '设置', wideLabel: '功能模块' },
@@ -18369,6 +18626,7 @@
     { key: 'essays', label: '随笔', icon: 'essay', desc: '随手记录文字和片段' },
     { key: 'weight', label: '体重', icon: 'weight', desc: '身体档案、BMI 和趋势' },
     { key: 'calendar', label: '日历', icon: 'calendar', desc: '按天回看完成度' },
+    { key: 'countdown', label: '倒数日', icon: 'countdown', desc: '重要日子、提前提醒与每年重复' },
     { key: 'stats', label: '统计', icon: 'stats', desc: '完成率与习惯分布' },
     { key: 'config', label: '配置', icon: 'config', desc: '自定义通知、订阅与数据' },
     { key: 'modules', label: '功能模块', icon: 'modules', desc: '按需启停用药 / 478 / 喝水 / 运动 / 戒烟' },
@@ -18409,7 +18667,7 @@
       if (ga !== gb) return ga - gb;
       return rank(a.key) - rank(b.key);
     }).filter(function (n) {
-      return ['meds', 'quit', 'water', 'move', 'breathe', 'money'].indexOf(n.key) < 0 || isModuleOn(n.key);
+      return ['meds', 'quit', 'water', 'move', 'breathe', 'money', 'countdown'].indexOf(n.key) < 0 || isModuleOn(n.key);
     });
     return out;
   }
@@ -18949,7 +19207,7 @@
 
   function render() {
     /* v209：view 兜底 —— 停用的模块不能通过书签/旧入口进入，回仪表盘 */
-    if (['meds', 'quit', 'water', 'move', 'breathe', 'money'].indexOf(view) >= 0 && !isModuleOn(view)) {
+    if (['meds', 'quit', 'water', 'move', 'breathe', 'money', 'countdown'].indexOf(view) >= 0 && !isModuleOn(view)) {
       view = 'today';
       try { localStorage.setItem('lifeboard.view', 'today'); } catch (e) {}
     }
@@ -24737,6 +24995,29 @@
       });
     }
 
+    /* v313：倒数日 —— 只出「目标日那一天」，提前档位仍由推送承担。
+       每年重复用 RRULE:FREQ=YEARLY，起点取「下一次」（cdCycle，2/29 平年落 2/28）；
+       一次性条目过期后不再挂日历。**必须与 api/ics.php 逐条对齐。** */
+    if (isModuleOn('countdown')) {
+      (Array.isArray(state.countdowns) ? state.countdowns : []).forEach(c => {
+        if (!c || c.on === false) return;
+        const title = String(c.title || '').trim();
+        if (!c.id || !title) return;
+        const yearly = c.repeat === 'yearly';
+        const cy = cdCycle(c);
+        const target = String(cy.target || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) return;
+        if (target < todayStr()) return;   // 一次性且已过去
+        const [ch, cm] = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(c.time || ''))
+          ? String(c.time).split(':').map(Number) : [9, 0];
+        const d = parseD(target);
+        const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ch, cm);
+        out.push(icsEvent('cd-' + c.id, start, new Date(start.getTime() + 15 * 60000),
+          '📅 ' + title, String(c.note || ''), yearly ? 'FREQ=YEARLY' : ''));
+        count++;
+      });
+    }
+
     out.push('END:VCALENDAR');
     return { text: out.join('\r\n') + '\r\n', count: count };
   }
@@ -25210,12 +25491,14 @@
       if (id === 'h_breathe') notify('ok', '已撤销一组');
       else if (id === 'h_water') notify('ok', '已撤销一杯');
     },
-    /* ---- 倒数日（v76） ---- */
+    /* ---- 倒数日（v76 / v313 卡片版） ---- */
     'cd-new': () => countdownModal(null),
     'cd-edit': el => {
       const c = (state.countdowns || []).find(function (x) { return x.id === el.dataset.id; });
       if (c) countdownModal(c);
     },
+    /* 删除按钮在编辑弹窗左下（卡片上四个动作塞不下、也容易误触）。
+       气泡确认 → 删 → 关弹窗 → 可撤销通知；撤销按原位置插回。 */
     'cd-del': el => {
       const c = (state.countdowns || []).find(function (x) { return x.id === el.dataset.id; });
       if (!c) return;
@@ -25223,26 +25506,63 @@
       openConfirmPop(el, function () {
         state.countdowns = state.countdowns.filter(function (x) { return x.id !== c.id; });
         save();
+        closeModal();
         render();
         notifyUndoable('倒数日已删除', '「' + c.title + '」', function () {
           undoReinsert(state.countdowns, cIdx, c);
           save();
           render();
         }, '「' + c.title + '」已恢复');
-      }, { title: '删除「' + c.title + '」？', desc: '倒数记录会一起删掉。' });
+      }, { title: '删除「' + c.title + '」？', desc: '天数记录会一起删掉，删除后可撤销。' });
     },
     /* 暂停只是不发通知，日子照常数着——「还剩几天」是事实，不该被提醒开关影响 */
     'cd-toggle': el => {
       const c = (state.countdowns || []).find(function (x) { return x.id === el.dataset.id; });
       if (!c) return;
       c.on = !c.on;
+      c.updatedAt = Date.now();
       save();
       render();
       notify('ok', c.on ? '已开启提醒' : '已暂停提醒');
     },
-    'cd-past-more': () => {
-      cdPastOpen = !cdPastOpen;
+    /* v313：置顶。组内置顶优先，卡片左侧一道蓝条 */
+    'cd-pin': el => {
+      const c = (state.countdowns || []).find(function (x) { return x.id === el.dataset.id; });
+      if (!c) return;
+      c.pin = !c.pin;
+      c.updatedAt = Date.now();
+      save();
       render();
+      notify('ok', c.pin ? '已置顶' : '已取消置顶');
+    },
+    /* 弹窗里的三段档位：分类 / 重复是单选，提前提醒是多选 */
+    'cd-cat': el => {
+      const row = el.parentNode;
+      [].slice.call(row.children).forEach(function (b) { b.classList.remove('on'); });
+      el.classList.add('on');
+      /* 颜色还停在某个分类的默认值上时跟着换；用户自己挑过的颜色不动 */
+      const form = el.closest('#cd-form');
+      const inp = form && form.querySelector('[name="color"]');
+      if (inp) {
+        const cur = String(inp.value || '').toLowerCase();
+        const isDefault = Object.keys(CD_CAT_COLOR).some(function (k) { return CD_CAT_COLOR[k] === cur; });
+        if (isDefault) {
+          inp.value = CD_CAT_COLOR[el.dataset.k] || CD_CAT_COLOR.other;
+          cdSyncSwatches(form);
+        }
+      }
+    },
+    'cd-rep': el => {
+      const row = el.parentNode;
+      [].slice.call(row.children).forEach(function (b) { b.classList.remove('on'); });
+      el.classList.add('on');
+    },
+    'cd-swatch': el => {
+      const form = el.closest('#cd-form');
+      const inp = form && form.querySelector('[name="color"]');
+      if (!inp) return;
+      inp.value = el.dataset.color;
+      cdSyncSwatches(form);
     },
     'cd-rd': el => el.classList.toggle('on'),
 
@@ -26758,6 +27078,9 @@
         siteMailTpl.mail = siteMailTpl.mail || {};
         siteMailTpl.mail.color = t.value || 'blue';
         notifySiteTplSync();
+      } else if (t.name === 'color' && t.closest('#cd-form')) {
+        /* v313：倒数日弹窗的第 7 个「自定义」色块 —— 选完要把圆点的选中态挪过去 */
+        cdSyncSwatches(t.form);
       }
       return;
     }

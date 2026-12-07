@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
-"""日历页 · 倒数日（v76）。
+"""倒数日独立页（v313）。
 
-只存一个日期，未来/过去由「今天」决定。右栏 340px，日历贴左。
+覆盖：导航入口 / 数值带 / 三组卡片 / 分类与配色 / 每年重复 / 置顶 / 暂停 /
+进度条 / 编辑弹窗（分类·颜色·重复·置顶·删除气泡+撤销）/ 模块开关。
+
+跑法：python e2e/verify-countdown.py
 """
 import os, sys
 from datetime import datetime
@@ -28,57 +31,74 @@ def chk(name, ok, detail=''):
         print('  ✗ %s  << %s' % (name, detail))
 
 
-def open_cal(pg):
-    pg.evaluate("() => { const b=document.querySelector('[data-nav=\"calendar\"]'); if(b) b.click(); }")
-    pg.wait_for_timeout(700)
+def cd(id_, title, date, cat='other', repeat='', **kw):
+    d = {'id': id_, 'title': title, 'date': date, 'cat': cat, 'repeat': repeat,
+         'note': '', 'time': '09:00', 'remindDays': [3, 1, 0], 'pin': False, 'on': True,
+         'notify': True, 'notifyNote': '', 'notifyPlan': {'channels': ['wecom']},
+         'updatedAt': 1}
+    d.update(kw)
+    return d
 
 
-def rows(pg):
-    return pg.evaluate("""() => [...document.querySelectorAll('.cd-item')].map(el => ({
-        num: (el.querySelector('.cd-num b') || {}).textContent || '',
-        unit: (el.querySelector('.cd-num i') || {}).textContent || '',
-        title: (el.querySelector('.cd-main b') || {}).textContent || '',
-        sub: (el.querySelector('.cd-main small') || {}).textContent || '',
-        note: (el.querySelector('.cd-main em') || {}).textContent || '',
-        past: el.classList.contains('past'),
-        off: el.classList.contains('off')
-    }))""")
+def cards(pg):
+    return pg.evaluate("""() => [...document.querySelectorAll('.cd-card')].map(el => {
+        const q = s => el.querySelector(s);
+        const bar = q('.cd-bar i');
+        const note = q('.cd-note');
+        return {
+            title: (q('.cd-lead b') || {}).textContent || '',
+            lead: (q('.cd-lead') || {}).textContent || '',
+            flag: (q('.cd-flag') || {}).textContent || '',
+            num: (q('.cd-big b') || {}).textContent || '',
+            unit: (q('.cd-big i') || {}).textContent || '',
+            when: (q('.cd-when') || {}).textContent || '',
+            tag: (q('.cd-foot-tag') || {}).textContent || '',
+            note: note ? note.textContent : '',
+            cat: (q('.cd-cat') || {}).textContent || '',
+            cd: el.style.getPropertyValue('--cd'),
+            pin: el.classList.contains('is-pin'),
+            past: el.classList.contains('past'),
+            bar: bar ? bar.style.width : '',
+            id: el.dataset.id
+        };
+    })""")
 
 
-def by_title(pg, t):
-    for r in rows(pg):
-        if r['title'] == t:
-            return r
+def card_of(pg, title):
+    for c in cards(pg):
+        if c['title'] == title:
+            return c
     return None
 
 
-def add(pg, title, date, note='', remind=None, time='09:00'):
-    pg.click('[data-act="cd-new"]')
-    pg.wait_for_timeout(400)
-    pg.fill('#cd-form input[name="title"]', title)
-    pg.fill('#cd-form input[name="date"]', date)
-    if note:
-        pg.fill('#cd-form textarea[name="note"]', note)
-    pg.fill('#cd-form input[name="time"]', time)
-    if remind is not None:
-        # 先全关再按传入的档位开
-        pg.evaluate("""() => document.querySelectorAll('#cd-form .cd-rd').forEach(b => b.classList.remove('on'))""")
-        for d in remind:
-            pg.click('#cd-form .cd-rd[data-d="%d"]' % d)
-    pg.click('#cd-form button[type="submit"]')
-    pg.wait_for_timeout(800)
+def groups(pg):
+    return pg.evaluate("""() => [...document.querySelectorAll('.cd-sec')].map(s => ({
+        t: s.querySelector('.cd-sec-t').textContent.replace(/\\s+/g, ' ').trim(),
+        n: s.querySelectorAll('.cd-card').length
+    }))""")
+
+
+def open_cd(pg):
+    pg.evaluate("() => { const b = document.querySelector('[data-nav=\"countdown\"]'); if (b) b.click(); }")
+    pg.wait_for_timeout(600)
 
 
 with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
-    ctx = br.new_context(viewport={'width': 1512, 'height': 1000})
+    ctx = br.new_context(viewport={'width': 1440, 'height': 1000})
     pg = ctx.new_page()
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:180]))
-    pg.on('dialog', lambda d: d.accept())
+    pg.on('console', lambda m: errs.append(m.text[:120]) if m.type == 'error' else None)
     pg.clock.install(time=datetime(2026, 11, 10, 10, 0, 0))
 
-    board['data']['countdowns'] = []
+    board['data']['countdowns'] = [
+        cd('e1', '考研初试', '2026-11-20', 'exam', start='2026-09-01', pin=True, note='考场在附中'),
+        cd('e2', '妈妈生日', '1969-11-10', 'birth', repeat='yearly', note='订蛋糕'),
+        cd('e3', '交房验房', '2026-11-01', 'other', start='2026-08-01'),
+        cd('e4', '春节回家', '2027-02-06', 'fest', start='2026-10-01', color='#a78bd0'),
+    ]
+    board['data']['modules'] = {'countdown': {'on': True, 'updatedAt': ''}}
 
     pg.goto('http://127.0.0.1:%d/index.html' % port, wait_until='networkidle')
     pg.wait_for_timeout(500)
@@ -89,153 +109,153 @@ with sync_playwright() as p:
         pg.fill('input[name="password"]', 'test@example.com')
         pg.click('form.modal-card button[type="submit"]')
         pg.wait_for_timeout(2600)
-    open_cal(pg)
 
-    print('[1] 布局：单列 + 底部四卡（v145）')
-    chk('日历页有倒数日面板', pg.locator('.cd-panel').count() == 1)
-    chk('空状态有提示', '还没有倒数日' in (pg.locator('.cd-empty').text_content() or ''))
-    lay = pg.evaluate("""() => {
-        const g = document.querySelector('.cal-layout');
-        const cal = document.querySelector('.cal-wrap').getBoundingClientRect();
-        const head = document.querySelector('.page-head').getBoundingClientRect();
-        const cd = document.querySelector('.cd-panel').getBoundingClientRect();
-        const cards = document.querySelector('.cal-cards').getBoundingClientRect();
-        const rows = [...document.querySelectorAll('.cal-cards > .cal-side-panel')].map(e => ({
-            t: e.querySelector('h3').textContent.replace(/\\s+/g, ' ').trim(),
-            top: Math.round(e.getBoundingClientRect().top),
-            w: Math.round(e.getBoundingClientRect().width)}));
-        return {cols: getComputedStyle(g).gridTemplateColumns,
-                calLeft: Math.round(cal.left), headLeft: Math.round(head.left),
-                calW: Math.round(cal.width), calBottom: Math.round(cal.bottom),
-                cdTop: Math.round(cd.top), cdW: Math.round(cd.width),
-                cardsW: Math.round(cards.width), cardsTop: Math.round(cards.top), rows};
-    }""")
-    chk('主列单列（不再长出第二栏）', len(lay['cols'].split()) == 1, str(lay['cols']))
-    chk('日历跟标题左对齐（不再居中）', abs(lay['calLeft'] - lay['headLeft']) <= 2, str(lay))
-    chk('倒数日在日历下方', lay['cdTop'] >= lay['calBottom'], '%s / %s' % (lay['cdTop'], lay['calBottom']))
-    chk('四张卡同一行', len({r['top'] for r in lay['rows']}) == 1, str([r['top'] for r in lay['rows']]))
-    chk('卡片顺序是「倒数日 / 小结 / 心情 / 体重」',
-        [r['t'] for r in lay['rows']] == ['倒数日 ＋ 新增', '本月小结', '本月心情', '本月体重'],
-        str([r['t'] for r in lay['rows']]))
-    chk('卡片行跟日历同宽', abs(lay['cardsW'] - lay['calW']) <= 2, '%s / %s' % (lay['cardsW'], lay['calW']))
-    # 四等分再减去三道 14px 间隙，允许 ±6 的取整误差
-    chk('倒数日卡约四分之一宽',
-        abs(lay['cdW'] - (lay['calW'] - 42) / 4) <= 6, '%s / %s' % (lay['cdW'], round((lay['calW'] - 42) / 4)))
+    print('\n[1] 导航入口与页面骨架')
+    chk('侧栏有「倒数日」', pg.locator('.sidebar [data-nav="countdown"]').count() == 1)
+    open_cd(pg)
+    chk('进入倒数日页', pg.evaluate("() => document.body.dataset.view") == 'countdown')
+    chk('页头有「＋ 新增倒数日」', pg.locator('.page-head [data-act="cd-new"]').count() == 1)
+    chk('数值带四格', pg.locator('.stat-grid .stat-card').count() == 4)
+    band = pg.evaluate("() => [...document.querySelectorAll('.stat-card')].map(c => c.textContent.replace(/\\s+/g, ' ').trim())")
+    chk('最近的一个 = 10 天 · 考研初试', '10' in band[0] and '考研初试' in band[0], str(band[0]))
+    chk('今天 1 / 未来 2 / 已过去 1', '1' in band[1] and '2' in band[2] and '1' in band[3], str(band))
 
-    print('[2] 未来目标：还剩 N 天')
-    add(pg, '考研', '2026-11-20', '记得打印准考证', remind=[3, 1, 0])
-    r = by_title(pg, '考研')
-    chk('新增后出现在列表里', bool(r), str(rows(pg)))
-    chk('数字是 10', bool(r) and r['num'] == '10', r['num'] if r else '')
-    chk('单位是「天」', bool(r) and r['unit'] == '天', r['unit'] if r else '')
-    chk('副标题写日期（不重复天数）', bool(r) and '11 月 20 日' in r['sub'] and '还剩' not in r['sub'],
-        r['sub'] if r else '')
-    chk('备注显示在卡片上', bool(r) and '准考证' in r['note'], r['note'] if r else '')
-    chk('不是「已过去」样式', bool(r) and not r['past'])
+    print('\n[2] 分组与卡片')
+    g = groups(pg)
+    chk('三组齐全：今天 / 未来 / 已过去', [x['t'].split(' ')[0] for x in g] == ['今天', '未来', '已过去'], str(g))
+    chk('四张卡都在', len(cards(pg)) == 4)
+    c1 = card_of(pg, '考研初试')
+    chk('未来卡写「距离…还有」', '距离' in c1['lead'] and c1['flag'] == '还有', str(c1['lead']))
+    chk('天数为 10 + 单位「天」', c1['num'] == '10' and c1['unit'] == '天', '%s/%s' % (c1['num'], c1['unit']))
+    chk('日期行含年份与星期', '2026 年 11 月 20 日' in c1['when'] and '周' in c1['when'], c1['when'])
+    chk('备注上卡', c1['note'] == '考场在附中', c1['note'])
 
-    print('[3] 今天')
-    add(pg, '今天的事', '2026-11-10')
-    r = by_title(pg, '今天的事')
-    chk('数字位置写「今天」', bool(r) and r['num'] == '今天', r['num'] if r else '')
-    chk('今天的卡副标题写日期', bool(r) and '11 月 10 日' in r['sub'], r['sub'] if r else '')
+    print('\n[3] 分类与配色')
+    chk('考试卡分类写「考试」', c1['cat'] == '考试', c1['cat'])
+    chk('考试默认蓝 #5b8ed8', c1['cd'] == '#5b8ed8', c1['cd'])
+    chk('生日卡分类写「生日」', (card_of(pg, '妈妈生日') or {}).get('cat') == '生日')
+    chk('自定义紫 #a78bd0 生效', (card_of(pg, '春节回家') or {}).get('cd') == '#a78bd0',
+        (card_of(pg, '春节回家') or {}).get('cd'))
 
-    print('[4] 过去的目标：已过去 N 天')
-    add(pg, '入职', '2026-10-01')
-    r = by_title(pg, '入职')
-    chk('数字是 40', bool(r) and r['num'] == '40', r['num'] if r else '')
-    chk('单位是「天前」', bool(r) and r['unit'] == '天前', r['unit'] if r else '')
-    chk('过去的卡副标题写日期', bool(r) and '10 月 1 日' in r['sub'], r['sub'] if r else '')
-    chk('过去的行有 past 样式', bool(r) and r['past'])
-    chk('有「已过去」分组标题', '已过去' in (pg.locator('.cd-group').text_content() or ''),
-        pg.locator('.cd-group').text_content() or '')
+    print('\n[4] 每年重复与今天')
+    b = card_of(pg, '妈妈生日')
+    chk('当天卡显示「今天」', b['num'] == '今天', b['num'])
+    chk('脚注写「每年第 58 次」', '每年第 58 次' in b['tag'], b['tag'])
+    chk('当天卡在「今天」组', g[0]['t'].startswith('今天') and g[0]['n'] == 1, str(g[0]))
 
-    print('[5] 排序：未来的按远近升序')
-    add(pg, '旅行', '2026-11-15')
-    order = [x['title'] for x in rows(pg) if not x['past']]
-    chk('未来组按天数升序', order == ['今天的事', '旅行', '考研'], str(order))
+    print('\n[5] 已过去')
+    o = card_of(pg, '交房验房')
+    chk('文案写「已经过去」', o['flag'] == '已经过去', o['flag'])
+    chk('天数 9 天', o['num'] == '9', o['num'])
+    chk('已过去的卡没有进度条', o['bar'] == '', o['bar'])
+    chk('已过去的卡加 .past', o['past'] is True)
 
-    print('[6] 暂停提醒')
+    print('\n[6] 进度条')
+    chk('未来卡有进度条', c1['bar'] != '', c1['bar'])
+    pct = 0.0
+    try:
+        pct = float(str(c1['bar']).replace('%', '') or 0)
+    except ValueError:
+        pass
+    chk('进度条约 88%（9/1 → 11/20 走了 70/80 天）', 80 <= pct <= 95, c1['bar'])
+    chk('今天卡不画进度条', card_of(pg, '妈妈生日')['bar'] == '')
+
+    print('\n[7] 置顶')
+    chk('考研卡已置顶（左侧蓝条）', card_of(pg, '考研初试')['pin'] is True)
+    fut = [c['title'] for c in cards(pg) if c['title'] in ('考研初试', '春节回家')]
+    chk('置顶排在组内第一', fut[0] == '考研初试', str(fut))
     pg.evaluate("""() => {
-        const el = [...document.querySelectorAll('.cd-item')]
-            .find(x => (x.querySelector('.cd-main b') || {}).textContent === '考研');
+        const el = [...document.querySelectorAll('.cd-card')].find(c => c.textContent.includes('春节回家'));
+        el.querySelector('[data-act="cd-pin"]').click();
+    }""")
+    pg.wait_for_timeout(500)
+    chk('春节卡获得 .is-pin', card_of(pg, '春节回家')['pin'] is True)
+    fut2 = [c['title'] for c in cards(pg) if c['title'] in ('考研初试', '春节回家')]
+    chk('两个都置顶时仍按天数（10 天在前）', fut2[0] == '考研初试', str(fut2))
+
+    print('\n[8] 暂停提醒')
+    pg.evaluate("""() => {
+        const el = [...document.querySelectorAll('.cd-card')].find(c => c.textContent.includes('春节回家'));
         el.querySelector('[data-act="cd-toggle"]').click();
     }""")
-    pg.wait_for_timeout(700)
-    r = by_title(pg, '考研')
-    chk('暂停后行变灰划线', bool(r) and r['off'], str(r))
-    chk('暂停不影响倒数天数', bool(r) and r['num'] == '10', r['num'] if r else '')
+    pg.wait_for_timeout(500)
+    x = card_of(pg, '春节回家')
+    chk('脚注写「提醒已暂停」', '提醒已暂停' in x['tag'], x['tag'])
+    chk('暂停不影响天数', x['num'] == '88', x['num'])
 
-    print('[7] 编辑')
+    print('\n[9] 新增：分类 + 取色器')
+    pg.click('.page-head [data-act="cd-new"]')
+    pg.wait_for_timeout(400)
+    pg.fill('#cd-form input[name="title"]', '取色测试')
+    pg.fill('#cd-form input[name="date"]', '2026-12-01')
+    chk('弹窗有 5 个分类档位', pg.locator('#cd-form [data-row="cat"] .cd-rd').count() == 5)
+    chk('弹窗有 7 个色点（6 预设 + 自定义）', pg.locator('#cd-form .cd-sw').count() == 7)
+    chk('弹窗有 2 个重复档位', pg.locator('#cd-form [data-row="rep"] .cd-rd').count() == 2)
+    pg.click('#cd-form [data-row="cat"] [data-k="fest"]')
+    pg.wait_for_timeout(150)
+    chk('选「节日」后默认色变绿',
+        pg.evaluate("() => document.querySelector('#cd-form [name=color]').value") == '#59a878')
+    pg.click('#cd-form .cd-sw[data-color="#a78bd0"]')
+    pg.wait_for_timeout(150)
+    chk('点紫色色点写进取色器',
+        pg.evaluate("() => document.querySelector('#cd-form [name=color]').value") == '#a78bd0')
+    chk('只有 1 个色点是选中态', pg.locator('#cd-form .cd-sw.on').count() == 1)
+    pg.click('#cd-form button[type="submit"]')
+    pg.wait_for_timeout(800)
+    n = card_of(pg, '取色测试')
+    chk('新卡出现', n is not None)
+    chk('新卡用紫色', (n or {}).get('cd') == '#a78bd0', str(n and n['cd']))
+    chk('新卡在「未来」组', groups(pg)[1]['t'].startswith('未来'))
+
+    print('\n[10] 编辑回填')
     pg.evaluate("""() => {
-        const el = [...document.querySelectorAll('.cd-item')]
-            .find(x => (x.querySelector('.cd-main b') || {}).textContent === '旅行');
+        const el = [...document.querySelectorAll('.cd-card')].find(c => c.textContent.includes('妈妈生日'));
         el.querySelector('[data-act="cd-edit"]').click();
     }""")
-    pg.wait_for_timeout(500)
-    chk('编辑弹窗带出了原值',
-        pg.input_value('#cd-form input[name="title"]') == '旅行',
-        pg.input_value('#cd-form input[name="title"]'))
-    pg.fill('#cd-form input[name="date"]', '2026-11-30')
-    pg.click('#cd-form button[type="submit"]')
-    pg.wait_for_timeout(700)
-    r = by_title(pg, '旅行')
-    chk('改日期后天数跟着变', bool(r) and r['num'] == '20', r['num'] if r else '')
-
-    print('[8] 已过去超过 3 个时折叠')
-    for i, d in enumerate(['2026-09-01', '2026-08-01', '2026-07-01']):
-        add(pg, '旧事%d' % i, d)
-    chk('只露 3 个已过去', len([x for x in rows(pg) if x['past']]) == 3, str(len(rows(pg))))
-    more = pg.locator('[data-act="cd-past-more"]')
-    chk('有展开按钮', more.count() == 1)
-    chk('展开按钮写着总数', '展开全部 4 个' in (more.text_content() or ''), more.text_content() or '')
-    more.click()
-    pg.wait_for_timeout(600)
-    chk('展开后 4 个都在', len([x for x in rows(pg) if x['past']]) == 4, str(len(rows(pg))))
-    chk('按钮变成收起', '收起' in (pg.locator('[data-act="cd-past-more"]').text_content() or ''))
-
-    print('[9] 写进 state，刷新后保持')
-    pg.wait_for_timeout(1200)
-    chk('服务端存了 7 个', len(board['data'].get('countdowns') or []) == 7,
-        str(len(board['data'].get('countdowns') or [])))
-    saved = [c for c in (board['data'].get('countdowns') or []) if c['title'] == '考研']
-    chk('提醒档位存进去了', bool(saved) and sorted(saved[0]['remindDays']) == [0, 1, 3],
-        str(saved[0]['remindDays']) if saved else '')
-    pg.reload(wait_until='networkidle')
-    pg.wait_for_timeout(2400)
-    open_cal(pg)
-    chk('刷新后还在', by_title(pg, '考研') is not None, str(rows(pg)))
-
-    print('[10] 删除')
-    pg.evaluate("""() => {
-        const el = [...document.querySelectorAll('.cd-item')]
-            .find(x => (x.querySelector('.cd-main b') || {}).textContent === '今天的事');
-        el.querySelector('[data-act="cd-del"]').click();
-    }""")
+    pg.wait_for_timeout(400)
+    chk('回填「每年重复」',
+        pg.evaluate("() => document.querySelector('#cd-form [data-row=rep] .cd-rd.on').dataset.v") == 'yearly')
+    chk('回填置顶开关',
+        pg.evaluate("() => !!document.querySelector('#cd-form [data-role=pin-switch]')"))
+    pg.keyboard.press('Escape')
     pg.wait_for_timeout(300)
-    pg.evaluate("() => { const b = document.querySelector('.pop.on [data-pop-yes]'); if (b) b.click(); }")
-    pg.wait_for_timeout(900)
-    chk('删掉后不见了', by_title(pg, '今天的事') is None, str(rows(pg)))
 
-    print('[11] 校验')
-    pg.click('[data-act="cd-new"]')
+    print('\n[11] 删除：气泡确认 + 撤销')
+    pg.evaluate("""() => {
+        const el = [...document.querySelectorAll('.cd-card')].find(c => c.textContent.includes('取色测试'));
+        el.querySelector('[data-act="cd-edit"]').click();
+    }""")
     pg.wait_for_timeout(400)
-    pg.click('#cd-form button[type="submit"]')
-    pg.wait_for_timeout(500)
-    chk('没填名字存不进去', pg.locator('#cd-form').count() == 1)
-    pg.fill('#cd-form input[name="title"]', '占位')
-    pg.fill('#cd-form input[name="date"]', '')
-    pg.click('#cd-form button[type="submit"]')
-    pg.wait_for_timeout(500)
-    chk('日期清空后存不进去', pg.locator('#cd-form').count() == 1)
-    pg.click('#cd-form [data-act="close-modal"]')
-    pg.wait_for_timeout(400)
-    chk('取消后弹窗关掉', pg.locator('#cd-form').count() == 0)
+    chk('编辑态有删除按钮', pg.locator('#cd-form [data-act="cd-del"]').count() == 1)
+    pg.click('#cd-form [data-act="cd-del"]')
+    pg.wait_for_timeout(350)
+    chk('弹出气泡确认', pg.locator('.pop.on').count() == 1)
+    chk('气泡写明删的是哪条', '取色测试' in (pg.locator('.pop.on .pt').text_content() or ''), '')
+    pg.click('.pop.on [data-pop-yes]')
+    pg.wait_for_timeout(600)
+    chk('卡片已删除', card_of(pg, '取色测试') is None)
+    chk('弹窗已关闭', pg.locator('#cd-form').count() == 0)
+    chk('通知条给出撤销', pg.locator('#toasts .nbar .act').count() == 1)
+    pg.click('#toasts .nbar .act')
+    pg.wait_for_timeout(600)
+    chk('撤销后卡片回到原位', card_of(pg, '取色测试') is not None)
 
-    chk('无 JS 异常', not errs, str(errs))
-    ctx.close()
+    print('\n[12] 模块开关')
+    pg.evaluate("() => document.querySelector('[data-nav=\"modules\"]').click()")
+    pg.wait_for_timeout(600)
+    chk('模块页有倒数日一行',
+        pg.evaluate("() => [...document.querySelectorAll('.mdl-row')].filter(r => r.textContent.includes('倒数日')).length") == 1)
+    pg.click('[data-act="module-toggle"][data-key="countdown"]')
+    pg.wait_for_timeout(700)
+    chk('关掉后侧栏无入口', pg.locator('.sidebar [data-nav="countdown"]').count() == 0)
+    pg.evaluate("() => document.querySelector('[data-act=\"module-toggle\"][data-key=\"countdown\"]').click()")
+    pg.wait_for_timeout(700)
+    chk('重新开启后入口回来', pg.locator('.sidebar [data-nav="countdown"]').count() == 1)
+
+    print('\n[13] 无 JS 异常')
+    chk('桌面无 JS 异常', not errs, str(errs[:2]))
+
+    print('\n===== 倒数日独立页：%d 通过 / %d 失败 =====' % (PASS, FAIL))
+    if FAILS:
+        print('失败：' + ' / '.join(FAILS))
     br.close()
-
-print()
-print('===== 倒数日：%d 通过 / %d 失败 =====' % (PASS, FAIL))
-if FAILS:
-    print('失败项：', FAILS)

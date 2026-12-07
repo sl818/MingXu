@@ -227,10 +227,13 @@ with sync_playwright() as p:
         };
     }""")
     # v145：倒数日从右侧 340px 窄栏搬进底部卡片行，三卡变四卡
-    chk('日历页底部 4 张卡', lay.get('cardCount') == 4, str(lay.get('cardCount')))
-    chk('四卡是「倒数日 / 小结 / 心情 / 体重」',
-        lay.get('titles') == ['倒数日 ＋ 新增', '本月小结', '本月心情', '本月体重'], str(lay.get('titles')))
-    chk('四卡在同一行', lay.get('sameRow'))
+    # v313：倒数日整块抽成独立页，底部回到三卡（日历页只留页头入口）
+    chk('日历页底部 3 张卡', lay.get('cardCount') == 3, str(lay.get('cardCount')))
+    chk('三卡是「小结 / 心情 / 体重」',
+        lay.get('titles') == ['本月小结', '本月心情', '本月体重'], str(lay.get('titles')))
+    chk('三卡在同一行', lay.get('sameRow'))
+    chk('日历页不再有倒数日卡', pg.locator('.cd-panel').count() == 0)
+    chk('页头有「倒数日 →」入口', pg.locator('.page-head [data-nav="countdown"]').count() == 1)
     chk('旧的右侧栏已移除', lay.get('oldSideGone'))
     chk('日历页不再有本月习惯/本月用药', lay.get('noHabitPanelOnCal'))
 

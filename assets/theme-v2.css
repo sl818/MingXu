@@ -1676,14 +1676,20 @@ body{
 .cd-card .icon-btn.on{color:var(--action);}
 .cd-card .icon-btn.on:hover{color:var(--action-strong);}
 /* 取色器（弹窗）：六个预设 + 一个自定义 —— 自定义那格就是习惯表单用的原生取色器 */
-.cd-colors{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
-.cd-sw{width:26px;height:26px;border-radius:50%;border:0;padding:0;cursor:pointer;
+.cd-colors{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}.cd-sw{width:26px;height:26px;border-radius:50%;border:0;padding:0;cursor:pointer;
   background:var(--sw);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);}
 .cd-sw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--sw);}
 .cd-sw.custom{position:relative;display:grid;place-items:center;overflow:hidden;
   background:var(--surface-2);border:1px dashed var(--line-strong);}
 .cd-sw.custom.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--line-strong);}
 .cd-sw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+/* 这张表单比别的弹窗长（分类/颜色/重复/置顶/提醒都在一屏）：底栏钉在卡片底部，
+   内容在它下面滚动 —— 否则 900px 屏上「保存」只露出半截。只作用于 cd-form，不动别的弹窗。 */
+#cd-form .modal-actions{position:sticky;bottom:0;margin-top:12px;padding:10px 0 2px;
+  background:var(--surface);border-top:1px solid var(--line);}
+/* 「标签 + 控件」压成一行：分类 5 片、重复 2 片、颜色 7 个圆点都能单行放下（竖排会顶出屏幕） */
+#cd-form .cd-inline{display:flex;align-items:center;gap:10px;margin:0 0 9px;flex-wrap:wrap;}
+#cd-form .cd-inline > .cd-remind-label{width:34px;margin:0;flex:none;}
 [data-theme="dark"] .cd-card{
   background:color-mix(in srgb,var(--cd) 13%,var(--surface));
   border-color:color-mix(in srgb,var(--cd) 28%,var(--line));
@@ -1702,13 +1708,16 @@ body{
 }
 /* 日历格里的倒数日：与待办同一排（硬日子排在待办前面）。
    待办前面是 3px 红点，倒数日改成 5px 空心菱形 —— 形状区分，不新增色相。
-   （不用 ⚑ 之类的符号：Windows 上多数中文字体没有这枚字形，会退化成黑方块。） */
+   （不用 ⚑ 之类的符号：Windows 上多数中文字体没有这枚字形，会退化成黑方块。）
+   提前提醒档位那天用 .is-rem 淡一档：只做提示，别和目标日抢注意力。 */
 .cal-task.is-cd{font-weight:600;padding-left:9px;}
 .cal-task.is-cd::before{
   content:"";left:0;top:50%;margin-top:-2.5px;
   width:5px;height:5px;border-radius:1px;background:transparent;
   border:1px solid var(--text);transform:rotate(45deg);
 }
+.cal-task.is-cd.is-rem{font-weight:400;color:var(--muted);}
+.cal-task.is-cd.is-rem::before{border-color:var(--muted);border-style:dashed;}
 
 /* ---------- 9. 周视图 ---------- */
 /* 事件块原来借了两个不在令牌里的色相（用药蓝 #4c7f96、习惯棕 #b5733f）。

@@ -1015,6 +1015,10 @@ function lb_schedule_countdowns(array $state, string $date): array
     if (!lb_ics_is_date($date)) {
         return [];
     }
+    /* v313：模块关掉整块不产（前端 isModuleOn('countdown') 同一口径） */
+    if ((($state['modules']['countdown']['on'] ?? true)) === false) {
+        return [];
+    }
     $out = [];
     $ts = strtotime($date);
     foreach ((array)($state['countdowns'] ?? []) as $c) {
@@ -1039,9 +1043,14 @@ function lb_schedule_countdowns(array $state, string $date): array
             continue;
         }
 
+        /* v313：每年重复按「下一次」那天算（与前端 cdCycle 同一算法）：
+           今年同月日，过了就取明年，2/29 在平年落到 2/28。 */
+        $day = lb_cd_target($c, $date);
+        $nth = lb_cd_nth($c, $day);
+
         /* 目标日期 - 今天。用 round 而不是 floor：跨夏令时的日子会有 23/25 小时，
            floor 会把「还有 1 天」算成 0。 */
-        $days = (int)round((strtotime($target) - $ts) / 86400);
+        $days = (int)round((strtotime($day) - $ts) / 86400);
         if ($days < 0) {
             continue;
         }
@@ -1056,7 +1065,7 @@ function lb_schedule_countdowns(array $state, string $date): array
         /* v242：通知备注（弹窗通知区）也进正文，与 note 并列 */
         $notifyNote = trim((string)($c['notifyNote'] ?? ''));
         $body = ($days === 0 ? '就是今天' : '还有 ' . $days . ' 天')
-            . ' · ' . $target
+            . ' · ' . $day
             . ($note !== '' ? "\n" . $note : '')
             . ($notifyNote !== '' ? "\n" . $notifyNote : '');
         $out[] = [
@@ -1070,6 +1079,12 @@ function lb_schedule_countdowns(array $state, string $date): array
             /* v242：倒数日级渠道随事件下发（push.php 与 countdown 板块取交集） */
             'channels' => (isset($c['notifyPlan']['channels']) && is_array($c['notifyPlan']['channels']))
                 ? array_values($c['notifyPlan']['channels']) : null,
+            /* v313：文案模板的倒数日专属变量（其余场景取不到就是空串） */
+            'cdName' => $name,
+            'cdLeft' => $days,
+            'cdDate' => $day,
+            'cdNth' => $nth,
+            'cdCat' => (string)($c['cat'] ?? 'other'),
         ];
     }
     return $out;

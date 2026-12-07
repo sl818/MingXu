@@ -1,0 +1,138 @@
+# -*- coding: utf-8 -*-
+"""日历页里的倒数日标记（v313）。
+
+口径：目标日 = 实心条目（.cal-task.is-cd），提前提醒档位 = 淡一档（.is-rem）；
+排在待办前面；模块关掉整块不渲染。
+
+跑法：python e2e/verify-countdown-calendar.py
+"""
+import os, sys
+from datetime import datetime
+
+ROOT = 'C:/Users/slgzs/Desktop/ai-codex/workbuddy/Todo'
+head = open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read().split('with sync_playwright() as p:')[0]
+sys.argv = [sys.argv[0]]
+exec(head)
+
+from playwright.sync_api import sync_playwright
+
+PASS = FAIL = 0
+FAILS = []
+
+
+def chk(name, ok, detail=''):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print('  ✓ %s' % name)
+    else:
+        FAIL += 1
+        FAILS.append(name)
+        print('  ✗ %s  << %s' % (name, detail))
+
+
+def cell(pg, ds):
+    return pg.evaluate("""(ds) => {
+        const el = document.querySelector('.cal-cell[data-date="' + ds + '"]');
+        if (!el) return null;
+        return {
+            items: [...el.querySelectorAll('.cal-task')].map(i => ({
+                t: i.textContent.trim(),
+                cd: i.classList.contains('is-cd'),
+                rem: i.classList.contains('is-rem')
+            })),
+            more: (el.querySelector('.cal-task-more') || {}).textContent || ''
+        };
+    }""", ds)
+
+
+def cd(id_, title, date, cat='other', **kw):
+    d = {'id': id_, 'title': title, 'date': date, 'cat': cat, 'repeat': '',
+         'note': '', 'time': '09:00', 'remindDays': [3, 1, 0], 'pin': False, 'on': True,
+         'notify': True, 'notifyNote': '', 'notifyPlan': {'channels': ['wecom']}, 'updatedAt': 1}
+    d.update(kw)
+    return d
+
+
+with sync_playwright() as p:
+    br = p.chromium.launch(channel='chrome', headless=True)
+    ctx = br.new_context(viewport={'width': 1440, 'height': 1000})
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)[:180]))
+    pg.on('console', lambda m: errs.append(m.text[:120]) if m.type == 'error' else None)
+    pg.clock.install(time=datetime(2026, 11, 10, 10, 0, 0))
+
+    board['data']['countdowns'] = [
+        cd('e1', '考研初试', '2026-11-20', 'exam'),
+        cd('e2', '妈妈生日', '1969-11-10', 'birth', repeat='yearly'),
+        cd('e3', '交房验房', '2026-11-01'),
+    ]
+    board['data']['modules'] = {'countdown': {'on': True, 'updatedAt': ''}}
+    board['data']['tasks'] = [
+        {'id': 't1', 'title': '交材料', 'note': '', 'tag': '工作', 'priority': '普通',
+         'status': 'todo', 'due': '2026-11-20', 'createdAt': '2026-11-01T08:00:00Z'},
+    ]
+
+    pg.goto('http://127.0.0.1:%d/index.html' % port, wait_until='networkidle')
+    pg.wait_for_timeout(500)
+    if pg.locator('[data-act="cloud-login"]').count():
+        pg.click('[data-act="cloud-login"]')
+        pg.wait_for_timeout(400)
+        pg.fill('input[name="email"]', 'test@example.com')
+        pg.fill('input[name="password"]', 'test@example.com')
+        pg.click('form.modal-card button[type="submit"]')
+        pg.wait_for_timeout(2600)
+    pg.evaluate("() => document.querySelector('[data-nav=\"calendar\"]').click()")
+    pg.wait_for_timeout(700)
+
+    print('\n[1] 目标日：实心条目')
+    c20 = cell(pg, '2026-11-20')
+    chk('11-20 格子取到', c20 is not None)
+    hit = [x for x in (c20 or {}).get('items', []) if x['cd']]
+    chk('11-20 有倒数日条目', len(hit) == 1, str(c20))
+    chk('条目写的是「考研初试」', hit and '考研初试' in hit[0]['t'], str(hit))
+    chk('目标日不是 .is-rem', hit and hit[0]['rem'] is False, str(hit))
+    chk('倒数日排在待办前面', (c20 or {}).get('items') and c20['items'][0]['cd'] is True, str(c20))
+
+    print('\n[2] 提前提醒档位：淡一档')
+    for ds, label in (('2026-11-19', '提前 1 天'), ('2026-11-17', '提前 3 天')):
+        c = cell(pg, ds)
+        rem = [x for x in (c or {}).get('items', []) if x['cd'] and x['rem']]
+        chk('%s（%s）有提醒标记' % (ds, label), len(rem) == 1, str(c))
+    c18 = cell(pg, '2026-11-18')
+    chk('11-18 不在档位上，没有标记', not [x for x in (c18 or {}).get('items', []) if x['cd']], str(c18))
+
+    print('\n[3] 今天 / 已过去')
+    c10 = cell(pg, '2026-11-10')
+    chk('今天有生日条目', [x for x in (c10 or {}).get('items', []) if x['cd']], str(c10))
+    c01 = cell(pg, '2026-11-01')
+    chk('已过去的目标日仍显示', [x for x in (c01 or {}).get('items', []) if x['cd']], str(c01))
+
+    print('\n[4] 关掉模块后整块不渲染')
+    pg.evaluate("() => document.querySelector('[data-nav=\"modules\"]').click()")
+    pg.wait_for_timeout(600)
+    pg.click('[data-act="module-toggle"][data-key="countdown"]')
+    pg.wait_for_timeout(700)
+    pg.evaluate("() => document.querySelector('[data-nav=\"calendar\"]').click()")
+    pg.wait_for_timeout(700)
+    chk('关掉后格子里没有倒数日标记', pg.locator('.cal-task.is-cd').count() == 0,
+        str(pg.locator('.cal-task.is-cd').count()))
+    chk('待办还在（没被误删）', pg.locator('.cal-cell[data-date="2026-11-20"] .cal-task').count() >= 1)
+
+    print('\n[5] 重新开启')
+    pg.evaluate("() => document.querySelector('[data-nav=\"modules\"]').click()")
+    pg.wait_for_timeout(600)
+    pg.evaluate("() => document.querySelector('[data-act=\"module-toggle\"][data-key=\"countdown\"]').click()")
+    pg.wait_for_timeout(700)
+    pg.evaluate("() => document.querySelector('[data-nav=\"calendar\"]').click()")
+    pg.wait_for_timeout(700)
+    chk('开回来后标记恢复', pg.locator('.cal-task.is-cd').count() >= 3, str(pg.locator('.cal-task.is-cd').count()))
+
+    print('\n[6] 无 JS 异常')
+    chk('无 JS 异常', not errs, str(errs[:2]))
+
+    print('\n===== 日历里的倒数日：%d 通过 / %d 失败 =====' % (PASS, FAIL))
+    if FAILS:
+        print('失败：' + ' / '.join(FAILS))
+    br.close()

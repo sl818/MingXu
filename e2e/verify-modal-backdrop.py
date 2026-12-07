@@ -48,7 +48,7 @@ FORMS = [
     ('用药', 'meds', 'med-new', '#med-form', '#med-form input[name="name"]'),
     ('债务', 'money', 'money-debt-new', '#money-form', '#money-form input[name="name"]'),
     ('运动', 'move', 'move-new', '#move-sport-form', None),
-    ('倒数日', 'calendar', 'cd-new', '#cd-form', '#cd-form input[name="title"]'),
+    ('倒数日', 'countdown', 'cd-new', '#cd-form', '#cd-form input[name="title"]'),
 ]
 
 

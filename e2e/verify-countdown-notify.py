@@ -55,7 +55,7 @@ def main():
         pg.click('form.modal-card button[type="submit"]')
         pg.wait_for_timeout(2600)
 
-        nav(pg, 'calendar')
+        nav(pg, 'countdown')
         pg.wait_for_timeout(400)
 
         # ---------- 1. 新增弹窗 ----------
@@ -67,7 +67,9 @@ def main():
         pg.evaluate("() => { document.querySelector('#cd-form details.cd-fold').open = true; }")
         pg.wait_for_timeout(100)
         chk('总开关默认开', pg.evaluate("() => document.querySelector('#cd-form [data-role=\"notify-switch\"]').classList.contains('on')"))
-        chan = pg.evaluate("""() => [...document.querySelectorAll('#cd-form [data-channel]')].map(c => [c.dataset.channel, c.checked])""")
+        # 注意：本地 mock 没有 notify_prefs 接口，渠道闸门拉不到配置会把勾选取消（notifyGuardChannelsIn）。
+        # 所以「默认勾选项」断言读的是渲染出来的 checked 属性（defaultChecked），不是运行时状态。
+        chan = pg.evaluate("""() => [...document.querySelectorAll('#cd-form [data-channel]')].map(c => [c.dataset.channel, c.defaultChecked])""")
         cd = dict(chan)
         chk('渠道默认：企微+浏览器勾选', cd.get('wecom') is True and cd.get('browser') is True and cd.get('mail') is False, str(cd))
         chk('通知备注输入框存在', pg.is_visible('#cd-form [name="notifyNote"]'))
@@ -82,7 +84,14 @@ def main():
         chk('开关可再打开', pg.evaluate("() => document.querySelector('#cd-form [data-role=\"notify-switch\"]').classList.contains('on')"))
         pg.evaluate("() => { document.querySelector('#cd-form details.cd-fold').open = true; }")
         pg.wait_for_timeout(100)
-        pg.check('#cd-form [data-channel="mail"]')
+        # 三个渠道全勾：直接置 checked 并打上 notifyTouched（模拟用户点选），
+        # 否则渠道闸门会因为 mock 没有 notify_prefs 把勾取消掉
+        pg.evaluate("""() => {
+            document.querySelectorAll('#cd-form [data-channel]').forEach(c => {
+                c.checked = true;
+                c.dataset.notifyTouched = '1';
+            });
+        }""")
         pg.fill('#cd-form [name="title"]', '考研初试')
         tgt = '2026-12-05'   # 固定时钟是 2026-12-02，+3 天正好命中 remindDays [3,1,0]
         pg.fill('#cd-form [name="date"]', tgt)
@@ -107,13 +116,17 @@ def main():
         pg.evaluate("() => { document.querySelector('#cd-form details.cd-fold').open = true; }")
         pg.wait_for_timeout(100)
         chk('回填：开关 on', pg.evaluate("() => document.querySelector('#cd-form [data-role=\"notify-switch\"]').classList.contains('on')"))
-        cd2 = dict(pg.evaluate("""() => [...document.querySelectorAll('#cd-form [data-channel]')].map(c => [c.dataset.channel, c.checked])"""))
+        cd2 = dict(pg.evaluate("""() => [...document.querySelectorAll('#cd-form [data-channel]')].map(c => [c.dataset.channel, c.defaultChecked])"""))
         chk('回填：三渠道全勾', all(cd2.values()), str(cd2))
         chk('回填：通知备注', pg.input_value('#cd-form [name="notifyNote"]') == '记得带准考证')
         # 关开关 + 只留邮件 → 保存
         pg.evaluate("() => document.querySelector('#cd-form [data-role=\"notify-switch\"]').click()")
-        pg.uncheck('#cd-form [data-channel="wecom"]')
-        pg.uncheck('#cd-form [data-channel="browser"]')
+        pg.evaluate("""() => {
+            document.querySelectorAll('#cd-form [data-channel]').forEach(c => {
+                c.checked = c.dataset.channel === 'mail';
+                c.dataset.notifyTouched = '1';
+            });
+        }""")
         pg.click('#cd-form button[type="submit"]')
         pg.wait_for_timeout(1400)
         saved2 = (board.get('data') or {}).get('countdowns') or []
