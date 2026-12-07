@@ -6,6 +6,13 @@
   · 「这个月怎么分」四段从 accent 深浅改成语义分色（蓝/绿/红/金）
 """
 import os, sys, json
+from datetime import datetime
+
+# 这个脚本没有 mock 时钟，用的是真实时间——所以种子里的流水日期必须跟着「当月」走。
+# 原先写死 2026-11-03，预算页显示的是当月，于是每月换月就会少一行流水、
+# 「流水分类名 700」这条断言跟着失败（2026-12 起一直红，是过期不是回归）。
+_today = datetime.now()
+_SPEND_DAY = '%04d-%02d-01' % (_today.year, _today.month)
 
 ROOT = 'C:/Users/slgzs/Desktop/ai-codex/workbuddy/Todo'
 head = open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read().split('with sync_playwright() as p:')[0]
@@ -43,7 +50,7 @@ MONEY = {
                 {'id': 'i2', 'name': '分红', 'amount': 1500, 'u': 1}],
     'cats': [{'id': 'c1', 'name': '吃饭', 'kind': 'daily', 'budget': 1500, 'u': 1},
              {'id': 'c2', 'name': '房租', 'kind': 'fixed', 'budget': 750, 'u': 1}],
-    'spends': [{'id': 's1', 'date': '2026-11-03', 'catId': 'c1', 'catName': '吃饭',
+    'spends': [{'id': 's1', 'date': _SPEND_DAY, 'catId': 'c1', 'catName': '吃饭',
                 'amount': 38.5, 'note': '', 'u': 1}],
     'notify': {'on': False, 'before': [3, 1, 0], 'time': '09:00'},
 }

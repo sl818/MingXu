@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=314">
+<link rel="stylesheet" href="assets/app.css?v=315">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=314">
+<link rel="stylesheet" href="assets/theme-v2.css?v=315">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -366,7 +366,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v314';
+  const APP_VERSION = 'v315';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -9562,8 +9562,8 @@
         ' title="' + ds + ' · 完成 ' + st.done + '/' + st.total + (rec ? '' : '（无记录）') +
           (moodInfo ? ' · 心情：' + moodInfo.label : '') +
           (wr ? ' · 体重 ' + wr.weight + ' kg · BMI ' + wr.bmi : '') +
-          (cd.length ? ' · 倒数日 ' + cd.length + ' 项：' + cd.map(x => x.title).join('、') : '') +
-          (dt.length ? ' · 待办 ' + dt.length + ' 项：' + dt.map(x => x.title).join('、') : '') +
+          (cd.length ? ' · 倒数日 ' + cd.length + ' 项：' + cd.map(x => esc(x.title)).join('、') : '') +
+          (dt.length ? ' · 待办 ' + dt.length + ' 项：' + dt.map(x => esc(x.title)).join('、') : '') +
           (db.length ? ' · 还款：' + db.map(x => x.name + ' 剩 ¥' + moneyFmt(x.balance)).join('、') : '') +
           '">' +
         '<span class="cal-fill"></span>' +
@@ -16178,7 +16178,10 @@
       icsUrl = null;
     }
     icsLoading = false;
-    if (view === 'settings') render();
+    /* v315：这块搬到配置页后忘了改这里（同 pushLoad 的 v71 教训）——只在 settings 重绘，
+       结果配置页的「日历订阅」永远停在「读取中」，没有输入框也没有按钮，
+       得切走再切回来才显示。 */
+    if (view === 'settings' || view === 'config') render();
   }
 
   async function icsReset(anchor) {
@@ -21461,7 +21464,20 @@
   /* 开关是「点击」不是「输入」：单独 click 委托（habit/task 通用，批 6 补） */
   document.addEventListener('click', function (e) {
     const swT = e.target.closest('[data-role="notify-switch"]');
-    if (swT) { swT.classList.toggle('on'); swT.setAttribute('aria-checked', swT.classList.contains('on')); }
+    if (swT) { swT.classList.toggle('on'); swT.setAttribute('aria-checked', swT.classList.contains('on')); return; }
+    /* v315：置顶开关（倒数日弹窗）——原先只有 notify-switch 有处理器，
+       pin-switch 点不动，保存时恒为 false（置顶只能靠卡片上的图钉按钮）。 */
+    const pinT = e.target.closest('[data-role="pin-switch"]');
+    if (pinT) { pinT.classList.toggle('on'); pinT.setAttribute('aria-checked', pinT.classList.contains('on')); return; }
+    /* v315：清债弹窗的通知开关——没填还款日时是 locked 态。
+       注意 .sw.locked 只有 opacity/cursor（app.css），没有 pointer-events:none，
+       所以必须在这里挡住：否则界面显示「已开启」却永远不发（没有还款日就没有排程）。 */
+    const debtT = e.target.closest('[data-role="debt-notify-switch"]');
+    if (debtT) {
+      if (debtT.classList.contains('locked')) return;
+      debtT.classList.toggle('on');
+      debtT.setAttribute('aria-checked', debtT.classList.contains('on'));
+    }
   });
   document.addEventListener('input', function (e) {
     /* 目标次数变化 → 时间行数联动（多目标 N 行的行数跟着走） */
@@ -27356,7 +27372,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=314', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=315', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

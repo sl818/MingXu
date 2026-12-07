@@ -67,6 +67,8 @@ with sync_playwright() as p:
         cd('e1', '考研初试', '2026-11-20', 'exam'),
         cd('e2', '妈妈生日', '1969-11-10', 'birth', repeat='yearly'),
         cd('e3', '交房验房', '2026-11-01', notify=False),
+        # v315：标题里带引号和尖括号——曾经把格子的 title 属性截断，还注入了伪造标签
+        cd('e4', 'A"B<C>D', '2026-11-15'),
     ]
     board['data']['modules'] = {'countdown': {'on': True, 'updatedAt': ''}}
     board['data']['tasks'] = [
@@ -129,7 +131,25 @@ with sync_playwright() as p:
     pg.wait_for_timeout(700)
     chk('开回来后标记恢复', pg.locator('.cal-task.is-cd').count() >= 3, str(pg.locator('.cal-task.is-cd').count()))
 
-    print('\n[6] 无 JS 异常')
+    print('\n[6] 标题含引号 / 尖括号不会破坏格子（v315 修复：曾未转义）')
+    c15 = pg.evaluate("""(ds) => {
+        const el = document.querySelector('.cal-cell[data-date="' + ds + '"]');
+        if (!el) return null;
+        return {
+            title: el.getAttribute('title') || '',
+            raw: el.outerHTML,
+            text: el.textContent || '',
+            tasks: el.querySelectorAll('.cal-task').length
+        };
+    }""", '2026-11-15')
+    chk('格子的 title 里能看到完整标题', bool(c15) and 'A"B<C>D' in c15['title'],
+        str(c15 and c15['title'])[:120])
+    chk('★格子里没有多出被挤出来的坏文本（未转义时属性会提前闭合、标题后半截变成正文）',
+        bool(c15) and 'b<c' not in c15['text'], (c15['text'][:80] if c15 else ''))
+    chk('格子里只有 1 条条目（没被注出多余元素）', bool(c15) and c15['tasks'] == 1,
+        str(c15 and c15['tasks']))
+
+    print('\n[7] 无 JS 异常')
     chk('无 JS 异常', not errs, str(errs[:2]))
 
     print('\n===== 日历里的倒数日：%d 通过 / %d 失败 =====' % (PASS, FAIL))

@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 head = io.open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
@@ -24,6 +25,9 @@ _orig_post = H.do_POST
 def _get(self):
     if self.path.startswith('/api.php') and 'action=ics_status' in self.path:
         MOCK['status'] += 1
+        # v315：故意延迟 400ms —— 线上首屏是「读取中」，状态回来后必须自己重绘。
+        # 响应太快会把「取状态后没重绘」的旧 bug 藏掉（页面上任何一次别的重绘都会顺手刷好）。
+        time.sleep(0.4)
         self._j({'ok': True, 'url': MOCK['url']})
         return
     _orig_get(self)
@@ -90,13 +94,17 @@ with sync_playwright() as p:
 
     print('\n[1] 还没生成时')
     nav(pg, 'config')
-    pg.wait_for_timeout(900)
+    pg.wait_for_timeout(1500)
     chk('设置页有「日历订阅」区块',
         pg.locator('.ntf-head', has_text='日历订阅').count() == 1)
     chk('没有订阅输入框', pg.locator('#ics-url').count() == 0)
     gen = pg.locator('[data-act="ics-reset"]')
     chk('给出「生成订阅链接」按钮', gen.count() == 1 and '生成订阅链接' in gen.inner_text(),
         gen.inner_text() if gen.count() else '')
+    # v315：首屏先渲染成「读取中」，状态回来后必须自己重绘，不能卡在读取中
+    states = pg.evaluate("() => [...document.querySelectorAll('.ntf-state')].map(e=>e.textContent)")
+    chk('★状态不是停在「读取中」（首屏取到状态后自己重绘）',
+        not any('读取中' in (x or '') for x in states), str(states))
     chk('导出文件按钮仍在', pg.locator('[data-act="ics-export"]').count() == 1)
     chk('状态文案是「还没生成」',
         any('还没生成' in (x or '') for x in

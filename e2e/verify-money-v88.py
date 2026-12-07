@@ -158,7 +158,36 @@ with sync_playwright() as p:
     chk('删除后少一张卡', pg.locator('.mdebt').count() == n0 - 1,
         '%d -> %d' % (n0, pg.locator('.mdebt').count()))
 
-    print('\n[9] 没有 JS 异常')
+    print('\n[9] 弹窗里的提醒开关（v315 修复：原先点不动）')
+    pg.click('[data-act="subtab"][data-page="money"][data-tab="debts"]')
+    pg.wait_for_timeout(600)
+    pg.click('.mdebt [data-act="money-debt-edit"]')
+    pg.wait_for_timeout(500)
+    sw = '#money-form [data-role="debt-notify-switch"]'
+    # 提醒区是折叠的，先展开（否则开关不可见）
+    pg.eval_on_selector('#money-form details', 'el => { el.open = true; }')
+    pg.wait_for_timeout(300)
+    chk('弹窗有提醒开关', pg.locator(sw).count() == 1)
+    # 这笔债没填还款日 → locked：点它不能变开（否则界面显示「已开启」却永远不发）
+    cls0 = pg.locator(sw).get_attribute('class') or ''
+    chk('没填还款日时是锁定态', 'locked' in cls0, cls0)
+    pg.click(sw)
+    pg.wait_for_timeout(250)
+    cls1 = pg.locator(sw).get_attribute('class') or ''
+    chk('★锁定态点不动', 'on' not in cls1, cls1)
+    # 填了还款日 → 解锁，可以开关
+    pg.fill('#money-form input[name="due"]', '5')
+    pg.wait_for_timeout(300)
+    cls2 = pg.locator(sw).get_attribute('class') or ''
+    chk('填了还款日就解锁', 'locked' not in cls2, cls2)
+    pg.click(sw)
+    pg.wait_for_timeout(250)
+    cls3 = pg.locator(sw).get_attribute('class') or ''
+    chk('★解锁后点得动', 'on' in cls3, cls3)
+    pg.evaluate("() => { const b = document.querySelector('#money-form [data-act=\"close-modal\"]'); if (b) b.click(); }")
+    pg.wait_for_timeout(400)
+
+    print('\n[10] 没有 JS 异常')
     chk('无 pageerror', not errs, str(errs[:2]))
     br.close()
 

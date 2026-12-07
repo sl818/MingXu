@@ -252,7 +252,26 @@ with sync_playwright() as p:
     pg.wait_for_timeout(700)
     chk('重新开启后入口回来', pg.locator('.sidebar [data-nav="countdown"]').count() == 1)
 
-    print('\n[13] 无 JS 异常')
+    print('\n[13] 弹窗里的置顶开关（v315 修复：原先点不动）')
+    pg.evaluate("() => document.querySelector('[data-nav=\"countdown\"]').click()")
+    pg.wait_for_timeout(700)
+    pg.click('.page-head [data-act="cd-new"]')
+    pg.wait_for_timeout(500)
+    chk('弹窗有置顶开关', pg.locator('#cd-form [data-role="pin-switch"]').count() == 1)
+    pin_cls0 = pg.locator('#cd-form [data-role="pin-switch"]').get_attribute('class') or ''
+    chk('新条目默认不置顶', 'on' not in pin_cls0, pin_cls0)
+    pg.click('#cd-form [data-role="pin-switch"]')
+    pg.wait_for_timeout(250)
+    pin_cls1 = pg.locator('#cd-form [data-role="pin-switch"]').get_attribute('class') or ''
+    chk('★点一下开关变成开启态', 'on' in pin_cls1, pin_cls1)
+    pg.fill('#cd-form input[name="title"]', '置顶测试')
+    pg.fill('#cd-form input[name="date"]', '2026-12-02')
+    pg.click('#cd-form button[type="submit"]')
+    pg.wait_for_timeout(800)
+    chk('★保存后卡片带置顶态', (card_of(pg, '置顶测试') or {}).get('pin') is True,
+        str(card_of(pg, '置顶测试')))
+
+    print('\n[14] 无 JS 异常')
     chk('桌面无 JS 异常', not errs, str(errs[:2]))
 
     print('\n===== 倒数日独立页：%d 通过 / %d 失败 =====' % (PASS, FAIL))
