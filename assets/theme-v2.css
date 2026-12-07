@@ -1573,15 +1573,15 @@ body{
 
 /* ---------- 8. 日历：底部卡片行 ---------- */
 /* 右侧 340px 窄栏取消：日历 770 高、倒数日卡只有 100 高，右边空出一大片纸。
-   DESIGN 的首条布局规则是「任何页面都不允许长出第二列」，这里回到单列，
-   倒数日变成底部四张卡里的第一张（空态时也是一句完整的话，不是一块空洞）。 */
+   DESIGN 的首条布局规则是「任何页面都不允许长出第二列」，这里回到单列。
+   v313：倒数日整块抽成独立页，底部只剩三张卡（本月小结 / 本月心情 / 体重）。
+   列数不再写死 4 —— 用 auto-fit，卡片几张就铺几列，将来增删卡片不用再改这里。 */
 .cal-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;}
-.cal-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.cal-cards{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;}
 @media (max-width:1240px){.cal-cards{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:760px){.cal-cards{grid-template-columns:minmax(0,1fr);}}
-/* app.css 在 ≤1180 让第三张卡跨两列；四张卡时这条会把行拉歪 */
+/* app.css 在 ≤1180 让第三张卡跨两列；三张卡时这条会把行拉歪 */
 .cal-cards > .cal-side-panel:nth-child(3){grid-column:auto;}
-/* 四张卡同高：倒数日内容通常最短，但底边必须和邻居齐 */
 .cd-panel{align-self:stretch;}
 .cd-panel .cd-empty{
   margin-top:10px;border-color:var(--line-strong);border-radius:10px;
@@ -1599,6 +1599,116 @@ body{
 .cd-num b{font-family:var(--font-sans);font-size:26px;font-weight:700;letter-spacing:-.02em;}
 .cd-main b{font-size:14px;}
 .cd-item{border-radius:10px;}
+
+/* ---------- 8b. 倒数日独立页（v313） ---------- */
+/* 从日历页底部卡片抽出来单独成页。一屏看全所有日子：数值带 + 分组 + 卡片网格。
+   卡片不是「行的换皮」——一行里塞不下「距离…还有 / 还有几天 / 哪一天 / 备注」四层，
+   竖排之后大数字才有位置（这是天数页唯一的主角）。
+   分组的先后顺序就是「今天 → 未来 → 已过去」，组内置顶优先、其余按天数。 */
+.cd-sec{margin-top:22px;}
+.cd-sec:first-of-type{margin-top:10px;}
+.cd-sec-t{display:flex;align-items:center;gap:7px;margin:0 0 10px;
+  font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--muted);}
+.cd-sec-t::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--line-strong);flex:none;}
+.cd-sec-t b{font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;}
+.cd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;}
+/* 卡片：2026-12-07 陛下给的新样式（温暖立体 + 一条一个颜色）。
+   --cd 是这一条的主色：分类给默认值，弹窗里选的颜色用行内 style 覆盖。
+   底色 = 该色 7% 混纸白，描边 22%，右上角一团 30% 的光晕，底部分隔线也跟着走。 */
+.cd-card{--cd:#b8a895;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:4px;padding:18px 18px 10px;border-radius:18px;
+  background:color-mix(in srgb,var(--cd) 9%,var(--surface));
+  border:1px solid color-mix(in srgb,var(--cd) 26%,var(--line));
+  box-shadow:0 1px 2px rgba(139,112,82,.06),0 4px 8px rgba(139,112,82,.07),0 10px 20px rgba(139,112,82,.08);
+  transition:transform .25s ease,box-shadow .25s ease;}
+/* 顶部高光 + 右上角一片极淡的光晕；两层都压在内容下面。
+   光晕半径要远大于卡片、透明度要低，否则会变成一块「污渍」。 */
+.cd-card::before{content:"";position:absolute;left:0;right:0;top:0;height:36%;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,.38),rgba(255,255,255,0));}
+.cd-card::after{content:"";position:absolute;top:-90px;right:-80px;width:280px;height:230px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,color-mix(in srgb,var(--cd) 17%,transparent) 0%,transparent 72%);}
+.cd-card > *{position:relative;z-index:1;}
+.cd-card:hover{transform:translateY(-3px);
+  box-shadow:0 3px 6px rgba(139,112,82,.09),0 8px 16px rgba(139,112,82,.11),0 16px 32px rgba(139,112,82,.13);}
+/* 分类默认色：用户没单独选色时，它就是这张卡的主色 */
+.cd-card.cat-birth{--cd:#e76f6f;}
+.cd-card.cat-anniv{--cd:#c49a6c;}
+.cd-card.cat-fest{--cd:#59a878;}
+.cd-card.cat-exam{--cd:#5b8ed8;}
+.cd-card.past{background:color-mix(in srgb,var(--cd) 4%,var(--surface-2));}
+/* 置顶：左侧一道蓝条。蓝=操作色，与卡片主色分开，才不会看成「这张卡是红的」 */
+.cd-card.is-pin{box-shadow:inset 2px 0 0 var(--action),
+  0 1px 2px rgba(139,112,82,.06),0 4px 8px rgba(139,112,82,.07),0 10px 20px rgba(139,112,82,.08);}
+.cd-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:18px;}
+.cd-cat{display:inline-flex;align-items:center;gap:6px;
+  font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);}
+.cd-cat::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cd);flex:none;}
+.cd-lead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  font-size:12.5px;color:var(--muted);margin-top:2px;}
+.cd-lead b{color:var(--text);font-weight:600;}
+/* 「还有 / 已经过去」做成小胶囊：颜色的第二处落点，比整句加粗轻 */
+.cd-flag{padding:1px 8px;border-radius:99px;font-size:10.5px;font-weight:700;letter-spacing:.02em;
+  background:color-mix(in srgb,var(--cd) 24%,var(--surface));color:var(--text);}
+.cd-big{display:flex;align-items:baseline;gap:5px;margin:8px 0 6px;line-height:1;}
+.cd-big b{font-family:var(--font-sans);font-size:52px;font-weight:700;letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;}
+.cd-big i{font-style:normal;font-size:13px;color:var(--muted);}
+/* 今天没有数字可数，直接写两个字：这一档要的是「就是现在」的醒目，不是 0 */
+.cd-big.today b{font-size:36px;letter-spacing:-.02em;color:var(--accent);}
+.cd-card.past .cd-big b{color:var(--muted);}
+.cd-when{font-size:11.5px;color:var(--muted);}
+.cd-note{font-size:11.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 进度条：从「起始日」走到「目标日」。起始日不知道就不画（老数据没有添加日），
+   每年重复取上一年同月日当起点 —— 不编一个假百分比。
+   轨道必须比卡片底色深一档，否则空的那一段看不见，整条只剩一截莫名其妙的线。 */
+.cd-bar{height:5px;border-radius:99px;margin:10px 0 3px;overflow:hidden;
+  background:color-mix(in srgb,var(--cd) 26%,var(--surface));}
+.cd-bar i{display:block;height:100%;border-radius:99px;background:var(--cd);}
+.cd-card-foot{display:flex;align-items:center;gap:2px;margin-top:auto;padding-top:9px;
+  border-top:1px dashed color-mix(in srgb,var(--cd) 32%,var(--line));}
+.cd-foot-tag{margin-right:auto;font-size:10.5px;color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cd-foot-tag s{text-decoration:none;color:var(--warn);}
+.cd-card .icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;
+  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+/* 图钉吃到 currentColor 才看得出「已置顶」——emoji 图钉恒为红色，状态不可见 */
+.cd-card .icon-btn.on{color:var(--action);}
+.cd-card .icon-btn.on:hover{color:var(--action-strong);}
+/* 取色器（弹窗）：六个预设 + 一个自定义 —— 自定义那格就是习惯表单用的原生取色器 */
+.cd-colors{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.cd-sw{width:26px;height:26px;border-radius:50%;border:0;padding:0;cursor:pointer;
+  background:var(--sw);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);}
+.cd-sw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--sw);}
+.cd-sw.custom{position:relative;display:grid;place-items:center;overflow:hidden;
+  background:var(--surface-2);border:1px dashed var(--line-strong);}
+.cd-sw.custom.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--line-strong);}
+.cd-sw.custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+[data-theme="dark"] .cd-card{
+  background:color-mix(in srgb,var(--cd) 13%,var(--surface));
+  border-color:color-mix(in srgb,var(--cd) 28%,var(--line));
+  box-shadow:0 1px 2px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.3);}
+[data-theme="dark"] .cd-card::before{background:linear-gradient(to bottom,rgba(255,255,255,.07),rgba(255,255,255,0));}
+[data-theme="dark"] .cd-card::after{opacity:.55;}
+[data-theme="dark"] .cd-card:hover{box-shadow:0 4px 10px rgba(0,0,0,.36),0 14px 28px rgba(0,0,0,.4);}
+[data-theme="dark"] .cd-card.is-pin{box-shadow:inset 2px 0 0 var(--action),
+  0 1px 2px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.3);}
+@media (max-width:700px){
+  .cd-sec{margin-top:18px;}
+  .cd-grid{grid-template-columns:minmax(0,1fr);gap:12px;}
+  .cd-card{padding:16px 16px 8px;}
+  .cd-big b{font-size:42px;}
+  .cd-big.today b{font-size:30px;}
+}
+/* 日历格里的倒数日：与待办同一排（硬日子排在待办前面）。
+   待办前面是 3px 红点，倒数日改成 5px 空心菱形 —— 形状区分，不新增色相。
+   （不用 ⚑ 之类的符号：Windows 上多数中文字体没有这枚字形，会退化成黑方块。） */
+.cal-task.is-cd{font-weight:600;padding-left:9px;}
+.cal-task.is-cd::before{
+  content:"";left:0;top:50%;margin-top:-2.5px;
+  width:5px;height:5px;border-radius:1px;background:transparent;
+  border:1px solid var(--text);transform:rotate(45deg);
+}
 
 /* ---------- 9. 周视图 ---------- */
 /* 事件块原来借了两个不在令牌里的色相（用药蓝 #4c7f96、习惯棕 #b5733f）。
