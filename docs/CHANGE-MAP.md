@@ -251,6 +251,8 @@
 2. `api/ics.php`（订阅地址）
 3. `api/schedule.php` 的 `lb_schedule_notices` / `lb_schedule_debts` / `lb_schedule_countdowns`（企微推送；倒数日 v242 起带 notify 总开关 / notifyNote / 渠道下发）
 
+**倒数日（v313）**：三处口径统一为「**只出目标日当天**」——提前档位（`remindDays`）只决定推送，不进页面日历格（`dayCountdowns`）、也不进 .ics（两处都只按 `cdCycle` / `lb_cd_target` 的下一次日期生成一条事件）；每年重复用 `RRULE:FREQ=YEARLY`，2/29 平年落 2/28。页面日历的显示**不受通知开关影响**（`on` / `notify` 只管通知），只受模块开关 `isModuleOn('countdown')` 约束。`lb_cd_target` / `lb_cd_nth` 定义在 `api/ics.php`，由 `schedule.php` require 复用。
+
 `lb_schedule_day` 被前两处复用，**不要把提醒塞进去**，否则订阅里会多条目。
 
 测试：`e2e/test-ics.php`(64)、`e2e/test-schedule.php`(130)、`verify-ics-subscribe`(9)、`verify-ics-ui`。
@@ -275,7 +277,8 @@
 
 | 位置 | 说明 |
 | --- | --- |
-| `NAV` / `MORE_PAGES` / `orderedNav` | 17 个页面；手机上部分进「更多」抽屉 |
+| `NAV` / `MORE_PAGES` / `orderedNav` | 18 个页面；手机上部分进「更多」抽屉 |
+| 倒数日入口（v313） | 独立页 `countdown`，导航顺序 **日历 → 倒数日 → 统计**（同属「回顾」组）。三处同步：`VIEWS`、`NAV`、`MORE_PAGES`；模块关闭后入口隐藏（`orderedNav` 的过滤名单要加 `countdown`）、书签回仪表盘（`render()` 兜底名单同步）。日历页页头两个 `head` 各有一个「倒数日 →」按钮（`data-nav="countdown"`） |
 | 布局值域（v298） | `top`（旧顶栏，兼容不出卡）/ `flat`（平铺）/ `framed`（留白）；旧 `wide` 读取时归一为 `flat`。设置页只出「平铺 / 留白」两张卡，当前是 `top` 时追加兼容卡 |
 | 内容宽度（v298） | **唯一来源 `--shell-max`**：`top`/`flat` = `none`，`framed` = `1600`。定义在 `theme-v2.css` 顶部；`app.css` 里的 1240/1200 已被主题层覆盖，别再去那里改 |
 | 侧栏壳（v298） | `.shell-top`（固定 60，菜单键/页名/搜索/＋/铃铛/明暗/账号）+ `.sidebar`（`fixed; top:60; width:280`）+ 主区 `padding-left` 过渡。折叠走 `body.side-collapsed`，状态存 `lifeboard.side`，**两套布局共用** |
@@ -430,6 +433,7 @@
 | --- | --- |
 | `cloudPush` / `base_rev` | 乐观锁；冲突时 `mergeStates` 自动合并，**界面无提示** |
 | `mergeStates` | `habits` 以云端为主、本地只补新增 id；`checks` 按天取较大值 |
+| `mergeStates` · 倒数日（v313） | 条目按 `id` 并集，**同 id 按 `updatedAt`（数值毫秒）取较新**，否则一端刚改的颜色 / 分类 / 置顶会被另一端旧快照盖回；老条目无 `updatedAt`（=0）仍是云端为主。`modules.countdown` 也走「按 `updatedAt` 取较新」（`MODULE_KEYS.concat(['countdown'])`），它**不在 `MODULE_KEYS` 里**——`normalizeModules` 单独清洗、`setModuleOn` 单独写 `{on, updatedAt}`，别套 `moduleDefaults` |
 | `repairBackup` | 导入时的清洗；不认识顶层键要原样带过（别退回白名单） |
 | 导出 | 全量 `JSON.stringify(state)`，设置页那个就是完整备份 |
 
@@ -630,3 +634,4 @@
 | 2026-12-06 | 文档 | 表头 / 14 | **`docs/AI-PROMPT.md` 取代旧开工提示词（陛下点名：切账号后记忆不同，必须靠提示词）**：①**根因核实**——`.workbuddy/` 被 `.gitignore` 第 19 行忽略，记忆目录**不进 git**，换账号/换机器即丢失，所以「AI 该守什么规矩」必须落进 `docs/` 下的文件跟随代码走。②新版提示词**自包含**：先读三份（AI-CONTEXT 定位 / CHANGE-MAP 同步点 / HANDOFF 未开工表）、防撞车（git log+status、版本顺延）、state 三处同步与通知路由纪律、**总闸验收**（`run_e2e.py --quick` + 贴汇总 + 绿黄红○四色含义）、**打包前三查**、**smoke 时序纠正**（必须等陛下上传后再跑，提前跑必红）、收尾登记。③分**完整版**与**极简版**两段，日常小改动用极简版省 token。④旧文件 `docs/给外部AI的开工提示词.md` 标为历史存档并加跳转说明（不删除，`check-doc-anchors` 仍纳入以免反向腐化）。⑤**三份文件互相指引**：CHANGE-MAP 表头、AI-CONTEXT.md 头部、生成器骨架均加入 `AI-PROMPT.md` 指引，AI 读任一份都能发现提示词。⑥`check-doc-anchors.py` 的 DOCS 加入 `docs/AI-PROMPT.md`。测试：锚点全过、`_check_script.mjs` 通过。**未 bump 版本、未出包** | 会话：AI 提速三件套 |
 | 2026-12-06 | 文档 | 表头 / 14 | **`docs/AI-PROMPT.md` 按陛下实际在用的任务卡重写（以原件为骨架融合，不再另立结构）**：①**以陛下原任务卡为正文主干**——【任务】【先读】【防撞车】【方式】【出包】【验收】【上线】七节顺序与措辞保留，只在其间嵌入新工具：`AI-CONTEXT.md` 定位法（按行号 Read 别全文 grep）、`run_e2e.py` 总闸（`--quick` / `--module`，含绿/黄/红/○ 四色读法）、e2e 分批跑与 mock 路由提醒、`gen_ai_context.py` 刷新时机。②**保留陛下原件的精确表述**：「先出预览稿给我确认，还是直接落地（二选一写明）」「包备好即停，不主动上传，等我传完再说」「上传完成后（我说一声）跑 smoke」等，不改成臣的口气。③新增【改的时候】与【收尾登记】两节（SOP 三处同步 / 通知路由 / 版本四同步 / LF / 中文 / 地图登记）。④极简版保留。⑤文末加「提示词管不到的三件事」：`--module` 名要准（14 个已逐个实测可用）、`--expect vNNN` 要填真版本、出包与上线是两个时点。测试：锚点全过；14 个模块名 `--plan` 全通。**未 bump 版本、未出包** | 会话：AI 提速三件套 |
 | 2026-12-07 | 文档 | 14 | **倒数日独立页执行方案立项（陛下定：先出方案、再按方案落地）**：①新增 `docs/倒数日独立页执行方案.md`，把预览已定稿的卡片版（分类 / 每条配色 / 取色器 / 每年重复 / 置顶 / 进度条 / 删除气泡 + 撤销 / 模块开关）落成 11 节工单：数据模型（`countdowns` 加 cat/color/repeat/pin/start，`modules.countdown` 三处同步）、视图与导航、通知与渠道矩阵、文案变量、页面日历、ICS 三处口径、测试计划、发布、**7 个待拍板决策点**。②`HANDOFF.md` 的「已记下、未开工」表加一行：**仪表盘（今日页）重做时加日历渲染，现在不做**，届时复用 `dayCountdowns`。③`e2e/check-doc-anchors.py` 的 DOCS 与 PLAN_DOCS 均加入该工单（含拟新增符号，按待实施文档豁免）。实测锚点全过；顺带纠正一处笔误——通知模板渲染函数真名是 `lb_notify_text_render`（`api/push.php`），文档里另写的那个名字代码里不存在。**未动 index.html、未 bump 版本、未出包** | 会话：倒数日方案 |
+| 2026-12-07 | v313 | 7 / 9 / 10 / 附 / 14 | **倒数日独立页落地（只发前端；三处 PHP 未执行、不进包）**：①新页 `viewCountdown` + 卡片网格（分类 chips / 每条配色 6+1 取色器 / 每年重复 / 置顶 / 进度条 / 删除气泡+撤销），导航顺序 日历 → 倒数日 → 统计；模块开关 `modules.countdown` 三处同步（`normalizeModules` 单独清洗、`setModuleOn` 单独写 `{on,updatedAt}`、`mergeStates` 走 `MODULE_KEYS.concat(['countdown'])`）。②`countdowns` 白名单扩 `cat/color/repeat/pin/start/updatedAt`，合并改「同 id 按 `updatedAt` 取较新」（老条目无 `updatedAt` 仍云端为主）。③`cdCycle` / `cdNth`：每年重复取「下一次」，2/29 平年落 2/28；`remindItems` / `todayTodoItems` 的 view 由 `calendar` 改 `countdown` 并加模块闸。④**日历格只出目标日当天**（陛下 16:45 定）——提前档位只走推送、进通知路由用户列表，不进格子；通知开关 `on`/`notify` 只管通知，**关掉后月视图照样显示**。⑤`buildICS` 倒数日事件 UID `cd-<id>`、+15min、每年 `RRULE:FREQ=YEARLY`、过期一次性跳过；实导 .ics 验证 4 条→3 个 VEVENT、2/29 落 `20270228T090000`、无提前档位事件。⑥`NOTIFY_KIND_BY_VIEW` / `_ICON` / `_VIEW_LABEL` / `_MODULE_OF_VIEW` 四表加 countdown；模板五变量 `{倒数日名称}{剩余天数}{目标日期}{每年第几次}{倒数日分类}` **由 `CD_TPL_VARS_READY=false` 暂时挡住**（后端 push.php 未上线，露出会发出字面量，批 2 改 true）。⑦测试：`verify-countdown` 54、`verify-countdown-calendar` 14（新增：提前档位不进格子 3 项 + 关掉通知仍显示 1 项）、`verify-nav-order` 17、`verify-mobile-nav` 44、`verify-countdown-notify` 27、`verify-notify-center` 50、`verify-modal-backdrop` 37、`verify-calendar` 50、doc-anchors、node 全绿。⑧**已知缺口（前端-only 发布）**：基线 `lb_schedule_countdowns` 无模块闸 → 关模块仍推送；每年重复不推送；`api/ics.php` 未改 → 订阅里没有倒数日（与导出不一致）。三处 PHP 待批 2 装解释器后验证 | 会话：倒数日 v313 落地 |

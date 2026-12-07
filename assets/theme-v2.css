@@ -1706,18 +1706,16 @@ body{
   .cd-big b{font-size:42px;}
   .cd-big.today b{font-size:30px;}
 }
-/* 日历格里的倒数日：与待办同一排（硬日子排在待办前面）。
+/* 日历格里的倒数日：与待办同一排（硬日子排在待办前面），只出目标日当天。
    待办前面是 3px 红点，倒数日改成 5px 空心菱形 —— 形状区分，不新增色相。
    （不用 ⚑ 之类的符号：Windows 上多数中文字体没有这枚字形，会退化成黑方块。）
-   提前提醒档位那天用 .is-rem 淡一档：只做提示，别和目标日抢注意力。 */
+   提前档位只决定推送，不进格子；通知开关也不影响这里的显示。 */
 .cal-task.is-cd{font-weight:600;padding-left:9px;}
 .cal-task.is-cd::before{
   content:"";left:0;top:50%;margin-top:-2.5px;
   width:5px;height:5px;border-radius:1px;background:transparent;
   border:1px solid var(--text);transform:rotate(45deg);
 }
-.cal-task.is-cd.is-rem{font-weight:400;color:var(--muted);}
-.cal-task.is-cd.is-rem::before{border-color:var(--muted);border-style:dashed;}
 
 /* ---------- 9. 周视图 ---------- */
 /* 事件块原来借了两个不在令牌里的色相（用药蓝 #4c7f96、习惯棕 #b5733f）。

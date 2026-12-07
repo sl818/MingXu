@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """日历页里的倒数日标记（v313）。
 
-口径：目标日 = 实心条目（.cal-task.is-cd），提前提醒档位 = 淡一档（.is-rem）；
-排在待办前面；模块关掉整块不渲染。
+口径：只出目标日当天（.cal-task.is-cd）—— 提前档位只决定推送，不进格子；
+      通知开关（on / notify）只管通知，不影响显示；
+      排在待办前面；模块关掉整块不渲染。
 
 跑法：python e2e/verify-countdown-calendar.py
 """
@@ -38,8 +39,7 @@ def cell(pg, ds):
         return {
             items: [...el.querySelectorAll('.cal-task')].map(i => ({
                 t: i.textContent.trim(),
-                cd: i.classList.contains('is-cd'),
-                rem: i.classList.contains('is-rem')
+                cd: i.classList.contains('is-cd')
             })),
             more: (el.querySelector('.cal-task-more') || {}).textContent || ''
         };
@@ -66,7 +66,7 @@ with sync_playwright() as p:
     board['data']['countdowns'] = [
         cd('e1', '考研初试', '2026-11-20', 'exam'),
         cd('e2', '妈妈生日', '1969-11-10', 'birth', repeat='yearly'),
-        cd('e3', '交房验房', '2026-11-01'),
+        cd('e3', '交房验房', '2026-11-01', notify=False),
     ]
     board['data']['modules'] = {'countdown': {'on': True, 'updatedAt': ''}}
     board['data']['tasks'] = [
@@ -92,22 +92,22 @@ with sync_playwright() as p:
     hit = [x for x in (c20 or {}).get('items', []) if x['cd']]
     chk('11-20 有倒数日条目', len(hit) == 1, str(c20))
     chk('条目写的是「考研初试」', hit and '考研初试' in hit[0]['t'], str(hit))
-    chk('目标日不是 .is-rem', hit and hit[0]['rem'] is False, str(hit))
     chk('倒数日排在待办前面', (c20 or {}).get('items') and c20['items'][0]['cd'] is True, str(c20))
 
-    print('\n[2] 提前提醒档位：淡一档')
-    for ds, label in (('2026-11-19', '提前 1 天'), ('2026-11-17', '提前 3 天')):
+    print('\n[2] 提前档位不进格子（只走推送）')
+    for ds, label in (('2026-11-19', '提前 1 天'), ('2026-11-17', '提前 3 天'), ('2026-11-18', '非档位')):
         c = cell(pg, ds)
-        rem = [x for x in (c or {}).get('items', []) if x['cd'] and x['rem']]
-        chk('%s（%s）有提醒标记' % (ds, label), len(rem) == 1, str(c))
-    c18 = cell(pg, '2026-11-18')
-    chk('11-18 不在档位上，没有标记', not [x for x in (c18 or {}).get('items', []) if x['cd']], str(c18))
+        chk('%s（%s）没有倒数日标记' % (ds, label),
+            not [x for x in (c or {}).get('items', []) if x['cd']], str(c))
 
-    print('\n[3] 今天 / 已过去')
+    print('\n[3] 今天 / 已过去 / 关掉通知')
     c10 = cell(pg, '2026-11-10')
     chk('今天有生日条目', [x for x in (c10 or {}).get('items', []) if x['cd']], str(c10))
     c01 = cell(pg, '2026-11-01')
-    chk('已过去的目标日仍显示', [x for x in (c01 or {}).get('items', []) if x['cd']], str(c01))
+    hit01 = [x for x in (c01 or {}).get('items', []) if x['cd']]
+    chk('已过去的目标日仍显示', hit01, str(c01))
+    chk('关掉通知的目标日照样显示（只少一条通知）',
+        hit01 and '交房验房' in hit01[0]['t'], str(hit01))
 
     print('\n[4] 关掉模块后整块不渲染')
     pg.evaluate("() => document.querySelector('[data-nav=\"modules\"]').click()")

@@ -169,46 +169,6 @@ function lb_ics_day(string $date): DateTimeImmutable
     return $d instanceof DateTimeImmutable ? $d : new DateTimeImmutable('today', lb_ics_tz());
 }
 
-/**
- * v313：某条倒数日在 $today 看来的「下一个目标日」。
- *
- * 一次性 → 原样返回 date；每年重复 → 今年同月日，若已过则明年，
- * 2 月 29 日在平年取 2 月 28 日。
- * **与前端 cdCycle 是同一套算法，两边必须一起改**（test-schedule.php 锁 2/29 边界）。
- */
-function lb_cd_target(array $c, string $today): string
-{
-    $date = (string)($c['date'] ?? '');
-    if (($c['repeat'] ?? '') !== 'yearly' || !lb_ics_is_date($date)) {
-        return $date;
-    }
-    $m = (int)substr($date, 5, 2);
-    $d = (int)substr($date, 8, 2);
-    $y = (int)substr($today, 0, 4);
-    $at = function (int $yy) use ($m, $d): string {
-        $dim = (int)date('t', mktime(0, 0, 0, $m, 1, $yy));
-        return sprintf('%04d-%02d-%02d', $yy, $m, min($d, $dim));
-    };
-    $t = $at($y);
-    if ($t < $today) {
-        $t = $at($y + 1);
-    }
-    return $t;
-}
-
-/** v313：每年重复的「第几次」（起始年算第 1 次）；一次性返回 0 */
-function lb_cd_nth(array $c, string $target): int
-{
-    if (($c['repeat'] ?? '') !== 'yearly') {
-        return 0;
-    }
-    $date = (string)($c['date'] ?? '');
-    if (!lb_ics_is_date($date) || !lb_ics_is_date($target)) {
-        return 0;
-    }
-    return (int)substr($target, 0, 4) - (int)substr($date, 0, 4) + 1;
-}
-
 function lb_ics_clock($v, string $fallback): array
 {
     $v = is_string($v) ? $v : '';
@@ -818,40 +778,6 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
                 '💳 还款 · ' . (string)($d['name'] ?? '债务'),
                 $note,
                 'FREQ=MONTHLY;BYMONTHDAY=' . $due
-            );
-            $count++;
-        }
-    }
-
-    /* ---- v313：倒数日 —— 只出「目标日那一天」，提前档位仍由推送承担 ----
-       每年重复用 RRULE:FREQ=YEARLY，DTSTART 取「下一次」（2/29 平年落 2/28）；
-       一次性条目过期后不再挂日历。
-       **前端 buildICS 里这段必须逐条对齐**，否则「下载的日历有、订阅的没有」。
-       已知限制：日历客户端不认「提前 N 天」这种相对提醒，所以不再为档位生成事件。 */
-    if ($modOn($state, 'countdown')) {
-        foreach ((array)($state['countdowns'] ?? []) as $c) {
-            if (!is_array($c) || ($c['on'] ?? true) === false) {
-                continue;
-            }
-            $cid = (string)($c['id'] ?? '');
-            $cname = trim((string)($c['title'] ?? ''));
-            $cdate = (string)($c['date'] ?? '');
-            if ($cid === '' || $cname === '' || !lb_ics_is_date($cdate)) {
-                continue;
-            }
-            [$ch, $cm] = lb_ics_clock((string)($c['time'] ?? ''), '09:00');
-            $yearly = (($c['repeat'] ?? '') === 'yearly');
-            $startStr = $yearly ? lb_cd_target($c, $today) : $cdate;
-            if ($startStr < $today) {
-                continue;   // 一次性且已过去：不再挂在未来的日历上
-            }
-            $start = lb_ics_day($startStr)->setTime($ch, $cm);
-            $out[] = lb_ics_event(
-                'cd-' . $cid,
-                $start, $start->modify('+15 minutes'),
-                '📅 ' . $cname,
-                trim((string)($c['note'] ?? '')),
-                $yearly ? 'FREQ=YEARLY' : ''
             );
             $count++;
         }

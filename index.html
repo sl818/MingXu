@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=312">
+<link rel="stylesheet" href="assets/app.css?v=313">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=312">
+<link rel="stylesheet" href="assets/theme-v2.css?v=313">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -366,7 +366,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v312';
+  const APP_VERSION = 'v313';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -8894,24 +8894,18 @@
     return txt.length > 8 ? txt.slice(0, 8) + '…' : txt;
   }
 
-  /* v313：某天的倒数日。两种标记分开放：
-       · hit = 就是这一天（目标日）—— 格子里的实心条目；
-       · rem = 提前提醒档位命中的那天 —— 淡一档，只做提示。
-     模块关掉返回空数组；只算「还在提醒」的条目（暂停 / notify 关掉的不进格子）。 */
+  /* v313：某天的倒数日 —— 只认「目标日当天」。
+     提前档位（remindDays）只决定推送，不进日历格：日历是看日子的地方，
+     格子里已经有待办与还款，再加档位会糊成一片（Q3）。
+     通知开关（on / notify）只管通知，不影响这里 —— 关掉提醒的日子照样在日历上，
+     「除了没有通知，其他都要有」。模块关掉整块返回空数组。 */
   function dayCountdowns(ds) {
     if (!isModuleOn('countdown')) return [];
     const out = [];
     (state.countdowns || []).forEach(function (c) {
-      if (!c || c.on === false || c.notify === false) return;
-      const cy = cdCycle(c);
-      if (cy.target === ds) { out.push({ c: c, kind: 'hit' }); return; }
-      if (cy.days < 0) return;
-      const rd = Array.isArray(c.remindDays) ? c.remindDays.map(Number) : [];
-      /* 提醒日 = 目标日往前推 N 天 */
-      const gap = Math.round((parseD(cy.target).getTime() - parseD(ds).getTime()) / 86400000);
-      if (gap > 0 && rd.indexOf(gap) >= 0) out.push({ c: c, kind: 'rem' });
+      if (!c) return;
+      if (cdCycle(c).target === ds) out.push(c);
     });
-    out.sort(function (a, b) { return (a.kind === b.kind) ? 0 : (a.kind === 'hit' ? -1 : 1); });
     return out;
   }
 
@@ -9544,12 +9538,11 @@
             (db.length > 1 ? '×' + db.length : '') + '</i></span>'
         : '';
       /* 待办：桌面显示最多 2 条标题，手机上 CSS 换成「N 项」。
-         v313：倒数日排在待办前面（硬日子优先）—— 目标日一条，提前提醒日淡一档。 */
+         v313：倒数日排在待办前面（硬日子优先），只出目标日当天那一条。 */
       const cd = dayCountdowns(ds);
       const dt = dayTasks(ds);
-      const entries = cd.map(function (x) {
-        return '<i class="cal-task is-cd' + (x.kind === 'rem' ? ' is-rem' : '') + '">' +
-          esc(calTaskTitle(x.c.title)) + '</i>';
+      const entries = cd.map(function (c) {
+        return '<i class="cal-task is-cd">' + esc(calTaskTitle(c.title)) + '</i>';
       }).concat(dt.map(function (x) {
         return '<i class="cal-task">' + esc(calTaskTitle(x.title)) + '</i>';
       }));
@@ -9569,7 +9562,7 @@
         ' title="' + ds + ' · 完成 ' + st.done + '/' + st.total + (rec ? '' : '（无记录）') +
           (moodInfo ? ' · 心情：' + moodInfo.label : '') +
           (wr ? ' · 体重 ' + wr.weight + ' kg · BMI ' + wr.bmi : '') +
-          (cd.length ? ' · 倒数日 ' + cd.length + ' 项：' + cd.map(x => x.c.title).join('、') : '') +
+          (cd.length ? ' · 倒数日 ' + cd.length + ' 项：' + cd.map(x => x.title).join('、') : '') +
           (dt.length ? ' · 待办 ' + dt.length + ' 项：' + dt.map(x => x.title).join('、') : '') +
           (db.length ? ' · 还款：' + db.map(x => x.name + ' 剩 ¥' + moneyFmt(x.balance)).join('、') : '') +
           '">' +
@@ -17490,13 +17483,18 @@
       '{运动目标}': ['move'],
       '{运动模式}': ['move'],
       '{上次运动}': ['move'],
-      /* v313：倒数日专属 —— 只在「倒数日」场景露出 */
+      /* v313：倒数日专属 —— 只在「倒数日」场景露出。
+         批 1 只发前端，后端 push.php 的 $vars 还没上线；这时露出这五个变量，
+         用户插进模板后端不认，会把占位符原样发出去。所以先由 CD_TPL_VARS_READY 挡掉，
+         批 2 后端就绪后改 true 即可（下面的映射不用动）。 */
       '{倒数日名称}': ['countdown'],
       '{剩余天数}': ['countdown'],
       '{目标日期}': ['countdown'],
       '{每年第几次}': ['countdown'],
       '{倒数日分类}': ['countdown']
     };
+    const CD_TPL_VARS_READY = false;
+    const CD_TPL_VARS = ['{倒数日名称}', '{剩余天数}', '{目标日期}', '{每年第几次}', '{倒数日分类}'];
     const vars = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}',
       '{日期}', '{星期}',
       '{任务截止}', '{任务优先级}', '{标签}', '{子任务进度}',
@@ -17507,6 +17505,9 @@
       .filter(function (v) {
         const only = VARS_BY_SCENE[v];
         return !only || only.indexOf(notifyTplScene) >= 0;
+      })
+      .filter(function (v) {
+        return CD_TPL_VARS_READY || CD_TPL_VARS.indexOf(v) < 0;
       });
     const vv = notifyTplVars();
     const varRows = vars.map(function (v) {
@@ -27356,7 +27357,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=312', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=313', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
