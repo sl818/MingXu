@@ -18,8 +18,10 @@ import tempfile
 from icalendar import Calendar
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# 本机 PHP 版本随环境变，先找 php82 再退回 php81
-PHP = os.path.join(tempfile.gettempdir(), 'php82', 'php.exe')
+# 本机 PHP 版本随环境变：先认 PHP_BIN，再找 php82 / php81（与 run_e2e.py 同一顺序）
+PHP = os.environ.get('PHP_BIN', '')
+if not (PHP and os.path.exists(PHP)):
+    PHP = os.path.join(tempfile.gettempdir(), 'php82', 'php.exe')
 if not os.path.exists(PHP):
     PHP = os.path.join(tempfile.gettempdir(), 'php81', 'php.exe')
 NOW = '2026-10-25 10:00:00'
@@ -108,8 +110,23 @@ STATE = {
              'start': 5000, 'apr': 0, 'min': 0, 'due': 20, 'note': ''},
         ],
     },
+    # v313 倒数日：一次性未来 / 每年重复 / 2-29 / 已过期 / 暂停，五条各验一个分支。
+    # 前端 buildICS 与 api/ics.php 必须给出同一组事件（含 RRULE 与 DTSTART）
+    'countdowns': [
+        {'id': 'c1', 'title': '考研初试', 'date': '2026-11-20', 'note': '打印准考证',
+         'time': '10:15', 'remindDays': [3, 1, 0], 'on': True, 'repeat': '', 'cat': 'exam'},
+        {'id': 'c2', 'title': '妈妈生日', 'date': '1969-11-10', 'note': '',
+         'time': '09:00', 'remindDays': [7, 3, 1, 0], 'on': True, 'repeat': 'yearly', 'cat': 'birth'},
+        {'id': 'c3', 'title': '闰日', 'date': '2024-02-29', 'note': '',
+         'time': '08:00', 'remindDays': [1, 0], 'on': True, 'repeat': 'yearly', 'cat': 'anniv'},
+        {'id': 'c4', 'title': '已过去', 'date': '2026-10-01', 'note': '',
+         'time': '09:00', 'remindDays': [0], 'on': True, 'repeat': '', 'cat': 'other'},
+        {'id': 'c5', 'title': '暂停的', 'date': '2026-12-01', 'note': '',
+         'time': '09:00', 'remindDays': [0], 'on': False, 'repeat': '', 'cat': 'other'},
+    ],
     # v170 拆分后，四个健康模块配置在 modules；喝水 v173 起按 notifyMode 拆多时间点
     'modules': {
+        'countdown': {'on': True, 'updatedAt': ''},
         'water': {'on': True, 'name': '喝水', 'icon': '💧', 'color': '#4c7f96', 'note': '', 'unit': '杯',
                   'cups': 9, 'perMl': 250, 'goalMl': 2300,
                   'notify': True, 'suggestTime': '', 'notifyFreq': 'daily',

@@ -359,6 +359,21 @@ with sync_playwright() as pw:
     chk('喝水场景没有 {习惯截止}（只给习惯）',
         pg.locator('[data-act="notify-tpl-insert"][data-v="{习惯截止}"]').count() == 0)
 
+    # v314：倒数日场景 —— 9 通用 + 日期 + 星期 + 五个倒数日专属 = 16
+    pg.click('[data-act="notify-tpl-scene"][data-s="countdown"]')
+    pg.wait_for_timeout(400)
+    chk('倒数日场景五个专属变量都在',
+        all(pg.locator('[data-act="notify-tpl-insert"][data-v="%s"]' % v).count() == 1
+            for v in ['{倒数日名称}', '{剩余天数}', '{目标日期}', '{每年第几次}', '{倒数日分类}']),
+        pg.locator('.nr-vars').inner_text()[:200])
+    chk('倒数日场景变量条 16 个、对照表 16 行',
+        pg.locator('.nr-vars .nr-var').count() == 16 and
+        pg.locator('.nr-vartable .nr-varrow').count() == 16,
+        '%d / %d' % (pg.locator('.nr-vars .nr-var').count(),
+                     pg.locator('.nr-vartable .nr-varrow').count()))
+    chk('倒数日场景没有用药专属变量',
+        pg.locator('[data-act="notify-tpl-insert"][data-v="{药品名称}"]').count() == 0)
+
     # v295：待办场景的两个专属组
     pg.click('[data-act="notify-tpl-scene"][data-s="task"]')
     pg.wait_for_timeout(400)

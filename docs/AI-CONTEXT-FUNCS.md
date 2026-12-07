@@ -946,323 +946,323 @@
 | `notifyChannelAllOn` | 17386 | 该渠道是否在所有板块都开着（渠道一键总开关的状态；全开才 ON） |
 | `notifyRouteBoardsHtml` | 17396 |  |
 | `notifyRouteTplUserBodyHtml` | 17457 | 用户提醒文案模板的正文部分（分类切换在 notifyRouteTplHtml 里） |
-| `notifyRouteTplHtml` | 17549 |  |
-| `notifyTplVars` | 17578 |  |
-| `notifyTplApply` | 17654 |  |
-| `notifyColorHex` | 17661 | 主题色：接受 #RRGGBB 或旧关键字，返回 hex（与后端 lb_mail_color 同口径） |
-| `notifyLogoHtml` | 17669 |  |
-| `notifyMailCardHtml` | 17684 | 与后端 lb_notify_mail_card 同款（内联样式）；两边改一处必须同步另一处 |
-| `notifyTplPreview` | 17706 |  |
-| `notifyInQuietNow` | 17742 |  |
-| `notifyRowChannels` | 17757 | 这条提醒实际会走哪些渠道。 |
-| `notifyRowState` | 17771 |  |
-| `notifyLocalKind` | 17820 | 浏览器本地提醒没有 kind，靠 key 与文案反推——只用于类目展示与板块判定 |
-| `notifyPlanRows` | 17832 |  |
-| `notifyPlanFiltered` | 17886 |  |
-| `notifyPriClass` | 17909 |  |
-| `notifyCardChanRow` | 17914 | 数据列表卡片的「渠道行」——这条提醒会走哪些渠道，勾的亮、没勾的灰虚 |
-| `notifyPlanCardsHtml` | 17935 |  |
-| `renderNotifyPlanList` | 17973 | 只重绘网格与统计，不整页 render（否则下拉会丢焦点） |
+| `notifyRouteTplHtml` | 17548 |  |
+| `notifyTplVars` | 17577 |  |
+| `notifyTplApply` | 17653 |  |
+| `notifyColorHex` | 17660 | 主题色：接受 #RRGGBB 或旧关键字，返回 hex（与后端 lb_mail_color 同口径） |
+| `notifyLogoHtml` | 17668 |  |
+| `notifyMailCardHtml` | 17683 | 与后端 lb_notify_mail_card 同款（内联样式）；两边改一处必须同步另一处 |
+| `notifyTplPreview` | 17705 |  |
+| `notifyInQuietNow` | 17741 |  |
+| `notifyRowChannels` | 17756 | 这条提醒实际会走哪些渠道。 |
+| `notifyRowState` | 17770 |  |
+| `notifyLocalKind` | 17819 | 浏览器本地提醒没有 kind，靠 key 与文案反推——只用于类目展示与板块判定 |
+| `notifyPlanRows` | 17831 |  |
+| `notifyPlanFiltered` | 17885 |  |
+| `notifyPriClass` | 17908 |  |
+| `notifyCardChanRow` | 17913 | 数据列表卡片的「渠道行」——这条提醒会走哪些渠道，勾的亮、没勾的灰虚 |
+| `notifyPlanCardsHtml` | 17934 |  |
+| `renderNotifyPlanList` | 17972 | 只重绘网格与统计，不整页 render（否则下拉会丢焦点） |
 
 ### v268 站点邮件模板（16 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `siteTplVarsFor` | 17999 |  |
-| `siteTplHtmlBody` | 18007 | 站点模板正文 → HTML（与后端 lb_site_mail_tpl_html_body 同口径：文本转义、重置链接可点） |
-| `notifySiteTplHtml` | 18031 |  |
-| `notifySiteTplPreviewHtml` | 18082 | 站点邮件预览（标题/正文用假值替换；HTML 卡片同步） |
-| `notifySiteTplSync` | 18097 | 实时刷新预览 + 把编辑内容同步进状态（切场景时不丢） |
-| `notifySiteTplSave` | 18114 |  |
-| `notifySiteTplReset` | 18135 |  |
-| `notifySiteTplTest` | 18146 |  |
-| `notifyRoutePlanHtml` | 18159 |  |
-| `viewNotifyRoute` | 18201 |  |
-| `notifyRouteSaveCore` | 18230 | 保存核心。silenttrue 时静默（自动保存用，不弹「已保存」），false 弹提示 |
-| `notifyRouteSave` | 18260 |  |
-| `notifyTplSave` | 18265 |  |
-| `notifyTplReset` | 18290 |  |
-| `notifyTplResetAll` | 18304 |  |
-| `notifyRouteRefreshPlan` | 18334 |  |
+| `siteTplVarsFor` | 17998 |  |
+| `siteTplHtmlBody` | 18006 | 站点模板正文 → HTML（与后端 lb_site_mail_tpl_html_body 同口径：文本转义、重置链接可点） |
+| `notifySiteTplHtml` | 18030 |  |
+| `notifySiteTplPreviewHtml` | 18081 | 站点邮件预览（标题/正文用假值替换；HTML 卡片同步） |
+| `notifySiteTplSync` | 18096 | 实时刷新预览 + 把编辑内容同步进状态（切场景时不丢） |
+| `notifySiteTplSave` | 18113 |  |
+| `notifySiteTplReset` | 18134 |  |
+| `notifySiteTplTest` | 18145 |  |
+| `notifyRoutePlanHtml` | 18158 |  |
+| `viewNotifyRoute` | 18200 |  |
+| `notifyRouteSaveCore` | 18229 | 保存核心。silenttrue 时静默（自动保存用，不弹「已保存」），false 弹提示 |
+| `notifyRouteSave` | 18259 |  |
+| `notifyTplSave` | 18264 |  |
+| `notifyTplReset` | 18289 |  |
+| `notifyTplResetAll` | 18303 |  |
+| `notifyRouteRefreshPlan` | 18333 |  |
 
 ### 通知表单（13 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `noticeModal` | 18347 |  |
-| `saveNoticeForm` | 18411 |  |
-| `noticeSendNow` | 18444 | 单次的过期了可以直接再发一遍，不用改日期再等 |
-| `navOrderHtml` | 18460 | 设置页的「导航顺序」：只给组内 ↑↓。 |
-| `mountNavDrag` | 18504 | 设置页「导航顺序」：每次渲染后给每个组的 .dr list 挂拖拽排序。 |
-| `viewSettings` | 18525 |  |
-| `normalizeNavOrder` | 18640 | 导航顺序的清洗：只留字符串 + 去重。 |
-| `orderedNav` | 18656 |  |
-| `siteFooter` | 18676 |  |
-| `lpPageCard` | 18707 |  |
-| `lpNoteCard` | 18715 |  |
-| `landingHtml` | 18720 |  |
-| `bootSkelHtml` | 18826 | 骨架屏 HTML：骨架区（<main> 里）与这里的写法要一致，改一处记得改另一处 |
+| `noticeModal` | 18346 |  |
+| `saveNoticeForm` | 18410 |  |
+| `noticeSendNow` | 18443 | 单次的过期了可以直接再发一遍，不用改日期再等 |
+| `navOrderHtml` | 18459 | 设置页的「导航顺序」：只给组内 ↑↓。 |
+| `mountNavDrag` | 18503 | 设置页「导航顺序」：每次渲染后给每个组的 .dr list 挂拖拽排序。 |
+| `viewSettings` | 18524 |  |
+| `normalizeNavOrder` | 18639 | 导航顺序的清洗：只留字符串 + 去重。 |
+| `orderedNav` | 18655 |  |
+| `siteFooter` | 18675 |  |
+| `lpPageCard` | 18706 |  |
+| `lpNoteCard` | 18714 |  |
+| `landingHtml` | 18719 |  |
+| `bootSkelHtml` | 18825 | 骨架屏 HTML：骨架区（<main> 里）与这里的写法要一致，改一处记得改另一处 |
 
 ### 拖拽换位排序（5 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `dragReorder` | 18852 |  |
-| `updateShell` | 19155 | 侧栏壳的顶栏同步（标题 / 账号 / 提醒角标 / 折叠态） |
-| `render` | 19209 |  |
-| `bindView` | 19316 |  |
-| `bindBoardContext` | 19364 |  |
+| `dragReorder` | 18851 |  |
+| `updateShell` | 19154 | 侧栏壳的顶栏同步（标题 / 账号 / 提醒角标 / 折叠态） |
+| `render` | 19208 |  |
+| `bindView` | 19315 |  |
+| `bindBoardContext` | 19363 |  |
 
 ### 拖拽（9 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `clearDropMarks` | 19383 |  |
-| `cnDate` | 19387 |  |
-| `archiveTask` | 19399 |  |
-| `unarchiveTask` | 19409 |  |
-| `archiveModal` | 19420 |  |
-| `taskArchViewModal` | 19456 | 归档任务的只读详情（v108）。归档行里已经有完成时间/优先级/标签/截止 |
-| `dragAutoScroll` | 19495 | 列内可滚动之后，原生 HTML5 拖拽不会自己滚到可视区外—— |
-| `bindBoard` | 19508 |  |
-| `reorderTask` | 19601 |  |
+| `clearDropMarks` | 19382 |  |
+| `cnDate` | 19386 |  |
+| `archiveTask` | 19398 |  |
+| `unarchiveTask` | 19408 |  |
+| `archiveModal` | 19419 |  |
+| `taskArchViewModal` | 19455 | 归档任务的只读详情（v108）。归档行里已经有完成时间/优先级/标签/截止 |
+| `dragAutoScroll` | 19494 | 列内可滚动之后，原生 HTML5 拖拽不会自己滚到可视区外—— |
+| `bindBoard` | 19507 |  |
+| `reorderTask` | 19600 |  |
 
 ### 弹窗（9 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `stopBreathing` | 19637 |  |
-| `openBreathingModal` | 19642 |  |
-| `breathingStart` | 19664 |  |
-| `modalInputSnapshot` | 19746 | 点遮罩关闭的输入快照 / 脏检测。 |
-| `modalInputsDirty` | 19756 |  |
-| `openModal` | 19767 |  |
-| `closeModal` | 19801 |  |
-| `bindTaskForm` | 19828 |  |
-| `bindHabitForm` | 19856 |  |
+| `stopBreathing` | 19636 |  |
+| `openBreathingModal` | 19641 |  |
+| `breathingStart` | 19663 |  |
+| `modalInputSnapshot` | 19745 | 点遮罩关闭的输入快照 / 脏检测。 |
+| `modalInputsDirty` | 19755 |  |
+| `openModal` | 19766 |  |
+| `closeModal` | 19800 |  |
+| `bindTaskForm` | 19827 |  |
+| `bindHabitForm` | 19855 |  |
 
 ### 子任务（5 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `taskSubs` | 19918 |  |
-| `taskSubsHtml` | 19923 |  |
-| `taskFoldOpen` | 19935 | 折叠区里有内容就默认展开，否则用户会以为没设过。 |
-| `taskSubCount` | 19941 |  |
-| `bindTaskSubs` | 19953 |  |
+| `taskSubs` | 19917 |  |
+| `taskSubsHtml` | 19922 |  |
+| `taskFoldOpen` | 19934 | 折叠区里有内容就默认展开，否则用户会以为没设过。 |
+| `taskSubCount` | 19940 |  |
+| `bindTaskSubs` | 19952 |  |
 
 ### 待办抽屉（3 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `taskModal` | 20015 |  |
-| `prioBadgeCls` | 20021 |  |
-| `taskDateLabel` | 20025 |  |
+| `taskModal` | 20014 |  |
+| `prioBadgeCls` | 20020 |  |
+| `taskDateLabel` | 20024 |  |
 
 ### 待办评论与动态（21 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `taskLogAtMs` | 20039 | let detailTaskId ''; 当前详情抽屉任务 id（异步日志回填用） |
-| `taskLogTimeLabel` | 20044 |  |
-| `taskLogText` | 20050 |  |
-| `taskLogItemHtml` | 20062 |  |
-| `taskCommentHtml` | 20067 |  |
-| `taskTimelineHtml` | 20081 |  |
-| `taskTimelineCount` | 20093 |  |
-| `refreshTaskTimeline` | 20096 |  |
-| `addTaskComment` | 20107 |  |
-| `bindTaskTimeline` | 20124 |  |
-| `taskLogAdd` | 20172 | 写一条日志（fire and forget；未登录 / 表未迁移都静默跳过） |
-| `taskLogLoad` | 20180 |  |
-| `renderTaskDetail` | 20191 |  |
-| `bindTaskDetail` | 20275 |  |
-| `taskFormSig` | 20310 |  |
-| `isTaskDirty` | 20335 |  |
-| `tryTaskClose` | 20349 |  |
-| `dtpRangeLabel` | 20367 | 时间范围字段（v287）：一个按钮显示「起 → 止」，点击开范围面板 |
-| `dtpRangeFieldHtml` | 20385 |  |
-| `dtpRangeRefresh` | 20394 | 把四个隐藏字段的现值同步回范围按钮的文案 |
-| `renderTaskEdit` | 20404 | 编辑态表单（原 taskModal 主体）：新建态 / 详情底栏「编辑」/ ✎ 铅笔都会到这里 |
+| `taskLogAtMs` | 20038 | let detailTaskId ''; 当前详情抽屉任务 id（异步日志回填用） |
+| `taskLogTimeLabel` | 20043 |  |
+| `taskLogText` | 20049 |  |
+| `taskLogItemHtml` | 20061 |  |
+| `taskCommentHtml` | 20066 |  |
+| `taskTimelineHtml` | 20080 |  |
+| `taskTimelineCount` | 20092 |  |
+| `refreshTaskTimeline` | 20095 |  |
+| `addTaskComment` | 20106 |  |
+| `bindTaskTimeline` | 20123 |  |
+| `taskLogAdd` | 20171 | 写一条日志（fire and forget；未登录 / 表未迁移都静默跳过） |
+| `taskLogLoad` | 20179 |  |
+| `renderTaskDetail` | 20190 |  |
+| `bindTaskDetail` | 20274 |  |
+| `taskFormSig` | 20309 |  |
+| `isTaskDirty` | 20334 |  |
+| `tryTaskClose` | 20348 |  |
+| `dtpRangeLabel` | 20366 | 时间范围字段（v287）：一个按钮显示「起 → 止」，点击开范围面板 |
+| `dtpRangeFieldHtml` | 20384 |  |
+| `dtpRangeRefresh` | 20393 | 把四个隐藏字段的现值同步回范围按钮的文案 |
+| `renderTaskEdit` | 20403 | 编辑态表单（原 taskModal 主体）：新建态 / 详情底栏「编辑」/ ✎ 铅笔都会到这里 |
 
 ### 抽屉内部绑定：dtp / 预览 / 快选后同步截止时（1 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `bindTaskDrawer` | 20504 |  |
+| `bindTaskDrawer` | 20503 |  |
 
 ### 日期范围选择器（20 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `dtpSlots` | 20546 |  |
-| `dtpNextHalf` | 20563 | 自动填充：严格晚于此刻的下一个半小时整点（16:10 → 16:30、16:31 → 17:00） |
-| `dtpOneDay` | 20571 |  |
-| `dtpPanelDateText` | 20576 |  |
-| `dtpTimeVal` | 20588 |  |
-| `dtpSetTimeVal` | 20589 |  |
-| `dtpIsCross` | 20590 |  |
-| `dtpSyncEndTime` | 20592 | 跨天：止时间未设时沿用起的时间 |
-| `ensureDtpEl` | 20597 |  |
-| `bindDtpEl` | 20627 |  |
-| `dtpPickDay` | 20696 | 点日期：范围两次定起止；逆序直接拦下；单日只写当前端点 |
-| `dtpConfirm` | 20718 |  |
-| `renderDtpTimeList` | 20735 |  |
-| `openDtpTl` | 20762 |  |
-| `closeDtpTl` | 20770 |  |
-| `dtpApplyTimeInput` | 20777 |  |
-| `dtpStepTime` | 20795 |  |
-| `renderTaskDtp` | 20805 |  |
-| `openTaskDtp` | 20857 |  |
-| `closeTaskDtp` | 20888 |  |
+| `dtpSlots` | 20545 |  |
+| `dtpNextHalf` | 20562 | 自动填充：严格晚于此刻的下一个半小时整点（16:10 → 16:30、16:31 → 17:00） |
+| `dtpOneDay` | 20570 |  |
+| `dtpPanelDateText` | 20575 |  |
+| `dtpTimeVal` | 20587 |  |
+| `dtpSetTimeVal` | 20588 |  |
+| `dtpIsCross` | 20589 |  |
+| `dtpSyncEndTime` | 20591 | 跨天：止时间未设时沿用起的时间 |
+| `ensureDtpEl` | 20596 |  |
+| `bindDtpEl` | 20626 |  |
+| `dtpPickDay` | 20695 | 点日期：范围两次定起止；逆序直接拦下；单日只写当前端点 |
+| `dtpConfirm` | 20717 |  |
+| `renderDtpTimeList` | 20734 |  |
+| `openDtpTl` | 20761 |  |
+| `closeDtpTl` | 20769 |  |
+| `dtpApplyTimeInput` | 20776 |  |
+| `dtpStepTime` | 20794 |  |
+| `renderTaskDtp` | 20804 |  |
+| `openTaskDtp` | 20856 |  |
+| `closeTaskDtp` | 20887 |  |
 
 ### 删除确认气泡（3 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `ensurePopEl` | 20914 | let popOpenedAt 0 |
-| `confirmPopOpen` | 20935 |  |
-| `openConfirmPop` | 20940 | 气泡支持每场景文案（删除类统一走气泡 + 可撤销通知） |
+| `ensurePopEl` | 20913 | let popOpenedAt 0 |
+| `confirmPopOpen` | 20934 |  |
+| `openConfirmPop` | 20939 | 气泡支持每场景文案（删除类统一走气泡 + 可撤销通知） |
 
 ### 习惯周条 · 日结气泡（9 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `ensureDayTipEl` | 20979 |  |
-| `dayTipNextDue` | 20992 | 这一天之后的下一次应打卡日（「无需打卡」时给个去处，别让人以为欠账） |
-| `dayTipHtml` | 21001 |  |
-| `dayTipQuitHtml` | 21082 | 戒烟月历的当天明细（v259）：抽了几支、忍了几次、当天有没有买烟。 |
-| `openDayTip` | 21135 |  |
-| `closeDayTip` | 21162 |  |
-| `dayTipOpen` | 21169 |  |
-| `scheduleDayTipHide` | 21173 |  |
-| `closeConfirmPop` | 21196 |  |
+| `ensureDayTipEl` | 20978 |  |
+| `dayTipNextDue` | 20991 | 这一天之后的下一次应打卡日（「无需打卡」时给个去处，别让人以为欠账） |
+| `dayTipHtml` | 21000 |  |
+| `dayTipQuitHtml` | 21081 | 戒烟月历的当天明细（v259）：抽了几支、忍了几次、当天有没有买烟。 |
+| `openDayTip` | 21134 |  |
+| `closeDayTip` | 21161 |  |
+| `dayTipOpen` | 21168 |  |
+| `scheduleDayTipHide` | 21172 |  |
+| `closeConfirmPop` | 21195 |  |
 
 ### 通用「删除 + 撤销」通知（3 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `notifyUndoable` | 21205 |  |
-| `undoReinsert` | 21213 | 按原位置重插一条；有 id 的做幂等判重，连点撤销不会重复插 |
-| `deleteTaskWithUndo` | 21221 | 删除 + 撤销：抽屉与看板卡片共用一套（陛下定的 5s 撤销窗口）。 |
+| `notifyUndoable` | 21204 |  |
+| `undoReinsert` | 21212 | 按原位置重插一条；有 id 的做幂等判重，连点撤销不会重复插 |
+| `deleteTaskWithUndo` | 21220 | 删除 + 撤销：抽屉与看板卡片共用一套（陛下定的 5s 撤销窗口）。 |
 
 ### 小习惯 2.0：表单里的节奏草稿（10 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `schedRender` | 21249 |  |
-| `initSchedForm` | 21548 | 弹窗渲染后调用：把 h.sched 拷进草稿并画上选中态。 |
-| `habitModal` | 21594 |  |
-| `medFormModal` | 21682 |  |
-| `bindMedForm` | 21804 |  |
-| `profileModal` | 21870 |  |
-| `saveBodyProfileForm` | 21890 |  |
-| `weightModal` | 21925 |  |
-| `bindWeightForm` | 21960 |  |
-| `saveWeightForm` | 21984 |  |
+| `schedRender` | 21248 |  |
+| `initSchedForm` | 21547 | 弹窗渲染后调用：把 h.sched 拷进草稿并画上选中态。 |
+| `habitModal` | 21593 |  |
+| `medFormModal` | 21681 |  |
+| `bindMedForm` | 21803 |  |
+| `profileModal` | 21869 |  |
+| `saveBodyProfileForm` | 21889 |  |
+| `weightModal` | 21924 |  |
+| `bindWeightForm` | 21959 |  |
+| `saveWeightForm` | 21983 |  |
 
 ### Markdown 工具条（6 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `mdToolbarHtml` | 22028 |  |
-| `mdApply` | 22043 | 行级标记：取光标所在整行（跨行逐行），已带同款标记则取消 |
-| `essayViewModal` | 22083 | 随笔全文弹窗：只读，正文按 Markdown 渲染。 |
-| `essayModal` | 22102 |  |
-| `saveEssayForm` | 22128 |  |
-| `helpModal` | 22166 |  |
+| `mdToolbarHtml` | 22027 |  |
+| `mdApply` | 22042 | 行级标记：取光标所在整行（跨行逐行），已带同款标记则取消 |
+| `essayViewModal` | 22082 | 随笔全文弹窗：只读，正文按 Markdown 渲染。 |
+| `essayModal` | 22101 |  |
+| `saveEssayForm` | 22127 |  |
+| `helpModal` | 22165 |  |
 
 ### 动作（3 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `currentHabit` | 22189 |  |
-| `saveTaskForm` | 22193 |  |
-| `saveHabitForm` | 22306 |  |
+| `currentHabit` | 22188 |  |
+| `saveTaskForm` | 22192 |  |
+| `saveHabitForm` | 22305 |  |
 
 ### 健康模块设置表单（3 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `moduleModal` | 22463 |  |
-| `bindModuleForm` | 22520 |  |
-| `saveModuleForm` | 22546 |  |
+| `moduleModal` | 22462 |  |
+| `bindModuleForm` | 22519 |  |
+| `saveModuleForm` | 22545 |  |
 
 ### 喝水页改版（4 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `bindMovePage` | 22619 |  |
-| `bindWaterPage` | 22633 |  |
-| `saveWaterSettings` | 22709 |  |
-| `saveWaterNotify` | 22726 |  |
+| `bindMovePage` | 22618 |  |
+| `bindWaterPage` | 22632 |  |
+| `saveWaterSettings` | 22708 |  |
+| `saveWaterNotify` | 22725 |  |
 
 ### 478 呼吸法页改版（4 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `syncBreatheTimes` | 22766 | 组数一变，提醒区的时间框数量跟着变（已填的值保留，新增的补不重复的默认点）。 |
-| `bindBreathePage` | 22780 |  |
-| `saveBreatheSettings` | 22818 |  |
-| `saveBreatheNotify` | 22851 |  |
+| `syncBreatheTimes` | 22765 | 组数一变，提醒区的时间框数量跟着变（已填的值保留，新增的补不重复的默认点）。 |
+| `bindBreathePage` | 22779 |  |
+| `saveBreatheSettings` | 22817 |  |
+| `saveBreatheNotify` | 22850 |  |
 
 ### 运动 2.0（29 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `moveLoadChanCfg` | 22898 |  |
-| `moveChanState` | 22931 | 单个渠道的能力状态：{ ok, pending?, reason } |
-| `moveSportModal` | 22961 | 渠道提示的渲染放在弹窗里（要读 chanSel 闭包），这里只留能力判断 |
-| `bindMoveSportForm` | 23000 | 弹窗里的所有选择都先存在闭包里，提交时由 _moveState() 一次性取出。 |
-| `saveMoveSportForm` | 23313 |  |
-| `moveSkippedRecs` | 23399 | 跳过了记录数据的那些次（最近 7 天内的都算数，等着用户补填） |
-| `moveStalePendings` | 23411 | 跨天的待填记录（今天的 pending 由主按钮「记录数据」管，不重复提示）。 |
-| `moveUnfinishedRecs` | 23423 | 补数据列表 跳过的 + 待填的（pending），近 30 天。 |
-| `moveRecDayIndexOf` | 23434 | 这条记录是「当天第几次」（补数据列表跨天，序号要按各自那天算） |
-| `moveRecListModal` | 23442 | 补数据列表 / 今日任务记录，两个弹窗共用一套行渲染 |
-| `moveRecordModal` | 23572 |  |
-| `moveDataFields` | 23796 | 这个运动「运动后数据」要填的字段清单。 |
-| `moveFieldsFilled` | 23803 | 这条记录在指定字段里有没有填上有效数据（0 与空串都算没填） |
-| `markMovePending` | 23815 | 给某条记录打上「待填运动后数据」的标记 |
-| `saveMoveRecordForm` | 23830 |  |
-| `saveMoveNotify` | 23957 |  |
-| `movePushFixed` | 23972 | 每日步数「每次记录固定步数」：点一下直接累加，不弹输入框（v176 陛下指出过） |
-| `moveDoSport` | 24001 |  |
-| `moveSkipConfirm` | 24033 | 跳过记录这次的详细数据 —— 仍算完成，但统计里看不到时长/距离等，先讲清楚再跳 |
-| `moveSkipRec` | 24049 |  |
-| `moveUndoSport` | 24069 | 撤销：删当天这条运动的最后一条记录（多次记录时逐条退，不会一次清空整天） |
-| `moveDelSport` | 24090 |  |
-| `moveEditRecord` | 24124 |  |
-| `moveDelRecord` | 24130 | 删一条记录。keepOpentrue 时留在「补数据」弹窗里，重新打开它让列表刷新 |
-| `saveMedForm` | 24174 |  |
-| `repairBackup` | 24298 |  |
-| `handleImport` | 24476 | 从「导出备份 JSON」还原数据，让备份链条闭环。 |
-| `csvCell` | 24548 |  |
-| `download` | 24554 |  |
+| `moveLoadChanCfg` | 22897 |  |
+| `moveChanState` | 22930 | 单个渠道的能力状态：{ ok, pending?, reason } |
+| `moveSportModal` | 22960 | 渠道提示的渲染放在弹窗里（要读 chanSel 闭包），这里只留能力判断 |
+| `bindMoveSportForm` | 22999 | 弹窗里的所有选择都先存在闭包里，提交时由 _moveState() 一次性取出。 |
+| `saveMoveSportForm` | 23312 |  |
+| `moveSkippedRecs` | 23398 | 跳过了记录数据的那些次（最近 7 天内的都算数，等着用户补填） |
+| `moveStalePendings` | 23410 | 跨天的待填记录（今天的 pending 由主按钮「记录数据」管，不重复提示）。 |
+| `moveUnfinishedRecs` | 23422 | 补数据列表 跳过的 + 待填的（pending），近 30 天。 |
+| `moveRecDayIndexOf` | 23433 | 这条记录是「当天第几次」（补数据列表跨天，序号要按各自那天算） |
+| `moveRecListModal` | 23441 | 补数据列表 / 今日任务记录，两个弹窗共用一套行渲染 |
+| `moveRecordModal` | 23571 |  |
+| `moveDataFields` | 23795 | 这个运动「运动后数据」要填的字段清单。 |
+| `moveFieldsFilled` | 23802 | 这条记录在指定字段里有没有填上有效数据（0 与空串都算没填） |
+| `markMovePending` | 23814 | 给某条记录打上「待填运动后数据」的标记 |
+| `saveMoveRecordForm` | 23829 |  |
+| `saveMoveNotify` | 23956 |  |
+| `movePushFixed` | 23971 | 每日步数「每次记录固定步数」：点一下直接累加，不弹输入框（v176 陛下指出过） |
+| `moveDoSport` | 24000 |  |
+| `moveSkipConfirm` | 24032 | 跳过记录这次的详细数据 —— 仍算完成，但统计里看不到时长/距离等，先讲清楚再跳 |
+| `moveSkipRec` | 24048 |  |
+| `moveUndoSport` | 24068 | 撤销：删当天这条运动的最后一条记录（多次记录时逐条退，不会一次清空整天） |
+| `moveDelSport` | 24089 |  |
+| `moveEditRecord` | 24123 |  |
+| `moveDelRecord` | 24129 | 删一条记录。keepOpentrue 时留在「补数据」弹窗里，重新打开它让列表刷新 |
+| `saveMedForm` | 24173 |  |
+| `repairBackup` | 24297 |  |
+| `handleImport` | 24475 | 从「导出备份 JSON」还原数据，让备份链条闭环。 |
+| `csvCell` | 24547 |  |
+| `download` | 24553 |  |
 
 ### 日历导出（13 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `icsEsc` | 24595 |  |
-| `icsFold` | 24605 | RFC 5545 折行：每行不超过 75 字节，续行以单个空格开头。 |
-| `icsUtc` | 24619 |  |
-| `icsLocal` | 24627 | 本地时间字段，配合 DTSTART;TZID 使用。 |
-| `icsAddDays` | 24634 | 按天推进但保留时分。全局 addDays() 只保留年月日 |
-| `icsUtcCst` | 24640 | 把一个「北京时间的某天某时」换算成 UTC，供 RRULE 的 UNTIL 使用。 |
-| `icsEvent` | 24646 |  |
-| `buildICS` | 24669 |  |
-| `quickAddModal` | 25027 | 移动端悬浮「+」：一处进入所有新建动作 |
-| `refreshMedSheet` | 25050 |  |
-| `nextRepeatDate` | 25060 |  |
-| `completeRecurringTask` | 25072 |  |
-| `uncompleteRecurringTask` | 25106 |  |
+| `icsEsc` | 24594 |  |
+| `icsFold` | 24604 | RFC 5545 折行：每行不超过 75 字节，续行以单个空格开头。 |
+| `icsUtc` | 24618 |  |
+| `icsLocal` | 24626 | 本地时间字段，配合 DTSTART;TZID 使用。 |
+| `icsAddDays` | 24633 | 按天推进但保留时分。全局 addDays() 只保留年月日 |
+| `icsUtcCst` | 24639 | 把一个「北京时间的某天某时」换算成 UTC，供 RRULE 的 UNTIL 使用。 |
+| `icsEvent` | 24645 |  |
+| `buildICS` | 24668 |  |
+| `quickAddModal` | 25026 | 移动端悬浮「+」：一处进入所有新建动作 |
+| `refreshMedSheet` | 25049 |  |
+| `nextRepeatDate` | 25059 |  |
+| `completeRecurringTask` | 25071 |  |
+| `uncompleteRecurringTask` | 25105 |  |
 
 ### 事件绑定（1 个）
 
 | 函数 | 行号 | 职责 |
 | --- | --- | --- |
-| `goView` | 27027 | 统一跳页入口：底部 tab、抽屉、通知点击都走这里 |
+| `goView` | 27026 | 统一跳页入口：底部 tab、抽屉、通知点击都走这里 |
 
 
 ---
@@ -1282,7 +1282,7 @@
 | `admin-user-status` | 3226 | 是 |
 | `algo-open` | 14673 | 是 |
 | `app-install` | 16154 | 是 |
-| `archive-clear` | 19447 | 是 |
+| `archive-clear` | 19446 | 是 |
 | `archive-open` | 8590 | 是 |
 | `board-filter-clear` | 8599 | 是 |
 | `board-filter-day` | 8313 | 是 |
@@ -1328,10 +1328,10 @@
 | `date-shift` | 8201 | 是 |
 | `date-today` | 8194 | 是 |
 | `day-tip` | 4712 | 是 |
-| `day-tip-go` | 21075 | 是 |
+| `day-tip-go` | 21074 | 是 |
 | `essay-del` | 16059 | 是 |
 | `essay-edit` | 16058 | 是 |
-| `essay-md-toggle` | 22121 | 是 |
+| `essay-md-toggle` | 22120 | 是 |
 | `essay-new` | 16073 | 是 |
 | `essay-tag-filter` | 16049 | 是 |
 | `essay-view` | 16051 | 是 |
@@ -1362,7 +1362,7 @@
 | `mail-off` | 16940 | 是 |
 | `mail-save` | 16938 | 是 |
 | `mail-test` | 16755 | 是 |
-| `md-ins` | 22038 | 是 |
+| `md-ins` | 22037 | 是 |
 | `med-card-next` | 7770 | 是 |
 | `med-card-pick` | 7757 | 是 |
 | `med-card-prev` | 7762 | 是 |
@@ -1403,7 +1403,7 @@
 | `month-shift` | 9597 | 是 |
 | `month-summary` | 9812 | 是 |
 | `more-go` | 16096 | 是 |
-| `more-open` | 19297 | 是 |
+| `more-open` | 19296 | 是 |
 | `move-add-rec` | 10600 | 是 |
 | `move-del` | 10748 | 是 |
 | `move-do` | 10707 | 是 |
@@ -1413,19 +1413,19 @@
 | `move-log` | 10746 | 是 |
 | `move-new` | 10601 | 是 |
 | `move-rec` | 10724 | 是 |
-| `move-skip` | 23741 | 是 |
-| `move-skip-ok` | 24044 | 是 |
+| `move-skip` | 23740 | 是 |
+| `move-skip-ok` | 24043 | 是 |
 | `move-stat-metric` | 11255 | 是 |
 | `move-stat-mode` | 11160 | 是 |
 | `move-stat-range` | 11177 | 是 |
 | `move-undo` | 10703 | 是 |
-| `nav-reset` | 18497 | 是 |
+| `nav-reset` | 18496 | 是 |
 | `notice-del` | 17084 | 是 |
 | `notice-edit` | 17083 | 是 |
 | `notice-new` | 17089 | 是 |
 | `notice-send` | 17080 | 是 |
 | `notice-toggle` | 17081 | 是 |
-| `notice-wk` | 18354 | 是 |
+| `notice-wk` | 18353 | 是 |
 | `notify-board-ch` | 17404 | 是 |
 | `notify-board-toggle` | 17416 | 是 |
 | `notify-channel-master` | 17441 | 是 |
@@ -1435,24 +1435,24 @@
 | `notify-more` | 6186 | 是 |
 | `notify-off` | 16989 | 是 |
 | `notify-on` | 16990 | 是 |
-| `notify-plan-clear` | 18195 | 是 |
-| `notify-plan-item` | 17954 | 是 |
-| `notify-plan-refresh` | 18196 | 是 |
+| `notify-plan-clear` | 18194 | 是 |
+| `notify-plan-item` | 17953 | 是 |
+| `notify-plan-refresh` | 18195 | 是 |
 | `notify-quiet-toggle` | 17431 | 是 |
 | `notify-readall` | 6181 | 是 |
-| `notify-site-mailmode` | 18061 | 是 |
-| `notify-site-reset` | 18072 | 是 |
-| `notify-site-save` | 18070 | 是 |
-| `notify-site-scene` | 18044 | 是 |
-| `notify-site-test` | 18071 | 是 |
-| `notify-site-var` | 18056 | 是 |
-| `notify-tpl-insert` | 17525 | 是 |
-| `notify-tpl-mailmode` | 17531 | 是 |
-| `notify-tpl-reset` | 17541 | 是 |
-| `notify-tpl-reset-all` | 17542 | 是 |
-| `notify-tpl-save` | 17540 | 是 |
+| `notify-site-mailmode` | 18060 | 是 |
+| `notify-site-reset` | 18071 | 是 |
+| `notify-site-save` | 18069 | 是 |
+| `notify-site-scene` | 18043 | 是 |
+| `notify-site-test` | 18070 | 是 |
+| `notify-site-var` | 18055 | 是 |
+| `notify-tpl-insert` | 17524 | 是 |
+| `notify-tpl-mailmode` | 17530 | 是 |
+| `notify-tpl-reset` | 17540 | 是 |
+| `notify-tpl-reset-all` | 17541 | 是 |
+| `notify-tpl-save` | 17539 | 是 |
 | `notify-tpl-scene` | 17467 | 是 |
-| `notify-tpl-tab` | 17563 | 是 |
+| `notify-tpl-tab` | 17562 | 是 |
 | `pack-cf-edit` | 7070 | 是 |
 | `pack-cf-ok` | 7069 | 是 |
 | `pack-del` | 12621 | 是 |
@@ -1491,8 +1491,8 @@
 | `search-open` | 59 | 是 |
 | `search-pick` | 5245 | 是 |
 | `set-breathe-range` | 10250 | 是 |
-| `set-layout` | 18532 | 是 |
-| `set-mode` | 18560 | 是 |
+| `set-layout` | 18531 | 是 |
+| `set-mode` | 18559 | 是 |
 | `set-mood` | 8180 | 是 |
 | `set-stats-range` | 14677 | 是 |
 | `set-weight-range` | 14792 | 是 |
@@ -1507,20 +1507,20 @@
 | `stock-check-save` | 4330 | 是 |
 | `subtab` | 13234 | 是 |
 | `sync-dismiss` | 2078 | 是 |
-| `task-arch-view` | 19433 | 是 |
+| `task-arch-view` | 19432 | 是 |
 | `task-archive` | 8384 | 是 |
-| `task-archive-del` | 19435 | 是 |
-| `task-cancel` | 20490 | 是 |
+| `task-archive-del` | 19434 | 是 |
+| `task-cancel` | 20489 | 是 |
 | `task-del` | 8448 | 是 |
-| `task-done-toggle` | 20265 | 是 |
+| `task-done-toggle` | 20264 | 是 |
 | `task-edit` | 7913 | 是 |
-| `task-md-toggle` | 20432 | 是 |
+| `task-md-toggle` | 20431 | 是 |
 | `task-move` | 8444 | 是 |
 | `task-new` | 8572 | 是 |
 | `task-range` | 8510 | 是 |
 | `task-restore` | 8446 | 是 |
 | `task-toggle` | 7904 | 是 |
-| `task-unarchive` | 19434 | 是 |
+| `task-unarchive` | 19433 | 是 |
 | `theme` | 62 | 是 |
 | `today-collapse` | 8160 | 是 |
 | `today-expand` | 8161 | 是 |

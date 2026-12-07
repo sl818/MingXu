@@ -1084,6 +1084,13 @@ function lb_notify_habit_left(array $ev): string
     return $left > 0 ? '还差 ' . $left . ($unit !== '' ? $unit : '次') : '已达标';
 }
 
+/** v313：倒数日分类的中文名（键与前端 CD_CAT 保持一致） */
+function lb_cd_cat_cn(string $k): string
+{
+    $map = array('birth' => '生日', 'anniv' => '纪念日', 'fest' => '节日', 'exam' => '考试', 'other' => '其他');
+    return $map[$k] ?? '';
+}
+
 /** 渲染成最终发送文本（标题 + 换行 + 正文），未知占位符原样保留 */
 function lb_notify_text_render(array $tpl, array $ev): string
 {
@@ -1135,6 +1142,13 @@ function lb_notify_text_render(array $tpl, array $ev): string
         '{上次运动}' => ((string)($ev['moveLast'] ?? '') !== ''
             ? (string)$ev['moveLast'] . ((string)($ev['moveUnit'] ?? '') !== '' ? ' ' . (string)$ev['moveUnit'] : '')
             : ''),
+        /* v313：倒数日专属（只给 countdown 场景用；其余场景取不到就是空串，
+           键一个都不能删 —— 删了历史模板里的占位符会被 strtr 原样露出） */
+        '{倒数日名称}' => (string)($ev['cdName'] ?? ''),
+        '{剩余天数}' => (isset($ev['cdLeft']) ? (string)(int)$ev['cdLeft'] : ''),
+        '{目标日期}' => (string)($ev['cdDate'] ?? ''),
+        '{每年第几次}' => ((int)($ev['cdNth'] ?? 0) > 0 ? (string)(int)$ev['cdNth'] : ''),
+        '{倒数日分类}' => lb_cd_cat_cn((string)($ev['cdCat'] ?? '')),
     ];
     $title = trim(strtr((string)($scene['title'] ?? '{标题}'), $vars));
     $body = trim(strtr((string)($scene['body'] ?? '{正文}'), $vars));

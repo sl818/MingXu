@@ -376,8 +376,52 @@ chk('周几型：UID 带星期后缀（时间相同也不撞）',
     strpos($wdIcs['text'], 'UID:habit-hwf1-1-09:15@') !== false
     && strpos($wdIcs['text'], 'UID:habit-hwf1-4-09:15@') !== false);
 
+/* v313：倒数日 —— 只出目标日当天，每年重复用 RRULE，提前档位不进订阅 */
+$cdState = static function (array $list, array $mod = []): array {
+    return ['countdowns' => $list, 'modules' => array_merge(['countdown' => ['on' => true]], $mod)];
+};
+$cd = static function (array $over = []): array {
+    return array_merge([
+        'id' => 'c1', 'title' => '考研初试', 'date' => '2026-11-20', 'note' => '',
+        'time' => '10:15', 'remindDays' => [3, 1, 0], 'on' => true, 'repeat' => '', 'cat' => 'exam',
+    ], $over);
+};
+
+$cdBuilt = lb_ics_build($cdState([$cd()]), $now);
+chk('倒数日进订阅', strpos($cdBuilt['text'], 'UID:cd-c1@') !== false, (string)$cdBuilt['count']);
+chk('倒数日标题带 📅', strpos($cdBuilt['text'], 'SUMMARY:📅 考研初试') !== false);
+chk('一次性用设定时刻', strpos($cdBuilt['text'], 'DTSTART;TZID=Asia/Shanghai:20261120T101500') !== false);
+chk('一次性不写 RRULE', strpos($cdBuilt['text'], 'RRULE:FREQ=YEARLY') === false);
+chk('提前档位不多出事件（remindDays 只影响推送）',
+    substr_count($cdBuilt['text'], 'UID:cd-c1@') === 1, (string)substr_count($cdBuilt['text'], 'UID:cd-c1@'));
+
+$cdPast = lb_ics_build($cdState([$cd(['date' => '2026-10-01'])]), $now);
+chk('过期的一次性不进订阅', strpos($cdPast['text'], 'UID:cd-c1@') === false);
+
+$cdYear = lb_ics_build($cdState([$cd(['date' => '2026-12-25', 'time' => '08:30', 'repeat' => 'yearly'])]), $now);
+chk('每年重复写 RRULE:FREQ=YEARLY', strpos($cdYear['text'], 'RRULE:FREQ=YEARLY') !== false);
+chk('每年重复起点取下一次', strpos($cdYear['text'], 'DTSTART;TZID=Asia/Shanghai:20261225T083000') !== false);
+
+/* 2/29：2026 是平年，下一次落在 2027-02-28 */
+$cdLeap = lb_ics_build($cdState([$cd(['date' => '2024-02-29', 'time' => '09:00', 'repeat' => 'yearly'])]), $now);
+chk('2/29 平年落 2/28', strpos($cdLeap['text'], 'DTSTART;TZID=Asia/Shanghai:20270228T090000') !== false);
+
+$cdOff = lb_ics_build($cdState([$cd()], ['countdown' => ['on' => false]]), $now);
+chk('模块关掉不进订阅', strpos($cdOff['text'], 'UID:cd-c1@') === false);
+
+$cdOnOff = lb_ics_build($cdState([$cd(['on' => false])]), $now);
+chk('单条暂停不进订阅', strpos($cdOnOff['text'], 'UID:cd-c1@') === false);
+
+/* 通知开关只管通知：关掉后日历订阅照样有（陛下 2026-12-07 口径） */
+$cdNoNotify = lb_ics_build($cdState([$cd(['notify' => false])]), $now);
+chk('关掉通知不影响订阅', strpos($cdNoNotify['text'], 'UID:cd-c1@') !== false);
+
+$cdNoTime = lb_ics_build($cdState([$cd(['time' => '9:00'])]), $now);
+chk('时刻非法时回落 09:00', strpos($cdNoTime['text'], '20261120T090000') !== false);
+
 echo "\n" . str_repeat('=', 46) . "\n";
 echo 'PASS ' . $pass . ' / ' . ($pass + count($fails)) . "\n";
+
 if ($fails) {
     foreach ($fails as $f) {
         echo '  FAIL: ' . $f . "\n";

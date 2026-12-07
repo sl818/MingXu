@@ -490,6 +490,54 @@ foreach ($dayPlan2 as $x) {
 }
 chk('倒数日不进日历订阅（lb_schedule_day 不含 countdown）', $cdInDay === 0);
 
+/* ---- v313：每年重复 / 2-29 / 模块闸 / 模板变量 ---- */
+$yearly = static function (array $over = []): array {
+    return array_merge([
+        'id' => 'cdy', 'title' => '妈妈生日', 'date' => '1969-11-10', 'note' => '',
+        'time' => '09:00', 'remindDays' => [3, 1, 0], 'on' => true, 'repeat' => 'yearly', 'cat' => 'birth',
+    ], $over);
+};
+
+chk('每年重复：当天发一条', count($cdsOf([$yearly()], '2026-11-10')) === 1);
+chk('每年重复：提前 3 天按下一次算', count($cdsOf([$yearly()], '2026-11-07')) === 1);
+chk('每年重复：提前 1 天按下一次算', count($cdsOf([$yearly()], '2026-11-09')) === 1);
+chk('每年重复：不在档位不发', count($cdsOf([$yearly()], '2026-11-05')) === 0);
+chk('每年重复：过了当天不当作已过去（下一次在明年，不在档位）',
+    count($cdsOf([$yearly()], '2026-11-11')) === 0);
+chk('每年重复：明年档位仍能命中',
+    count($cdsOf([$yearly()], '2027-11-09')) === 1);
+
+$yBody = $cdsOf([$yearly()], '2026-11-07')[0]['body'] ?? '';
+chk('每年重复：正文写的是下一次日期', strpos((string)$yBody, '2026-11-10') !== false, (string)$yBody);
+chk('每年重复：正文写还有 3 天', strpos((string)$yBody, '还有 3 天') !== false, (string)$yBody);
+
+/* 2/29：2026 是平年 → 下一次 2026-02-28；起始年 2024，所以是第 3 次 */
+$leap = $yearly(['id' => 'cdl', 'date' => '2024-02-29', 'remindDays' => [1, 0]]);
+$leapHit = $cdsOf([$leap], '2026-02-27');
+chk('2/29 平年：提前 1 天命中', count($leapHit) === 1, (string)count($leapHit));
+chk('2/29 平年：目标日落在 2/28',
+    strpos((string)($leapHit[0]['body'] ?? ''), '2026-02-28') !== false, (string)($leapHit[0]['body'] ?? ''));
+chk('2/29 平年：每年第几次 = 3', ($leapHit[0]['cdNth'] ?? 0) === 3, (string)($leapHit[0]['cdNth'] ?? ''));
+chk('2/29 平年：当天也算命中', count($cdsOf([$leap], '2026-02-28')) === 1);
+
+/* 模板变量：五个都在，且与正文口径一致 */
+$varEv = $cdsOf([$leap], '2026-02-27')[0] ?? [];
+chk('变量 cdName', ($varEv['cdName'] ?? '') === '妈妈生日', (string)($varEv['cdName'] ?? ''));
+chk('变量 cdLeft = 1', ($varEv['cdLeft'] ?? -1) === 1, (string)($varEv['cdLeft'] ?? ''));
+chk('变量 cdDate = 2026-02-28', ($varEv['cdDate'] ?? '') === '2026-02-28', (string)($varEv['cdDate'] ?? ''));
+chk('变量 cdNth = 3', ($varEv['cdNth'] ?? -1) === 3, (string)($varEv['cdNth'] ?? ''));
+chk('变量 cdCat = birth', ($varEv['cdCat'] ?? '') === 'birth', (string)($varEv['cdCat'] ?? ''));
+$oneEv = $cdsOf([$cd([])], '2026-11-17')[0] ?? [];
+chk('一次性条目的 cdNth = 0', ($oneEv['cdNth'] ?? -1) === 0, (string)($oneEv['cdNth'] ?? ''));
+
+/* 模块闸：关掉整块不产（与前端 isModuleOn 同口径） */
+chk('模块关掉不排倒数日',
+    count(lb_schedule_countdowns(['countdowns' => [$cd([])], 'modules' => ['countdown' => ['on' => false]]], '2026-11-17')) === 0);
+chk('模块开着照排',
+    count(lb_schedule_countdowns(['countdowns' => [$cd([])], 'modules' => ['countdown' => ['on' => true]]], '2026-11-17')) === 1);
+chk('没有 modules 字段时默认开',
+    count(lb_schedule_countdowns(['countdowns' => [$cd([])]], '2026-11-17')) === 1);
+
 /* ------------------------------------------------------------------ */
 echo '[6] 还款提醒' . PHP_EOL;
 

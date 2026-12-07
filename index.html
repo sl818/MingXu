@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=313">
+<link rel="stylesheet" href="assets/app.css?v=314">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=313">
+<link rel="stylesheet" href="assets/theme-v2.css?v=314">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -366,7 +366,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v313';
+  const APP_VERSION = 'v314';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -17483,17 +17483,16 @@
       '{运动目标}': ['move'],
       '{运动模式}': ['move'],
       '{上次运动}': ['move'],
-      /* v313：倒数日专属 —— 只在「倒数日」场景露出。
-         批 1 只发前端，后端 push.php 的 $vars 还没上线；这时露出这五个变量，
-         用户插进模板后端不认，会把占位符原样发出去。所以先由 CD_TPL_VARS_READY 挡掉，
-         批 2 后端就绪后改 true 即可（下面的映射不用动）。 */
+    /* v313：倒数日专属 —— 只在「倒数日」场景露出。
+       v314：后端 api/push.php 的 $vars 已上线并跑过单测，变量放开。
+       （v313 曾用 CD_TPL_VARS_READY=false 挡住：那时后端不认，露出会发出字面量） */
       '{倒数日名称}': ['countdown'],
       '{剩余天数}': ['countdown'],
       '{目标日期}': ['countdown'],
       '{每年第几次}': ['countdown'],
       '{倒数日分类}': ['countdown']
     };
-    const CD_TPL_VARS_READY = false;
+    const CD_TPL_VARS_READY = true;
     const CD_TPL_VARS = ['{倒数日名称}', '{剩余天数}', '{目标日期}', '{每年第几次}', '{倒数日分类}'];
     const vars = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}',
       '{日期}', '{星期}',
@@ -27357,7 +27356,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=313', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=314', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

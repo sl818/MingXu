@@ -22,8 +22,10 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# 本机 PHP 版本随环境变，先找 php82 再退回 php81
-PHP = os.path.join(tempfile.gettempdir(), 'php82', 'php.exe')
+# 本机 PHP 版本随环境变：先认 PHP_BIN，再找 php82 / php81（与 run_e2e.py 同一顺序）
+PHP = os.environ.get('PHP_BIN', '')
+if not (PHP and os.path.exists(PHP)):
+    PHP = os.path.join(tempfile.gettempdir(), 'php82', 'php.exe')
 if not os.path.exists(PHP):
     PHP = os.path.join(tempfile.gettempdir(), 'php81', 'php.exe')
 SITE = os.path.join(tempfile.gettempdir(), 'lb-http-test')
