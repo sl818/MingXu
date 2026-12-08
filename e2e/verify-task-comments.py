@@ -109,7 +109,16 @@ with sync_playwright() as p:
     rec('新建写入 create 日志', 'create' in types, str(types))
     # 标为完成 -> status
     pg.click('#task-drawer [data-act="task-done-toggle"]')
-    pg.wait_for_timeout(700)
+    # v308 起抽屉里有过渡动画，播完才进回调 save()/render()/taskLogAdd()；
+    # 之后还要 POST task_log_add → GET task_log_list 回读 → refreshTaskTimeline 重绘。
+    # 四段异步串联，原来固定等 700ms 不够（实测约 1.2s）——改成等条件，最多 8s。
+    try:
+        pg.wait_for_function(
+            "() => { const el = document.getElementById('task-tl');"
+            " return !!(el && el.textContent.indexOf('完成了任务') >= 0); }",
+            timeout=8000)
+    except Exception:
+        pass   # 超时就让下面的断言给出失败详情，别在这里吞掉信息
     types = [x.get('type') for x in TASK_LOGS]
     rec('标为完成写入 status 日志', 'status' in types, str(types))
     rec('时间线显示「完成了任务」', '完成了任务' in (q(pg, '#task-tl') or ''), q(pg, '#task-tl'))

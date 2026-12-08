@@ -79,7 +79,11 @@ verify-budget-actions.py
 # verify-delete-undo.py 已于 2026-12-08 修好并移除登记：v313 起倒数日独立成页，脚本还在 calendar 页找 cd-new。
 # 改导航键为 countdown，38/38 全绿。
 verify-site-mail.py
-verify-task-comments.py
+# verify-task-comments.py 已于 2026-12-08 修好并移除登记：**产品没有缺陷**——
+# task-done-toggle 的 handler 末尾就有 taskLogAdd(t.id, 'status', {from,to})，
+# taskLogLoad 里也会 refreshTaskTimeline。原脚本固定等 700ms 不够：
+# v308 过渡动画 → save/render/taskLogAdd → POST → GET 回读 → 重绘，四段异步串联约 1.2s。
+# 改成 wait_for_function 等「完成了任务」出现（最多 8s），20/20 全绿，产品代码零改动。
 verify-trend-v41.py
 # verify-weight-chart.py 已于 2026-12-08 修好并移除登记：四档文案加了「近」字（7 天 → 近 7 天），
 # 脚本两处断言没跟上。改断言（产品代码未动），27/27 全绿。
