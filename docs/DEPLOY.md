@@ -135,7 +135,7 @@ https://todo.example.com/install/
 
 1. 测试 PDO 连接；
 2. 确认数据库是空的；
-3. 执行 `db/schema.sql` 创建 `users`、`boards`、`app_settings`、`login_attempts`、`register_attempts`。
+3. 执行 `db/schema.sql` 创建 `users`、`boards`、`board_revisions`、`push_sent`、`push_log`、`user_mail_config`、`app_settings`、`login_attempts`、`register_attempts`、`email_codes`、`password_resets`、`task_logs` 共 12 张表。
 
 如果提示「数据库里已经有表」，先在宝塔里换一个空库，或删除旧表后重试。
 
@@ -561,9 +561,15 @@ cd /www/wwwroot/todo
 - `users`：`id`、`email`、`password_hash`、`display_name`、`is_admin`、`status`、`session_epoch`、`created_at`、`last_login_at`
 - `boards`：`user_id`（主键）、`data`（整份 JSON）、`rev`、`updated_at`（毫秒）
 - `board_revisions`：`id`、`user_id`、`rev`、`data`、`reason`、`created_at`；每个用户保留最近 20 版 / 30 天，仅本人可读
+- `push_sent`：推送去重表（`slot_key` + `channel` 唯一）
+- `push_log`：历史推送记录（ok / fail / skip 三态），给人看的观测日志，不参与去重
+- `user_mail_config`：用户自己的 QQ 邮箱 SMTP 配置，授权码只存密文
 - `app_settings`：`k` / `v`（`registration_open`、`invite_code`、`site_name`）
 - `login_attempts`：登录失败限流
 - `register_attempts`：注册限流
+- `email_codes`：开放注册的一次性邮箱验证码（只存 sha256，10 分钟过期，用一次作废）
+- `password_resets`：找回密码的重置令牌（只存 sha256，30 分钟过期，用一次即作废）
+- `task_logs`：待办状态变更日志（不进 `boards.data` 主快照 / JSON 导出 / 备份）
 
 管理员接口只查询 `users` 的账号字段，不读取 `boards` 或 `board_revisions`。
 

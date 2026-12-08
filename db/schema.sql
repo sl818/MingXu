@@ -116,6 +116,41 @@ CREATE TABLE IF NOT EXISTS register_attempts (
   KEY idx_register_attempts (ip, at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 注册邮箱验证：一次性验证码（开放注册用，不需要邀请码）
+-- 只存 code 的 sha256，不存明文；10 分钟过期，用一次作废（used_at）
+-- 限流在代码里做：同邮箱 60 秒一条 / 每天 10 条，同 IP 每天 20 条
+-- 迁移脚本：db/migrations/2026-11-20_email_codes.sql
+CREATE TABLE IF NOT EXISTS email_codes (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(190) NOT NULL,
+  purpose VARCHAR(16) NOT NULL DEFAULT 'register',
+  code_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL DEFAULT NULL,
+  ip VARCHAR(45) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_code_email (email, purpose),
+  KEY idx_code_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 站点邮件：找回密码的重置令牌
+-- 只存 token 的 sha256，不存明文；30 分钟过期，用一次即作废（used_at）
+-- 同一邮箱 5 分钟内只能申请一次（在代码里限流，不靠这张表）
+-- 迁移脚本：db/migrations/2026-11-20_password_reset.sql
+CREATE TABLE IF NOT EXISTS password_resets (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_reset_token (token_hash),
+  KEY idx_reset_user (user_id),
+  CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- v276：待办日志独立表（不进 boards.data 主快照 / JSON 导出 / 备份）
 CREATE TABLE IF NOT EXISTS task_logs (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
