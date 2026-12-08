@@ -65,15 +65,19 @@ test-conflict.py
 # C · 断言过期
 verify-import-keep.py
 verify-algo-modal.py
-verify-archive.py
+# verify-archive.py 已于 2026-12-08 修好并移除登记：v276 待办日志引入 task_log_add / task_log_list 两个 action，
+# 脚本 mock 没有这两条路由 → 前端拿到 404 → console error → 「无 JS 异常」断言红。补两条路由后 52/52 全绿。
 verify-board-rail.py
 verify-budget-actions.py
 verify-delete-undo.py
 verify-site-mail.py
 verify-task-comments.py
 verify-trend-v41.py
-verify-weight-chart.py
-test-merge.mjs
+# verify-weight-chart.py 已于 2026-12-08 修好并移除登记：四档文案加了「近」字（7 天 → 近 7 天），
+# 脚本两处断言没跟上。改断言（产品代码未动），27/27 全绿。
+# test-merge.mjs 已于 2026-12-08 修好并移除登记：v304 通知中心起 mergeStates 调 notifyLogMerge，
+# 脚本的 new Function 只注入 isPlainObject/mergeMoveModule/MODULE_KEYS → ReferenceError。
+# 补抠 notifyLogNorm / notifyLogLater / notifyLogMerge 三个函数注入后 15/15 全绿（纯 node，无需浏览器）。
 
 # 视觉审计（--with-audit 才会跑；audit-* 已于 2026-12-08 移出 --full 默认范围）
 audit-board-rail.py

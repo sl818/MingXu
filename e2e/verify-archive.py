@@ -61,6 +61,9 @@ class H(http.server.SimpleHTTPRequestHandler):
             if a == 'status': self._j({'ok': True, 'installed': True, 'registration_open': False})
             elif a == 'me': self._j({'ok': True, 'user': sessions.get(self._sid()), 'csrf': 'x', 'registration_open': False})
             elif a == 'load': self._j({'ok': True, 'data': board['data'], 'rev': board['rev'], 'updated_at': 1792813000000})
+            elif a == 'task_log_list':
+                # v276 待办日志：前端打开任务详情时会拉该任务的日志。空列表即可。
+                self._j({'ok': True, 'items': []})
             else: self._j({'ok': False, 'error': '?'}, 404)
         else: super().do_GET()
     def do_POST(self):
@@ -81,6 +84,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                 save_count['n'] += 1
                 board['data'] = body['data']; board['rev'] += 1
                 self._j({'ok': True, 'rev': board['rev']})
+            elif a == 'task_log_add':
+                # v276 待办日志独立表引入的 action：前端完成任务时会调它。
+                # mock 原来没有这条路由 → 404 → console error → 「无 JS 异常」断言红。
+                self._j({'ok': True})
             else: self._j({'ok': False, 'error': '?'}, 404)
         else:
             self.send_response(405); self.end_headers()

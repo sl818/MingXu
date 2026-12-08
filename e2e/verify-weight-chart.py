@@ -133,7 +133,7 @@ with sync_playwright() as p:
     rec('起始 → 当前 72.5 → 68.3', any('72.5 → 68.3' in r for r in c['rows']), str(c['rows'][:1]))
     rec('区间变化 ↓ 4.2 kg', any('4.2' in r and '↓' in r for r in c['rows']), str([r for r in c['rows'] if '变化' in r]))
     rec('最高 / 最低 72.5 / 68.3', any('72.5 / 68.3' in r for r in c['rows']), str([r for r in c['rows'] if '最高' in r]))
-    rec('四档切换且全部高亮', c['switch'] == ['7 天', '30 天', '90 天', '全部*'], str(c['switch']))
+    rec('四档切换且全部高亮', c['switch'] == ['近 7 天', '近 30 天', '近 90 天', '全部*'], str(c['switch']))
     pg.screenshot(path='design/shots/weight-chart-all.png')
 
     # 切到 7 天
@@ -141,7 +141,7 @@ with sync_playwright() as p:
     c7 = pg.evaluate(CHART)
     rec('[7天] 只剩 1 条（10-23）', c7['dots'] == 1, '%d 个' % c7['dots'])
     rec('[7天] 统计跟着变（单条持平）', any('68.3 → 68.3' in r for r in c7['rows']), str(c7['rows'][:1]))
-    rec('[7天] 按钮高亮切到 7 天', '7 天*' in c7['switch'], str(c7['switch']))
+    rec('[7天] 按钮高亮切到 7 天', '近 7 天*' in c7['switch'], str(c7['switch']))
     pg.screenshot(path='design/shots/weight-chart-7.png')
 
     # 切到 30 天

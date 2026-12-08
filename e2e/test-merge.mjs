@@ -18,15 +18,25 @@ function extractFunction(src, name) {
 const isPlainObjectSrc = extractFunction(html, 'isPlainObject');
 const mergeStatesSrc = extractFunction(html, 'mergeStates');
 const mergeMoveSrc = extractFunction(html, 'mergeMoveModule');
+/* v304 站内通知中心起 mergeStates 会调 notifyLogMerge，而它又依赖
+   notifyLogNorm / notifyLogLater —— 三个都得抠出来注入，否则 ReferenceError。 */
+const notifyLogLaterSrc = extractFunction(html, 'notifyLogLater');
+const notifyLogNormSrc = extractFunction(html, 'notifyLogNorm');
+const notifyLogMergeSrc = extractFunction(html, 'notifyLogMerge');
 
 const isPlainObject = new Function('return ' + isPlainObjectSrc)();
 const mergeMoveModule = new Function('isPlainObject', 'return ' + mergeMoveSrc)(isPlainObject);
+const notifyLogLater = new Function('return ' + notifyLogLaterSrc)();
+const notifyLogNorm = new Function('return ' + notifyLogNormSrc)();
+const notifyLogMerge = new Function('notifyLogNorm', 'notifyLogLater',
+  'return ' + notifyLogMergeSrc)(notifyLogNorm, notifyLogLater);
 /* mergeStates 里用到全局的 MODULE_KEYS —— 从 index.html 里原样抠出来，别写死 */
 const mkMatch = html.match(/const\s+MODULE_KEYS\s*=\s*\[([^\]]*)\]/);
 if (!mkMatch) throw new Error('MODULE_KEYS not found');
 const MODULE_KEYS = eval('[' + mkMatch[1] + ']');
 const mergeStates = new Function('isPlainObject', 'mergeMoveModule', 'MODULE_KEYS',
-  'return ' + mergeStatesSrc)(isPlainObject, mergeMoveModule, MODULE_KEYS);
+  'notifyLogMerge',
+  'return ' + mergeStatesSrc)(isPlainObject, mergeMoveModule, MODULE_KEYS, notifyLogMerge);
 
 let pass = 0, fail = 0;
 function eq(actual, expected, name) {
