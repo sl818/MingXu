@@ -11,7 +11,8 @@
     python tools/run_e2e.py --quick            # 日常收尾：语法 + 文档 + 后端单测 + 集成
     python tools/run_e2e.py --module habit     # 只跑某模块（+ 语法 + 文档锚点）
     python tools/run_e2e.py --module habit --with-regression   # 再加主回归三件
-    python tools/run_e2e.py --full             # 全量（含视觉 audit），40–60 分钟
+    python tools/run_e2e.py --full             # 全量（不含视觉 audit），约 60 分钟
+    python tools/run_e2e.py --full --with-audit   # 全量 + 视觉 audit，约 75 分钟
     python tools/run_e2e.py --list             # 不跑，只列清单
     python tools/run_e2e.py --plan             # 不跑，只显示将要执行的命令
 
@@ -25,7 +26,8 @@
 
 铁律（与 CHANGE-MAP 附录一致）：
     · 每个子进程独立超时（默认 300s），超时记红并继续跑下一个，从不重试。
-    · 只跑 verify-/test-/audit-/regression- 前缀与 check-doc-anchors；
+    · 只跑 verify-/test-/regression- 前缀与 check-doc-anchors；
+      audit-（视觉审计）需显式 --with-audit；
       live-*（连线上站）、shot-*（截图）、inv/estigate/recon（侦察）永不自动跑。
 """
 import argparse
@@ -109,9 +111,12 @@ GROUP_OF = {name: {'scripts': scripts} for name, scripts in GROUPS}
 # --quick：日常收尾用。只跑不依赖浏览器重度渲染、几十秒内出结论的那几组。
 QUICK_GROUPS = ['语法', '文档', '后端单测', '集成']
 
-# --full：在上面基础上，把 e2e/ 里所有 verify-/test-/audit- 脚本都纳入，
+# --full：在上面基础上，把 e2e/ 里所有 verify-/test-/regression- 脚本都纳入，
 # 已经出现在分组里的不重复跑。
-FULL_PREFIXES = ('verify-', 'test-', 'audit-', 'regression-')
+# audit-（视觉/对比度审计）默认不进 --full：2026-12-08 基线实测 15 个 audit 脚本
+# 合计 928.7s = 15.5 分钟，占全量 75.4 分钟的 20.5%，而它们只做对比度/样式取样、
+# 不验证功能。要跑它们用 --with-audit。
+FULL_PREFIXES = ('verify-', 'test-', 'regression-')
 FULL_ALLOW = ('check-doc-anchors.py',)
 
 # ---------------------------------------------------------------- 模块映射
@@ -316,6 +321,8 @@ def main():
     ap.add_argument('--php-bin', help='PHP 可执行文件路径（也可用环境变量 PHP_BIN）')
     ap.add_argument('--timeout', type=int, default=300, help='单个脚本超时秒数，默认 300')
     ap.add_argument('--json', action='store_true', help='末尾额外输出 JSON 汇总')
+    ap.add_argument('--with-audit', action='store_true',
+                    help='--full 时额外跑 audit-* 视觉审计（默认不跑：占全量 20.5% 时间且不验功能）')
     ap.add_argument('--accept-known', action='store_true',
                     help='把本次所有红追加进已知腐化清单（建立基线用，先逐个确认确实无关再开）')
     args = ap.parse_args()
@@ -356,6 +363,8 @@ def main():
     else:                                                       # --full
         seen = set()
         for gname, scripts_list in GROUPS:
+            if gname == '视觉' and not args.with_audit:
+                continue                                        # 视觉审计默认不进 --full
             plan.append((gname, scripts_list))
             for s in scripts_list:
                 seen.add(os.path.basename(s[1]))
@@ -367,8 +376,14 @@ def main():
                 continue
             if fn in RECON_ONLY or fn.startswith(('live-', 'shot-', 'shots-', 'audit-archive')):
                 continue                                        # 侦察/截图/线上跑，一律不碰
+            if fn.startswith('audit-') and not args.with_audit:
+                continue                                        # 视觉审计默认不进 --full
             if fn in FULL_ALLOW:
                 rest.append(py(fn))
+                continue
+            if fn.startswith('audit-'):
+                if args.with_audit:                              # 视觉审计需显式开启
+                    rest.append(py(fn))
                 continue
             if not fn.startswith(FULL_PREFIXES):
                 continue
