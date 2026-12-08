@@ -343,6 +343,7 @@
 | `api.php` 的 `register` | 按模式校验邀请码或验证码；验证码校验在 INSERT 之前 |
 | `email_codes` 表 | 迁移 `2026-11-20_email_codes.sql`；只存 sha256、10 分钟、一次性 |
 | 前端 | `cloudRegisterModal`（按 `data-mode` 渲两套字段）、`registerSendCode`、`regLabel()` |
+| **const 撞名坑（v317 已修）** | `cloudDoRegister()` 里局部 `const mode = form.getAttribute('data-mode')` 与函数内 `mode = 'app'`（全局模式变量）撞名，赋值抛 `TypeError: Assignment to constant variable.`，表现是**「注册成功却提示注册失败」**（账号已建成、能登录）。该 bug 由 v126 引入、存在 18 天。局部变量已改名 `regMode`——**以后在 `cloudDoRegister` 里新增局部变量别再叫 `mode`** |
 
 测试：`verify-register-code.py`(22)。
 
@@ -427,6 +428,25 @@
 
 测试：新增 `verify-admin-user.py`(43)；`verify-api-http`(33)、`verify-register-code`(22，含面板入口)、`verify-modal-backdrop`(28) 照跑。
 
+## 9.7 官网 home.html 与工作台的关系（v316 起，方案 C）
+
+| 位置 | 说明 |
+| --- | --- |
+| `home.html` | 独立官网（约 7200 行，单文件，CSS/JS 全内联）。设计稿 `_preview-landing-d-warm.html` **保留不动**——改官网就改 `home.html`，别再改设计稿 |
+| 入口 | nginx `index home.html index.php index.html …`：`/` → 官网，`/index.html` → 工作台。**仓库内没有 nginx 配置**，改配置要去宝塔面板；配置模板在 `产品页/nginx-todo.csl88.top.conf` |
+| 登录态 | 同域 session cookie（`path=/`、SameSite=Lax、httponly）。官网与工作台天然共享，**后端零改动** |
+| 官网接口 | `me` / `login` / `register` / `register_code` / `password_forgot` / `password_reset`，全部带 `X-CSRF-Token`；每次提交前先 `me` 刷新 csrf（登录会 `session_regenerate_id`，旧 token 失效） |
+| `goHome()` | 唯一的「跳官网」入口，在 `index.html` 的 `mode` 定义处。**两处豁免**：`IS_LOCAL_HOST`（localhost / 127.0.0.1 / \[::1\]——174 个 e2e 脚本未登录打开 index.html 后要点 `[data-act="cloud-login"]`，跳走会让它们第一步就失败且报错看不出根因）、`HAS_RESET_TOKEN`（`?reset=1&token=` 长度 ≥32，token 只在地址栏，跳转会丢） |
+| 调用点 | `cloudInit()` 未登录 / 连不上服务器；`cloudLogout()` 退出登录；`handleCloudError()` 的 401 分支（v317 加） |
+| 死循环防护 | 判定以 `cloudFetchMe()` 的服务端结果为准，**不看前端缓存**。官网检测到已登录会 `location.replace('index.html')` |
+| 重置链接 | `api.php` 用 `lb_site_url().'/?reset=1&token='` → **指向根路径**。官网（`#reset-form`）与工作台（`checkResetToken()`）各有一套处理，改一处要同步另一处 |
+| SW 缓存键 | navigate 必须按 `origin + pathname`（去 query）。写死 `'./index.html'` 会让官网与工作台离线缓存互相覆盖；去 query 是为了不让 `?reset=1&token=` 进缓存 |
+| 旧首页 | 主站 `landingHtml()` **只在本地 host 渲染**（e2e 脚本点登录按钮要用）；线上未登录一律跳官网。**主站旧登录弹窗 `data-act="cloud-login"` 永远别删** |
+
+测试：官网 17 项端到端 + 10 组宽度×主题（自建脚本在 `.preview-shots/`，未进 `e2e/`）。
+
+---
+
 ## 10. 云同步 / 备份
 
 | 位置 | 说明 |
@@ -436,6 +456,7 @@
 | `mergeStates` · 倒数日（v313） | 条目按 `id` 并集，**同 id 按 `updatedAt`（数值毫秒）取较新**，否则一端刚改的颜色 / 分类 / 置顶会被另一端旧快照盖回；老条目无 `updatedAt`（=0）仍是云端为主。`modules.countdown` 也走「按 `updatedAt` 取较新」（`MODULE_KEYS.concat(['countdown'])`），它**不在 `MODULE_KEYS` 里**——`normalizeModules` 单独清洗、`setModuleOn` 单独写 `{on, updatedAt}`，别套 `moduleDefaults` |
 | `repairBackup` | 导入时的清洗；不认识顶层键要原样带过（别退回白名单） |
 | 导出 | 全量 `JSON.stringify(state)`，设置页那个就是完整备份 |
+| **同步失败不切 landing（v317）** | `cloudSyncFromServer()` 里 4 处 `mode = 'landing'` 已全部去掉：同步失败停在 app 模式显示 `cloud.error` 与重试入口，不再渲染已废弃的旧首页。401 由 `handleCloudError` 走 `goHome()`。`cloudDoLogin` / `cloudDoRegister` 把 sync 移出主 try——否则同步失败会被报成「登录失败 / 注册失败」，而账号其实已经登上/建好 |
 
 测试：`verify-import-keep`(13)、`e2e/test-backup.php`。
 
@@ -639,3 +660,5 @@
 | 2026-12-07 | 测试 | 附 / 14 | **清掉 4 条 known-red（脚本跟上 UI 迁移，产品代码未动）**：`tools/e2e-known-red.txt` 归零，`--module calendar` 9/9、`--module notify` 9/9 真绿。①**verify-ics-v33**（16/16）：导航 `settings` → `config`（订阅块在配置页）；种子里的 `repeat: daily/weekly` 已失效——v300 起规范化层只保留 `monthly`、时间改用 `startTime`，改成 monthly + `startTime`，断言从 `FREQ=DAILY/WEEKLY;BYDAY` 改为 `FREQ=MONTHLY;BYMONTHDAY=25`。②**verify-ics-ui**（29/29）：`icsReset` 自 v252 走 `openConfirmPop` 气泡，脚本原来等原生 `dialog` 永远等不到——新增 `pop_confirm()` 点 `.pop.on [data-pop-yes]/[data-pop-no]`；另补一条「重新生成前弹气泡确认」。移动端补 `wait_for_selector('#ics-url')`（`ics_status` 异步回填，固定 900ms 会偶发 `w=-1`）。③**verify-remind-v33**（60/60）：同样 `settings` → `config`；`repeat: daily/weekly` 改 monthly；顺手修一处**测试自身的 bug**——打卡按钮用 `[data-act^="habit-"]` + `.first` 会点到别的动作，改精确 `[data-act="habit-ok"]`。④**verify-push-ui**（40/40）：清空确认改点气泡，文案断言跟着改成「推送会停用」（现文案是「清空后推送会停用，5 秒内可撤销找回」）。**判定依据**：四条失败点全部落在 v252（confirm → 气泡）与 v300（面板迁 config、repeat 只留 monthly）两次 UI 迁移，与倒数日无关，所以修脚本而不是改产品 | 会话：批 3 清债 |
 | 2026-12-07 | v315 | 9.4 / 7 / 附 / 14 | **线上实测查出三个真 bug 并修复（v313/v314 发布后）**：①**弹窗里的「置顶」开关点不动**——全局 click 委托只处理 `[data-role="notify-switch"]`（`pin-switch` 无处理器），保存时 `pin` 恒为 false，置顶只能靠卡片上的图钉按钮。②**清债弹窗的通知开关点不动**——`data-role="debt-notify-switch"` 同样没被委托覆盖（属性选择器精确匹配），自 `dc2629b` 引入起就是死的。修法：委托补两条分支，**清债那条必须带 `locked` 守卫**——`.sw.locked` 只有 `opacity/cursor`（app.css:4845）、没有 `pointer-events:none`，不挡就会「界面显示已开启却永远不发」（没有还款日就没有排程）。③**配置页首屏「日历订阅」卡在「读取中」**——`icsLoad()` 取到状态后只在 `view === 'settings'` 时 `render()`，而区块在 config 页；同批的 `pushLoad`/`mailLoad` 都写了 `view === 'config'`（`pushLoad` 那段注释就是 v71 修同一个 bug 的记录），只有 `icsLoad` 漏了。④附带修**日历格 title 属性未转义**：倒数日与待办标题直接拼进 HTML 属性，标题含 `"` 会截断属性并把后半截变成正文（线上实测 `A"B<C>D` → 属性在 `A` 处断开、后半截变成正文），两处都包 `esc()`。⑤顺带修 `verify-money-v95` 的**过期种子**：脚本没 mock 时钟、流水写死 `2026-11-03`，预算页显示当月 → 每月换月必红（v312 已记录），改成按当月动态生成，24/24 绿。**新增断言 12 条，每条都用 `git stash` 对照验证过「旧代码上必红」**。**全模块回归零新增失败**（所有红项均与旧代码逐一对照确认为既有腐化：task 2 / habit 5 / move 7 / stats 3 / data 1 / quit 1 / weight 1）。不碰 state 字段、不碰后端。**已上传（21:2x），冒烟 6/6（线上 v315），测试账号线上复测 17/17**：配置页**首次**进入即有订阅地址、状态不再是「读取中」；弹窗置顶开关 `sw`→`sw on` 且保存后卡片带置顶；日历格 title 完整显示 `A"B<C>D`、无挤出来的坏文本；清债开关还款日填 0 时锁定点不动、填 5 解锁后点得动；测试条目已清空、已退出登录、全程无 JS 错误 | 会话：v315 修 bug |
 | 2026-12-07 | 文档 | 附 / 1 | **新增《回归提速分析-2026-12.md》**：以 v315 那 2 小时 06 分为样本做时间账单（纯等待跑测试 ≈ 80 min，占 63%），量化测试体系的四个结构性问题——①`run_e2e.py` 串行无并发，73 个脚本顺序跑；②每个脚本自起 server + Chrome，固定开销 ≈ 9.6s × 73 ≈ 12 min；③e2e 里 **869 处 CSS 类名引用**（对比 1,094 处 `data-act`），其中 51 处集中在习惯卡、8 个类名在代码里**已完全消失**（潜伏腐化）；④**20 个红脚本（占 73 个的 27%）**，全部经 stash 对照确认为既有腐化。给出四阶段路线：第一阶段并行化 + 共享 fixture + 可诊断输出（约 1.5h → 全量扫 60 min 变 12–20 min）；第二阶段清 20 红 + `known-red` 常态化；第三阶段选择器契约 + 全面改用 `data-act` + 覆盖率卡口（把腐化从结构性问题降级为约定问题）；第四阶段抽 fixture + 拆 `index.html`。**注意：陛下 2026-12-07 决定「暂时都不做」，本文只是分析，未动工具链** | 会话：v315 复盘 |
+| 2026-12-08 | v316 | 新增 9.7 / 9.2 / 10 / 14 | **官网落地（方案 C）**：新增独立 `home.html`（设计稿保留），工作台 `index.html` 不改名，nginx 根路径指向官网；官网接真实 6 个 action（含 reset）；主站新增 `goHome()` 含本地与 reset 两处豁免；SW navigate 缓存键改按 `origin+pathname`；新增 og-cover-v2 与 apple-touch-icon-180。后端零改动，旧登录弹窗保留 | 陈下 |
+| 2026-12-08 | v317 | 9.2 / 10 / 14 | **修「注册成功却提示注册失败」**：根因是 `cloudDoRegister` 里 `const mode` 与全局 `mode='app'` 撞名抛 TypeError（v126 引入，18 天），局部改名 `regMode`；同批把 sync 移出登录/注册主 try、去掉 4 处 `mode='landing'`、401 走 `goHome()` | 陈下 |
