@@ -1,5 +1,5 @@
 """用药卡改版 + 间隔时长 验证"""
-import http.server, threading, json, socketserver, secrets
+import http.server, threading, json, socketserver, secrets, sys
 from datetime import datetime
 from playwright.sync_api import sync_playwright
 
@@ -88,6 +88,21 @@ def rec(name, ok, detail=''):
     steps.append({'name': name, 'ok': bool(ok), 'detail': detail})
     print(('PASS  ' if ok else 'FAIL  ') + name + (('  | ' + detail) if detail else ''))
 
+
+def expect_cols(vw, layout='framed'):
+    """.vital-grid 的列数断点，与 assets/theme-v2.css §7b 保持一致。
+    该处注释写明「写死两列 → 按屏宽放开」，所以断言不能写死 2 列。
+    设计再改断点时同步这一个函数即可。"""
+    if vw <= 720:
+        return 1
+    if layout == 'flat' and vw >= 1900:
+        return 5
+    if vw >= 1700:
+        return 4
+    if vw >= 1200:
+        return 3
+    return 2
+
 with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
     ctx = br.new_context(viewport={'width': 1440, 'height': 1000}, device_scale_factor=2)
@@ -104,14 +119,15 @@ with sync_playwright() as p:
     pg.fill('input[name="email"]', 'test@example.com'); pg.fill('input[name="password"]', 'test@example.com')
     pg.click('form.modal-card button[type="submit"]'); pg.wait_for_timeout(3000)
 
-    # ---------- 1. 两列布局 ----------
+    # ---------- 1. 常驻卡分列（按屏宽，不写死两列） ----------
     grid = pg.evaluate("""() => {
       const g = document.querySelector('.vital-grid');
       const cs = getComputedStyle(g);
       const cards = [...g.querySelectorAll('.vital-card')].map(e => Math.round(e.getBoundingClientRect().width));
-      return {cols: cs.gridTemplateColumns.split(' ').length, cards: cards.slice(0, 4)};
+      return {cols: cs.gridTemplateColumns.split(' ').length, vw: innerWidth, cards: cards.slice(0, 4)};
     }""")
-    rec('常驻卡改为两列', grid['cols'] == 2, f"{grid['cols']} 列 / 卡宽 {grid['cards']}")
+    rec('常驻卡按屏宽分列', grid['cols'] == expect_cols(grid['vw']),
+        f"视口 {grid['vw']} → 期望 {expect_cols(grid['vw'])} 列，实际 {grid['cols']} 列 / 卡宽 {grid['cards']}")
 
     # ---------- 2. 用药卡内嵌今日清单 ----------
     card = pg.evaluate("""() => {
@@ -194,10 +210,13 @@ with sync_playwright() as p:
         w = pg.evaluate("""() => {
           const g = document.querySelector('.vital-grid');
           return {cols: getComputedStyle(g).gridTemplateColumns.split(' ').length,
+                  vw: innerWidth,
                   ovf: document.documentElement.scrollWidth - innerWidth,
                   cardW: Math.round(document.querySelector('.med-card').getBoundingClientRect().width)};
         }""")
-        rec(f'[{layout}] 两列且无溢出', w['cols'] == 2 and w['ovf'] <= 1, json.dumps(w, ensure_ascii=False))
+        rec(f'[{layout}] 分列符合断点且无溢出',
+            w['cols'] == expect_cols(w['vw'], layout) and w['ovf'] <= 1,
+            f"视口 {w['vw']} → 期望 {expect_cols(w['vw'], layout)} 列，实际 {w['cols']} 列 / " + json.dumps(w, ensure_ascii=False))
         pg.screenshot(path=f'design/shots/medcard-v2-{layout}.png')
         pg.click('.nav-item[data-nav="settings"]'); pg.wait_for_timeout(900)
         pg.click('[data-act="set-layout"][data-layout="framed"]'); pg.wait_for_timeout(800)
@@ -230,3 +249,10 @@ passed = sum(1 for s in steps if s['ok'])
 print(f'用药卡改版：{passed}/{len(steps)} 通过')
 print('JS/console 报错:', len(errs))
 for e in errs[:6]: print('   ', e)
+
+# 退出码必须跟着失败数走：此前只 print 不 exit，13/15 也返回 0，
+# 总闸按退出码判绿 → 内部失败被当成通过（2026-12-08 修）。
+failed = [s['name'] for s in steps if not s['ok']]
+if failed:
+    print('失败项：' + ' / '.join(failed))
+sys.exit(1 if failed else 0)
