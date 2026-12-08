@@ -44,3 +44,6 @@ __pycache__/
 *.pyc
 # 导出的备份含全部隐私数据，只放本地
 晚风Todo备份*.json
+
+# e2e 运行产物（verify-ics-v33 会写这个文件）
+e2e/out-*.ics
