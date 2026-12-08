@@ -15,6 +15,13 @@
     python tools/run_e2e.py --full --with-audit   # 全量 + 视觉 audit，约 75 分钟
     python tools/run_e2e.py --list             # 不跑，只列清单
     python tools/run_e2e.py --plan             # 不跑，只显示将要执行的命令
+    python tools/run_e2e.py --quick --live     # 边跑边透传子进程输出（调试挂死用）
+
+诊断：
+    每个脚本的输出都会落盘到 e2e-logs/<运行时间戳>/<脚本名>.log（保留最近 5 次运行）。
+    红行下方会打印「最后失败断言」与日志路径，不必重跑、不必人肉翻 traceback。
+    另有兜底：脚本 exit 0 但输出里有失败项 → 判红（e2e 里 40 个脚本只 print
+    失败项、不设退出码，曾让「13/15 通过」也算绿）。
 
 环境：
     PHP 不写死路径。按 --php-bin > 环境变量 PHP_BIN > PATH 里的 php
@@ -26,6 +33,7 @@
 
 铁律（与 CHANGE-MAP 附录一致）：
     · 每个子进程独立超时（默认 300s），超时记红并继续跑下一个，从不重试。
+    · exit 0 但输出里有失败项 → 判红（脚本漏设退出码的兜底，别删这条）。
     · 只跑 verify-/test-/regression- 前缀与 check-doc-anchors；
       audit-（视觉审计）需显式 --with-audit；
       live-*（连线上站）、shot-*（截图）、inv/estigate/recon（侦察）永不自动跑。
@@ -39,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -188,7 +197,9 @@ def build_cmd(spec, php_bin):
         return [NODE, target]
     if kind == 'php':
         return [php_bin, os.path.join(ROOT, name)]
-    return [PY, os.path.join(ROOT, 'e2e', name)]
+    # -u：子进程输出不缓冲。否则输出被 PIPE 接管后会攒到进程退出才吐，
+    # 超时/挂死时拿不到任何现场（这正是「失败不可诊断」的一半根因）。
+    return [PY, '-u', os.path.join(ROOT, 'e2e', name)]
 
 
 def script_path(spec):
@@ -232,6 +243,140 @@ def parse_count(text):
     return '—'
 
 
+# ---------------------------------------------------------------- 诊断辅助
+# 本文件是「失败可诊断输出」的核心：把子进程输出边跑边收（不再等进程退出），
+# 并从输出里抽出最后一条断言行，让红行自解释。
+
+# 各脚本的断言输出格式并不统一（历史原因），实测覆盖这 8 种：
+#   '  ✗ name  << detail' / '  ✓ name' / 'PASS  name' / 'FAIL  name  | detail'
+#   '  [FAIL] name  << detail' / '  [OK] name' / '  FAIL: name | detail' / '[PASS] name'
+# 长标记必须排在短标记前，否则 '[FAIL]' 会被 'FAIL' 抢先匹配掉。
+_ASSERT_MARKS = (('[FAIL]', 'fail'), ('[OK]', 'pass'),
+                 ('✗', 'fail'), ('✘', 'fail'), ('✕', 'fail'),
+                 ('✓', 'pass'), ('✔', 'pass'),
+                 ('FAIL', 'fail'), ('PASS', 'pass'))
+# 汇总行「PASS 12 / 14」不是断言，别当成「最后一条断言」。
+_SUMMARY_RE = re.compile(r'^\d+\s*/\s*\d+')
+
+# 运行期上下文（main 里赋值，只读，多线程共享安全）
+_LOG_DIR = None      # 本次运行的日志目录；None = 不落盘
+_LIVE = None         # None = 不回声；'*' = 全部；其他 = 脚本名子串过滤
+
+
+def _assert_lines(text):
+    """从输出里抽出断言行，返回 [(kind, name)]，kind 为 'pass' / 'fail'。"""
+    found = []
+    for raw in (text or '').splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        for mark, kind in _ASSERT_MARKS:
+            if line.startswith(mark):
+                nxt = line[len(mark):len(mark) + 1]
+                if nxt and (nxt.isalnum() or nxt == '_'):
+                    continue        # 'FAILED' / 'PASSED' 之类不是本项目的断言格式
+                rest = line[len(mark):].lstrip(' :：-—\t')
+                if rest and not _SUMMARY_RE.match(rest):
+                    found.append((kind, rest))
+                break
+    return found
+
+
+def _diagnose(text):
+    """返回 (最后一条断言, 最后一条失败断言)，没有则对应位置为 None。"""
+    asserts = _assert_lines(text)
+    if not asserts:
+        return None, None
+    last = asserts[-1]
+    last_fail = next((a for a in reversed(asserts) if a[0] == 'fail'), None)
+    return last, last_fail
+
+
+def _internal_failures(text):
+    """脚本 exit 0 但输出里明确有失败项时，返回失败数；判不出返回 0。
+
+    背景：e2e/ 下 40 个脚本只 print 失败项、不设退出码，于是「13/15 通过」
+    也是 exit 0，总闸按退出码判绿 → **内部失败被当成通过**（2026-12-08 实测
+    `verify-med-card` 13/15 却全绿）。这里只做兜底，正确做法仍是脚本自己
+    `sys.exit(1)`；两处并存，缺一层都会漏。
+    """
+    fails = sum(1 for kind, _ in _assert_lines(text) if kind == 'fail')
+    # 汇总行优先（它数得更准）：'21 通过 / 4 失败' / '通过 13 项，失败 2 项' / '失败 3 项'
+    m = re.search(r'(\d+)\s*通过\s*/\s*(\d+)\s*失败', text)
+    if m and int(m.group(2)) > 0:
+        return int(m.group(2))
+    for pat in (r'(\d+)\s*项\s*失败', r'失败\s*(\d+)\s*项'):
+        for m in re.finditer(pat, text):
+            if int(m.group(1)) > 0:
+                return int(m.group(1))
+    # '13/15 通过' / 'PASS 13 / 15'
+    for m in re.finditer(r'(\d+)\s*/\s*(\d+)\s*(?:通过|passed)?', text):
+        a, b = int(m.group(1)), int(m.group(2))
+        if a < b and (m.group(0).strip().endswith(('通过', 'passed'))
+                      or text[max(0, m.start() - 5):m.start()].strip().endswith('PASS')):
+            return b - a
+    return fails
+
+
+def _log_path(label):
+    if not _LOG_DIR:
+        return None
+    return os.path.join(_LOG_DIR, label + '.log')
+
+
+def _rel(path):
+    """相对仓库根的路径，统一正斜杠（Windows 反斜杠贴进聊天窗口很难读）。"""
+    return os.path.relpath(path, ROOT).replace('\\', '/')
+
+
+def _child_env():
+    env = dict(os.environ)
+    env['PYTHONUNBUFFERED'] = '1'          # 双保险：-u 之外再压一层
+    env['PYTHONIOENCODING'] = 'utf-8'      # 避免 Windows 下 cp936 解码炸掉
+    return env
+
+
+def _kill_tree(proc):
+    """超时后连子进程一起杀。Chrome 是孙进程，只杀父进程会留下僵尸继续占内存。"""
+    try:
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=15)
+        else:
+            proc.kill()
+    except Exception:                                       # noqa: BLE001
+        try:
+            proc.kill()
+        except Exception:                                   # noqa: BLE001
+            pass
+
+
+def _echo_live(label):
+    if _LIVE is None:
+        return False
+    return _LIVE == '*' or _LIVE.lower() in label.lower()
+
+
+def _print_red_detail(r, flush=False):
+    """红行的诊断块：最后失败断言 → 最后一条断言 → 日志路径 → 尾巴。"""
+    out = r.get('out') or ''
+    last, last_fail = _diagnose(out)
+    pad = '      '
+    if last_fail:
+        print(pad + '↳ 最后失败断言：' + last_fail[1][:160], flush=flush)
+    if last and last != last_fail:
+        print(pad + '↳ 最后一条断言（%s）：%s'
+              % ('通过' if last[0] == 'pass' else '失败', last[1][:160]), flush=flush)
+    if not last:
+        print(pad + '↳ 输出里没有断言行（多半崩在启动/连接阶段，看尾巴）', flush=flush)
+    if r.get('log'):
+        print(pad + '↳ 完整输出：' + _rel(r['log']), flush=flush)
+    tail = [ln for ln in out.strip().splitlines() if ln.strip()][-12:]
+    for ln in tail:
+        print(pad + '| ' + ln[:160], flush=flush)
+
+
 # ---------------------------------------------------------------- 执行
 
 def run_one(spec, php_bin, timeout, retries=0):
@@ -264,16 +409,68 @@ def _run_once(spec, php_bin, timeout):
         return dict(label=label, state='yellow', note='未找到 PHP', secs=0.0, out='')
 
     cmd = build_cmd(spec, php_bin)
+    log_path = _log_path(label)
+    lines = []
+    live = _echo_live(label)
     started = time.time()
+    timed_out = False
+
     try:
-        proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, timeout=timeout)
-        secs = time.time() - started
-        out = (proc.stdout or b'').decode('utf-8', 'replace')
-        state = 'green' if proc.returncode == 0 else 'red'
-        note = '' if proc.returncode == 0 else 'exit %d' % proc.returncode
-        # 假绿拦截：exit 0 但输出里明确说了「跳过/依赖缺失」→ 降为黄
-        if state == 'green':
+        proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                text=True, encoding='utf-8', errors='replace',
+                                bufsize=1, env=_child_env())
+    except Exception as e:                                  # noqa: BLE001
+        return dict(label=label, state='red', note='启动失败',
+                    secs=time.time() - started, count='—', out=str(e), log=None)
+
+    def pump():
+        """边读边存：内存一份（判绿/抽断言用）、日志文件一份（事后可查）、
+        可选实时回声（--live）。读流独立成线程，主线程才能安心 wait(timeout)。"""
+        fh = None
+        try:
+            if log_path:
+                os.makedirs(os.path.dirname(log_path), exist_ok=True)
+                fh = open(log_path, 'w', encoding='utf-8', newline='\n')
+            for line in proc.stdout:
+                line = line.rstrip('\r\n')
+                lines.append(line)
+                if fh:
+                    fh.write(line + '\n')
+                if live:
+                    print('      │ [%s] %s' % (label, line[:200]), flush=True)
+        except Exception:                                   # noqa: BLE001
+            pass                                            # 读流失败不影响判定
+        finally:
+            if fh:
+                fh.close()
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        _kill_tree(proc)                                    # 连 Chrome 孙进程一起杀
+        try:
+            proc.wait(timeout=10)
+        except Exception:                                   # noqa: BLE001
+            pass
+    reader.join(timeout=10)
+    secs = time.time() - started
+    out = '\n'.join(lines)                                  # 超时也有半截现场
+
+    if timed_out:
+        state, note = 'red', '超时 %ds' % timeout
+    elif proc.returncode == 0:
+        state, note = 'green', ''
+        # 假绿拦截之一：内部有失败项却 exit 0（脚本没设退出码）→ 判红。
+        # 放在「跳过」判定之前：既缺依赖又真失败时，真失败更该被看见。
+        nfail = _internal_failures(out)
+        if nfail:
+            state, note = 'red', '内部 %d 项失败（退出码 0，已拦截）' % nfail
+        else:
+            # 假绿拦截之二：exit 0 但输出里明确说了「跳过/依赖缺失」→ 降为黄
             low = out.lower()
             for hint in SKIP_HINTS:
                 if hint in out or hint.lower() in low:
@@ -283,16 +480,11 @@ def _run_once(spec, php_bin, timeout):
             cnt = parse_count(out)
             if state == 'green' and cnt != '—' and cnt.startswith('0/'):
                 state, note = 'yellow', '0 项执行'
-    except subprocess.TimeoutExpired as e:
-        secs = time.time() - started
-        raw = e.output or b''
-        out = raw.decode('utf-8', 'replace') if isinstance(raw, bytes) else str(raw)
-        state, note = 'red', '超时 %ds' % timeout
-    except Exception as e:                                    # noqa: BLE001
-        secs = time.time() - started
-        out, state, note = str(e), 'red', '启动失败'
+    else:
+        state, note = 'red', 'exit %d' % proc.returncode
+
     return dict(label=label, state=state, note=note, secs=secs,
-                count=parse_count(out), out=out)
+                count=parse_count(out), out=out, log=log_path)
 
 
 MARK = {'green': '✓', 'yellow': '▲', 'red': '✗', 'known': '○'}
@@ -358,6 +550,22 @@ def write_known(known):
         return False
 
 
+def _rotate_logs(keep_runs=5):
+    """只保留最近 keep_runs 次运行的日志目录（目录名就是时间戳，按名排序即可）。
+
+    不再按「绿/红」筛日志：全量跑完才判得出红，筛掉绿的就等于删掉现场——
+    2026-12-08 实测踩过（想复查某个绿脚本为什么输出异常时已经没文件了）。
+    一个目录约 2–3MB，留 5 次够用。
+    """
+    root = os.path.join(ROOT, 'e2e-logs')
+    if not os.path.isdir(root):
+        return
+    runs = sorted(d for d in os.listdir(root)
+                  if os.path.isdir(os.path.join(root, d)))
+    for d in runs[:-keep_runs]:
+        shutil.rmtree(os.path.join(root, d), ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(
         description='明序 e2e 总闸：一条命令跑完回归',
@@ -380,6 +588,11 @@ def main():
                     help='并行时对「超时/启动失败」类假红重试一次（断言失败不重试）')
     ap.add_argument('--with-audit', action='store_true',
                     help='--full 时额外跑 audit-* 视觉审计（默认不跑：占全量 20.5% 时间且不验功能）')
+    ap.add_argument('--live', nargs='?', const='*', metavar='PATTERN',
+                    help='实时透传子进程输出（默认不回声，只落盘）。'
+                         '可给脚本名子串只透传匹配的，如 --live habit；不给值=全部')
+    ap.add_argument('--no-log', action='store_true',
+                    help='不把子进程输出落盘到 e2e-logs/（默认落盘，跑完只留红/已知腐化）')
     ap.add_argument('--accept-known', action='store_true',
                     help='把本次所有红追加进已知腐化清单（建立基线用，先逐个确认确实无关再开）')
     args = ap.parse_args()
@@ -458,11 +671,16 @@ def main():
         return 0
 
     # ---- 执行
+    global _LOG_DIR, _LIVE
+    _LIVE = args.live
+    if not args.no_log:
+        _LOG_DIR = os.path.join(ROOT, 'e2e-logs', time.strftime('%Y%m%d-%H%M%S'))
     print('=' * 60)
     print('明序 e2e 总闸')
     print('  Python :', PY)
     print('  PHP    :', php_bin or '未找到（后端脚本记跳过）')
     print('  超时   : %ds/脚本' % args.timeout)
+    print('  日志   :', os.path.relpath(_LOG_DIR, ROOT) if _LOG_DIR else '不落盘')
     print('=' * 60)
 
     results = []
@@ -493,9 +711,7 @@ def main():
                 print('  %s %-34s %-7s %5.1fs  %s' % (
                     MARK[r['state']], r['label'], r.get('count', '—'), r['secs'], r['note']))
                 if r['state'] == 'red' and r['out']:
-                    tail = [ln for ln in r['out'].strip().splitlines() if ln.strip()][-12:]
-                    for ln in tail:
-                        print('      | ' + ln[:160])
+                    _print_red_detail(r)
     else:
         flat = [(gname, spec) for gname, scripts in plan for spec in scripts]
         print('\n并行 %d 路，共 %d 个脚本' % (jobs, len(flat)))
@@ -514,9 +730,7 @@ def main():
                     done, len(flat), MARK[r['state']], r['label'],
                     r.get('count', '—'), r['secs'], r['note']), flush=True)
                 if r['state'] == 'red' and r['out']:
-                    tail = [ln for ln in r['out'].strip().splitlines() if ln.strip()][-12:]
-                    for ln in tail:
-                        print('      | ' + ln[:160], flush=True)
+                    _print_red_detail(r, flush=True)
 
     total = time.time() - t0
     known = load_known()
@@ -553,6 +767,17 @@ def main():
     else:
         print('无新失败，可以收尾。' if (y or kn) else '全绿，可以收尾。')
         print('=' * 60)
+
+    if _LOG_DIR:
+        n = len(os.listdir(_LOG_DIR)) if os.path.isdir(_LOG_DIR) else 0
+        if n:
+            print('本次输出：%s/（%d 份，保留最近 5 次）' % (_rel(_LOG_DIR), n))
+        else:
+            try:
+                os.rmdir(_LOG_DIR)                          # 没输出就不留空目录
+            except OSError:
+                pass
+        _rotate_logs()
 
     if args.json:
         print(json.dumps(dict(total_secs=round(total, 1), green=g, yellow=y,

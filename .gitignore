@@ -47,3 +47,5 @@ __pycache__/
 
 # e2e 运行产物（verify-ics-v33 会写这个文件）
 e2e/out-*.ics
+# e2e 总闸的子进程输出日志（run_e2e.py 生成，只留失败脚本，跑完可删）
+e2e-logs/
