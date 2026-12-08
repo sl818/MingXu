@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=315">
+<link rel="stylesheet" href="assets/app.css?v=316">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=315">
+<link rel="stylesheet" href="assets/theme-v2.css?v=316">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -366,7 +366,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v315';
+  const APP_VERSION = 'v316';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -1731,6 +1731,23 @@
   const bootHash = decodeURIComponent((location.hash || '').replace(/^#/, ''));
   let view = state.view || 'today';
   let mode = location.protocol === 'file:' ? 'app' : 'landing';
+  /* v316：未登录访客与退出登录都送到官网 home.html（根路径由 nginx 指过去）。
+     两处豁免：
+       - 本地（localhost / 127.0.0.1）不跳：e2e 脚本未登录打开 index.html 后要点
+         [data-act="cloud-login"] 登录，跳走会让 174 个脚本第一步就失败；
+       - 带 ?reset=1&token= 的重置链接不跳：token 只在地址栏里，跳转会把它丢掉。 */
+  const IS_LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const HAS_RESET_TOKEN = (function () {
+    try {
+      const q = new URL(location.href).searchParams;
+      return q.get('reset') === '1' && (q.get('token') || '').length >= 32;
+    } catch (e) { return false; }
+  })();
+  function goHome() {
+    if (IS_LOCAL_HOST || HAS_RESET_TOKEN) return false;
+    try { location.replace('home.html'); } catch (e) { return false; }
+    return true;
+  }
   let selectedDate = todayStr();
   /* 运动页统计的视图状态（范围 / 模式 / 趋势指标），都不进 state：
      换设备不需要同步，也不该占用云端快照的字段。 */
@@ -2628,10 +2645,12 @@
         await cloudSyncFromServer();
       } else {
         cloud.user = null;
+        if (goHome()) return;   /* v316：未登录 → 官网 */
         mode = 'landing';
       }
     } catch (e) {
       cloud.error = '暂时连不上服务器：' + (e.message || '未知错误');
+      if (goHome()) return;     /* v316：连不上也送官网（公开页，可离线看） */
       mode = 'landing';
     }
     cloudProbing = false;
@@ -3007,6 +3026,7 @@
     clearLegacyState();
     cloud.lastData = cloudDataKey();
     persistCloudMeta();
+    if (goHome()) return;   /* v316：退出登录 → 官网 */
     mode = 'landing';
     view = 'today';
     closeModal();
@@ -27372,7 +27392,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=315', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=316', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

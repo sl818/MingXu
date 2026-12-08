@@ -1,11 +1,12 @@
 /* 明序 PWA Service Worker
    只缓存页面外壳和图标；api.php 永远走网络，避免缓存账号数据。 */
-const CACHE = 'lifeboard-shell-v315';
+const CACHE = 'lifeboard-shell-v316';
 /* 带 ?v= 的资源：HTML 里也是同一个版本串，发版时一起改 */
-const VER = 'v315';
+const VER = 'v316';
 const ASSETS = [
   './',
   './index.html',
+  './home.html',
   './manifest.json',
   './assets/app.css?v=' + VER,
   './assets/theme-v2.css?v=' + VER,
@@ -58,17 +59,21 @@ self.addEventListener('fetch', event => {
   }
 
   // 页面导航：网络优先，断网回退到缓存的外壳
+  // v316：缓存键从写死的 './index.html' 改成「来源 + 路径」（去掉 query）。
+  // 官网 home.html 与工作台 index.html 同域并存后，写死键会让两者互相覆盖离线缓存；
+  // 去掉 query 是为了不让 ?reset=1&token= 这类链接被存进缓存。
   if (request.mode === 'navigate') {
+    const key = url.origin + url.pathname;
     event.respondWith(
       fetch(request)
         .then(response => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put('./index.html', copy)).catch(() => {});
+            caches.open(CACHE).then(cache => cache.put(key, copy)).catch(() => {});
           }
           return response;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(key).then(hit => hit || caches.match('./index.html')))
     );
     return;
   }
