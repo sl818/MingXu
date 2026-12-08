@@ -28,6 +28,10 @@ DOCS = ['docs/ARCHITECTURE.md', 'docs/FRONTEND.md', 'docs/BACKEND.md',
         'docs/RENAME-PLAN.md',
         'docs/MOVE-OPTIMIZATION.md',
         'docs/SMTP.md', 'README.md',
+        # docs/HANDOFF-2026-12-08-交接.md 不纳入检查：它是单次会话的交接快照，
+        # 里面必然出现「历史函数名」（如已回退的 bug 名）、「计划中的文件名」
+        # （core.js / contracts.json）和第三方 API（wait_for_timeout），
+        # 这些不是「文档有、代码无」的失效引用，硬改写法会削弱记录价值。
         # 待办技术债（P0）2026-11-24 起
         'docs/P0-喝水模块通知渠道路由.md',
         # 通知路由现状与方案汇总 2026-11-27 起
