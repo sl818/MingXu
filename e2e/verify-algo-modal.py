@@ -67,9 +67,12 @@ def main():
             const r = document.querySelector('.stats-acts .range-switch');
             if (!b || !r) return null;
             const rb = b.getBoundingClientRect(), rr = r.getBoundingClientRect();
+            /* 垂直居中要比「中心点」而不是 bottom：按钮 28px 高、分段控件 38.4px 高，
+               父容器 align-items:center 时两者中心对齐但 bottom 必然不齐（差 10.4px）。
+               原断言比 bottom 却命名为「垂直居中」，口径本身错了。 */
             return {
                 btnRight: Math.round(rb.right), rangeLeft: Math.round(rr.left),
-                sameRow: Math.abs(Math.round(rb.bottom) - Math.round(rr.bottom)) <= 4,
+                sameRow: Math.abs((rb.top + rb.height / 2) - (rr.top + rr.height / 2)) <= 4,
                 btnTop: Math.round(rb.top), rangeTop: Math.round(rr.top)
             };
         }""")

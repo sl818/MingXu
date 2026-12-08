@@ -56,20 +56,26 @@ verify-move-rules-v184.py
 verify-quit-multi.py
 verify-online-habits2.py
 # verify-cloud-skins.py 已于 2026-12-08 删除（测的是 v135 已下线的皮肤机制，代码里 data-skin / themes/ / set-skin 全部 0 处）
-test-conflict.py
+# test-conflict.py 已于 2026-12-08 修好并移除登记：①任务弹窗 form 从 class="modal-card" 变成 class="task-sheet"；
+# ②v317 起登录成功后会 cloudSyncFromServer 写一次库，rev 基线从写死 5/6/7 改为动态取登录后的值。
+# 冲突合并逻辑验证通过（A、B 两条任务都在，旧数据未覆盖新数据）——测的是 v78 导入删数据事故的核心机制。
 
 # B · 脚本自身崩溃（非产品问题）
 # verify-stats-v80.py 已于 2026-12-08 修好并移除登记：根因是产品把五格标签「待办」改名为「未开始」，
 # 脚本没跟上 → by_label 返回 None → None + int 抛 TypeError。修脚本三处断言（产品代码未动），38/38 全绿。
 
 # C · 断言过期
-verify-import-keep.py
-verify-algo-modal.py
+# verify-import-keep.py 已于 2026-12-08 修好并移除登记：v313 起倒数日独立成页（data-nav="countdown"）、
+# 卡片类名从 .cd-item 变 .cd-card，脚本还去日历页找 .cd-item。改导航键与选择器，15/15 全绿。
+# verify-algo-modal.py 已于 2026-12-08 修好并移除登记：断言比 bottom 差却命名为「垂直居中」，口径本身错了——
+# 按钮 28px 高、分段控件 38.4px 高，父容器 align-items:center 时中心对齐但 bottom 必然不齐（差 10.4px）。
+# 改为比中心点（实测中心差 0.0px），29/29 全绿。
 # verify-archive.py 已于 2026-12-08 修好并移除登记：v276 待办日志引入 task_log_add / task_log_list 两个 action，
 # 脚本 mock 没有这两条路由 → 前端拿到 404 → console error → 「无 JS 异常」断言红。补两条路由后 52/52 全绿。
 verify-board-rail.py
 verify-budget-actions.py
-verify-delete-undo.py
+# verify-delete-undo.py 已于 2026-12-08 修好并移除登记：v313 起倒数日独立成页，脚本还在 calendar 页找 cd-new。
+# 改导航键为 countdown，38/38 全绿。
 verify-site-mail.py
 verify-task-comments.py
 verify-trend-v41.py

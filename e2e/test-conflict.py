@@ -137,7 +137,8 @@ def add_task(pg, title):
     pg.click('button[data-act="task-new"]:has-text("新建任务")')
     pg.wait_for_timeout(500)
     pg.fill('input[name="title"]', title)
-    pg.click('.modal-card button[type="submit"]')
+    # 任务弹窗的 form 现在是 class="task-sheet"（不再是 modal-card）
+    pg.click('form.task-sheet button[type="submit"]')
     pg.wait_for_timeout(2500)
 
 
@@ -154,12 +155,16 @@ with sync_playwright() as p:
     login(pgB, "b@b.top")
     print("会话 B 登录完成，云端 rev =", board["rev"])
 
-    # 会话 A 新建待办 → save(base_rev=5) 成功 rev=6
+    # v317 起登录成功后会 cloudSyncFromServer({manual:true})，登录本身可能写一次库，
+    # 所以基线 rev 不能写死——动态取登录后的值。
+    base_rev = board["rev"]
+
+    # 会话 A 新建待办 → save 成功，rev = base+1
     add_task(pgA, "A的任务-来自会话A")
     print("A 新建待办后 rev =", board["rev"], "| tasks =", [t["title"] for t in board["data"]["tasks"]])
-    assert board["rev"] == 6, "A 保存后 rev 应为 6"
+    assert board["rev"] == base_rev + 1, "A 保存后 rev 应为 %d" % (base_rev + 1)
 
-    # 会话 B（持有旧 rev=5）新建待办 → 409 后应合并重存
+    # 会话 B（持有旧 rev）新建待办 → 409 后应合并重存
     add_task(pgB, "B的任务-来自会话B")
     print("B 新建待办后 rev =", board["rev"], "| tasks =", [t["title"] for t in board["data"]["tasks"]])
 
@@ -168,11 +173,11 @@ with sync_playwright() as p:
     hasB = any("B的任务" in t for t in titles)
 
     print("\n================ 结果 ================")
-    print("最终云端 rev =", board["rev"], "（期望 7）")
+    print("最终云端 rev =", board["rev"], "（期望 %d）" % (base_rev + 2))
     print("云端含「A的任务」:", hasA, "（期望 True）")
     print("云端含「B的任务」:", hasB, "（期望 True）")
 
-    ok = hasA and hasB and board["rev"] == 7
+    ok = hasA and hasB and board["rev"] == base_rev + 2
     print("结论:", "PASS 冲突合并生效，旧数据不再覆盖新数据" if ok else "FAIL 仍存在问题")
 
     b.close()

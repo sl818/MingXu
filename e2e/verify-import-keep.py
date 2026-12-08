@@ -162,9 +162,11 @@ def main():
         pg.wait_for_timeout(1200)
         chk('配置页列出两条通知', pg.locator('.notice-row').count() == 2,
             str(pg.locator('.notice-row').count()))
-        pg.evaluate("() => { const b=document.querySelector('[data-nav=\"calendar\"]'); if(b) b.click(); }")
+        # v313 起倒数日独立成页（data-nav="countdown"），日历页只在页头留入口；
+        # 卡片类名也从 .cd-item 变成 .cd-card。
+        pg.evaluate("() => { const b=document.querySelector('[data-nav=\"countdown\"]'); if(b) b.click(); }")
         pg.wait_for_timeout(1000)
-        chk('日历页倒数日渲染出来了', pg.locator('.cd-item').count() >= 1,
+        chk('倒数日页渲染出来了', pg.locator('.cd-card').count() >= 1,
             str(pg.locator('.cd-item').count()))
         chk('无 JS 异常', not errs, str(errs))
 

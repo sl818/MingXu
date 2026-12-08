@@ -116,8 +116,9 @@ with sync_playwright() as p:
             last_toast(pg))
 
     print('\n[1] 倒数日')
+    # v313 起倒数日独立成页（data-nav="countdown"），日历页只在页头留入口
     create_and_delete(
-        'calendar', 'cd-new',
+        'countdown', 'cd-new',
         lambda pg: (pg.fill('#cd-form [name="title"]', '【撤销测试】倒数日'),
                     pg.fill('#cd-form [name="date"]', '2027-01-01')),
         '[data-act="cd-del"]', '[data-act="cd-del"]',
