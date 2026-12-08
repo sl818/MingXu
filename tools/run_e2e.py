@@ -31,6 +31,7 @@
       live-*（连线上站）、shot-*（截图）、inv/estigate/recon（侦察）永不自动跑。
 """
 import argparse
+import concurrent.futures
 import json
 import os
 import re
@@ -230,7 +231,27 @@ def parse_count(text):
 
 # ---------------------------------------------------------------- 执行
 
-def run_one(spec, php_bin, timeout):
+def run_one(spec, php_bin, timeout, retries=0):
+    """跑一个脚本。retries>0 时，超时类失败（超时 / 启动失败）自动重跑一次。
+
+    并行下资源争抢会偶发「元素等不到 stable」这类假红（实测 test-layout 与
+    verify-modal-mobile-2a：5 路并行红、串行单独跑绿）。只对超时类重试，
+    断言失败（exit 非 0）不重试——那才是真信号。
+    """
+    r = _run_once(spec, php_bin, timeout)
+    if retries > 0 and r['state'] == 'red' and (
+            r['note'].startswith('超时') or r['note'] == '启动失败'):
+        for _ in range(retries):
+            r2 = _run_once(spec, php_bin, timeout)
+            if r2['state'] != 'red' or not (
+                    r2['note'].startswith('超时') or r2['note'] == '启动失败'):
+                r2['note'] = (r2['note'] + ' · 重试后通过').strip(' ·')
+                return r2
+            r = r2
+    return r
+
+
+def _run_once(spec, php_bin, timeout):
     path = script_path(spec)
     kind, name = spec
     label = os.path.basename(name)
@@ -272,6 +293,34 @@ def run_one(spec, php_bin, timeout):
 
 
 MARK = {'green': '✓', 'yellow': '▲', 'red': '✗', 'known': '○'}
+
+
+def _free_mem_gb():
+    """可用物理内存（GB）。探测失败抛异常，由调用方兜底。"""
+    if os.name == 'nt':
+        import ctypes
+
+        class _MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [('dwLength', ctypes.c_ulong),
+                        ('dwMemoryLoad', ctypes.c_ulong),
+                        ('ullTotalPhys', ctypes.c_ulonglong),
+                        ('ullAvailPhys', ctypes.c_ulonglong),
+                        ('ullTotalPageFile', ctypes.c_ulonglong),
+                        ('ullAvailPageFile', ctypes.c_ulonglong),
+                        ('ullTotalVirtual', ctypes.c_ulonglong),
+                        ('ullAvailVirtual', ctypes.c_ulonglong),
+                        ('ullAvailExtendedVirtual', ctypes.c_ulonglong)]
+
+        st = _MEMORYSTATUSEX()
+        st.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+            raise OSError('GlobalMemoryStatusEx failed')
+        return st.ullAvailPhys / (1024 ** 3)
+    with open('/proc/meminfo') as fh:                    # Linux / macOS 近似
+        for line in fh:
+            if line.startswith('MemAvailable:'):
+                return int(line.split()[1]) / (1024 * 1024)
+    raise OSError('无法探测可用内存')
 
 KNOWN_FILE = os.path.join(ROOT, 'tools', 'e2e-known-red.txt')
 
@@ -321,6 +370,11 @@ def main():
     ap.add_argument('--php-bin', help='PHP 可执行文件路径（也可用环境变量 PHP_BIN）')
     ap.add_argument('--timeout', type=int, default=300, help='单个脚本超时秒数，默认 300')
     ap.add_argument('--json', action='store_true', help='末尾额外输出 JSON 汇总')
+    ap.add_argument('--jobs', type=int, default=1, metavar='N',
+                    help='并行路数，默认 1（串行）。实测 5 路把全量从 75.4 分钟压到 23.5 分钟；'
+                         '会按可用内存自动封顶（每路约需 0.9GB）')
+    ap.add_argument('--retry', action='store_true',
+                    help='并行时对「超时/启动失败」类假红重试一次（断言失败不重试）')
     ap.add_argument('--with-audit', action='store_true',
                     help='--full 时额外跑 audit-* 视觉审计（默认不跑：占全量 20.5% 时间且不验功能）')
     ap.add_argument('--accept-known', action='store_true',
@@ -410,18 +464,56 @@ def main():
 
     results = []
     t0 = time.time()
-    for gname, scripts in plan:
-        print('\n[%s] %d 个脚本' % (gname, len(scripts)))
-        for spec in scripts:
-            r = run_one(spec, php_bin, args.timeout)
-            r['group'] = gname
-            results.append(r)
-            print('  %s %-34s %-7s %5.1fs  %s' % (
-                MARK[r['state']], r['label'], r.get('count', '—'), r['secs'], r['note']))
-            if r['state'] == 'red' and r['out']:
-                tail = [ln for ln in r['out'].strip().splitlines() if ln.strip()][-12:]
-                for ln in tail:
-                    print('      | ' + ln[:160])
+    # 并行执行：子进程是 I/O 密集型（起 server + Chrome + 等待），线程池足够，
+    # 不需要 multiprocessing。--jobs 1 时退化为原来的串行行为。
+    jobs = max(1, args.jobs)
+    if jobs > 1:
+        # 内存自适应上限：每个并发路要起一个 Chrome，实测 7.9GB 机器上 5 路并行
+        # 会把可用内存压到 0.9GB，导致元素「等不到 stable」超时（test-layout /
+        # verify-modal-mobile-2a 串行绿、并行红）。按可用内存封顶，够则不动。
+        try:
+            free_gb = _free_mem_gb()
+            cap = max(2, int(free_gb / 0.9))            # 每路预留约 0.9GB
+            if jobs > cap:
+                print('可用内存 %.1fGB：并发 %d → %d 路（每路约需 0.9GB）'
+                      % (free_gb, jobs, cap))
+                jobs = cap
+        except Exception:                                # noqa: BLE001
+            pass                                         # 探测失败就按用户给的值跑
+    if jobs == 1:
+        for gname, scripts in plan:
+            print('\n[%s] %d 个脚本' % (gname, len(scripts)))
+            for spec in scripts:
+                r = run_one(spec, php_bin, args.timeout)
+                r['group'] = gname
+                results.append(r)
+                print('  %s %-34s %-7s %5.1fs  %s' % (
+                    MARK[r['state']], r['label'], r.get('count', '—'), r['secs'], r['note']))
+                if r['state'] == 'red' and r['out']:
+                    tail = [ln for ln in r['out'].strip().splitlines() if ln.strip()][-12:]
+                    for ln in tail:
+                        print('      | ' + ln[:160])
+    else:
+        flat = [(gname, spec) for gname, scripts in plan for spec in scripts]
+        print('\n并行 %d 路，共 %d 个脚本' % (jobs, len(flat)))
+        done = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
+            fut2meta = {ex.submit(run_one, spec, php_bin, args.timeout,
+                                  1 if args.retry else 0): (gname, spec)
+                        for gname, spec in flat}
+            for fut in concurrent.futures.as_completed(fut2meta):
+                gname, spec = fut2meta[fut]
+                r = fut.result()
+                r['group'] = gname
+                results.append(r)
+                done += 1
+                print('  [%3d/%d] %s %-34s %-7s %5.1fs  %s' % (
+                    done, len(flat), MARK[r['state']], r['label'],
+                    r.get('count', '—'), r['secs'], r['note']), flush=True)
+                if r['state'] == 'red' and r['out']:
+                    tail = [ln for ln in r['out'].strip().splitlines() if ln.strip()][-12:]
+                    for ln in tail:
+                        print('      | ' + ln[:160], flush=True)
 
     total = time.time() - t0
     known = load_known()
@@ -429,6 +521,9 @@ def main():
         if r['state'] == 'red' and r['label'] in known:
             r['state'] = 'known'
             r['note'] = (r['note'] + ' · 已知腐化').strip(' ·')
+
+    # 并行时完成顺序不固定，汇总前按「组 + 脚本名」排稳，便于与基线逐项对照
+    results.sort(key=lambda r: (r.get('group', ''), r['label']))
 
     g = sum(1 for r in results if r['state'] == 'green')
     y = sum(1 for r in results if r['state'] == 'yellow')

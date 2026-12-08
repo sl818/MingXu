@@ -6,7 +6,6 @@ from playwright.sync_api import sync_playwright
 DOC = 'C:/Users/slgzs/Desktop/ai-codex/workbuddy/Todo'
 USER = {'id': 1, 'email': 'test@example.com', 'display_name': '测试', 'is_admin': False}
 sessions = {}
-PORT = 38558
 D = '2026-10-24'
 NOW = datetime(2026, 10, 24, 17, 0, 0)
 H = 170
@@ -71,7 +70,8 @@ class Hd(http.server.SimpleHTTPRequestHandler):
         else: self.send_response(405); self.end_headers()
 
 class TS(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True
-srv = TS(('127.0.0.1', PORT), Hd)
+srv = TS(('127.0.0.1', 0), Hd)
+PORT = srv.server_address[1]          # 探测空闲端口：原来写死 38558，与 verify-breathe-page.py 撞车，并行会 Address already in use
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 results = []

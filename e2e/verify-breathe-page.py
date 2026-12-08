@@ -6,7 +6,6 @@ from playwright.sync_api import sync_playwright
 DOC = 'C:/Users/slgzs/Desktop/ai-codex/workbuddy/Todo'
 USER = {'id': 1, 'email': 'test@example.com', 'display_name': '测试', 'is_admin': False}
 sessions = {}
-PORT = 38558
 D = '2026-10-24'
 
 OTHER = [
@@ -141,7 +140,8 @@ class H(http.server.SimpleHTTPRequestHandler):
 
 
 class TS(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True
-srv = TS(('127.0.0.1', PORT), H)
+srv = TS(('127.0.0.1', 0), H)
+PORT = srv.server_address[1]          # 探测空闲端口：原来写死 38558，与 verify-weight-chart.py 撞车，并行会 Address already in use
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 boards_store = {}   # v216：模块页渠道的真源（板块矩阵），模拟 notify_prefs 的部分更新语义

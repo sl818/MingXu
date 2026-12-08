@@ -2,7 +2,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v312（2026-12-06）
+最后更新：v317 + 工具链（2026-12-08）
 
 ---
 
@@ -424,6 +424,23 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 
 **跑的时候分开跑**，不要串在一条 bash 命令里——工具默认 120 秒超时会 SIGTERM 掉后一个。
 
+**总闸 `tools/run_e2e.py`（2026-12-08 起新增三个开关）**：
+
+| 用法 | 说明 |
+|---|---|
+| `--quick` | 日常收尾：语法 + 文档 + 后端单测 + 集成，约 30–70 秒 |
+| `--module <名>` | 只跑某模块（14 个：habit/quit/task/money/weight/essay/med/move/calendar/stats/nav/notify/admin/data）+ 语法 + 文档 |
+| `--full` | 全量 **121 个脚本**（不含视觉 audit），串行约 60 分钟 |
+| `--full --with-audit` | 全量 + 15 个视觉 audit，共 136 个 |
+| `--jobs N` | 并行路数，默认 1（串行）。**会按可用内存自动封顶**（每路约需 0.9GB） |
+| `--retry` | 并行时对「超时 / 启动失败」类假红重试一次（**断言失败不重试**） |
+
+实测（2026-12-08，v317）：串行 `--full` **75.4 分钟**；`--full --jobs 5` **23.5 分钟**（提速 3.2 倍）。
+**注意**：并发受可用内存限制——本机总内存 7.9GB、可用仅 0.9GB 时会自动封顶到 2 路，要更快需先释放内存。
+
+`tools/e2e-known-red.txt` 已登记 **31 条既有腐化**（2026-12-08 建立），命中标 ○ 且不计入退出码；
+修好任一条立刻从该文件删掉对应行。
+
 最后一轮线上全功能测试报告：`docs/reports/线上测试报告-2026-10-29.md`。
 
 ---
@@ -539,3 +556,7 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 | 测试（无版本号） | 12-07 | **清掉 4 条 known-red（脚本跟上 v252 / v300 两次 UI 迁移，产品代码未动）**：`tools/e2e-known-red.txt` 归零，`--module calendar` 9/9、`--module notify` 9/9 真绿，`--quick` 绿 14/黄 0/红 0。①`verify-ics-v33`（16/16）：导航 `settings`→`config`（订阅块在配置页）；种子里的 `repeat: daily/weekly` 自 v300 起已被规范化层丢弃，改 `monthly` + `startTime`，断言改 `FREQ=MONTHLY;BYMONTHDAY=25`。②`verify-ics-ui`（29/29）：`icsReset` 自 v252 走 `openConfirmPop` 气泡，原生 `dialog` 永远等不到 → 新增 `pop_confirm` 辅助函数，点 `.pop.on` 里的「确定 / 取消」按钮；移动端补 `wait_for_selector` 等 `#ics-url` 出现（`ics_status` 异步回填，固定 900ms 偶发 `w=-1`）。③`verify-remind-v33`（60/60）：同导航修正 + 重复 monthly；顺手修**测试自身的 bug**——打卡按钮 `[data-act^="habit-"]` + `.first` 会点到别的动作，改精确 `[data-act="habit-ok"]`。④`verify-push-ui`（40/40）：清空确认改点气泡，文案断言同步为「推送会停用」。**不进发布包**（`e2e/` 与 `.txt` 不在打包清单内），不 bump 版本 |
 | v316 | 12-08 | **官网落地（方案 C）**：新增独立官网 `home.html`（从设计稿 `_preview-landing-d-warm.html` 复制，设计稿保留不动），工作台 `index.html` **不改名**，根路径靠 nginx `index home.html index.html;` 指向官网。①官网登录/注册/验证码/找回密码/重置密码接真实 `api.php`（5 个 action，带 `X-CSRF-Token` + `credentials:same-origin`；注册面板按 `me.registration_mode` 驱动 email/invite/closed，closed 时隐藏注册入口）；②**新增「设置新密码」面板**——后端重置链接是 `lb_site_url().'/?reset=1&token='`，指向根路径，方案 C 下根路径就是官网，不补这一环密码重置会直接失效；③主站新增 `goHome()`：未登录与退出登录跳官网，**两处豁免**——本地 host（174 个 e2e 脚本未登录打开 index.html 后要点 `[data-act="cloud-login"]`，跳走会让它们第一步就失败）、带 reset token（token 只在地址栏，跳转会丢）。死循环防护：判定以 `cloudFetchMe()` 服务端结果为准；④SW navigate 缓存键从写死 `'./index.html'` 改为 `origin+pathname`（去 query），否则官网与工作台离线缓存互相覆盖；⑤新增 `assets/og-cover.png`、`assets/og-cover-v2.png`、`icons/apple-touch-icon-180.png`（原有 `icon-192` 四角透明，iOS 会填黑）。**后端 `api.php` 一行未改；主站旧登录弹窗保留不动**。回归：quick 无新失败 / verify-v15 44 / regression-v3 28 / verify-mobile-nav 44；官网端到端 17 项 + 10 组宽度×主题零溢出零报错；线上实测 14 项（未登录停留官网、email 模式渲染、登录跳工作台、已登录访问根路径跳工作台、退出跳官网、会话已清） |
 | v317 | 12-08 | **修「注册成功却提示注册失败」**（用户朋友实测反馈：输验证码点注册报失败，后台账号已建成、重新登录能进）。**真正根因是变量撞名**：`cloudDoRegister()` 里 `const mode = form.getAttribute('data-mode')` 与函数内 `mode = 'app'` 撞名，该行赋值抛 `TypeError: Assignment to constant variable.`，被 catch 写进表单错误位——此时 register 接口已成功、账号已创建、后端已登录，所以「提示失败 / 实际成功 / 重新登录能进」三个现象同时成立。**该 bug 由 `71f2163 v126`（11-20 引入）存在 18 天**；修复为局部变量改名 `regMode`（声明 1 处 + 使用 2 处）。同批修结构缺陷（都会把「成功之后的失败」误报成操作失败）：①`cloudDoLogin` / `cloudDoRegister` 把 `render()` 之后的 `cloudSyncFromServer` 移出主 try；②`cloudSyncFromServer` 4 处 `mode='landing'` 全部去掉，同步失败停在 app 显示 `cloud.error` 与重试入口，不再渲染已废弃的旧首页（push 失败补默认文案）；③`handleCloudError` 401 分支走 `goHome()`（会话失效 = 未登录，线上回官网，本地豁免照旧）。验证：quick 无新失败 / v15 44 / v3 28 / mobile-nav 44；浏览器实测注册+登录同步失败 **7/7**（出现「注册成功，正在同步…」、显示真实错误、停在工作台、无「注册失败」）。`--full` 跑到 45 分钟按用户决定停掉，改完用定向验证代替 |
+| 数据库（无版本号） | 12-08 | **修全新安装缺两张表**：`db/schema.sql` 只建 10 张表，而 `email_codes`（注册邮箱验证码）与 `password_resets`（找回密码令牌）只在 `db/migrations/` 里建；安装器 `install/index.php` 的建表函数**只执行 `schema.sql`、不执行 `migrations/`**（全文无 `migrations` 字样）→ 全新安装的站点这两个功能直接抛 SQL 异常。`api.php` 里 `lb_table_exists` / `lb_column_exists` 出现 **0 次**（这两个防御函数只在 `api/push.php` 有），缺表时无兜底。**线上不受影响**（线上库已跑过迁移）。修法：两张表回灌进 `schema.sql`（10 → 12 张），字段 / 索引 / 约束与原迁移文件逐行一致（`password_resets` 带外键 `fk_reset_user` 引用 `users(id)`，建表顺序无冲突）。用安装器切分逻辑模拟校验（去注释 → 按 `;` 切分）→ 12 条语句全为 `CREATE TABLE`、括号配平。顺带修 `docs/DEPLOY.md` 两处过时清单（第 138 行 5 张 → 12 张；第 559 行表说明补全 6 张）。`--quick` 绿 14 / 红 0 | 会话：schema 缺表 |
+| 工具（无版本号） | 12-08 | **视觉审计 `audit-*` 移出 `--full` 默认范围，新增 `--with-audit`**：依据是 v317 首次全量基线实测——15 个 `audit-*` 脚本合计 **928.7s = 15.5 分钟，占全量 75.4 分钟的 20.5%**，而它们只做对比度 / 样式取样、**不验证任何功能**（其中 4 个还常年红）。`FULL_PREFIXES` 去掉 `audit-`，`--full` 组装时跳过「视觉」组、`rest` 收集遇 `audit-` 前缀直接跳过。实测脚本数 `--full` **136 → 121**，`--full --with-audit` 仍 **136**（15 个 audit 全在）。过程中修掉一个自己引入的 bug：首版只从 `FULL_PREFIXES` 去掉 `audit-`，导致 `--with-audit` 时 `rest` 最后一道前缀检查把 12 个 audit 全挡掉（只剩「视觉」组 3 个，共 124 而非 136），补 `fn.startswith('audit-')` 独立分支后修好 | 会话：audit 移出 --full |
+| 测试（无版本号） | 12-08 | **`e2e-known-red.txt` 建立全量基线登记（31 条）**：此前该清单只有注释、实际为空，导致 35 个红全算「新失败」、退出码非 0，闸门处于「红灯免疫」状态。依据 v317 首次 `--full` 实测（绿 101 / 红 35 / 75.4 分钟）+ **逐个单独重跑 31 个全部复现 exit=1**（用时 22 分 26 秒）。归属判定：`git diff 93f855c..HEAD` 核实本次只改 4 个文件、**完全没碰 `index.html` / `service-worker.js` / `assets/`**。按根因分三类：A 选择器随 UI 改版消失 15 条（`.habit-card .habit-done`、`.sp-chan-opt`、`data-skin`、`.modal-card submit`）、B 脚本自身崩溃 1 条（`verify-stats-v80` 的 `by_label` 返回 None → `None + int`）、C 断言过期 11 条；另 4 条视觉审计单列。**4 个后端红不登记**——根因是本机 PHP 缺 `pdo_sqlite`（环境问题），补扩展后重跑全绿（63 / 27 / 96 / 28 项）。标注 `verify-cloud-skins.py` 属「该删而非该修」（测的是 v135 已删除的皮肤机制）。效果：闸门只报「新红」，既有腐化标 ○ 不计退出码 | 会话：known-red 建基线 |
+| 工具（无版本号） | 12-08 | **`run_e2e.py` 脚本级并行 + 内存自适应 + 超时重试**：实测 `--full --jobs 5` 用时 **1411.3s = 23.5 分钟**（串行基线 75.4 分钟，**提速 3.2 倍**）。①**前置检查抓到一处真冲突**：固定端口 `38558` 被 `verify-breathe-page.py` 与 `verify-weight-chart.py` 共用，两脚本都在开头起服务器 → 并行必 `Address already in use`；已改 `port=0` 探测 + `srv.server_address[1]` 读回并删掉写死的死代码，实测两脚本同时启动无冲突。②**并行跑出 2 个新红并定位根因**：`test-layout.py`（`Page.click` 等不到 element stable）与 `verify-modal-mobile-2a.py` **串行单独跑均 exit=0**，5 路小规模复现也绿 → 非 CPU 争抢而是长时间高并发累积（机器总内存 7.9GB、可用仅 0.9GB）。③**对策**：新增 `_free_mem_gb()`（Windows 走 `GlobalMemoryStatusEx`、Linux 读 `/proc/meminfo`）按可用内存封顶并发（每路预留 0.9GB，实测可用 0.84GB → 封顶 2 路）；新增 `--retry` 只对「超时 / 启动失败」类假红重试一次（**断言失败不重试**）。④实现用 `ThreadPoolExecutor`（子进程 I/O 密集，无需 multiprocessing），`--jobs 1` 退化为原串行行为（**默认仍串行**）；实时打印 `[n/总数]` + `flush=True`；汇总前按「组 + 脚本名」排稳（并行完成顺序不固定，便于与基线逐项对照）。验证 `--quick --jobs 4 --retry` 绿 14 / 30.0s、`--quick` 串行绿 14 / 退出码 0 | 会话：run_e2e 并行化 |
