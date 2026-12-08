@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=316">
+<link rel="stylesheet" href="assets/app.css?v=317">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=316">
+<link rel="stylesheet" href="assets/theme-v2.css?v=317">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -366,7 +366,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v316';
+  const APP_VERSION = 'v317';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -2152,7 +2152,7 @@
       if (remote) {
         if (!cloudApplyRemote(remote, remoteRev, remoteAt, !manual)) {
           cloud.ready = false;
-          mode = 'landing';
+          cloud.error = '云端数据没能读到本机，请刷新后重试';
           render();
           return;
         }
@@ -2173,9 +2173,8 @@
           clearLegacyState();
           notify('ok', '旧本地数据已迁移到云端');
         } else {
-          cloud.error = '旧本地数据还没上传成功，请检查网络后重新登录重试。';
+          cloud.error = '旧本地数据还没上传成功，请检查网络后重试。';
           cloud.ready = false;
-          mode = 'landing';
           render();
         }
         return;
@@ -2188,15 +2187,16 @@
       const ok = await cloudPush(true, manual);
       if (!ok) {
         cloud.ready = false;
-        mode = 'landing';
+        if (!cloud.error) cloud.error = '数据还没保存到云端，请检查网络后重试';
         render();
         return;
       }
       clearLegacyState();
     } catch (e) {
       cloud.ready = false;
+      /* 401（会话过期 / 被其他设备顶替）由 handleCloudError 内部清 user 后走 goHome()；
+         其余错误留在工作台显示 cloud.error 与重试入口，不再切回 landing 渲染旧首页。 */
       handleCloudError(e, manual);
-      mode = 'landing';
       render();
     } finally {
       cloud.pulling = false;
@@ -2604,6 +2604,12 @@
         ? '这个账号已在其他设备登录，这台设备已退出（同一账号只允许一台设备在线）'
         : '登录已过期，请重新登录';
       cloud.ready = false;
+      /* v317：会话失效等于「未登录」，线上直接回官网（本地豁免走 landing，供 e2e 脚本用）。 */
+      if (goHome()) {
+        persistCloudMeta();
+        if (manual || replaced) notify('err', cloud.error);
+        return;
+      }
       mode = 'landing';
       view = 'today';
       state.view = 'today';
@@ -2915,13 +2921,20 @@
       closeModal();
       notify('ok', '已登录，正在同步…');
       render();
-      await cloudSyncFromServer({ manual: true });
-      if (view === 'settings') render();
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '登录失败';
       else notify('err', e.message || '登录失败');
+      return;
     } finally {
       if (btn) btn.disabled = false;
+    }
+    /* v317：账号已就位。从这里开始的失败属于「同步」，不能再报成「登录失败」——
+       否则用户以为没登上，其实已登录成功，只是数据没拉下来。 */
+    try {
+      await cloudSyncFromServer({ manual: true });
+      if (view === 'settings') render();
+    } catch (syncErr) {
+      notify('warn', '已登录，但数据同步没完成，稍后会自动重试');
     }
   }
 
@@ -2930,7 +2943,10 @@
     const email = (form.querySelector('[name="email"]').value || '').trim();
     const password = form.querySelector('[name="password"]').value || '';
     const confirm = form.querySelector('[name="password_confirm"]').value || '';
-    const mode = form.getAttribute('data-mode') || 'invite';
+    /* v317：这里原叫 mode，与函数内 mode = 'app'（全局模式变量）撞名，
+       实际是给 const 赋值 → TypeError「Assignment to constant variable.」，
+       表现就是「注册成功却提示注册失败」。改名避开。 */
+    const regMode = form.getAttribute('data-mode') || 'invite';
     const inviteEl = form.querySelector('[name="invite"]');
     const codeEl = form.querySelector('[name="code"]');
     const invite = inviteEl ? (inviteEl.value || '').trim().toUpperCase() : '';
@@ -2941,11 +2957,11 @@
       if (errEl) errEl.textContent = '请填写邮箱和密码';
       return;
     }
-    if (mode === 'invite' && !invite) {
+    if (regMode === 'invite' && !invite) {
       if (errEl) errEl.textContent = '请填写邀请码';
       return;
     }
-    if (mode === 'email' && !code) {
+    if (regMode === 'email' && !code) {
       if (errEl) errEl.textContent = '请填写邮箱验证码';
       return;
     }
@@ -2990,13 +3006,20 @@
       closeModal();
       notify('ok', '注册成功，正在同步…');
       render();
-      await cloudSyncFromServer({ manual: true });
-      if (view === 'settings') render();
     } catch (e) {
       if (errEl) errEl.textContent = e.message || '注册失败';
       else notify('err', e.message || '注册失败');
+      return;
     } finally {
       if (btn) btn.disabled = false;
+    }
+    /* v317：账号已创建并登录。从这里开始的失败属于「同步」，不能报成「注册失败」——
+       这是用户实测反馈的问题：提示注册失败，实际账号已建好、能直接登录。 */
+    try {
+      await cloudSyncFromServer({ manual: true });
+      if (view === 'settings') render();
+    } catch (syncErr) {
+      notify('warn', '账号已开通，数据同步稍后会自动重试');
     }
   }
 
@@ -27392,7 +27415,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=316', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=317', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
