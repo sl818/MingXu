@@ -212,6 +212,9 @@ RECON_ONLY = {
     'analyze_themes.py', 'css_dedupe.py', 'diff-theme-detail.py', 'regression-rebuild.py',
     'patch-quit.py', 'patch2.py', 'patch3.py', 'strip_inline_skins.py', 'strip_themes.py',
     'scan-mobile.py', 'full-e2e.py', 'mobile-e2e.py',
+    # 2026-12-08：文件名不是 live- 前缀，但真的连线上站（https://todo.csl88.top）
+    # 并用测试账号登录——按铁律「连线上站永不自动跑」，收进这里。
+    'verify-online-habits2.py',
 }
 
 # 静默跳过的标志：脚本里出现「跳过/未找到 + 依赖」但 exit 0，总闸据此把绿改黄。

@@ -51,10 +51,12 @@ verify-move-fixes-v197.py
 verify-move-flow-v181.py
 verify-move-freq-notify-v178.py
 verify-move-full-v185.py
-verify-move-modes-v179.py
+# verify-move-modes-v179.py 已于 2026-12-08 修好并移除登记：卡片文案从「记录数据」改成「含 N 项数据」
+# （index.html:10700 注释说明原文案线上实测会误导），脚本断言没跟上。33/33 全绿。
 verify-move-rules-v184.py
 verify-quit-multi.py
-verify-online-habits2.py
+# verify-online-habits2.py 已于 2026-12-08 移出 --full 并移除登记：它真连 https://todo.csl88.top
+# 并用测试账号登录——按铁律「连线上站永不自动跑」，已加进 run_e2e.py 的 RECON_ONLY。
 # verify-cloud-skins.py 已于 2026-12-08 删除（测的是 v135 已下线的皮肤机制，代码里 data-skin / themes/ / set-skin 全部 0 处）
 # test-conflict.py 已于 2026-12-08 修好并移除登记：①任务弹窗 form 从 class="modal-card" 变成 class="task-sheet"；
 # ②v317 起登录成功后会 cloudSyncFromServer 写一次库，rev 基线从写死 5/6/7 改为动态取登录后的值。
@@ -86,7 +88,6 @@ verify-trend-v41.py
 # 补抠 notifyLogNorm / notifyLogLater / notifyLogMerge 三个函数注入后 15/15 全绿（纯 node，无需浏览器）。
 
 # 视觉审计（--with-audit 才会跑；audit-* 已于 2026-12-08 移出 --full 默认范围）
-audit-board-rail.py
-audit-contrast.py
-audit-details1.py
-audit-v15-contrast.py
+# 4 个 audit-* 已于 2026-12-08 删除（audit-board-rail / audit-contrast / audit-details1 / audit-v15-contrast）：
+# 全都测 v135 已下线的「9 皮肤 × 明暗」（SKINS = paper/slate/mono/clay/mist/forest/neu/cyber/retro），
+# 与 verify-cloud-skins.py 同类属「该删而非该修」。现只剩浅/深两态，对比度由 theme-v2.css 令牌统一保证。

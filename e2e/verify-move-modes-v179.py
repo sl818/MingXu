@@ -284,7 +284,9 @@ with sync_playwright() as pw:
     chk('明细摘要含「3 组」', '3 组' in dv, dv[:160])
     pg.click('#modal-root [data-act="close-modal"]')
     pg.wait_for_timeout(400)
-    chk('卡片显示记录数据 2 项', '记录数据' in pg.locator('.mv-card', has_text='力量训练').first.inner_text())
+    # v197 起文案从「记录数据」改成「含 N 项数据」（index.html:10700 注释：
+    # 原文案线上实测会误导，新语义是「这个运动配置了 N 个记录项」）
+    chk('卡片显示「含 2 项数据」', '含 2 项数据' in pg.locator('.mv-card', has_text='力量训练').first.inner_text())
 
     chk('全流程无 JS 异常', not errs, str(errs[:2]))
     br.close()
