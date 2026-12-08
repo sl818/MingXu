@@ -176,7 +176,10 @@ with sync_playwright() as pw:
     side = pg.evaluate(SIDE_JS)
     chk('应用内侧边栏 logo 是新图标且渲染出来', bool(side) and side.get('w', 0) > 0,
         json.dumps(side, ensure_ascii=False))
-    pg.screenshot(path='docs/images/logo-sidebar.png', clip={'x': 0, 'y': 0, 'width': 300, 'height': 220})
+    # 输出到 _shots/（未跟踪的截图目录）。原来写 docs/images/logo-sidebar.png——
+    # 那是被 git 跟踪的源码目录，每跑一次就覆写一次，git status 永远显示「已修改」。
+    Path('_shots').mkdir(exist_ok=True)
+    pg.screenshot(path='_shots/logo-sidebar.png', clip={'x': 0, 'y': 0, 'width': 300, 'height': 220})
 
     chk('无 JS 报错', len(errs) == 0, json.dumps(errs[:3], ensure_ascii=False))
     br.close()

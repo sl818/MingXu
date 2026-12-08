@@ -55,11 +55,12 @@ verify-move-modes-v179.py
 verify-move-rules-v184.py
 verify-quit-multi.py
 verify-online-habits2.py
-verify-cloud-skins.py
+# verify-cloud-skins.py 已于 2026-12-08 删除（测的是 v135 已下线的皮肤机制，代码里 data-skin / themes/ / set-skin 全部 0 处）
 test-conflict.py
 
 # B · 脚本自身崩溃（非产品问题）
-verify-stats-v80.py
+# verify-stats-v80.py 已于 2026-12-08 修好并移除登记：根因是产品把五格标签「待办」改名为「未开始」，
+# 脚本没跟上 → by_label 返回 None → None + int 抛 TypeError。修脚本三处断言（产品代码未动），38/38 全绿。
 
 # C · 断言过期
 verify-import-keep.py

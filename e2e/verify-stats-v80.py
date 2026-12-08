@@ -153,7 +153,7 @@ def main():
         chk('默认范围是近 1 月', st['range'] == '近 1 月', st['range'])
         chk('四个范围按钮齐全', st['chips'] == ['近 7 天', '近 1 月', '近 3 月', '全部'], str(st['chips']))
         chk('五格标签齐全',
-            [c['label'] for c in st['cells']] == ['新增', '待办', '进行中', '已完成', '已取消'],
+            [c['label'] for c in st['cells']] == ['新增', '未开始', '进行中', '已完成', '已取消'],
             str([c['label'] for c in st['cells']]))
 
         n = by_label(st, '新增')
@@ -161,9 +161,9 @@ def main():
         chk('已完成 10 条', by_label(st, '已完成') == 10, str(by_label(st, '已完成')))
         chk('已取消 4 条', by_label(st, '已取消') == 4, str(by_label(st, '已取消')))
         chk('进行中 2 条', by_label(st, '进行中') == 2, str(by_label(st, '进行中')))
-        chk('待办 2 条', by_label(st, '待办') == 2, str(by_label(st, '待办')))
+        chk('未开始 2 条', by_label(st, '未开始') == 2, str(by_label(st, '未开始')))
         chk('四格加起来等于新增',
-            by_label(st, '待办') + by_label(st, '进行中') + by_label(st, '已完成')
+            by_label(st, '未开始') + by_label(st, '进行中') + by_label(st, '已完成')
             + by_label(st, '已取消') == n, str(st['cells']))
         chk('达成率 = 完成 ÷ 新增 = 56%', '56%' in st['rate'], st['rate'])
         chk('小字写明 10 / 18 条已完成', '10 / 18' in st['note'], st['note'])
