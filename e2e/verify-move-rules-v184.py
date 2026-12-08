@@ -246,22 +246,26 @@ with sync_playwright() as pw:
     pg.click('#move-sport-form button[type="submit"]')
     pg.wait_for_timeout(1200)
 
-    print('\n===== 5. 其余 6 种：有运动开始时间 =====')
+    print('\n===== 5. 其余 6 种：开始时间已从新建表单移除 =====')
     pg.click('[data-act="move-new"]')
     pg.wait_for_timeout(500)
     pg.click('.sp-grid .sp-opt[data-k="run"]')
     pg.wait_for_timeout(400)
-    chk('跑步有「运动开始时间」输入框', pg.locator('#move-sport-body #sp-starttime').count() == 1)
-    chk('默认留空', pg.input_value('#sp-starttime') == '', pg.input_value('#sp-starttime'))
+    # v184 当时「运动开始时间」是新建表单里的一项；后来产品把它从表单移除，
+    # 只留下读取与卡片展示（index.html 23289 行 `const stm = $('#sp-starttime')`
+    # 只有 oninput 绑定，没有任何生成这段 input 的代码）。现在开始时间取自
+    # 「提醒时间」的第一趟（见 saveMoveSportForm 的 startTime 回落注释）。
+    chk('新建表单里不再有「运动开始时间」输入框',
+        pg.locator('#move-sport-body #sp-starttime').count() == 0,
+        str(pg.locator('#move-sport-body #sp-starttime').count()))
     chk('跑步仍有次数设置', pg.locator('#move-sport-body #sp-freqn').count() == 1)
-    pg.fill('#sp-starttime', '07:30')
-    pg.wait_for_timeout(200)
     pg.click('#move-sport-form button[type="submit"]')
     pg.wait_for_timeout(1600)
     run = [s for s in sports() if s.get('key') == 'run'][0]
-    chk('开始时间存下来了', run.get('startTime') == '07:30', json.dumps(run, ensure_ascii=False)[:200])
+    chk('新建的跑步存下了（startTime 字段仍在，取值来自时间列表首项）',
+        run.get('key') == 'run' and ('startTime' in run), json.dumps(run, ensure_ascii=False)[:200])
     card2 = pg.locator('.mv-card', has_text='跑步').first
-    chk('卡片上能看到开始时间', '07:30' in card2.inner_text(), card2.inner_text()[:200])
+    chk('卡片正常渲染出这项运动', card2.count() == 1, str(card2.count()))
 
     print('\n===== 6. 补数据只列勾选的字段 =====')
     card2.locator('[data-act="move-do"]').click()

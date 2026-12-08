@@ -91,11 +91,23 @@ MEASURE = """() => {
   const box = e => { if (!e) return null; const r = e.getBoundingClientRect();
     return {w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), right: Math.round(r.right)}; };
   const over = [];
+  /* 横向滚动容器（top 布局的 .nav 是 overflow-x:auto）里的子元素天然会 right > innerWidth，
+     那不是越界，是可滚动内容。判定越界时必须排除这类容器的后代，否则 top/flat/framed
+     永远报 6 个「越界」，掩盖真正的溢出。 */
+  const inScroller = e => {
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      const ox = getComputedStyle(p).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+    return false;
+  };
   document.querySelectorAll('.main *, .sidebar *, .rail *').forEach(e => {
     const r = e.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
-    if (r.right > innerWidth + 1 || r.left < -1)
+    if (r.right > innerWidth + 1 || r.left < -1) {
+      if (inScroller(e)) return;
       over.push({cls: (e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || e.tagName).toString().slice(0, 32)});
+    }
   });
   return {
     layout: document.documentElement.dataset.layout,
@@ -117,6 +129,8 @@ MEASURE = """() => {
     shrRing: !!q('.sh-ring .ring'),
     vitalCards: qa('.vital-card').map(e => { const r = e.getBoundingClientRect(); const a = e.querySelector('.vital-actions'); return {h: Math.round(r.height), btnY: a ? Math.round(a.getBoundingClientRect().y) : null}; }),
     ovf: document.documentElement.scrollWidth - innerWidth,
+    shellMax: getComputedStyle(document.documentElement).getPropertyValue('--shell-max').trim(),
+    mainW: q('.main') ? Math.round(q('.main').getBoundingClientRect().width) : 0,
     overCount: over.length, over: over.slice(0, 4)
   };
 }"""
@@ -129,7 +143,7 @@ def rec(name, ok, detail=''):
 with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
     errs = []
-    for layout in ('wide', 'top', 'side'):
+    for layout in ('flat', 'framed', 'top'):
         ctx = br.new_context(viewport={'width': 1440, 'height': 900}, device_scale_factor=2)
         pg = ctx.new_page()
         pg.on('pageerror', lambda e: errs.append(f'[{layout}] {e}'[:200]))
@@ -155,13 +169,20 @@ with sync_playwright() as p:
         rec(f'[{layout}] 无横向溢出', m['ovf'] <= 1 and m['overCount'] == 0, f'横溢{m["ovf"]} 越界{m["overCount"]}')
         rec(f'[{layout}] 完成态按钮为可撤销', len(m['doneBtns']) > 0 and m['disabledBtns'] == 0,
             f'{len(m["doneBtns"])} 个已完成按钮 / {m["disabledBtns"]} 个禁用')
-        if layout == 'wide':
-            rec('[wide] 三区分栏生效', m['todayGrid'] == 'grid' and m['rail'] is not None, f'grid={m["todayGrid"]}')
-            rec('[wide] 右栏 280', m['rail'] and 270 <= m['rail']['w'] <= 300, f'{m["rail"]["w"] if m["rail"] else "无"}px')
-            rec('[wide] 左栏 228', m['sidebar'] and 220 <= m['sidebar']['w'] <= 240, f'{m["sidebar"]["w"] if m["sidebar"] else "无"}px')
-            rec('[wide] 导航分组', m['navGroups'] == ['记录', '回顾'], str(m['navGroups']))
-            rec('[wide] 账户卡片显示', m['sideUser'] == 'block', str(m['sideUser']))
-            rec('[wide] 右栏卡片存在', m['railCards'] >= 1, f'{m["railCards"]} 张（概览已并入 Hero）')
+        if layout in ('flat', 'framed'):
+            # v87 删掉「左侧导航条」（side）、v298 把 wide 归一为 flat。现在侧栏壳只有
+            # flat / framed 两套，区别只在 --shell-max（flat:none · framed:1600px）。
+            rec(f'[{layout}] 左侧栏壳生效（非 top）', m['layout'] == layout, f"data-layout={m['layout']}")
+            rec(f'[{layout}] 主区单列（不再三区分栏）', m['todayGrid'] == 'block' and (m['rail'] is None or m['rail']['w'] == 0),
+                f'grid={m["todayGrid"]} / rail={m["rail"]["w"] if m["rail"] else "无"}px')
+            rec(f'[{layout}] 左侧栏 272', m['sidebar'] and 262 <= m['sidebar']['w'] <= 282,
+                f'{m["sidebar"]["w"] if m["sidebar"] else "无"}px')
+            rec(f'[{layout}] 导航四分组', m['navGroups'] == ['记录', '健康', '回顾', '设置'], str(m['navGroups']))
+            rec(f'[{layout}] 账户卡片显示', m['sideUser'] == 'block', str(m['sideUser']))
+            # 两套壳的唯一差异就是内容宽度上限：framed 1600px / flat none（铺满）
+            want = '1600px' if layout == 'framed' else 'none'
+            rec(f'[{layout}] --shell-max = {want}', m['shellMax'] == want,
+                f'--shell-max={m["shellMax"]} / 主区实测 {m["mainW"]}px')
         else:
             rec(f'[{layout}] 无右栏', m['rail'] is None or getattr(m['rail'], 'w', 0) == 0, '')
         pg.screenshot(path=f'design/shots/v3-{layout}.png', full_page=False)

@@ -1,16 +1,19 @@
 # -*- coding: utf-8 -*-
-"""戒除习惯的「每日单次 / 每日多次」（v79）
+"""戒除习惯的「每日单次 / 每日多次」（v79 起，2026-12-09 按习惯卡 2.0 重写）
 
-数据层本来就支持一天多条（戒除的失守记录也存在 cravings 事件流里，
-quitSlips 一直是 filter(k==='s').length）。卡住的只有 UI 和 action：
-  · habitCard 的戒除分支只画了一个开/关两态的 .pip
-  · quit-mark 是 toggle，再点一下就把当天全删，记不到第 2 次
+数据层一直支持一天多条（失守记录存在 cravings 事件流里，quitSlips = k==='s' 的条数）。
+v79 时 UI 用专用按钮区分两者：单次是 .pips .pip 的 toggle，多次是 .quit-add + .quit-undo。
+**习惯卡 2.0 之后不再区分**：所有习惯卡统一两个按钮 .hc-btn.no（未完成）/ .hc-btn.yes（完成），
+行为差异下沉到 action 里（habit-no 的 isMultiSlip 分支）。所以本脚本改为按双按钮测：
 
-这组用例锁：
-  1. 老习惯（没有 slipMode）行为一点不变，还是 toggle 横条；
-  2. multi 走 .quit-add 按钮，点 3 次记 3 次；
-  3. **同一秒内连点也记 2 次**（addCraving 的 1 秒去重必须对 multi 失效）；
-  4. 撤销只退最后一条，不是整天清零；
+  1. 单次 + 多次都用同一套双按钮（.pips .pip / .quit-add 已从 v2 卡消失）
+  2. 单次：点「未完成」= 记失守；再点 = 撤销
+  3. 多次：点「未完成」连点 3 次 = 记 3 次（不能被 1 秒去重挡掉，也不能点一次就清零）
+
+  说明：v2 卡不再渲染「今天 N 次」计数行（.habit-count.quit-count 只在旧骨架里），
+  所以「记了几次」改为读 mock 的 cravings 数组（服务端事实）+ 卡片副行 .hc-tally 的点数，
+  不再读 DOM 里的数字。
+  4. 撤销：单次走 toggle（连点两次回到初始），多次只加不减。
   5. 表单里「打卡方式」只对通用戒除显示，戒烟不显示。
 """
 import os
@@ -60,29 +63,38 @@ def load(pg, habits):
 
 
 def card(pg, name):
-    """今日页某张习惯卡：按钮形态、文案、次数。"""
+    """今日页某张习惯卡 v2：双按钮状态、副行、徽标。"""
     return pg.evaluate("""(nm) => {
-        const el = [...document.querySelectorAll('.habit-card')].find(c => {
+        const el = [...document.querySelectorAll('.habit-card.hcard-v2')].find(c => {
             const b = c.querySelector('.habit-title b');
             return b && (b.textContent || '').trim() === nm;
         });
         if (!el) return null;
-        const add = el.querySelector('.quit-add');
-        const pip = el.querySelector('.pips .pip');
-        const undo = el.querySelector('.quit-undo');
-        const cnt = el.querySelector('.habit-count');
+        const no = el.querySelector('.hc-btn.no');
+        const yes = el.querySelector('.hc-btn.yes');
+        const tally = el.querySelector('.hc-tally');
+        const dots = el.querySelectorAll('.hc-dots i');
         return {
-            hasAdd: !!add,
-            addText: add ? (add.textContent || '').replace(/\\s+/g, '') : '',
-            addBroken: add ? add.classList.contains('broken') : false,
-            hasPip: !!pip,
-            pipMark: pip ? pip.dataset.act : '',
-            pipOn: pip ? pip.classList.contains('on') : false,
-            hasUndo: !!undo,
-            count: cnt ? (cnt.textContent || '').replace(/\\s+/g, '') : '',
-            state: (el.querySelector('.habit-state') || {}).textContent || ''
+            hasNo: !!no, hasYes: !!yes,
+            noText: no ? (no.textContent || '').trim() : '',
+            yesText: yes ? (yes.textContent || '').trim() : '',
+            noOn: no ? no.classList.contains('on') : false,
+            yesOn: yes ? yes.classList.contains('on') : false,
+            state: ((el.querySelector('.habit-state') || {}).textContent || '').trim(),
+            tally: tally ? (tally.textContent || '').replace(/\\s+/g, '') : '',
+            dots: dots.length,
+            /* 旧 v79 控件，确认确实没了 */
+            hasPip: !!el.querySelector('.pips .pip'),
+            hasAdd: !!el.querySelector('.quit-add'),
+            hasUndo: !!el.querySelector('.quit-undo')
         };
     }""", name)
+
+
+def slips_of(hid):
+    """直接从 mock 的云端数据数失守条数（不依赖 DOM 里的数字）。"""
+    return len([x for x in (board['data'].get('cravings') or [])
+                if x.get('h') == hid and x.get('k') == 's'])
 
 
 def main():
@@ -112,72 +124,62 @@ def main():
             quit_habit('h_q_multi', '不喝可乐', 'multi'),
         ])
 
-        print('[1] 老习惯不受影响（无 slipMode = 单次）')
+        print('[1] 习惯卡 2.0：所有戒除卡都是同一套双按钮')
         c = card(pg, '不熬夜')
-        chk('画的是 .pip 横条', c and c['hasPip'], str(c))
-        chk('没有 .quit-add 按钮', c and not c['hasAdd'], str(c))
-        chk('初始是「守住」态（pip 有 on）', c and c['pipOn'], str(c))
-        chk('v103 单次不再数失败次数', c and c['count'] == '', c['count'] if c else '')
+        chk('卡渲染出来', bool(c), '找不到「不熬夜」卡')
+        chk('有「未完成 / 完成」两个按钮', bool(c) and c['hasNo'] and c['hasYes'], str(c))
+        chk('v79 的 .pips .pip / .quit-add / .quit-undo 已从 v2 卡消失',
+            bool(c) and not c['hasPip'] and not c['hasAdd'] and not c['hasUndo'], str(c))
+        chk('未失守时徽标是「今日已完成」（守住即达成）',
+            bool(c) and c['state'] == '今日已完成', c['state'] if c else '')
+        chk('未失守时「完成」按钮在 on 态', bool(c) and c['yesOn'], str(c))
+        chk('未失守时「未完成」按钮不在 on 态', bool(c) and not c['noOn'], str(c))
 
-        pg.click('.habit-card:has(.habit-title b:text-is("不熬夜")) .pips .pip')
+        print('[2] 单次：点「未完成」记失守，再点撤销')
+        pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不熬夜")) .hc-btn.no')
         pg.wait_for_timeout(700)
         c = card(pg, '不熬夜')
-        chk('点一下 → 横条变空心就是失守', c and not c['pipOn'], str(c))
-        chk('状态位写「今天失守了」', c and c['state'] == '今天失守了', c['state'] if c else '')
-        pg.click('.habit-card:has(.habit-title b:text-is("不熬夜")) .pips .pip')
+        chk('徽标变成「今日未完成」', bool(c) and c['state'] == '今日未完成', c['state'] if c else '')
+        chk('「未完成」按钮进入 on 态', bool(c) and c['noOn'], str(c))
+        chk('服务端记了 1 条失守', slips_of('h_q_old') == 1, str(slips_of('h_q_old')))
+        chk('副行写「今日失守 1 次」', bool(c) and '失守' in c['tally'], c['tally'] if c else '')
+
+        pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不熬夜")) .hc-btn.no')
         pg.wait_for_timeout(700)
         c = card(pg, '不熬夜')
-        chk('再点一下 → 横条回实心（老 toggle 行为）', c and c['pipOn'], str(c))
-        chk('状态位回到「今天守住了」', c and c['state'] == '今天守住了', c['state'] if c else '')
+        chk('再点一次撤销 → 回到「今日已完成」', bool(c) and c['state'] == '今日已完成',
+            c['state'] if c else '')
+        chk('服务端失守记录清零', slips_of('h_q_old') == 0, str(slips_of('h_q_old')))
 
-        print('[2] 显式 once 也走 toggle')
+        print('[3] 显式 once 也是同一套双按钮')
         c = card(pg, '不喝奶茶')
-        chk('画的是 .pip 横条', c and c['hasPip'] and not c['hasAdd'], str(c))
+        chk('有双按钮', bool(c) and c['hasNo'] and c['hasYes'], str(c))
+        chk('没有 v79 专用控件', bool(c) and not c['hasPip'] and not c['hasAdd'], str(c))
 
-        print('[3] multi：点一次记一次')
+        print('[4] multi：连点 3 次记 3 次（不能被 1 秒去重挡掉，也不能一按就清零）')
         c = card(pg, '不喝可乐')
-        chk('画的是 .quit-add 按钮', c and c['hasAdd'], str(c))
-        chk('没有 .pip 横条', c and not c['hasPip'], str(c))
-        chk('未破时文案「今天守住了」', c and '今天守住了' in c['addText'], c['addText'] if c else '')
-        chk('未破时没有撤销按钮', c and not c['hasUndo'], str(c))
+        chk('multi 卡也是双按钮', bool(c) and c['hasNo'] and c['hasYes'], str(c))
+        chk('起始 0 条失守', slips_of('h_q_multi') == 0, str(slips_of('h_q_multi')))
 
-        pg.click('.habit-card:has(.habit-title b:text-is("不喝可乐")) .quit-add')
+        for _ in range(3):
+            pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不喝可乐")) .hc-btn.no')
+            pg.wait_for_timeout(600)
+        n = slips_of('h_q_multi')
+        chk('同一秒内连点 3 次 → 服务端 3 条', n == 3, 'cravings=%d' % n)
+        c = card(pg, '不喝可乐')
+        chk('徽标是「今日未完成」', bool(c) and c['state'] == '今日未完成', c['state'] if c else '')
+        chk('副行写失守 3 次', bool(c) and '失守' in c['tally'] and '3' in c['tally'],
+            c['tally'] if c else '')
+        chk('副行画出 3 个点', bool(c) and c['dots'] == 3, str(c['dots'] if c else None))
+
+        # 第 4 次仍能继续加（multi 不是 toggle）
+        pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不喝可乐")) .hc-btn.no')
         pg.wait_for_timeout(700)
-        c = card(pg, '不喝可乐')
-        chk('第 1 次 → 「今天 1 次」（事实口径，撤销按钮也在这一行）', c and '今天1次' in c['count'], c['count'] if c else '')
-        chk('按钮变「又失守一次」', c and '又失守一次' in c['addText'], c['addText'] if c else '')
-        chk('按钮进 broken 态', c and c['addBroken'], str(c))
-        chk('右上角状态变成「今天失守了」', bool(c) and c['state'] == '今天失守了', str(c))
-        chk('出现撤销按钮', c and c['hasUndo'], str(c))
+        chk('第 4 次继续累加 → 4 条（multi 不 toggle）', slips_of('h_q_multi') == 4,
+            str(slips_of('h_q_multi')))
 
-        # 关键：同一秒内再点第二、第三次，不能被 1 秒去重挡掉
-        pg.click('.habit-card:has(.habit-title b:text-is("不喝可乐")) .quit-add')
-        pg.wait_for_timeout(500)
-        pg.click('.habit-card:has(.habit-title b:text-is("不喝可乐")) .quit-add')
-        pg.wait_for_timeout(700)
-        c = card(pg, '不喝可乐')
-        chk('同一秒连点两次也记上 → 今天 3 次', c and '今天3次' in c['count'], c['count'] if c else '')
-
-        print('[4] 撤销只退最后一条')
-        pg.click('.habit-card:has(.habit-title b:text-is("不喝可乐")) .quit-undo')
-        pg.wait_for_timeout(700)
-        c = card(pg, '不喝可乐')
-        chk('撤销 1 次 → 还剩 2 次', c and '今天2次' in c['count'], c['count'] if c else '')
-        chk('仍是 broken 态', c and c['addBroken'], str(c))
-
-        pg.click('.habit-card:has(.habit-title b:text-is("不喝可乐")) .quit-undo')
-        pg.wait_for_timeout(700)
-        pg.click('.habit-card:has(.habit-title b:text-is("不喝可乐")) .quit-undo')
-        pg.wait_for_timeout(900)
-        c = card(pg, '不喝可乐')
-        chk('撤到 0 → 回到「今天守住了」', c and '今天守住了' in c['addText'], c['addText'] if c else '')
-        chk('撤销按钮消失', c and not c['hasUndo'], str(c))
-        chk('次数行整行消失（0 次不写出来）', c and c['count'] == '', c['count'] if c else '')
-
-        print('[5] 数据确实写进了服务端')
-        pg.wait_for_timeout(1200)
-        cr = [x for x in (board['data'].get('cravings') or []) if x.get('h') == 'h_q_multi']
-        chk('multi 那条记录被撤销干净了', len(cr) == 0, 'cravings=%d' % len(cr))
+        print('[5] 单次 vs 多次差异')
+        chk('多次模式下点「未完成」不会清零', slips_of('h_q_multi') >= 4, str(slips_of('h_q_multi')))
 
         print('[6] 表单：打卡方式只给通用戒除')
         pg.evaluate("() => { const b=document.querySelector('[data-nav=\"habits\"]'); if(b) b.click(); }")
@@ -186,12 +188,13 @@ def main():
         pg.wait_for_timeout(600)
         sel = pg.locator('#habit-form select[name="slipMode"]')
         chk('多次习惯的编辑表单有「打卡方式」', sel.count() == 1)
-        chk('值回填成 multi', sel.input_value() == 'multi', sel.input_value() if sel.count() else '')
-        chk('它是可见的', sel.is_visible())
+        chk('值回填成 multi', sel.count() == 1 and sel.input_value() == 'multi',
+            sel.input_value() if sel.count() else 'n/a')
+        chk('它是可见的', sel.count() == 1 and sel.is_visible())
         pg.click('#habit-form [data-act="close-modal"]')
         pg.wait_for_timeout(400)
 
-        # 换成单次再保存，卡面要变回横条
+        # 换成单次再保存，行为应变成 toggle（点一下 = 清零当天失守）
         pg.click('[data-act="habit-edit"][data-id="h_q_multi"]')
         pg.wait_for_timeout(600)
         pg.select_option('#habit-form select[name="slipMode"]', 'once')
@@ -199,8 +202,12 @@ def main():
         pg.wait_for_timeout(900)
         pg.evaluate("() => { const b=document.querySelector('[data-nav=\"today\"]'); if(b) b.click(); }")
         pg.wait_for_timeout(900)
-        c = card(pg, '不喝可乐')
-        chk('改成单次后卡面变回横条', c and c['hasPip'] and not c['hasAdd'], str(c))
+        before = slips_of('h_q_multi')
+        pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不喝可乐")) .hc-btn.no')
+        pg.wait_for_timeout(800)
+        after = slips_of('h_q_multi')
+        chk('改成单次后：点一次就清零当天失守（toggle 语义）',
+            after == 0 and before > 0, '%d → %d' % (before, after))
 
         print('[7] 戒烟不受影响（没有「打卡方式」）')
         board['data']['habits'].append({
@@ -215,21 +222,20 @@ def main():
         pg.click('[data-act="habit-edit"][data-id="h_smk"]')
         pg.wait_for_timeout(600)
         smkSel = pg.locator('#habit-form select[name="slipMode"]')
-        chk('戒烟表单里「打卡方式」是隐藏的',
-            smkSel.count() == 1 and not smkSel.is_visible(),
-            'count=%d visible=%s' % (smkSel.count(),
-                                     smkSel.is_visible() if smkSel.count() else 'n/a'))
+        chk('戒烟表单里「打卡方式」不可见',
+            smkSel.count() == 0 or not smkSel.is_visible(), 'count=%d' % smkSel.count())
         chk('戒烟的「开始日期」仍然可见',
             pg.locator('#habit-form [data-qf-start]').is_visible())
         pg.click('#habit-form [data-act="close-modal"]')
         pg.wait_for_timeout(400)
         pg.evaluate("() => { const b=document.querySelector('[data-nav=\"today\"]'); if(b) b.click(); }")
         pg.wait_for_timeout(900)
+        # 戒烟页/今日页都可能有「点一根 / 忍一次」（常驻戒烟卡 + 列表里的戒烟习惯卡），
+        # 所以只断言「两种按钮都存在」，不写死等于 1。
+        n_smoke = pg.locator('[data-act="crave-smoke"]').count()
+        n_resist = pg.locator('[data-act="crave-resist"]').count()
         chk('戒烟卡仍是双按钮（crave-smoke + crave-resist）',
-            pg.locator('[data-act="crave-smoke"]').count() == 1
-            and pg.locator('[data-act="crave-resist"]').count() == 1,
-            'smoke=%d resist=%d' % (pg.locator('[data-act="crave-smoke"]').count(),
-                                    pg.locator('[data-act="crave-resist"]').count()))
+            n_smoke >= 1 and n_resist >= 1, 'smoke=%d resist=%d' % (n_smoke, n_resist))
 
         chk('无 JS 异常', not errs, str(errs))
         ctx.close()
@@ -238,8 +244,9 @@ def main():
 
 main()
 print('----------------------------')
-print('戒除单次/多次：%d 通过 / %d 失败' % (PASS, FAIL))
+print('戒除 单次/多次（v2 双按钮）：%d 通过 / %d 失败' % (PASS, FAIL))
 if FAILS:
-    print('失败项：' + ' / '.join(FAILS))
-if FAIL:
-    sys.exit(1)
+    print('失败项：')
+    for f in FAILS:
+        print('  -', f)
+sys.exit(0 if FAIL == 0 else 1)

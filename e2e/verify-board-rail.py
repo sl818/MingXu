@@ -112,6 +112,10 @@ RAIL = """() => {
     railShown: rail ? getComputedStyle(rail).display !== 'none' : false,
     railW: rail ? Math.round(rail.getBoundingClientRect().width) : 0,
     mainW: Math.round(q('#main').getBoundingClientRect().width),
+    /* v135 起主区宽度不再写死 1680 / 1200，统一由 CSS 变量 --shell-max 控制：
+       flat = none（铺满视口）· framed = 1600px · top 未定义 → none。 */
+    shellMax: getComputedStyle(document.documentElement).getPropertyValue('--shell-max').trim(),
+    layout: document.documentElement.dataset.layout,
     cards: qa('.board-rail .rail-card').length,
     calDays: qa('.bcal-d:not(.is-blank)').length,
     calMarked: qa('.bcal-d.has').map(e => e.textContent.trim()),
@@ -138,7 +142,11 @@ with sync_playwright() as p:
     r = pg.evaluate(RAIL)
     rec('宽屏 1800 → 右栏显示', r['railShown'], 'display=%s' % r['railShown'])
     rec('右栏宽 300', r['railW'] == 300, '%dpx' % r['railW'])
-    rec('主区加宽到 1680', r['mainW'] == 1680, '%dpx' % r['mainW'])
+    # 原来写死 1680：那是 v135 之前「主区定宽 + 右栏」时代的数。
+    # 现在主区宽度由 --shell-max 决定（flat=none 铺满），1800 视口下就是 1800。
+    rec('主区宽度由 --shell-max 控制（flat 铺满）',
+        r['shellMax'] == 'none' and r['mainW'] == 1800,
+        '--shell-max=%s / 主区 %dpx / layout=%s' % (r['shellMax'], r['mainW'], r['layout']))
     rec('右栏两张卡', r['cards'] == 2, '%d 张' % r['cards'])
     rec('月历渲染 31 天', r['calDays'] == 31, '%d 天' % r['calDays'])
     rec('今天有今日标记', r['calToday'] == ['24'], str(r['calToday']))
@@ -205,7 +213,10 @@ with sync_playwright() as p:
     login(pg)
     r = pg.evaluate(RAIL)
     rec('1440 → 右栏隐藏', not r['railShown'], 'display=%s' % r['railShown'])
-    rec('1440 → 主区不加宽（1200）', r['mainW'] == 1200, '%dpx' % r['mainW'])
+    # 同理：不再有 1200 定宽这回事，flat 布局主区就是视口宽（无横向溢出即可）
+    rec('1440 → 主区铺满视口（--shell-max=none）',
+        r['shellMax'] == 'none' and r['mainW'] == 1440,
+        '--shell-max=%s / 主区 %dpx' % (r['shellMax'], r['mainW']))
     rec('1440 → 无横向溢出', r['ovf'] <= 1, 'ovf=%d' % r['ovf'])
     rec('1440 → 无 JS 异常', not errs, str(errs[:1]))
     pg.screenshot(path='design/shots/board-1440.png')

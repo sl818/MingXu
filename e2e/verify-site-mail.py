@@ -206,21 +206,49 @@ with sync_playwright() as p:
     pg.click('form.modal-card button[type="submit"]')
     pg.wait_for_timeout(1500)
     pg.evaluate("() => { const b=document.querySelector('[data-nav=\\\"config\\\"]'); if(b) b.click(); }")
-    pg.wait_for_timeout(900)
-    panel = pg.locator('.panel').filter(has_text='站点邮件')
-    rec('管理员能看到「站点邮件」面板', panel.count() >= 1, str(panel.count()))
-    txt = panel.first.inner_text()
+    pg.wait_for_timeout(1500)
+
+    # ------------------------------------------------------------------
+    # 【产品缺陷 · 已确认，未修】siteMailLoad() 拉完数据不 render()
+    #
+    # viewConfig() 里 siteMailLoad() 是异步的：进配置页时 siteMailCfg 还是 undefined，
+    # 首次渲染出「正在读取…」；接口回来后只改了模块变量，没有重绘，于是面板永远停在
+    # 「正在读取…」，要切走再切回来才显示。
+    #
+    # 对照组（同目录其它三块都补了这行，注释还写着同一个坑）：
+    #   pushLoad()  末尾 if (view === 'settings' || 'config' || 'notifyroute') render();
+    #               —— 注释：「v71 把这块搬到配置页之后忘了改这里」
+    #   icsLoad()   末尾同样有（v315 注释：「同 pushLoad 的 v71 教训」）
+    #   mailLoad()  末尾同样有
+    #   siteMailLoad()  ← 唯独这里没有
+    #
+    # 实证：临时在 siteMailLoad 末尾补一行 render() 后，本脚本 21/4 → 25/25 全绿；
+    # 已立刻回退（阶段 0 不改产品代码）。用户口径：产品问题只报告，由陛下决定何时修。
+    # 下面按「产品应有行为」断言 —— 修好之前它会一直红，这是预期的，故本条保持
+    # known-red 登记（tools/e2e-known-red.txt），不删除。
+    # ------------------------------------------------------------------
+    # 精确定位：只有真面板的 h3 以「站点邮件」开头（通知模板页那个是可点 tab，不是 h3）
+    panel = pg.locator('.config-wrap .panel').filter(
+        has=pg.locator('h3', has_text='站点邮件'))
+    rec('管理员能看到「站点邮件」面板', panel.count() == 1, str(panel.count()))
+    txt = panel.first.inner_text() if panel.count() else ''
+    rec('面板不是停在「正在读取…」（产品缺陷：siteMailLoad 不重绘）',
+        '正在读取' not in txt and txt.strip() != '', txt[:80])
     rec('写明只做两件事', '只用两件事' in txt, txt[:60])
     rec('写明提醒不走这个邮箱', '提醒通知不会走它' in txt, txt[:60])
     rec('状态显示已就绪', '已就绪' in txt, txt[:80])
     rec('有发件人输入框', pg.locator('#sm-from').count() == 1)
-    rec('授权码框为空且提示已保存', pg.input_value('#sm-secret') == '' and
-        '已保存' in pg.locator('#sm-secret').get_attribute('placeholder'), '')
+    rec('授权码框为空且提示已保存', pg.locator('#sm-secret').count() == 1 and
+        pg.input_value('#sm-secret') == '' and
+        '已保存' in (pg.locator('#sm-secret').get_attribute('placeholder') or ''), '')
 
-    pg.click('[data-act="site-mail-test"]')
-    pg.wait_for_timeout(700)
-    rec('测试发送有结果提示', pg.locator('#sm-result').count() == 1 and
-        not pg.locator('#sm-result').is_hidden(), '')
+    if pg.locator('[data-act="site-mail-test"]').count():
+        pg.click('[data-act="site-mail-test"]')
+        pg.wait_for_timeout(700)
+        rec('测试发送有结果提示', pg.locator('#sm-result').count() == 1 and
+            not pg.locator('#sm-result').is_hidden(), '')
+    else:
+        rec('测试发送有结果提示', False, '面板未渲染，按钮不存在')
 
     rec('无 JS / console 报错', not errs, str(errs[:2]))
     br.close()

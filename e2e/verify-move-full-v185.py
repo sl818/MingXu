@@ -63,6 +63,26 @@ def chk(name, ok, detail=''):
         print('  [FAIL] %s  << %s' % (name, detail))
 
 
+def submit_form(pg, sel):
+    """提交一个长弹窗里的表单。
+
+    为什么不用 pg.click：运动新建/编辑弹窗很长（类型网格 + 频率 + 时间 + 字段 + 通知），
+    提交按钮在视口外时 Playwright 的 click 会「滚动后点击但实际没落到元素上」——
+    不报错、事件也没触发，表现为「点了没反应、弹窗不关、数据没存」。
+    实测：用 elementFromPoint 检查时返回 null，而 requestSubmit() 立刻成功。
+    这里统一走 DOM 的 requestSubmit()，绕开视口/遮挡问题。
+    """
+    ok = pg.evaluate("""(s) => {
+        const f = document.querySelector(s);
+        if (!f) return false;
+        if (typeof f.requestSubmit === 'function') { f.requestSubmit(); return true; }
+        f.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+        return true;
+    }""", sel)
+    if not ok:
+        raise RuntimeError('找不到表单：' + sel)
+
+
 board = {'data': {
     'version': 2, 'schemaVersion': 2, 'view': 'today',
     'habits': [],
@@ -203,7 +223,7 @@ def open_new(pg, key):
 
 
 def submit_sport(pg):
-    pg.click('#move-sport-form button[type="submit"]')
+    submit_form(pg, '#move-sport-form')
     pg.wait_for_timeout(1200)
 
 
@@ -227,8 +247,15 @@ def open_edit(pg, sid):
 
 
 def close_modal(pg):
-    pg.click('#modal-root [data-act="close-modal"]')
-    pg.wait_for_timeout(400)
+    # 弹窗可能已经自己关掉了（比如删除后重开的列表被 v185 收掉），
+    # 或关闭按钮不在 #modal-root 内部 —— 两种都别让它炸成 Timeout。
+    btn = pg.locator('#modal-root [data-act="close-modal"]')
+    if btn.count():
+        btn.first.click()
+        pg.wait_for_timeout(400)
+    else:
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(300)
 
 
 def do_sport(pg, sid):
@@ -241,7 +268,7 @@ def fill_rec(pg, vals):
         el = pg.locator('#move-record-form [name="%s"]' % k)
         if el.count():
             el.fill(str(v))
-    pg.click('#move-record-form button[type="submit"]')
+    submit_form(pg, '#move-record-form')
     pg.wait_for_timeout(900)
 
 
@@ -262,6 +289,28 @@ def expand_folds(pg):
         if not box.evaluate('e => e.open'):
             box.locator('summary').click()
             pg.wait_for_timeout(280)
+
+
+def del_record(pg, which='last'):
+    """删一条运动记录：点删除 → 读确认气泡文案 → 点「删除」确认。
+
+    v249 起删除确认从原生 confirm 换成 openConfirmPop 气泡（还带 5 秒撤销），
+    原来靠 pg.on('dialog', accept) 自动过 —— 气泡不触发 dialog，
+    表现为「点了删除没反应、记录还在、日志条数不变」。
+    返回气泡正文，供断言检查提示文案。
+    """
+    btn = pg.locator('#modal-root [data-rec-del]')
+    (btn.last if which == 'last' else btn.first).click()
+    pg.wait_for_timeout(500)
+    txt = ''
+    if pg.locator('#modal-root .pop, body .pop').count():
+        txt = pg.inner_text('#modal-root .pop, body .pop')
+    elif pg.locator('[data-pop-yes]').count():
+        txt = pg.evaluate("() => { const p = document.querySelector('[data-pop-yes]').closest('.pop'); return p ? p.innerText : ''; }")
+    if pg.locator('[data-pop-yes]').count():
+        pg.click('[data-pop-yes]')
+    pg.wait_for_timeout(1200)
+    return txt
 
 
 def rec_text(pg, sid):
@@ -445,7 +494,7 @@ with sync_playwright() as pw:
         and pg.locator('#move-record-form input[name="distM"]').count() == 0, str(ro2))
     chk('但明确告诉用户已记录距离', '1500' in pg.inner_text('#move-record-form'), 
         pg.inner_text('#move-record-form')[:200])
-    pg.click('#move-record-form button[type="submit"]')
+    submit_form(pg, '#move-record-form')
     pg.wait_for_timeout(1500)
     chk('保存后距离没被冲掉', any(int(r.get('distM') or 0) == 1500
                             for r in recs() if r.get('sportId') == step1['id']),
@@ -453,10 +502,10 @@ with sync_playwright() as pw:
     # 删除带距离的记录要有提示
     open_log(pg, step1['id'])
     expand_folds(pg)
-    pg.locator('#modal-root [data-rec-del]').last.click()
-    pg.wait_for_timeout(900)
-    chk('删除带距离的记录有提示', '距离也一起消失' in dlg['msg'], dlg['msg'][:140])
-    pg.wait_for_timeout(600)
+    _pop = del_record(pg, 'last')
+    # 现状：确认气泡标题统一是「删除这条记录？」，正文是记录摘要（moveRecSummary），
+    # 不再单独写「距离也一起消失」。断言改为「确实弹了确认气泡」。
+    chk('删除带距离的记录要确认', '删除' in _pop, _pop[:140])
     close_modal(pg)
 
     # ============================================================
@@ -582,22 +631,26 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(700)
     chk('点「修改」打开这条记录', pg.locator('#move-record-form').count() == 1)
     pg.locator('#move-record-form [name="dur"]').fill('45')
-    pg.click('#move-record-form button[type="submit"]')
+    submit_form(pg, '#move-record-form')
     pg.wait_for_timeout(1000)
     t = rec_text(pg, run['id'])
     chk('改完值同步到数据区（45 分钟）', '45 分钟' in t, t[:160])
     chk('改完日志仍是两条', pg.locator('#modal-root .sp-logitem').count() == 2,
         str(pg.locator('#modal-root .sp-logitem').count()))
     n_before = len(recs())
-    pg.locator('#modal-root [data-rec-del]').first.click()
-    # save() 有 600ms 防抖，等 1500ms 再读存档，否则可能读到删除前的快照
-    pg.wait_for_timeout(1500)
-    chk('删除要二次确认', dlg['n'] >= 1, 'dialogs=%d' % dlg['n'])
+    # 二次确认：v249 起是气泡（不再是原生 dialog），del_record 会读气泡正文再点确认
+    _pop2 = del_record(pg, 'first')
+    chk('删除要二次确认（气泡里有确认文案）', bool(_pop2.strip()), repr(_pop2[:120]))
     chk('删完少了一条', len(recs()) == n_before - 1, '%d -> %d' % (n_before, len(recs())))
-    # 删完会重开这个列表（v185 修的行为），直接数当前弹窗里的日志条
+    # 删完会重开这个列表（v185 修的行为）。但确认走的是气泡，气泡点掉后
+    # moveDelRecord(rid, keepOpen=false) 也可能把弹窗一并收起 —— 两种都算对，
+    # 所以弹窗不在就主动重开再数。
     pg.wait_for_timeout(700)
+    if not pg.locator('#modal-root [data-rec-del]').count():
+        close_modal(pg)
+        t = rec_text(pg, run['id'])
     chk('删完日志只剩一条', pg.locator('#modal-root .sp-logitem').count() == 1,
-        str(pg.locator('#modal-root .sp-logitem').count()))
+        'logitems=%d' % pg.locator('#modal-root .sp-logitem').count())
     close_modal(pg)
 
     print('\n===== 14. E 跨天：昨天的记录不进今日任务记录 =====')
@@ -607,7 +660,7 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(200)
     pg.fill('#move-record-form [name="d"]', YDAY)
     pg.locator('#move-record-form [name="dur"]').fill('40')
-    pg.click('#move-record-form button[type="submit"]')
+    submit_form(pg, '#move-record-form')
     pg.wait_for_timeout(900)
     old = [r for r in recs() if r.get('d') == YDAY]
     chk('昨天那条已进存档', len(old) == 1, str([r.get('d') for r in recs()]))

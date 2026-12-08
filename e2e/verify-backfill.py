@@ -25,7 +25,7 @@ def chk(name, ok, detail=''):
         print('  ✗ %s  << %s' % (name, detail))
 
 
-SMOKE = {'id': 'h_smoke', 'name': '戒烟', 'icon': '🚭', 'type': 'smoke', 'target': 0,
+SMOKE = {'id': 'h_drink', 'name': '戒烟', 'icon': '🚭', 'type': 'smoke', 'target': 0,
          'unit': '根', 'color': '#7a8471', 'note': '普皖', 'createdAt': '2026-10-24T11:51:21Z',
          'pinned': True, 'med': False, 'quitStart': '2026-10-24',
          'quitPerDay': 0, 'quitPackPrice': 15, 'quitPackSize': 20}
@@ -120,7 +120,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e)[:180]))
     pg.clock.install(time=NOW)
     evs = [{'id': 'e%d' % i, 't': int((YDAY + timedelta(minutes=30 * i)).timestamp()),
-            'k': 's', 'h': 'h_smoke', 'g': '', 's': 0} for i in range(20)]
+            'k': 's', 'h': 'h_drink', 'g': '', 's': 0} for i in range(20)]
     board['data']['habits'] = [SMOKE]
     board['data']['packs'] = [{'id': 'p1', 'at': int(YDAY.timestamp()), 'name': '普皖', 'price': 15, 'size': 20}]
     board['data']['cravings'] = evs

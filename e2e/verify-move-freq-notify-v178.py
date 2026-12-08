@@ -51,6 +51,26 @@ HABITS = [
      'color': '#7a8471', 'note': '', 'createdAt': '2026-09-01T08:00:00Z', 'pinned': True},
 ]
 
+def submit_form(pg, sel):
+    """提交一个长弹窗里的表单。
+
+    为什么不用 pg.click：运动新建/编辑弹窗很长（类型网格 + 频率 + 时间 + 字段 + 通知），
+    提交按钮在视口外时 Playwright 的 click 会「滚动后点击但实际没落到元素上」——
+    不报错、事件也没触发，表现为「点了没反应、弹窗不关、数据没存」。
+    实测：用 elementFromPoint 检查时返回 null，而 requestSubmit() 立刻成功。
+    这里统一走 DOM 的 requestSubmit()，绕开视口/遮挡问题。
+    """
+    ok = pg.evaluate("""(s) => {
+        const f = document.querySelector(s);
+        if (!f) return false;
+        if (typeof f.requestSubmit === 'function') { f.requestSubmit(); return true; }
+        f.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+        return true;
+    }""", sel)
+    if not ok:
+        raise RuntimeError('找不到表单：' + sel)
+
+
 board = {'data': {
     'version': 2, 'schemaVersion': 2, 'view': 'today',
     'habits': HABITS,
@@ -227,10 +247,17 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(150)
     # 关掉通知
     chk('弹窗里有「接收这个运动的提醒」开关', pg.locator('#sp-notify').count() == 1)
-    pg.click('#move-sport-body .mv-toggle-row .w-switch')
-    pg.wait_for_timeout(300)
+    # .w-switch 是视觉层（input 隐藏在其下），点 label 里的 i 不一定能翻到 checkbox；
+    # 直接 set_checked 到真实的 #sp-notify，再派发 change 让 onchange 生效。
+    pg.evaluate("""() => {
+        const cb = document.querySelector('#sp-notify');
+        if (!cb) return;
+        cb.checked = false;
+        cb.dispatchEvent(new Event('change', {bubbles: true}));
+    }""")
+    pg.wait_for_timeout(400)
     chk('关掉通知后渠道区隐藏', pg.locator('#move-sport-body .sp-chan').count() == 0)
-    pg.click('#move-sport-form button[type="submit"]')
+    submit_form(pg, '#move-sport-form')
     pg.wait_for_timeout(1600)
 
     sp = sports_now()
@@ -259,7 +286,7 @@ with sync_playwright() as pw:
         pg.locator('#move-record-form [data-act="close-modal"]').count() == 0,
         str(pg.locator('#move-record-form [data-act="close-modal"]').count()))
     pg.fill('#move-record-body [name="dur"]', '32')
-    pg.click('#move-record-form button[type="submit"]')
+    submit_form(pg, '#move-record-form')
     pg.wait_for_timeout(1300)
     c2 = pg.inner_text('.mv-card')
     chk('填完后仍未达标（1 / 2）', '今天已完成' not in c2 and '1 / 2' in c2, c2[:140])
@@ -317,7 +344,7 @@ with sync_playwright() as pw:
         'checked=%d' % pg.locator('#move-sport-body .sp-chan-opt input:checked').count())
     tip = pg.inner_text('#sp-chan-tip').strip()
     chk('全取消后有明确提示', '还没选任何渠道' in tip, tip)
-    pg.click('#move-sport-form button[type="submit"]')
+    submit_form(pg, '#move-sport-form')
     pg.wait_for_timeout(1500)
     # v216：快照不再写这两个字段；断言板块矩阵里的实例状态
     inst1 = boards_store.get('move', {}).get('instances', {}).get(sports_now()[0].get('id', ''), {})

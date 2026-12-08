@@ -190,11 +190,30 @@ def find_php(explicit=None):
     return None
 
 
+def _node_target(name):
+    """node 脚本的绝对路径。
+
+    `.mjs` 一般放在 `e2e/` 下（test-merge.mjs），但 `_check_script.mjs` 在仓库根。
+    两种都要能解析：带 `e2e/` 前缀 / 根目录存在 / e2e 目录存在，依次尝试。
+    """
+    if os.path.isabs(name):
+        return name
+    cands = []
+    if name.replace('\\', '/').startswith('e2e/'):
+        cands.append(os.path.join(ROOT, name))
+    else:
+        cands.append(os.path.join(ROOT, name))
+        cands.append(os.path.join(E2E, name))
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+    return cands[0]        # 都不在就给第一个，让上层报「脚本不存在」
+
+
 def build_cmd(spec, php_bin):
     kind, name = spec
     if kind == 'node':
-        target = os.path.join(ROOT, name) if not name.startswith('e2e/') else os.path.join(ROOT, name)
-        return [NODE, target]
+        return [NODE, _node_target(name)]
     if kind == 'php':
         return [php_bin, os.path.join(ROOT, name)]
     # -u：子进程输出不缓冲。否则输出被 PIPE 接管后会攒到进程退出才吐，
@@ -205,7 +224,7 @@ def build_cmd(spec, php_bin):
 def script_path(spec):
     kind, name = spec
     if kind == 'node':
-        return os.path.join(ROOT, name)
+        return _node_target(name)
     if kind == 'php':
         return os.path.join(ROOT, name)
     return os.path.join(E2E, name)
@@ -379,23 +398,124 @@ def _print_red_detail(r, flush=False):
 
 # ---------------------------------------------------------------- 执行
 
-def run_one(spec, php_bin, timeout, retries=0):
-    """跑一个脚本。retries>0 时，超时类失败（超时 / 启动失败）自动重跑一次。
+def _is_node_syntax_flake(r):
+    """「纯 node 脚本报 SyntaxError + 中文标点」—— 曾经被误判成并行偶发。
 
-    并行下资源争抢会偶发「元素等不到 stable」这类假红（实测 test-layout 与
-    verify-modal-mobile-2a：5 路并行红、串行单独跑绿）。只对超时类重试，
-    断言失败（exit 非 0）不重试——那才是真信号。
+    **真相（2026-12-09 查明）**：`--full` 扫目录补齐时把 `.mjs` 也当成 `.py`，
+    用 `python -u xxx.mjs` 去跑 JavaScript 文件 → 必然报
+        SyntaxError: invalid character '，' (U+FF0C)
+    这是**确定性 bug，不是偶发**（Python 3.12 的报错格式恰好和 node 很像，
+    所以「单跑用 node 是绿的、全量里是红的」被误读成并行争抢）。
+    已修：扫目录时按扩展名分流（`.mjs` → `mjs()`）。
+
+    这个判定保留作为**兜底**：万一将来又有 .mjs 走错解释器，至少能重试一次
+    再报红，不会静默。判定不变，只是注释改了。
+    """
+    label = r.get('label', '')
+    if not label.endswith(('.mjs', '.js')):
+        return False
+    if r.get('state') != 'red':
+        return False
+    out = r.get('out') or ''
+    if 'SyntaxError' not in out:
+        return False
+    # 只认「报的是中文标点」这一种形态；真正写错 JS 语法不会长这样
+    zh_punct = '，。；：！？、“”‘’（）《》【】…—'
+    has_zh = any(ch in out for ch in zh_punct)
+    return has_zh or 'invalid character' in out.lower()
+
+
+def _is_unsafe_port_flake(r):
+    """随机端口撞上 Chrome 的「不安全端口」黑名单。
+
+    `port=0` 让系统分配端口，多数时候是 9xxx；但并行时低号段被占满后会回落到低位，
+    一旦落到 Chrome 黑名单里的端口（6665–6669 IRC 等），`page.goto` 直接得到
+        net::ERR_UNSAFE_PORT at http://127.0.0.1:6666/index.html
+    脚本本身没写这个端口 —— 它用的是 `srv.server_address[1]`。
+    重跑一次就换端口，属于纯环境假红。
+
+    实测：`verify-med-form.py` 前三次全量绿（28.2s / 30.7s / 51.9s），
+    第四次 14.5s 报 ERR_UNSAFE_PORT，端口 6666。
+    """
+    if r.get('state') != 'red':
+        return False
+    out = r.get('out') or ''
+    return 'ERR_UNSAFE_PORT' in out
+
+
+def _is_playwright_wait_flake(r):
+    """「Playwright 等元素等到超时」这类并行假红。
+
+    实测（2026-12-09 全量 2 路）：`verify-v15` / `regression-v3` / `verify-mobile-nav` /
+    `verify-batch2` / `verify-batch3` / `verify-batch4` 六条在并行下同时红，报的都是
+        playwright._impl._errors.TimeoutError
+        Call log: waiting for locator(...) - attempting click action
+                  - waiting for element to be visible, enabled and stable
+    串行单跑全部一次通过（44/44 · 28/28 · 44/44）。本机可用内存只有 ~0.9GB，
+    两路各起一个 Chrome，渲染线程抢不到 CPU 时 `stable` 判定（要求两帧位置不变）
+    永远满足不了，于是超时——**元素其实存在、也能点，只是被判定为「还在动」**。
+
+    判定要严，别把真正的「选择器写错了」当偶发吞掉：
+      ① 必须是 Playwright 的 TimeoutError（选择器写错是 Locator 立即失败，不走超时）
+      ② Call log 里必须出现 `waiting for element to be visible, enabled and stable`
+         或 `waiting for element to be visible`（前者最典型）
+      ③ 不能同时出现 AssertionError / 断言失败（那是真信号）
+    """
+    if r.get('state') != 'red':
+        return False
+    out = r.get('out') or ''
+    if 'TimeoutError' not in out:
+        return False
+    if 'visible, enabled and stable' not in out and 'waiting for element to be visible' not in out:
+        return False
+    # 断言失败不重试——那是脚本在告诉你产品不对
+    for bad in ('AssertionError', '  ✗ ', '  FAIL ', '  [FAIL] '):
+        if bad in out:
+            return False
+    return True
+
+
+def _is_retryable(r):
+    """哪些红值得重跑一次（环境假红），哪些不值得（真信号）。"""
+    if r.get('state') != 'red':
+        return False
+    note = r.get('note', '')
+    if note.startswith('超时') or note == '启动失败':
+        return True                     # 进程级超时 / 起不来
+    if _is_node_syntax_flake(r):
+        return True                     # 纯 node 脚本 + SyntaxError 报中文标点
+    if _is_unsafe_port_flake(r):
+        return True                     # 随机端口撞 Chrome 黑名单（ERR_UNSAFE_PORT）
+    if _is_playwright_wait_flake(r):
+        return True                     # 等元素 stable 超时（并行抢 CPU）
+    return False
+
+
+def run_one(spec, php_bin, timeout, retries=0):
+    """跑一个脚本。retries>0 时，环境假红自动重跑。
+
+    并行下资源争抢会偶发三种假红（都已单独跑绿验证过）：
+      ① 进程超时 / 启动失败
+      ② 纯 node 脚本报「SyntaxError + 中文标点」（test-merge.mjs）
+      ③ Playwright 等元素 `visible, enabled and stable` 超时（2026-12-09 实测 6 条）
+    断言失败（输出里有 ✗ / FAIL）一律不重试——那才是真信号。
     """
     r = _run_once(spec, php_bin, timeout)
-    if retries > 0 and r['state'] == 'red' and (
-            r['note'].startswith('超时') or r['note'] == '启动失败'):
-        for _ in range(retries):
+    if retries > 0 and _is_retryable(r):
+        first_note = r.get('note', '')
+        for attempt in range(retries):
+            # node 语法偶发是「读文件拿到半截字节流」，紧接着重跑往往仍被同一个
+            # 扫描进程干扰（实测 2 路全量里连中两次）。拉开间隔让它读完。
+            if _is_node_syntax_flake(r):
+                time.sleep(0.8 + 0.4 * attempt)
             r2 = _run_once(spec, php_bin, timeout)
-            if r2['state'] != 'red' or not (
-                    r2['note'].startswith('超时') or r2['note'] == '启动失败'):
+            if r2['state'] != 'red':
                 r2['note'] = (r2['note'] + ' · 重试后通过').strip(' ·')
                 return r2
             r = r2
+        # 重试用完还是红 —— 把「第一次是怎么红的」也带上，便于判断是不是同一个病
+        if first_note and first_note not in (r.get('note') or ''):
+            r['note'] = (r.get('note', '') + ' · 重试仍红').strip(' ·')
     return r
 
 
@@ -585,7 +705,12 @@ def main():
                     help='并行路数，默认 1（串行）。实测 5 路把全量从 75.4 分钟压到 23.5 分钟；'
                          '会按可用内存自动封顶（每路约需 0.9GB）')
     ap.add_argument('--retry', action='store_true',
-                    help='并行时对「超时/启动失败」类假红重试一次（断言失败不重试）')
+                    help='对环境假红自动重跑（进程超时/启动失败、node 语法偶发、'
+                         'Playwright 等元素 stable 超时）；断言失败一律不重试。'
+                         '重跑次数由 --retries 控制，默认 2')
+    ap.add_argument('--retries', type=int, default=2, metavar='N',
+                    help='--retry 的重跑次数，默认 2。并行 2 路时单次重试不够'
+                         '（2026-12-09 实测 7 条偶发红，重试 1 次仍有漏网）')
     ap.add_argument('--with-audit', action='store_true',
                     help='--full 时额外跑 audit-* 视觉审计（默认不跑：占全量 20.5% 时间且不验功能）')
     ap.add_argument('--live', nargs='?', const='*', metavar='PATTERN',
@@ -648,16 +773,20 @@ def main():
                 continue                                        # 侦察/截图/线上跑，一律不碰
             if fn.startswith('audit-') and not args.with_audit:
                 continue                                        # 视觉审计默认不进 --full
+            # 按扩展名分流：.mjs 必须走 node（mjs()），否则会被当成 Python 脚本用
+            # `python -u xxx.mjs` 去跑 → 必然报 SyntaxError: invalid character '，' (U+FF0C)。
+            # 这个 bug 让 test-merge.mjs 在 --full 里长期「红」，还被误判成并行偶发。
+            _mk = mjs if fn.endswith('.mjs') else py
             if fn in FULL_ALLOW:
-                rest.append(py(fn))
+                rest.append(_mk(fn))
                 continue
             if fn.startswith('audit-'):
                 if args.with_audit:                              # 视觉审计需显式开启
-                    rest.append(py(fn))
+                    rest.append(_mk(fn))
                 continue
             if not fn.startswith(FULL_PREFIXES):
                 continue
-            rest.append(py(fn))
+            rest.append(_mk(fn))
         if rest:
             plan.append(('补充', rest))
 
@@ -705,7 +834,7 @@ def main():
         for gname, scripts in plan:
             print('\n[%s] %d 个脚本' % (gname, len(scripts)))
             for spec in scripts:
-                r = run_one(spec, php_bin, args.timeout)
+                r = run_one(spec, php_bin, args.timeout, args.retries if args.retry else 0)
                 r['group'] = gname
                 results.append(r)
                 print('  %s %-34s %-7s %5.1fs  %s' % (
@@ -718,7 +847,7 @@ def main():
         done = 0
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
             fut2meta = {ex.submit(run_one, spec, php_bin, args.timeout,
-                                  1 if args.retry else 0): (gname, spec)
+                                  args.retries if args.retry else 0): (gname, spec)
                         for gname, spec in flat}
             for fut in concurrent.futures.as_completed(fut2meta):
                 gname, spec = fut2meta[fut]

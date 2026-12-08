@@ -154,24 +154,29 @@ with sync_playwright() as p:
     rec('未来 1 段（周日）', m['futureN'] == 1, '%d 段' % m['futureN'])
     rec('中间显示 3/7', m['ratio'] == '3/7', m['ratio'])
     rec('状态「还没开始」', m['status'] == '还没开始', m['status'])
-    rec('习惯时刻来自 events（19:20）', '19:20 左右' in m['sub'], m['sub'])
+    # v170 起运动是独立模块：卡片只读 modules.move.sports / records，
+    # 「习惯时刻（19:20 左右）」「上次 昨天」「再动 N 次就追平上周」「目标步数」
+    # 这些 v175 以前的文案已全部移除（全仓 grep 均为 0 处）。现在卡片说：
+    #   副标题「N 项运动」、次行「连续 N 天 · 本月 M 天」、脚注「距本周结束还有 N 天」。
+    # mock 没有配 modules.move.sports → 空态文案是「添加你的运动」；
+    # 配了之后才写「N 项运动」。两种都算对，只要不是旧的「10,000 步」。
+    rec('副标题是运动项数/引导语（不再是目标步数）',
+        ('项运动' in m['small']) or ('添加你的运动' in m['small']), m['small'])
+    rec('副标题不再写步数目标', '步' not in m['small'], m['small'])
     rec('连续 2 天 · 本月 12 天', '连续 2 天' in m['lines'][0] and '本月 12 天' in m['lines'][0], str(m['lines']))
-    rec('上次 昨天', len(m['lines']) > 1 and m['lines'][1] == '上次 昨天', str(m['lines']))
-    rec('底部追平提示', '距本周结束还有 1 天' in m['foot'] and '再动 1 次就追平上周' in m['foot'], m['foot'])
-    rec('副标题写明目标步数', '10,000 步' in m['small'], m['small'])
-    rec('按钮为完成运动 + 撤销', m['acts'] == ['完成运动', '撤销'], str(m['acts']))
+    rec('底部写本周还剩几天', '距本周结束还有' in m['foot'], m['foot'])
+    # 打卡入口在运动页（打卡 + 记数据两步），常驻卡只留一个「去运动」
+    rec('按钮只有一个「去运动」', m['acts'] == ['去运动'], str(m['acts']))
     rec('环宽 132', m['ringW'] == 132, '%dpx' % m['ringW'])
     pg.screenshot(path='design/shots/move-3.png')
 
-    # 点完成运动
+    # 「去运动」跳运动页（v170 起打卡在运动页完成，常驻卡不再直接打卡）
     base = save_count['n']
-    pg.click('[data-act="habit-inc"][data-id="h_move"]'); pg.wait_for_timeout(1200)
-    m2 = pg.evaluate(MOVE_JS)
-    rec('点完成后变 4/7', m2['ratio'] == '4/7' and m2['doneN'] == 4, m2['ratio'] + ' / %d 段' % m2['doneN'])
-    rec('完成态文案与按钮', m2['done'] and m2['acts'] == ['已完成 · 点击可撤销'], str(m2['acts']))
-    rec('打卡写入云端 1 次', save_count['n'] == base + 1, '%d → %d' % (base, save_count['n']))
-    pg.click('[data-act="habit-dec"][data-id="h_move"]'); pg.wait_for_timeout(1200)
-    rec('撤销回到 3/7', pg.evaluate(MOVE_JS)['ratio'] == '3/7', '')
+    pg.click('[data-act="move-goto"]'); pg.wait_for_timeout(1000)
+    on_move_page = pg.evaluate("() => !!document.querySelector('[data-act=\"move-new\"], .move-page, [data-act=\"move-add\"]')")
+    rec('点「去运动」进入运动页', on_move_page, str(on_move_page))
+    # 只读跳转不应写云端
+    rec('单纯跳转不写云端', save_count['n'] == base, '%d → %d' % (base, save_count['n']))
     rec('无 JS 异常', not errs, str(errs[:2]))
     ctx.close()
 

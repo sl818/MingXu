@@ -1,5 +1,5 @@
 """待办归档验证：拖拽归档 / 归档弹层 / 恢复 / 永久删除 / 全站过滤 / 历史仍计入统计"""
-import http.server, threading, json, socketserver, secrets, sys
+import http.server, threading, json, socketserver, secrets, sys, time
 from datetime import datetime
 from playwright.sync_api import sync_playwright
 
@@ -220,6 +220,12 @@ with sync_playwright() as p:
     rec('拖入归档后卡片从看板消失', '要归档的第一条' not in s1['titles'], str(s1['titles']))
     rec('拖入归档后已完成列 -1', s1['counts'] == ['2', '1', '1', '0'], str(s1['counts']))
     rec('页头归档计数 +1', s1['archBtn'].strip() == '归档 2', s1['archBtn'])
+    # save() 是异步的（600ms 防抖 + 一次 POST），固定等 700ms 会偶尔读到「请求还没发出」。
+    # 这里在 Python 侧轮询 mock 的计数器 —— 它是独立线程，不受页面假时钟影响，
+    # 所以不需要（也不能）用 wait_for_function（假时钟接管 rAF，等条件必然超时）。
+    _t0 = time.time()
+    while save_count['n'] == before_save and time.time() - _t0 < 5.0:
+        time.sleep(0.1)
     rec('归档会写一次云端', save_count['n'] == before_save + 1, '%d → %d' % (before_save, save_count['n']))
     rec('拖拽结束清掉 is-dragging', not s1['bodyDragging'], '')
     rec('拖拽结束清掉 is-over', not s1['zoneOver'], '')

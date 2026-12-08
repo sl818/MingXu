@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v33 真提醒三件套验证：提醒引擎扩展 / 系统通知 / 日历导出 / 安装引导。
 全部走真实 UI 路径（点按钮、读 DOM），不直接调用内部函数。"""
-import io, json, os, sys
+import io, json, os, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 head = io.open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
@@ -121,7 +121,15 @@ with sync_playwright() as p:
     late_btn.first.click()
     pg.wait_for_timeout(400)
     pg.locator('[data-act="task-toggle"][data-id="o2"]').first.click()
-    pg.wait_for_timeout(600)
+    # 勾选任务 → save() 防抖 + render + 横幅重算，是一串异步。
+    # 固定等 600ms 在机器忙时不够（实测间歇性拿到还没重算的 6 条）。
+    # 本脚本装了假时钟，**不能用 wait_for_function**（rAF 被接管，等条件必超时），
+    # 所以在 Python 侧轮询 total()，最多等 4 秒。
+    _t0 = time.time()
+    while time.time() - _t0 < 4.0:
+        if total() == 5:
+            break
+        pg.wait_for_timeout(200)
     chk('完成逾期任务后降到 5 条', total() == 5, ' | '.join(items()))
 
     # 习惯打卡后，习惯那条也应该消失（打卡按钮在今日页的习惯卡里）

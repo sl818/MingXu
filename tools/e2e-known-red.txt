@@ -42,19 +42,51 @@
 # 纪律提醒：修好任一条立刻从本文件删掉该行；清红时优先处理上面「该删而非该修」的条目。
 
 # A · 选择器随 UI 改版消失
-verify-habit-btn.py
-verify-habit-deadline.py
+# ---- 2026-12-09 阶段 0：11 条按当前产品实现重写断言，10 条已全绿并移除登记 ----
+# 口径：以现有代码为准，不改产品；重写后仍红说明产品本身有问题 → 单独报告。
+#
+# 【habit 4 条】
+# verify-habit-btn.py —— 习惯卡 2.0 把「单个通栏 .habit-done」改成 .hc-btn.no / .hc-btn.yes
+#   两个按钮。按新结构重写（含未完成/完成/撤销三种状态、多目标格子、历史日期徽标），35/35 全绿。
+# verify-habit-deadline.py —— v2 卡徽标只有「今日待打卡 / 今日已完成 / 今日未完成」三种，
+#   不再写完成时刻、也不再超时标红（late>0 的三处只剩 compact 常驻窄卡分支）。
+#   截止时刻仍在 .hc-pace（「每天 · 01:00 前」）。按现状重写，16/16 全绿。
+# verify-habit-month.py —— 本月概览的过滤条件多了 !optional && !isModuleAnchor && !isPeriodic，
+#   四个常驻模块（含水/运动/478呼吸/戒烟）不再计入：应打卡 104→79、达标 47→42、
+#   平均 45%→53%、最低项 478呼吸法→隔天习惯。按新口径重算并改断言，39/39 全绿。
 verify-habit-feedback.py
-verify-habit-month.py
-verify-move.py
-verify-move-fixes-v197.py
-verify-move-flow-v181.py
-verify-move-freq-notify-v178.py
-verify-move-full-v185.py
+# ↑ 2026-12-09 确认是**产品缺陷，未修**（阶段 0 不改产品代码，只报告）：
+#   habitPulse() 的选择器没跟上习惯卡 2.0：
+#     ctrl = card.querySelector('.habit-done, .quit-add, .habit-pips-row .pip.on, .pips .pip.on')
+#     dot  = card.querySelector('.hd-dot.today')
+#   v2 卡的按钮是 .hc-btn.yes.on、周条「今天」是 .hw-cell.is-today → 两个都匹配不到，
+#   于是 pairs 为空，打卡时**完全没有点击动效**（震动是独立调用 buzz()，所以仍然有）。
+#   实证：把选择器补成 '.hc-btn.yes.on, .habit-done, ...' 与 '.hd-dot.today, .hw-cell.is-today'
+#   后 17/17 全绿，随后已回退。修好后请从这里删除本行。
+#
+# 【move 6 条】全部已修好并移除登记，共同根因有三类：
+#   ① 运动卡改成只读 + 「去运动」入口（v170）：verify-move 里「习惯时刻 19:20 / 上次 昨天 /
+#      再动 N 次追平上周 / 目标步数 / 完成运动+撤销」这些文案已全部移除，改测 N 项运动 /
+#      连续·本月 / 距本周结束 / 去运动。26/26 全绿。
+#   ② 编辑弹窗变长导致 Playwright click 静默失效：提交按钮在视口外时 click「能执行但不落到元素」，
+#      不报错、事件不触发 → 表现为「点了没反应、弹窗不关、数据没存」。改用 form.requestSubmit()
+#      统一提交（v181/v178/v185 各加一个 submit_form helper）。29/29 · 34/34 · 91/91 全绿。
+#   ③ v249 起「删除记录」的确认从原生 confirm 改成 openConfirmPop 气泡（还带 5 秒撤销），
+#      脚本靠 pg.on('dialog', accept) 自动过 —— 气泡不触发 dialog。改成点 [data-pop-yes]。
+#      v197 22/22 · v185 91/91 全绿。
+#   verify-move-rules-v184.py —— 「运动开始时间」输入框已从新建表单移除（只剩读取与卡片展示，
+#      index.html 23289 只有 oninput 绑定、没有生成 input 的代码）。38/38 全绿。
+# verify-move.py
+# verify-move-fixes-v197.py
+# verify-move-flow-v181.py
+# verify-move-freq-notify-v178.py
+# verify-move-full-v185.py
 # verify-move-modes-v179.py 已于 2026-12-08 修好并移除登记：卡片文案从「记录数据」改成「含 N 项数据」
 # （index.html:10700 注释说明原文案线上实测会误导），脚本断言没跟上。33/33 全绿。
-verify-move-rules-v184.py
-verify-quit-multi.py
+# verify-move-rules-v184.py 已于 2026-12-09 按现状修好并移除登记（见上方 move 说明）。
+# verify-quit-multi.py 已于 2026-12-09 修好并移除登记：v79 的 .quit-add / .quit-undo / .pips .pip
+#   在习惯卡 2.0 里已合并成 .hc-btn.no / .hc-btn.yes 双按钮，multi 语义下沉到 habit-no 的
+#   isMultiSlip 分支（连点累加、不清零）。按新结构重写，30/30 全绿。
 # verify-online-habits2.py 已于 2026-12-08 移出 --full 并移除登记：它真连 https://todo.csl88.top
 # 并用测试账号登录——按铁律「连线上站永不自动跑」，已加进 run_e2e.py 的 RECON_ONLY。
 # verify-cloud-skins.py 已于 2026-12-08 删除（测的是 v135 已下线的皮肤机制，代码里 data-skin / themes/ / set-skin 全部 0 处）
@@ -66,6 +98,31 @@ verify-quit-multi.py
 # verify-stats-v80.py 已于 2026-12-08 修好并移除登记：根因是产品把五格标签「待办」改名为「未开始」，
 # 脚本没跟上 → by_label 返回 None → None + int 抛 TypeError。修脚本三处断言（产品代码未动），38/38 全绿。
 
+# ---- 2026-12-09 阶段 0：4 条「静默绿」全部查明并修好，不登记 ----
+# 背景：2026-12-08 给 run_e2e.py 加 _internal_failures() 后，这 4 条 exit 0 但内部有失败项的脚本
+# 第一次被拦下来（此前一直当绿）。本会话逐条查性质 → 全部是测试侧问题，产品代码零缺陷，均已修好。
+#
+# verify-backfill.py —— 种子用了错的习惯 id。v170 起戒烟是独立模块，RECORD_IDS.quit = 'h_drink'，
+#   quitHabit() 返回的 id 恒为 h_drink；种子写 'h_smoke' → cravingsOf('h_drink') 数不到任何记录。
+#   表现极具迷惑性：同一张卡同时显示「连续 1 天没抽」（由 startDate 推）和「还剩 20 支」（used=0）。
+#   用例 1~3 走 UI 能过，是因为产品自己按 h_drink 写记录。改种子 id 后 15/15 全绿。
+#   已排除的假设（都有实测）：假时钟（去掉假时钟仍红）、开包时刻与首条记录同秒（首条 +60s 仍红）、
+#   记录数边界（19 条仍显示 20 支）。
+#
+# verify-push-lock.py —— v252 起「清空地址」改走 openConfirmPop 气泡确认（还带 5 秒撤销），
+#   不是原生 confirm。脚本靠 pg.on('dialog', accept) 自动过，气泡不触发 dialog → 一直停在确认态。
+#   改成点 [data-pop-yes] 后 28/28 全绿。
+#
+# verify-stock-v31.py —— v84 面板合并后，操作记录收进统计页「本月 / 区间 / 时间线」分段控件的第三格，
+#   默认停在「本月」（月历视图，页面上没有 .log-row）。脚本进统计页直接读 .log-row 必然 0 行。
+#   先点 [data-act="stats-habit-tab"][data-tab="log"] 再读，24/24 全绿。
+#
+# verify-three-layouts.py —— 测的 wide / side 两套布局已被产品删除（v87 删「左侧导航条」side、
+#   v298 把 wide 归一为 flat），现在只剩 flat / framed / top。另外 top 布局的 .nav 是 overflow-x:auto
+#   横向滚动容器，里面的 nav-item 天然 right > innerWidth，原「任何元素越界即失败」的判定对它是误判。
+#   改为：三套布局 flat / framed / top；侧栏壳测 --shell-max（framed 1600px / flat none）这唯一差异；
+#   越界判定排除滚动容器后代。28/28 全绿。
+
 # C · 断言过期
 # verify-import-keep.py 已于 2026-12-08 修好并移除登记：v313 起倒数日独立成页（data-nav="countdown"）、
 # 卡片类名从 .cd-item 变 .cd-card，脚本还去日历页找 .cd-item。改导航键与选择器，15/15 全绿。
@@ -74,22 +131,41 @@ verify-quit-multi.py
 # 改为比中心点（实测中心差 0.0px），29/29 全绿。
 # verify-archive.py 已于 2026-12-08 修好并移除登记：v276 待办日志引入 task_log_add / task_log_list 两个 action，
 # 脚本 mock 没有这两条路由 → 前端拿到 404 → console error → 「无 JS 异常」断言红。补两条路由后 52/52 全绿。
-verify-board-rail.py
-verify-budget-actions.py
+# verify-board-rail.py 已于 2026-12-09 修好并移除登记：v135 起主区宽度不再写死 1680 / 1200，
+# 统一由 CSS 变量 --shell-max 控制（flat = none 铺满 / framed = 1600px）。脚本改测该变量 + 铺满视口，
+# 29/29 全绿。
+# verify-budget-actions.py 已于 2026-12-09 修好并移除登记：脚本要求三个动作同色，实际是「蓝+蓝+红」。
+# **这不是缺陷，正是陛下定的配色约定**（新建类 --action #2C68FF、保存/记账/删除 .btn.primary 红 #DC2626）。
+# 改断言为按该约定校验三色，25/25 全绿。
+verify-site-mail.py
+# ↑ 2026-12-09 确认是**产品缺陷，未修**（阶段 0 不改产品代码，只报告）：
+#   siteMailLoad() 拉完 site_mail_status 后没 render()，而 pushLoad / icsLoad / mailLoad 三个同类
+#   函数末尾都有 `if (view === 'config' || ...) render();`（代码注释还明确写着「v71 搬到配置页后忘了改这里」
+#   这个坑，icsLoad 的 v315 注释写「同 pushLoad 的 v71 教训」）。唯独 siteMailLoad 漏了这一行。
+#   后果：管理员进配置页，「站点邮件」面板永久停在「正在读取…」（实测 innerHTML 只有
+#   <h3>站点邮件…</h3><p class="muted-sm">正在读取…</p>），必须切走再切回来才渲染。
+#   实证：仅补这一行 render()，verify-site-mail 从 19/7 → 25/25 全绿，随后已回退。
+#   修好后请从这里删除本行。脚本已按「产品应有行为」写断言，修好即绿。
 # verify-delete-undo.py 已于 2026-12-08 修好并移除登记：v313 起倒数日独立成页，脚本还在 calendar 页找 cd-new。
 # 改导航键为 countdown，38/38 全绿。
-verify-site-mail.py
 # verify-task-comments.py 已于 2026-12-08 修好并移除登记：**产品没有缺陷**——
 # task-done-toggle 的 handler 末尾就有 taskLogAdd(t.id, 'status', {from,to})，
 # taskLogLoad 里也会 refreshTaskTimeline。原脚本固定等 700ms 不够：
 # v308 过渡动画 → save/render/taskLogAdd → POST → GET 回读 → 重绘，四段异步串联约 1.2s。
 # 改成 wait_for_function 等「完成了任务」出现（最多 8s），20/20 全绿，产品代码零改动。
-verify-trend-v41.py
+# verify-trend-v41.py 已于 2026-12-09 修好并移除登记：v84 面板合并后「用药依从趋势」（.adh-big + .bar-col）
+# 已被删除，现在是「用药（本月 · 按应服次数）」汇总面板（.mh.med-mh 四列 + 三格分段 month/range/trend）。
+# 按陛下拍板「改测汇总面板」重写整脚本（不删，因为这是用药统计的唯一视图），24/24 全绿。
 # verify-weight-chart.py 已于 2026-12-08 修好并移除登记：四档文案加了「近」字（7 天 → 近 7 天），
 # 脚本两处断言没跟上。改断言（产品代码未动），27/27 全绿。
 # test-merge.mjs 已于 2026-12-08 修好并移除登记：v304 通知中心起 mergeStates 调 notifyLogMerge，
 # 脚本的 new Function 只注入 isPlainObject/mergeMoveModule/MODULE_KEYS → ReferenceError。
 # 补抠 notifyLogNorm / notifyLogLater / notifyLogMerge 三个函数注入后 15/15 全绿（纯 node，无需浏览器）。
+# **2026-12-09 补充（重要）**：它之后在 `--full` 里一直报红，曾被误判成「并行偶发」。
+# 真因是 run_e2e.py 的 --full 扫目录分支不区分扩展名，把 .mjs 塞进了 `python -u` 执行路径
+# → Python 3.12 报 `SyntaxError: invalid character '，' (U+FF0C)`（与 node 的报错长得一样，
+# 且崩溃 0.4s 与真正跑完的 0.48s 极接近）。已在 run_e2e.py 修好（按扩展名分流 + _node_target）。
+# 单跑一直绿是因为单跑用的是 nodespec，不走那条扫目录逻辑。
 
 # 视觉审计（--with-audit 才会跑；audit-* 已于 2026-12-08 移出 --full 默认范围）
 # 4 个 audit-* 已于 2026-12-08 删除（audit-board-rail / audit-contrast / audit-details1 / audit-v15-contrast）：

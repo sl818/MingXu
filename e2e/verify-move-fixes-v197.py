@@ -261,14 +261,18 @@ def main():
         # 打开步数卡片的「今日任务记录」，删掉带距离的那条（p2）
         pg.locator('.mv-card[data-id="sp-steps"] [data-act="move-log"]').click()
         pg.wait_for_timeout(700)
-        pg.on('dialog', lambda d: d.accept())
         # 「今日任务记录」的两个折叠区默认收起，删除按钮在里面 → 先展开
         for i in range(pg.locator('#modal-root .sp-fold').count()):
             box = pg.locator('#modal-root .sp-fold').nth(i)
             if not box.evaluate('e => e.open'):
                 box.locator('summary').click()
                 pg.wait_for_timeout(250)
+        # v249 起删除确认从原生 confirm 改成 openConfirmPop 气泡（还带撤销），
+        # 原来靠 pg.on('dialog', accept) 自动过 —— 气泡不触发 dialog，得点 [data-pop-yes]。
         pg.locator('#modal-root [data-rec-del]').last.click()
+        pg.wait_for_timeout(500)
+        if pg.locator('[data-pop-yes]').count():
+            pg.click('[data-pop-yes]')
         pg.wait_for_timeout(1500)
         if pg.locator('#modal-root [data-act="close-modal"]').count():
             pg.click('#modal-root [data-act="close-modal"]')

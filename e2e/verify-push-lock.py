@@ -164,8 +164,13 @@ with sync_playwright() as p:
     print('[6] 编辑态清空 = 真的删掉')
     pg.click('[data-act="push-edit"]')
     pg.wait_for_timeout(400)
-    pg.click('[data-act="push-save"]')   # dialog 自动确认
-    pg.wait_for_timeout(900)
+    pg.click('[data-act="push-save"]')
+    pg.wait_for_timeout(600)
+    # v252 起「清空」走气泡确认（openConfirmPop），不是原生 dialog；
+    # 脚本原来靠 pg.on('dialog', accept) 自动过，气泡不触发 dialog → 永远停在那里。
+    chk('先弹气泡确认「清空推送地址？」', pg.locator('[data-pop-yes]').count() >= 1)
+    pg.click('[data-pop-yes]')
+    pg.wait_for_timeout(1200)
     chk('服务端地址被清空', PUSH['webhook'] == '', repr(PUSH['webhook']))
     chk('推送停用', PUSH['enabled'] is False, str(PUSH['enabled']))
     h = hook(pg)

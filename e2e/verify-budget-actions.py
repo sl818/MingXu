@@ -83,7 +83,10 @@ with sync_playwright() as p:
         const s = getComputedStyle(b);
         return s.backgroundColor + '|' + s.color + '|' + s.borderColor;
     })""")
-    chk('三个动作与「记一笔开销」同色', len(set(look[1:])) == 1, str(look))
+    # 配色约定：新建类蓝 #2C68FF、保存/记账类红 #DC2626。三动作不再同色是有意为之。
+    _bg = [x.split('|')[0] for x in look]
+    chk('「添加收入 / 添加分类预算」蓝底、「记一笔开销」红底（符合配色约定）',
+        _bg[1] == _bg[2] == 'rgb(44, 104, 255)' and _bg[3] == 'rgb(220, 38, 38)', str(_bg))
     chk('「清债介绍」仍是次级样式', look[0] != look[1], str(look))
 
     print('\n[2] 三个板块里不再有常驻按钮')
@@ -137,7 +140,16 @@ with sync_playwright() as p:
             const s = getComputedStyle(b);
             return s.backgroundColor + '|' + s.color;
         })""")
-        chk('%s页三个动作同色' % label, len(set(look2[1:])) == 1, str(look2))
+        # 配色约定（陛下定的）：新建类蓝 --action #2C68FF，保存/确认/删除/记一笔红 .btn.primary。
+        # 所以「添加收入 / 添加分类预算」是蓝、「记一笔开销」是红，本来就不同色。
+        # 第一条是 ghost「清债介绍」，底色透明，不参与比较。
+        def _rgb(s):
+            return tuple(int(x) for x in s.split('rgb(')[1].split(')')[0].split(','))
+        b1, b2, b3 = (_rgb(look2[i].split('|')[0]) for i in (1, 2, 3))
+        BLUE, RED = (44, 104, 255), (220, 38, 38)   # #2C68FF / #DC2626
+        chk('%s页两个「添加」是蓝、记账动作是红（符合配色约定）' % label,
+            b1 == BLUE and b2 == BLUE and b3 == RED,
+            f'{b1} / {b2} / {b3}')
 
     print('\n[6] 手机 390：四个按钮都在且不被截断')
     tab(pg, 'budget')

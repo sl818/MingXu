@@ -228,6 +228,10 @@ with sync_playwright() as p:
 
     print('\n[6] 统计页能看到用药记录')
     nav(pg, 'stats', 1200)
+    # v84 面板合并后，操作记录收进「本月 / 区间 / 时间线」分段控件的第三格，
+    # 默认停在本月（月历视图，没有 .log-row）。原脚本直接读 .log-row 必然是 0 行。
+    pg.click('[data-act="stats-habit-tab"][data-tab="log"]')
+    pg.wait_for_timeout(700)
     logs = pg.evaluate("""() => {
         const rows=[...document.querySelectorAll('.log-row')];
         return rows.map(r=>({

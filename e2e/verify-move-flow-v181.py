@@ -38,6 +38,26 @@ def chk(name, ok, detail=''):
         FAILS.append((name, detail))
         print('  [FAIL] %s  << %s' % (name, detail))
 
+def submit_form(pg, sel):
+    """提交一个长弹窗里的表单。
+
+    为什么不用 pg.click：运动新建/编辑弹窗很长（类型网格 + 频率 + 时间 + 字段 + 通知），
+    提交按钮在视口外时 Playwright 的 click 会「滚动后点击但实际没落到元素上」——
+    不报错、事件也没触发，表现为「点了没反应、弹窗不关、数据没存」。
+    实测：用 elementFromPoint 检查时返回 null，而 requestSubmit() 立刻成功。
+    这里统一走 DOM 的 requestSubmit()，绕开视口/遮挡问题。
+    """
+    ok = pg.evaluate("""(s) => {
+        const f = document.querySelector(s);
+        if (!f) return false;
+        if (typeof f.requestSubmit === 'function') { f.requestSubmit(); return true; }
+        f.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+        return true;
+    }""", sel)
+    if not ok:
+        raise RuntimeError('找不到表单：' + sel)
+
+
 
 HABITS = [
     {'id': 'h_move', 'name': '运动', 'icon': '🏃', 'type': 'build', 'target': 1, 'unit': '次',
@@ -194,7 +214,7 @@ with sync_playwright() as pw:
         pg.wait_for_timeout(90)
     pg.fill('#sp-perday', '2')
     pg.wait_for_timeout(150)
-    pg.click('#move-sport-form button[type="submit"]')
+    submit_form(pg, '#move-sport-form')
     pg.wait_for_timeout(1600)
     chk('建好了跑步', len(board['data']['modules']['move']['sports']) == 1)
 
@@ -285,7 +305,7 @@ with sync_playwright() as pw:
     pg.fill('#move-record-form input[name="dist"]', '5.2')
     pg.fill('#move-record-form input[name="heart"]', '145')
     pg.wait_for_timeout(200)
-    pg.click('#move-record-form button[type="submit"]')
+    submit_form(pg, '#move-record-form')
     pg.wait_for_timeout(1400)
     c = card(pg)
     chk('填完显示今天已完成', '今天已完成' in c.locator('.mv-st').inner_text(),

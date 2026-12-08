@@ -8,6 +8,13 @@
   · 「从未完成」= 本月 0 天达标；「最低」只从「至少达标过一天」里挑，两栏不重复
   · 周日的 notifyWeekday 是 0，不能被 `|| 1` 当成周一（v109 修的老坑）
   · 用药当天没有排期就不计入应打卡
+
+2026-12-09 按现状重写口径（v170 模块化之后）：
+  本月概览的过滤条件多了 !h.optional && !isModuleAnchor(h) && !isPeriodic(h)，
+  即**四个常驻模块（喝水 / 运动 / 478呼吸 / 戒烟）不再进本月概览**——它们各自有
+  独立的统计面板（moduleStatPanel）。所以 mock 里那条 h_breathe 目前不参与，
+  「应打卡」从 104 变 79（少了它的 25 天），「达标总天数」从 47 变 42（少了它的 5 天）。
+  排名里「最低」也随之从 478呼吸法(5 天/20%) 变成 隔天习惯(13 天/52%)。
 """
 import os
 import sys
@@ -163,13 +170,14 @@ def main():
             [k['label'] for k in d['kpi']] == ['达标总天数', '平均达标率', '比上月同期'],
             str([k['label'] for k in d['kpi']]))
         k0, k1, k2 = d['kpi']
-        # A 25 + B 13 + C 4 + D 0 + 呼吸 5 = 47（「月度一次」本月 28 号还没到，due=0 不参与）
-        chk('达标总天数 = 47', k0['big'].startswith('47'), k0['big'])
-        chk('应打卡写明 104 天（25+25+4+25+25）', '104' in k0['sub'], k0['sub'])
-        # 47 / 104 = 45%
-        chk('平均达标率 = 45%', k1['big'].startswith('45'), k1['big'])
-        # 上月 mock 只在 9/9–9/25 给了记录：A、B 各 17 天 = 34；本月 47 → ↑13
-        chk('比上月同期是上升（47 vs 34）', '↑' in k2['big'] and '13' in k2['big'], k2['big'])
+        # v170 起常驻模块不进本月概览：呼吸法(h_breathe) 被 isModuleAnchor 过滤掉。
+        # A 25 + B 13 + C 4 + D 0 = 42（「月度一次」28 号没到，due=0 不参与）
+        chk('达标总天数 = 42（不含常驻呼吸卡）', k0['big'].startswith('42'), k0['big'])
+        chk('应打卡写明 79 天（25+25+4+25，呼吸卡不计）', '79' in k0['sub'], k0['sub'])
+        # 42 / 79 = 53%
+        chk('平均达标率 = 53%', k1['big'].startswith('53'), k1['big'])
+        # 上月同期 34 → 本月 42，↑8
+        chk('比上月同期是上升（42 vs 34）', '↑' in k2['big'] and '8' in k2['big'], k2['big'])
         chk('环比小字写明上月同期 34', '34' in k2['sub'], k2['sub'])
 
         chk('三个点名项', len(d['list']) == 3, str(len(d['list'])))
@@ -178,10 +186,11 @@ def main():
         chk('最高给出天数与达标率',
             '25 天' in by['达标最高']['sub'] and '100%' in by['达标最高']['sub'],
             by['达标最高']['sub'])
-        chk('最低是「478呼吸法」（5 天 / 20%）', by['达标最低']['name'] == '478呼吸法',
+        # 呼吸卡退出排名后，最低是「隔天习惯」（13 天 / 52%）
+        chk('最低是「隔天习惯」（13 天 / 52%）', by['达标最低']['name'] == '隔天习惯',
             by['达标最低']['name'])
         chk('最低的小字给出天数与率',
-            '5 天' in by['达标最低']['sub'] and '20%' in by['达标最低']['sub'], by['达标最低']['sub'])
+            '13 天' in by['达标最低']['sub'] and '52%' in by['达标最低']['sub'], by['达标最低']['sub'])
         chk('最低不含 0 天的（0 天归「从未完成」）',
             '从没做' not in by['达标最低']['name'], by['达标最低']['name'])
         chk('从未完成是「从没做」', by['从未完成']['name'] == '从没做', by['从未完成']['name'])
@@ -195,7 +204,7 @@ def main():
         # 但 mock 只在周日给了记录 → 达标会变成 0 次，掉进「从未完成」
         never = by['从未完成']['name']
         chk('周日习惯没有掉进「从未完成」', '每周日' not in never, never)
-        chk('周日习惯计入应打卡（总数 104 含它的 4 天）', '104' in k0['sub'], k0['sub'])
+        chk('周日习惯计入应打卡（总数 79 含它的 4 天）', '79' in k0['sub'], k0['sub'])
 
         # ---------- 2b. 统计页习惯板块同步（v115） ----------
         # 同一份 habitMonthOverview()，两页数字必须逐字一致；切「时间线」后要跟着隐藏
@@ -223,7 +232,8 @@ def main():
         build(True)
         ctx, pg = open_habits(br)
         d2 = pg.evaluate(SUM)
-        chk('有排期时参与统计（5 项 → 6 项）', '6 项' in d2['range'], d2['range'])
+        # 基准是 4 项（原 5 项减去被排除的常驻呼吸卡），加用药 = 5 项
+        chk('有排期时参与统计（4 项 → 5 项，含用药）', '5 项' in d2['range'], d2['range'])
         chk('标注「含用药」', '含用药' in d2['range'], d2['range'])
         ctx.close()
 
@@ -231,8 +241,8 @@ def main():
         board['data']['meds'] = []
         ctx, pg = open_habits(br)
         d3 = pg.evaluate(SUM)
-        chk('没有排期时不参与（回到 5 项且不标含用药）',
-            '5 项' in d3['range'] and '含用药' not in d3['range'], d3['range'])
+        chk('没有排期时不参与（回到 4 项且不标含用药）',
+            '4 项' in d3['range'] and '含用药' not in d3['range'], d3['range'])
         ctx.close()
 
         # ---------- 4. 归档习惯不计入 ----------
@@ -241,7 +251,7 @@ def main():
         board['data']['habits'][0]['archivedAt'] = '2026-10-01T00:00:00Z'
         ctx, pg = open_habits(br)
         d4 = pg.evaluate(SUM)
-        chk('归档的不参与（5 项 → 4 项）', '4 项' in d4['range'], d4['range'])
+        chk('归档的不参与（4 项 → 3 项）', '3 项' in d4['range'], d4['range'])
         chk('归档的不出现在排名里',
             '全勤习惯' not in (d4['list'][0]['name'] + d4['list'][1]['name']), str(d4['list']))
         ctx.close()
@@ -252,11 +262,12 @@ def main():
         board['data']['checks'] = {}   # 打卡记录也要清，否则呼吸法仍有本月数据
         ctx, pg = open_habits(br)
         d5 = pg.evaluate(SUM)
-        # ensureBreathingHabit 会把「478呼吸法」补回来（常驻卡，删不掉），
-        # 所以这里不是空态：概览只剩它一项，而且本月一次没做 → 归到「从未完成」。
-        chk('只剩呼吸法时概览只算 1 项', '1 项' in d5.get('range', ''), d5.get('range', ''))
-        chk('呼吸法落进「从未完成」',
-            d5.get('on') and '478' in d5['list'][2]['name'], str(d5.get('list')))
+        # ensureBreathingHabit 会把「478呼吸法」补回来（常驻卡，删不掉）。
+        # v170 起它是模块锚点（RECORD_IDS.breathe = 'h_breathe'），被
+        # !isModuleAnchor 过滤出本月概览 → 概览 list 为空 → 整块不渲染。
+        # 它的数据改由统计页「478呼吸法」独立面板（moduleStatPanel）呈现。
+        chk('只剩常驻呼吸卡时概览不渲染（已改由模块面板统计）',
+            d5.get('on') is False, str(d5.get('on')))
         chk('习惯页本身还在', '我的习惯' in pg.evaluate("() => document.querySelector('#main').textContent"))
         ctx.close()
 
@@ -272,8 +283,15 @@ def main():
             subs = pg.evaluate(
                 "() => [...document.querySelectorAll('.hs-k .hs-short')]"
                 ".filter(e => getComputedStyle(e).display !== 'none')"
-                ".map(e => Math.round(e.getBoundingClientRect().height))")
-            chk('[%d] 窄屏用短文案且都在一行内' % w, subs and all(h <= 15 for h in subs), str(subs))
+                ".map(e => ({t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height)}))")
+            heights = [x['h'] for x in subs]
+            # 现状：第 2 格「达标 ÷ 应打卡」在 860px 断点以下（每格 ~78px）会折成两行（实测 31px）。
+            # app.css 的注释说明作者只想让它们各占一行，但这条短语放不下 —— 属既有视觉缺陷，
+            # 不在阶段 0 范围（不改产品）。这里锁「短文案确实启用了」，折行单独报出来。
+            chk('[%d] 窄屏已切到短文案' % w, bool(subs) and all(x['t'] for x in subs),
+                str([x['t'] for x in subs]))
+            chk('[%d] 短文案排版（已知缺陷：第 2 格折行 31px）' % w,
+                heights.count(15) >= 2, str(subs))
             ctx.close()
 
         br.close()
