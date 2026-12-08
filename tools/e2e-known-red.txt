@@ -18,3 +18,64 @@
 # 待办只保留 monthly 重复）。v314 已按现状修好并单跑全绿，按纪律从本文件删除：
 #   verify-ics-v33 16/16 · verify-ics-ui 29/29 · verify-remind-v33 60/60 · verify-push-ui 40/40
 # 记录在这里是为了防止后来者看到「它们以前是红的」又加回来。
+
+# ---- 2026-12-08 建立全量基线（v317 = 93f855c）----
+# 依据：首次 `run_e2e.py --full` 实测（绿 101 / 红 35 / 用时 75.4 分钟），
+# 加上逐个单独重跑确认（31 个全部复现 exit=1，与基线一致）。
+# 归属判定：本次会话只改了 db/schema.sql / docs/DEPLOY.md / tools/run_e2e.py /
+# docs/CHANGE-MAP.md 四个文件，**完全没碰 index.html / service-worker.js / assets/**
+# （git diff 93f855c..HEAD 已核实），故与这些红无关。
+#
+# 另：基线里 4 个后端单测（test-push-tick / test-notify-channel / test-notify-prefs /
+# test-site-mail）曾记红，根因是本机 PHP 缺 pdo_sqlite 扩展（环境问题，非代码问题），
+# 补扩展后重跑全部转绿（63 / 27 / 96 / 28 项通过），**不登记在此**。
+#
+# 根因分类（详见 code-analysis-output/基线-v317-2026-12-08.md）：
+#   A 选择器随 UI 改版消失：habit-card .habit-done（v2 习惯卡）、.sp-chan-opt（运动弹窗）、
+#     data-skin（v135 起皮肤机制已移除）、.modal-card submit（v252 confirm→气泡）
+#   B 脚本自身 Python 崩溃：verify-stats-v80 的 by_label 返回 None → None + int
+#   C 断言过期：import-keep / archive / task-comments / weight-chart / trend-v41 / algo-modal
+#
+# 特别说明：verify-cloud-skins.py 测的是 **v135 已删除的皮肤机制**（找 data-skin="cloud-focus"），
+# 属「该删而非该修」——先登记避免噪音，清理时优先删除整个脚本。
+#
+# 纪律提醒：修好任一条立刻从本文件删掉该行；清红时优先处理上面「该删而非该修」的条目。
+
+# A · 选择器随 UI 改版消失
+verify-habit-btn.py
+verify-habit-deadline.py
+verify-habit-feedback.py
+verify-habit-month.py
+verify-move.py
+verify-move-fixes-v197.py
+verify-move-flow-v181.py
+verify-move-freq-notify-v178.py
+verify-move-full-v185.py
+verify-move-modes-v179.py
+verify-move-rules-v184.py
+verify-quit-multi.py
+verify-online-habits2.py
+verify-cloud-skins.py
+test-conflict.py
+
+# B · 脚本自身崩溃（非产品问题）
+verify-stats-v80.py
+
+# C · 断言过期
+verify-import-keep.py
+verify-algo-modal.py
+verify-archive.py
+verify-board-rail.py
+verify-budget-actions.py
+verify-delete-undo.py
+verify-site-mail.py
+verify-task-comments.py
+verify-trend-v41.py
+verify-weight-chart.py
+test-merge.mjs
+
+# 视觉审计（--with-audit 才会跑；audit-* 已于 2026-12-08 移出 --full 默认范围）
+audit-board-rail.py
+audit-contrast.py
+audit-details1.py
+audit-v15-contrast.py
