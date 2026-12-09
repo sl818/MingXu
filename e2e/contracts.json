@@ -5172,7 +5172,7 @@
       ]
     }
   },
-  "generated_at": "2026-12-09T19:51:40+08:00",
+  "generated_at": "2026-12-09T20:08:43+08:00",
   "head": "1fc38f6",
   "selectors": {
     "#admin-panel": {
@@ -7555,6 +7555,7 @@
         "assets/app.css:4271",
         "assets/app.css:4273"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 4,
       "state": "valid",
@@ -8530,6 +8531,7 @@
         "assets/app.css:1019",
         "assets/app.css:1020"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 3,
       "state": "valid",
@@ -8559,6 +8561,7 @@
         "index.html:3853",
         "index.html:3868"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 14,
       "state": "valid",
@@ -10162,6 +10165,7 @@
         "assets/app.css:1649",
         "assets/app.css:1650"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 4,
       "state": "valid",
@@ -10180,6 +10184,7 @@
         "assets/app.css:1114",
         "assets/app.css:1118"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 6,
       "state": "valid",
@@ -13027,6 +13032,7 @@
       "found_in": [
         "assets/app.css:1278"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 3,
       "state": "valid",
@@ -13398,6 +13404,7 @@
         "index.html:7036",
         "index.html:7425"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 5,
       "state": "valid",
@@ -13428,6 +13435,7 @@
         "index.html:209",
         "index.html:216"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 75,
       "state": "valid",
@@ -13635,6 +13643,7 @@
         "assets/app.css:3745",
         "assets/app.css:3746"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 3,
       "state": "valid",
@@ -17096,6 +17105,7 @@
         "assets/app.css:398",
         "assets/app.css:1582"
       ],
+      "generic": true,
       "kind": "class",
       "refs": 3,
       "state": "valid",
@@ -17793,6 +17803,74 @@
       "valid": 165
     },
     "dead": 0,
+    "generic": {
+      "count": 10,
+      "detail": {
+        ".broken": {
+          "hosts": 2,
+          "tail": 4,
+          "tests": 1
+        },
+        ".del": {
+          "hosts": 2,
+          "tail": 3,
+          "tests": 2
+        },
+        ".done": {
+          "hosts": 6,
+          "tail": 14,
+          "tests": 9
+        },
+        ".is-static": {
+          "hosts": 2,
+          "tail": 4,
+          "tests": 4
+        },
+        ".is-today": {
+          "hosts": 3,
+          "tail": 6,
+          "tests": 6
+        },
+        ".need": {
+          "hosts": 2,
+          "tail": 3,
+          "tests": 3
+        },
+        ".ok": {
+          "hosts": 4,
+          "tail": 5,
+          "tests": 3
+        },
+        ".on": {
+          "hosts": 23,
+          "tail": 75,
+          "tests": 32
+        },
+        ".past": {
+          "hosts": 2,
+          "tail": 3,
+          "tests": 1
+        },
+        ".warn": {
+          "hosts": 2,
+          "tail": 3,
+          "tests": 2
+        }
+      },
+      "keys": [
+        ".broken",
+        ".del",
+        ".done",
+        ".is-static",
+        ".is-today",
+        ".need",
+        ".ok",
+        ".on",
+        ".past",
+        ".warn"
+      ],
+      "rule": "通用状态类（generic）= 测试选择器里**从不独立出现**（head = 0）、至少 3 次作为复合体后缀（tail >= 3）且宿主 >= 2 种。只打标记、不删键：impact.py 在同一次改动已提取到具体键时跳过它，只有改动本身只涉及通用态（如 `.on{...}`）时才兜底使用 —— 这样既压掉「一改 .xxx.on 就带出全部 32 个脚本」的噪音，又不会因为删键丢掉真实覆盖。"
+    },
     "inputs": {
       "note": "176 = e2e/ 下 178 个 .py 减去 _boot.py / _fixture.py 两个下划线开头的辅助模块；.mjs 与 php 后端单测不在本表范围。",
       "parse_errors": [],

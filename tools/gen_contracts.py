@@ -42,6 +42,10 @@ _boot.py / _fixture.py 两个下划线开头的辅助模块；.mjs 与 php 单�
     因此 `.pip.on` / `.hc-btn.yes.on` / `:not(.on)` 这些真实类名一律保留。
   - 源码检索范围：index.html、assets/app.css、assets/theme-v2.css
     （assets/ 下只有这两个 css，无其他样式文件）
+  - 通用状态类（`generic` 字段，见 generic_keys）：`.on` / `.done` / `.ok` / `.is-today`
+    这类「跨组件开关标记」在测试里从不当独立选择器用，只做复合体后缀。
+    它们**照旧入表、tests 照旧记全**，只打一个 generic 标记 —— 是否忽略由
+    tools/impact.py 按「本次改动里有没有具体键」决定（见其 front_keys 过滤）。
 
 已知局限（都已实测过，写在这里免得后来者当成 bug）：
   · 散文里出现的 `.xxx`（如断言失败信息）会被计入——实测当前 176 个脚本里 0 例。
@@ -274,6 +278,61 @@ def is_method_call(s, start, end):
     return bool(RE_CALL_PAREN.match(s[end:]))
 
 
+# ---------------------------------------------------------------- 通用状态类（generic）
+
+# 通用状态类的判定阈值（见 generic_keys 的理由）。改这两个数字必须重跑 12 例回测：
+# 放宽会误伤真实类名（漏跑），收紧则扰不动 `.on` 这类噪音。
+GENERIC_MIN_TAIL = 3
+GENERIC_MIN_HOSTS = 2
+
+
+def class_positions(sel):
+    """每个 `.class` 令牌在复合体里的位置：'head'（独立出现）还是 'tail'（挂在限定符后）。
+
+    判据用**原串的前一个字符**，不看去掉属性选择器之后的残串 —— 否则
+    `[data-day].on` 的 `.on` 会被当成独立选择器（实测踩过这个坑）。
+      · 前邻是标识符      → 挂在标签或上一个类后面，host = 该标识符（.pop.on → 'pop'）
+      · 前邻是 `]`        → 挂在属性选择器后面，host = 该 `[..]`
+      · 前邻是 `(` / `)`  → 伪类内部，host = 该 `:pseudo`（:not(.on) 是反向引用，同样算 tail）
+      · 其余（行首/空格/组合符/逗号）→ head，独立出现
+    """
+    out = []
+    for m in RE_CLASS_TOKEN.finditer(sel):
+        name, p = m.group(1), m.start()
+        if p == 0:
+            out.append((name, 'head', ''))
+            continue
+        c = sel[p - 1]
+        if c.isalnum() or c in '_-':
+            mm = re.search(r'([A-Za-z][\w-]*)$', sel[:p])
+            out.append((name, 'tail', mm.group(1) if mm else '?'))
+        elif c == ']':
+            j = sel.rfind('[', 0, p)
+            out.append((name, 'tail', sel[j:p] if j >= 0 else '[?'))
+        elif c in '()':
+            j = sel.rfind('(', 0, p)
+            mm = re.search(r'(:[A-Za-z-]+)$', sel[:j]) if j > 0 else None
+            out.append((name, 'tail', mm.group(1) if mm else '('))
+        else:
+            out.append((name, 'head', ''))
+    return out
+
+
+def generic_keys(pos_stats):
+    """通用状态类：**从不独立出现**（head == 0）、至少挂在 3 个复合体后缀上、
+    且宿主 ≥ 2 种。三者缺一不可：
+
+      · head == 0 —— 没有任何脚本拿它单独选择元素，所以它只在「配合宿主」时才有意义；
+        这一条同时保证了「去掉它不会丢脚本」：同一条选择器里宿主也被收了键。
+      · tail ≥ 3  —— 一次两次可能只是写法偏好，3 次起才算习惯性的状态后缀。
+      · hosts ≥ 2 —— 只挂在一个宿主上的（`.yes` 只在 `.hc-btn` 后面）是变体类，不是通用态；
+        真正的通用态是 `.on` / `.done` / `.ok` / `.is-today` 这种跨组件的开关标记。
+    """
+    return {n for n, st in pos_stats.items()
+            if st['head'] == 0 and st['tail'] >= GENERIC_MIN_TAIL
+            and len(st['hosts']) >= GENERIC_MIN_HOSTS}
+
+
 def tokenize(sel):
     """选择器文本 → (classes, ids, acts, attrs)。
 
@@ -415,8 +474,11 @@ def load_known_red():
     return out
 
 
-def collect(scripts):
-    """scripts: [(basename, path)] → 选择器/动作的引用表。"""
+def collect(scripts, pos_stats=None):
+    """scripts: [(basename, path)] → 选择器/动作的引用表。
+
+    pos_stats 非 None 时顺带累积「类名在复合体里的位置」统计（generic 判定用）。
+    """
     sel_refs = {}        # key → {'kind','tests':set,'refs':int}
     act_refs = {}
     parse_errors = []
@@ -436,6 +498,12 @@ def collect(scripts):
             if whole:
                 whole_classes.update(tokenize(whole)[0])
             for sel in selector_candidates(text):
+                if pos_stats is not None:
+                    for cname, ckind, chost in class_positions(sel):
+                        st = pos_stats.setdefault(cname, {'head': 0, 'tail': 0, 'hosts': set()})
+                        st[ckind] += 1
+                        if ckind == 'tail':
+                            st['hosts'].add(chost)
                 classes, ids, acts, attrs = tokenize(sel)
                 for c in classes:
                     _bump(sel_refs, '.' + c, 'class', name)
@@ -501,7 +569,8 @@ def build(sample=0, head=None):
         names = names[:sample]
     scripts = [(fn, os.path.join(E2E, fn)) for fn in names]
 
-    sel_refs, act_refs, parse_errors, rough_classes, whole_classes = collect(scripts)
+    pos_stats = {}
+    sel_refs, act_refs, parse_errors, rough_classes, whole_classes = collect(scripts, pos_stats)
     known_red = load_known_red()
     src = build_source_index()
 
@@ -510,6 +579,11 @@ def build(sample=0, head=None):
     # 其它 data-* 属性选择器（[data-nav="today"] 等）单列一张表，避免把
     # 「392 类名口径」搅浑——它们的语义与类名不同（属性值会被 JS 拼串生成）。
     selectors = {k: v for k, v in resolved.items() if v['kind'] != 'attr'}
+    # 通用状态类只打标记、**不删键**：键仍在表里（tests 照旧），由 impact.py 决定
+    # 「同一次改动里已有具体键时就不要它」——删除等于丢真实覆盖，会造成漏跑。
+    generic = {'.' + n for n in generic_keys(pos_stats) if '.' + n in selectors}
+    for k in generic:
+        selectors[k]['generic'] = True
     attrs = {k: v for k, v in resolved.items() if v['kind'] == 'attr'}
     data_acts = {k: resolve(k, v, src, known_red) for k, v in sorted(act_refs.items())}
 
@@ -590,6 +664,20 @@ def build(sample=0, head=None):
             'not_missing': [k for k in KNOWN_MISSING
                             if not ('.%s' % k in selectors
                                     and selectors['.%s' % k]['state'] == 'missing')],
+        },
+        'generic': {
+            'count': len(generic),
+            'keys': sorted(generic),
+            'detail': {k: {'tail': pos_stats[k[1:]]['tail'],
+                           'hosts': len(pos_stats[k[1:]]['hosts']),
+                           'tests': len(selectors[k]['tests'])} for k in sorted(generic)},
+            'rule': ('通用状态类（generic）= 测试选择器里**从不独立出现**（head = 0）、'
+                     '至少 %d 次作为复合体后缀（tail >= %d）且宿主 >= %d 种。'
+                     '只打标记、不删键：impact.py 在同一次改动已提取到具体键时跳过它，'
+                     '只有改动本身只涉及通用态（如 `.on{...}`）时才兜底使用 —— '
+                     '这样既压掉「一改 .xxx.on 就带出全部 32 个脚本」的噪音，'
+                     '又不会因为删键丢掉真实覆盖。'
+                     % (GENERIC_MIN_TAIL, GENERIC_MIN_TAIL, GENERIC_MIN_HOSTS)),
         },
         'reconcile': {
             'source_classes': len(src_classes),

@@ -509,6 +509,27 @@ def _keys_from_line(line, is_css):
     return out
 
 
+def prefer_specific(keys, generic_keys, skipped):
+    """同一 hunk 内已有具体键时，丢掉通用状态类键（`generic`）。
+
+    为什么丢得：generic 的定义就是「测试里从不独立出现」，每条用到它的选择器里
+    宿主类也被收了键，宿主的脚本集是它的超集 —— 丢掉不产生漏跑（12 例回测验证）。
+    为什么只丢不删：改动本身只涉及通用态（`.on{...}` 这种全局开关）时，
+    下面会走兜底分支把 generic 键留下，此刻它是唯一线索；索引里也从不删键。
+    """
+    if not generic_keys:
+        return keys
+    specific = [k for k in keys if k[0] not in generic_keys]
+    if not specific:
+        return keys                      # 只有通用态：兜底，照旧用它
+    for key, _table, loc in keys:
+        if key in generic_keys:
+            rec = '%s（%s）' % (key, loc)
+            if rec not in skipped:
+                skipped.append(rec)
+    return specific
+
+
 def front_keys_for(hunk, reader, old_reader):
     """一个前端 hunk 的契约键集合。[('key', 'table', 'path:line')]
 
@@ -765,6 +786,10 @@ def render(result, explain):
     if result['no_module']:
         lines.append('按文件（无模块归属）：' + '、'.join(result['no_module'][:8]) +
                      ('…' if len(result['no_module']) > 8 else ''))
+    if result.get('skipped_generic'):
+        lines.append('已跳过通用状态类 %d 个（同改动已有具体键）：%s'
+                     % (len(result['skipped_generic']),
+                        '、'.join(result['skipped_generic'][:4])))
     if explain:
         if result.get('index_miss'):
             lines.append('索引外键 %d 个（历史选择器在当前索引里不存在）：%s'
@@ -803,7 +828,7 @@ def main(argv=None):
         'base': base, 'to': to or '工作区', 'code': 1,
         'files': [], 'suggestions': [], 'modules': [], 'no_module': [],
         'unresolved': [], 'index_miss': [], 'no_product_changes': [],
-        'errors': [],
+        'skipped_generic': [], 'errors': [],
     }
 
     # --- 1. 索引可用性（含过期判据）
@@ -871,6 +896,10 @@ def main(argv=None):
     action_to_py = build_action_to_py(py_set, known_actions)
     func_to_php = build_func_to_php(php_set, known_funcs)
     script_keys = build_script_keys(py_set)
+    # contracts.json 里标了 generic 的通用状态类（.on / .done / .ok / .is-today …）。
+    # 索引由 gen_contracts 自动判定，这里只消费标记，不写死名单。
+    generic_keys = {k for k, v in (contracts.get('selectors') or {}).items()
+                    if isinstance(v, dict) and v.get('generic')}
 
     module_of = {}
     for mod, files in modules.items():
@@ -901,6 +930,7 @@ def main(argv=None):
                 unresolved.append('%s:%d（未提取到选择器）'
                                   % (path, h['new_start'] or h['old_start']))
                 continue
+            keys = prefer_specific(keys, generic_keys, out['skipped_generic'])
             for key, table, loc in keys:
                 if (key, table) in seen_keys:
                     continue
