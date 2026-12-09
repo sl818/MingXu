@@ -212,8 +212,14 @@ with sync_playwright() as p:
     rec('删除一条后剩 2 条', pg.locator('.tk-sub').count() == 2, str(pg.locator('.tk-sub').count()))
 
     print('\n=== 保存 ===')
+    _before = len(SAVED)
     pg.click('#task-form button[type="submit"]')
-    pg.wait_for_timeout(1200)
+    # 不用固定等待：并发 2 路时 1200ms 内 save 可能还没落地，SAVED[-1] 读到的是上一笔载荷（假红，
+    # 2026-12-09 实测 41/43）。轮询 Python 侧计数；不能用 wait_for_function（假时钟接管 rAF，必超时）。
+    for _ in range(50):                       # 最多 5 秒
+        pg.wait_for_timeout(100)
+        if len(SAVED) > _before:
+            break
     rec('弹窗关闭', pg.locator('#task-form').count() == 0)
     saved_subs = []
     if SAVED:

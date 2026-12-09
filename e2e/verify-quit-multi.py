@@ -164,6 +164,12 @@ def main():
         for _ in range(3):
             pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不喝可乐")) .hc-btn.no')
             pg.wait_for_timeout(600)
+        # 轮询到 3 条：并发下第 3 次请求可能晚于固定等待落地（2026-12-09 --jobs 2 实测 cravings=2）。
+        # 不能用 wait_for_function（假时钟接管 rAF，必超时）。
+        for _ in range(30):                       # 最多 3 秒
+            if slips_of('h_q_multi') >= 3:
+                break
+            pg.wait_for_timeout(100)
         n = slips_of('h_q_multi')
         chk('同一秒内连点 3 次 → 服务端 3 条', n == 3, 'cravings=%d' % n)
         c = card(pg, '不喝可乐')
@@ -174,7 +180,10 @@ def main():
 
         # 第 4 次仍能继续加（multi 不是 toggle）
         pg.click('.habit-card.hcard-v2:has(.habit-title b:text-is("不喝可乐")) .hc-btn.no')
-        pg.wait_for_timeout(700)
+        for _ in range(30):                       # 同上：轮询到 4 条，最多 3 秒
+            if slips_of('h_q_multi') >= 4:
+                break
+            pg.wait_for_timeout(100)
         chk('第 4 次继续累加 → 4 条（multi 不 toggle）', slips_of('h_q_multi') == 4,
             str(slips_of('h_q_multi')))
 
