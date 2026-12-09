@@ -235,6 +235,53 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
   （**不要** `git stash push -- e2e/`，会把 `_boot.py` 一起 stash 掉，全批崩）；
   再判「产品行为是否有意变更」；最后才考虑是否需要改测试。顺序不可颠倒。
 
+### 9.1 成败判定：命令不接管道，用 SHA 比对
+
+**背景（已实测）**：管道的退出码取最后一个命令的。
+`false | tail -1`、`false | head -1`、`false | cut -c1` **全部返回 0**。
+所以 `git push … | tail -1 || 代理推送` 这种写法里，直连失败会被 `tail` 吞掉，
+`||` 永远不触发，代理那步根本不会执行——**看起来推送成功，其实没有**。
+
+**不要指望 `set -o pipefail`**：执行会话是逐条复制命令的，每个 Bash 调用都是新 shell，
+`pipefail` 只在当前 shell 生效，很容易静默失效。靠两条硬规则即可。
+
+**规则一：成败靠退出码的命令，一律不接管道；要截取输出就先落文件**
+
+```bash
+git -c http.version=HTTP/1.1 push origin main > /tmp/push.log 2>&1
+echo "exit=$?"          # ← 必须紧跟上一行，中间不能插别的命令
+tail -3 /tmp/push.log
+```
+
+（Git Bash 里 `/tmp` 指向用户临时目录，可正常读写。若后续要用**原生 Windows 工具**读这个文件，
+改用 `> "$TEMP/push.log"`——原生 Python 看不见 Git Bash 的 `/tmp`。）
+
+**规则二：推送后用「两个 SHA 相等」判定，不看 push 的文字输出**
+
+```bash
+git rev-parse HEAD origin/main      # 两行相等 = 已同步；不等 = 没推上去
+# 需要显式判定时：
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && echo 已同步 || echo 未同步
+```
+
+`git rev-parse origin/main` 读的是本地远端跟踪引用，**只有 push 成功才会更新**，足够判定。
+要更严格（连远端别人推的也算）用真网络查询，注意这里同样不能接 `cut`：
+
+```bash
+git ls-remote origin refs/heads/main > /tmp/r.txt 2>&1
+cat /tmp/r.txt
+```
+
+**同类反例（都属于「退出码被管道改写」）**
+
+| 写法 | 问题 | 替代 |
+|---|---|---|
+| `git push … \| tail -1 \|\| 代理` | 直连失败被吞，代理不执行 | 规则一 + 规则二 |
+| `git ls-remote … \| cut -d$'\t' -f1` | 失败也返回 0 | 落文件后 `cat` / 用 `awk` 前先判 `$?` |
+| `run_e2e.py --full \| head` | 红/绿结论丢失（SIGPIPE 还可能提前终止） | 先重定向到文件，再 `tail` 看末尾 |
+
+判定顺序固定：**先 `$?`，后内容**。任何「先看输出再猜成败」的做法都会在失败时静默放过。
+
 ---
 
 ## 十、完成后回报（写进交接文档）
