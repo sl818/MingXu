@@ -2,7 +2,7 @@
 
 > 用法：新会话第一条消息直接读本文件（或整段粘贴）。本文件是**启动与红线**，
 > 方案文档由执行会话自己写（`docs/PLAN-阶段2-数据函数抽取.md`），两者不重叠。
-> 生成时间：2026-12-09 20:35 ｜ 末次校订：2026-12-09 21:15 ｜ 阶段 1 已完结并推送。
+> 生成时间：2026-12-09 20:35 ｜ 末次校订：2026-12-09 22:05 ｜ 阶段 1 已完结并推送。
 > **行号基线统一取 `0e4cb4a`**（插入 script 之前）；本文不再并列其它提交号，避免查账打架。
 
 ---
@@ -52,16 +52,32 @@
 
 ### 3.2 依赖闭包才是本阶段的真正难点
 
-`mergeStates` 依赖 IIFE 内的其它符号，它们都不是全局：
+**计数口径：只数函数体内直接出现的自由变量**——不含 `Math` / `String` / `Number` / `Array` 等内建，
+不含属性名（`x.foo` 的 `foo`），不含函数内的局部变量与参数。按此口径实测（2026-12-09 22:00）：
 
-| 符号 | 位置 |
+| 函数 | 直接依赖数 |
 |---|---|
-| `MODULE_KEYS`（const） | `index.html:246` |
-| `isPlainObject` | `index.html:666` |
-| `mergeMoveModule` | `index.html:2286` |
-| `notifyLogLater` | `index.html:5768` |
-| `notifyLogNorm` | `index.html:5774` |
-| `notifyLogMerge` | `index.html:5802` |
+| `normalizeState` | **24** |
+| `mergeStates` | **5** |
+| `repairBackup` | **26** |
+
+`mergeStates` 的 5 个（**不含** `notifyLogLater` / `notifyLogNorm`——那两个是 `notifyLogMerge` 的依赖，
+而 `notifyLogMerge` 本身留在 IIFE 内，只需注入它，不必连带注入它的下游）：
+
+| 符号 | 类型 | 位置 |
+|---|---|---|
+| `MODULE_KEYS` | const | `index.html:246` |
+| `isPlainObject` | function | `index.html:666` |
+| `mergeMoveModule` | function | `index.html:2286` |
+| `notifyLogMerge` | function | `index.html:5802` |
+| `mergeById` | function | `index.html:13049` |
+
+两条已核实的更正（批 1 执行会话实测，统筹复核通过）：
+
+- **旧六符号表漏了 `mergeById`**（`mergeStates` 的第 5 个依赖，「按 id 合并」分支用它）。
+  照旧表建注入名单，该分支会在运行期抛 `TypeError`。
+- **`repairBackup` 依赖的是 `normalizeModules`（`:1147`），不是 `ensureModules`（`:1172`）**。
+  导入旧备份不走 `migrateState`，两者是独立入口；用错会让导入旧备份丢模块配置。
 
 已核：`repairBackup` 不调用 `normalizeState`（两者可独立抽）。
 
@@ -127,12 +143,33 @@
 
 1. **不用 ES module**：不加 `type="module"`。现有 3 个 `<script>` 是经典脚本、靠执行顺序，
    且 `file://` 直接打开是既有用法（大量 e2e 依赖）。用「经典脚本 + 单一全局命名空间」，
-   例如 `core.js` 尾部 `window.LB = { normalizeState, mergeStates, repairBackup }`。
-2. **`index.html` 内保留同名绑定**：抽走后在 IIFE 顶部写
-   `const { normalizeState, mergeStates, repairBackup } = window.LB;`
-   使全部既有调用点零改动。**不许**改调用方写法。
+   例如 `core.js` 尾部 `window.LB = { bind, normalizeState, mergeStates, repairBackup }`。
+2. **`index.html` 内保留同名绑定**，使全部既有调用点零改动，**不许**改调用方写法。
+   两种写法都合法，**本阶段采用包装函数**（2026-12-09 22:00 定）：
+   ```js
+   function normalizeState(data) { return LB.normalizeState(data); }
+   ```
+   理由：`const { … } = window.LB` 没有提升，解构位置一旦不在 IIFE 首位，任何更早的调用
+   都会抛 TDZ；包装是函数声明，天然可提升，解除这个隐含的位置约束，且保留 `name` / `length`。
+   若改用解构，则**必须**放在 IIFE 顶部（`'use strict';` 之后），并且不得在它之前执行任何代码。
 3. **行为逐字节等价**：不接受「逻辑一样」的口头保证，要有 `node --test` 用例覆盖
    正常 / 空值 / 旧备份缺字段 / 多设备冲突四类；用例可从 `test-merge.mjs` 现有断言迁移。
+
+### 4.1 注入形态：DI-35（2026-12-09 22:00 冻结）
+
+只搬三个主函数（约 560 行），**35 个依赖由 `index.html` 一次性注入，`core.js` 不搬任何叶子函数**。
+这是「能注入就不搬，缩小改动面」的直接落地。
+
+- **接口**：`core.js` 内部持有一个依赖对象，由 `LB.bind(deps)` 赋值；未 bind 就调用 = 立刻报错，
+  不许吞成默认值。
+- **依赖表口径**：函数体内直接出现的自由变量（不含内建 / 属性名 / 局部变量），每个符号必须标注
+  声明方式（`const` / `function` / `let`）。**`let` 一律用 getter 注入**（`get state() { return state; }`），
+  否则绑定那一刻的值会被冻结，之后 index.html 重新赋值就与 core.js 里的副本脱钩——不报错，只算错。
+- **绑定点要有证据**：必须给出「最后一个不可提升依赖的行号 < bind 行号 < 最早调用行号」三行事实。
+  实测参考：`SCHEMA_VERSION` 是 `const`（`:1670`）；`mergeById` 是函数声明（`:13049`，可提升）；
+  三函数所有调用点（1718 / 2112 / 2183 / 2237 / 24576）均在函数体内；IIFE 顶层真正执行的是
+  `:27437` 起的 `render(); cloudInit(); checkResetToken();`。建议 bind 固定在 `let state = seedState();`
+  （`:1728`）之后。
 
 ---
 
@@ -141,14 +178,16 @@
 | 批 | 内容 | 验收 |
 |---|---|---|
 | 1 | 方案文档 + 依赖闭包分析 + 建 `assets/core.js`（只放命名空间骨架，行为零变化）+ `e2e/test-core.mjs` 骨架 + SW 预缓存 + **SW 匹配改 `ignoreSearch` 并做离线验证** + 版本升 v318 | `node --test e2e/test-core.mjs` 能跑；断网刷新页面完整、`window.LB` 存在；`--full --jobs 2 --retry` **总数 120 / 绿 118 / 红 0 / 已知 2**（新增 `test-core.mjs` 使总数 119→120，绿数从 117 变 118，**不是回归**） |
-| 2 | 抽 `normalizeState` + 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
-| 3 | 抽 `mergeStates` + 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
-| 4 | 抽 `repairBackup` + 用例 | `node --test` 绿；`--module data` 绿 |
+| 2 | 抽 **`mergeStates`**（依赖最少：5 个）+ 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
+| 3 | 抽 **`normalizeState`**（24 个依赖）+ 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
+| 4 | 抽 `repairBackup`（26 个依赖）+ 用例 | `node --test` 绿；`--module data` 绿 |
 | 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + 文档口径回填 | 见第十节（完成后回报五问）；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
 
 - 批 1 与批 5 必须跑 `--full --jobs 2 --retry`（约 34 分钟）；中间批跑相关模块，
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
 - 每批落盘后立刻单独 commit（`git add <具体文件>`，禁 `-A` / `.`）。
+- **顺序按依赖数从小到大**（5 → 24 → 26），让注入机制先在最小面上建起来；`mergeStates` 另有
+  `test-merge.mjs` 的 15 条断言兜底，是三个函数里验证强度最高的一个，先搬它错得最快也最响。
 
 ### 5.1 批 1 的审批点与核对命令（本阶段唯一一次单审批点）
 
@@ -227,8 +266,17 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
 ## 九、止损
 
 - 单批超 2 倍估时 → 停下汇报，别硬推。
-- 若抽某个函数时发现依赖闭包牵扯超过 10 个符号 → 停下重新评估「是否值得抽这一个」，
-  必要时只抽 `normalizeState` + `repairBackup`，`mergeStates` 留给阶段 3（要写明理由）。
+- **依赖判据（2026-12-09 22:00 修订，取代原「>10 个符号」）**：DI 形态下，24 / 26 个依赖只是
+  注入项，不搬任何叶子函数，符号数量本身不再构成停止条件。原「超过 10 个符号就停下重评」
+  **作废**（按原判据，批 3 的 `normalizeState`(24) 与批 4 的 `repairBackup`(26) 一开工就违规）。
+  新的停下条件是下面三条任一成立：
+  1. 注入表里出现**无法以稳定引用传入**的符号（例如被反复重新赋值的 `let` 且无法 getter 化）；
+  2. 依赖表**无法用脚本穷举验证**（只能靠人肉看，等于没有判据）；
+  3. 抽完后 `--module` 验证出现**无法归因的红**（既不是自己引入，也不是已知腐化）。
+- **若必须退，退的是依赖最多、验证最弱的那个**：`repairBackup`（26 个依赖、无独立测试）
+  应优先放弃，而不是 `mergeStates`（5 个依赖 + `test-merge.mjs` 15 条断言）。
+  原文档写「必要时只抽 `normalizeState` + `repairBackup`，`mergeStates` 留给阶段 3」——
+  方向相反，已作废；实测依赖数 24 / 5 / 26，`mergeStates` 恰恰是最好搬的。
 - `--full` 出现新红：先判「是不是自己引入」——用
   `git stash push -- index.html assets/ service-worker.js` 后单跑该脚本
   （批 1 同时改了 SW，**三路径缺一不可**，只 stash 前两个会让 `ignoreSearch` 留在工作区，
