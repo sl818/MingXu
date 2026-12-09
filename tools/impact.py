@@ -873,7 +873,9 @@ def main(argv=None):
 
     if not hunks:
         # 区分「没改产品文件」与「改了但提取不到」
-        rc, sout, _ = run_git(['diff', '--name-only'] + ([base, to] if to else [base]))
+        # core.quotepath=false：否则中文路径会被转义成 "docs/\351\230..." 直接打给用户
+        rc, sout, _ = run_git(['-c', 'core.quotepath=false', 'diff', '--name-only']
+                              + ([base, to] if to else [base]))
         others = [x for x in sout.splitlines() if x.strip()][:6]
         out['no_product_changes'] = others
         out['code'] = 2

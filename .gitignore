@@ -26,6 +26,8 @@ desktop.ini
 
 # 测试产物
 e2e/*.json
+# 例外：阶段 1 的契约索引是正式产物（曾靠 git add -f 强行入库，加负向规则避免将来被静默丢掉）
+!e2e/contracts.json
 e2e/*.log
 e2e/*.html
 e2e/*.png
