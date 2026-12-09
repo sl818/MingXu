@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=317">
+<link rel="stylesheet" href="assets/app.css?v=318">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=317">
+<link rel="stylesheet" href="assets/theme-v2.css?v=318">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -112,6 +112,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
+<script src="assets/core.js?v=318"></script>
 
 <script>
 (function () {
@@ -366,7 +367,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v317';
+  const APP_VERSION = 'v318';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -27415,7 +27416,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=317', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=318', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
