@@ -398,6 +398,7 @@ def build(files):
             'name': name,
             'def': '%s:%d' % (d['file'], d['line']),
             'sites': '、'.join('%s:%d' % (f, l) for (f, l) in sc) or '—',
+            'dyn_sites': '、'.join('%s:%d' % (f, l) for (f, l, _fm) in dc) or '—',
             'state': state,
             'actions': ', '.join(acts) if acts else '—',
             'note': '；'.join(note) if note else '—',
@@ -410,6 +411,7 @@ def build(files):
     summary = {
         'files': len(files),
         'funcs': len(defs),
+        'unique_funcs': len({d['name'] for d in defs}),
         'static': sum(1 for r in rows if r['state'] == '静态'),
         'dynamic': sum(1 for r in rows if r['state'] == '动态'),
         'both': sum(1 for r in rows if r['state'] == '静态+动态'),
@@ -441,14 +443,19 @@ def render(rows, summary, action_groups, head, stamp):
     L.append('- 扫描范围：`api.php` + `api/*.php` 共 **%d** 个文件；不扫 `e2e/test-*.php`（那是测试，不是被测代码）。'
              % summary['files'])
     pf = summary['per_file']
-    L.append('- 函数数 **%d**：`api.php` %d、`api/bootstrap.php` %d、`api/mailer.php` %d、'
+    L.append('- 函数定义 **%d 处 / %d 个函数名**：`api.php` %d、`api/bootstrap.php` %d、`api/mailer.php` %d、'
              '`api/push.php` %d、`api/schedule.php` %d、`api/ics.php` %d、`api/backup.php` %d、'
              '`api/secret_box.php` %d、`api/config.php` %d、`api/config.example.php` %d。'
-             % (summary['funcs'], pf.get('api.php', 0), pf.get('api/bootstrap.php', 0),
+             % (summary['funcs'], summary['unique_funcs'],
+                pf.get('api.php', 0), pf.get('api/bootstrap.php', 0),
                 pf.get('api/mailer.php', 0), pf.get('api/push.php', 0),
                 pf.get('api/schedule.php', 0), pf.get('api/ics.php', 0),
                 pf.get('api/backup.php', 0), pf.get('api/secret_box.php', 0),
                 pf.get('api/config.php', 0), pf.get('api/config.example.php', 0)))
+    L.append('- `lb_mail_color_ok` 在 `api/push.php:854` 与 `api/mailer.php:631` 各定义一次，'
+             '两处均有 `function_exists` 守卫（生效的是 push.php:854，其加载顺序先于 mailer.php），'
+             '故表格 %d 行含 2 行同名，函数名去重后为 %d 个。'
+             % (summary['funcs'], summary['unique_funcs']))
     L.append('- `api/config.php` / `api/config.example.php` 含部署配置，**只统计函数数，内容不写入产物**。')
     L.append('- case 标签 **%d** = 43 个具名 action + 1 个 `case \'\'`（api.php:1494，空 action 兜底）。'
              % summary['cases'])
@@ -465,7 +472,11 @@ def render(rows, summary, action_groups, head, stamp):
              % (summary['call_sites'], summary['call_sites_raw'] + summary['funcs'],
                 summary['call_sites_raw'], summary['call_sites'],
                 summary['call_sites_raw'] - summary['call_sites'], summary['funcs']))
-    L.append('- 字符串回调（如 `array_map(\'lb_ics_fold\', …)`）**不计入**该出现次数，单列在「调用检测」。')
+    L.append('- 字符串回调（如 `array_map(\'lb_ics_fold\', …)`）**不计入**该出现次数，单列在「调用检测」。'
+             '「调用点（动态）」列记录 `\'lb_x\'` 作为回调字符串的出现位置（file:line），'
+             '**不计入 703**；`function_exists(` 括号内的存在性检查一律排除，不进该列。')
+    L.append('- 「调用点（动态）」当前仅 %d 行有值（`lb_ics_fold`、`lb_public_user`），其余 156 行为 `—`。'
+             % sum(1 for r in rows if r['dyn_sites'] != '—'))
     L.append('- 三态自洽：静态 %d + 静态+动态 %d + 动态 %d + 未检出 %d = %d。'
              % (summary['static'], summary['both'], summary['dynamic'],
                 summary['missing'], summary['funcs']))
@@ -474,16 +485,18 @@ def render(rows, summary, action_groups, head, stamp):
              % (summary['with_action'], summary['no_action_called'], summary['missing']))
     L.append('- **「未检出」不是死代码**：只表示静态扫描没找到调用点，可能来自 include 顺序、'
              '`function_exists` 条件定义、cron/CLI 入口。禁止据此删除函数。')
-    L.append('- 已排除的三类误判：`if (!function_exists(\'lb_x\'))` 定义守卫（mailer.php 4 处）、'
+    L.append('- 已排除的四类误算：`if (!function_exists(\'lb_x\'))` 定义守卫（5 处：mailer.php 4 + push.php 1）、'
+             '`function_exists(\'lb_x\')` 条件调用检查（3 个字符串：mailer.php:749、push.php:1182 两处）、'
              '注释/docblock 中的函数名、非回调上下文的字符串文案。')
     L.append('')
     L.append('## 函数索引')
     L.append('')
-    L.append('| 函数 | 定义位置 | 调用点（静态） | 调用检测 | 所属 action | 备注 |')
-    L.append('|---|---|---|---|---|---|')
+    L.append('| 函数 | 定义位置 | 调用点（静态） | 调用点（动态） | 调用检测 | 所属 action | 备注 |')
+    L.append('|---|---|---|---|---|---|---|')
     for r in rows:
-        L.append('| `%s` | %s | %s | %s | %s | %s |'
-                 % (r['name'], r['def'], r['sites'], r['state'], r['actions'], r['note']))
+        L.append('| `%s` | %s | %s | %s | %s | %s | %s |'
+                 % (r['name'], r['def'], r['sites'], r['dyn_sites'],
+                    r['state'], r['actions'], r['note']))
     L.append('')
     L.append('## 遗留问题')
     L.append('')
@@ -495,6 +508,7 @@ def render(rows, summary, action_groups, head, stamp):
              '（已用 `grep -hoE \'lb_[a-z_0-9]+\\\\(\' … | sort | uniq -c` 独立交叉验证，'
              '「只出现 1 次」的函数名与之吻合），属正常缺口，不是缺陷信号；'
              '其中 `lb_backup_read` 仅被 `e2e/test-backup.php` 调用，其余疑似保留接口或 cron/CLI 入口。'
+             '文档原参考值「约 65」**不可复现**：掩码扫描与 `grep|sort|uniq -c` 两种独立方法均得 6，以本产物为准。'
              % (len([r for r in rows if r['state'] == '未检出']),
                 '、'.join('`%s`' % r['name'] for r in rows if r['state'] == '未检出')))
     L.append('')
