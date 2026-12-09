@@ -249,27 +249,49 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
 
 ```bash
 git -c http.version=HTTP/1.1 push origin main > /tmp/push.log 2>&1
-echo "exit=$?"          # ← 必须紧跟上一行，中间不能插别的命令
+echo "exit=$?"          # ← 必须与上一行在【同一次 Bash 调用】里
 tail -3 /tmp/push.log
 ```
 
+★ `echo "exit=$?"` 必须和 `push` 写在**同一个命令块（同一次调用）**里。分两次调用时，
+第二个 shell 里的 `$?` 是那个新 shell 上一条命令的退出码（通常是 0），
+会读到 0 而误判推送成功——这是本规则最容易失效的地方，比管道吞码更隐蔽。
 （Git Bash 里 `/tmp` 指向用户临时目录，可正常读写。若后续要用**原生 Windows 工具**读这个文件，
 改用 `> "$TEMP/push.log"`——原生 Python 看不见 Git Bash 的 `/tmp`。）
 
-**规则二：推送后用「两个 SHA 相等」判定，不看 push 的文字输出**
+**规则二：推送后用「两个 SHA 相等」判定，且必须把「取不到」与「不相等」分开**
+
+先看反例——**直接比较两个命令替换会在「都取不到」时假报已同步**（实测）：
 
 ```bash
-git rev-parse HEAD origin/main      # 两行相等 = 已同步；不等 = 没推上去
-# 需要显式判定时：
+# ✗ 错误写法
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && echo 已同步 || echo 未同步
+# 两个 rev-parse 都失败时输出都是空串，"" = "" 成立 → 打印「已同步」
+# 触发场景：origin 未配置 / 跟踪引用丢失 / 不在仓库根 / 仓库路径错
 ```
 
-`git rev-parse origin/main` 读的是本地远端跟踪引用，**只有 push 成功才会更新**，足够判定。
+正确写法（带返回码分支，并把 SHA 打进输出留证）：
+
+```bash
+h=$(git rev-parse --verify HEAD 2>/dev/null);      rc1=$?
+r=$(git rev-parse --verify origin/main 2>/dev/null); rc2=$?
+if [ $rc1 -ne 0 ] || [ $rc2 -ne 0 ]; then
+  echo "SHA 取不到（HEAD rc=$rc1 / origin-main rc=$rc2）：查仓库路径、origin 与跟踪引用"
+elif [ "$h" = "$r" ]; then echo "已同步 $h"
+else echo "未同步 HEAD=$h origin-main=$r"; fi
+```
+
+- 用 `--verify` 而不是裸 `rev-parse`：前者对不可解析的 ref 明确返回非 0，后者可能回显原字符串；
+- **必须把两个 SHA 打进输出**：只报「已同步 / 未同步」无法留证，违反 §六 第 1 条
+  「不接受自报数字」；
+- 上面用的是 `if/elif` 而非 `{ …; return 1; }`：`return` 只能在函数或被 source 的脚本里用，
+  逐条粘贴到交互 shell 会报错。写成脚本时才用 `return`。
+
+`git rev-parse --verify origin/main` 读的是本地远端跟踪引用，**只有 push 成功才会更新**，足够判定。
 要更严格（连远端别人推的也算）用真网络查询，注意这里同样不能接 `cut`：
 
 ```bash
-git ls-remote origin refs/heads/main > /tmp/r.txt 2>&1
-cat /tmp/r.txt
+git ls-remote origin refs/heads/main > /tmp/r.txt 2>&1; echo "exit=$?"; cat /tmp/r.txt
 ```
 
 **同类反例（都属于「退出码被管道改写」）**
@@ -278,7 +300,7 @@ cat /tmp/r.txt
 |---|---|---|
 | `git push … \| tail -1 \|\| 代理` | 直连失败被吞，代理不执行 | 规则一 + 规则二 |
 | `git ls-remote … \| cut -d$'\t' -f1` | 失败也返回 0 | 落文件后 `cat` / 用 `awk` 前先判 `$?` |
-| `run_e2e.py --full \| head` | 红/绿结论丢失（SIGPIPE 还可能提前终止） | 先重定向到文件，再 `tail` 看末尾 |
+| `run_e2e.py --full \| head` | 红/绿结论丢失；且下游提前关闭管道后 Python 侧抛 `BrokenPipeError`，**脚本可能没跑完就退出、日志不全** | `--full` 一律「重定向到文件 → 看汇总行 → 再看红行」，不要 `head` / `tail` 接在运行命令上 |
 
 判定顺序固定：**先 `$?`，后内容**。任何「先看输出再猜成败」的做法都会在失败时静默放过。
 
