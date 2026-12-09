@@ -254,8 +254,14 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
    （v317 → v318）+ SW 预缓存；**上线与出包不主动做**，等用户明确指令。
    ⚠ 批 1 上了 `ignoreSearch` 之后，版本同步从「纪律」变成「正确性前提」——漏 bump =
    用户长期看旧样式且永不自愈（见 §3.7）。
-2. 不改任何 e2e 断言。唯一例外是 `test-merge.mjs` 的取源路径（`index.html` → `assets/core.js`），
-   只改取源、不改用例语义，并在交接写明理由。
+2. 不改任何 e2e 断言。**已授权的例外只有两条**，都限定「只改取源 / 常量，不改用例语义」，
+   并且必须在交接里写明理由：
+   - `test-merge.mjs` 的取源路径（`index.html` → `assets/core.js`）；
+   - `verify-notify-center.py` 的两处静态假设：取源改为「`index.html` + `assets/core.js` 联合」、
+     `?v=` 计数由 3 改 4。理由：v318 新增 `<script src="assets/core.js?v=318">` 是第 4 处；
+     且批 2/3/4 把三函数搬走后，该脚本 174–176 行的「函数体内有某字符串」断言会逐批转红，
+     一次改完优于分三批各红一次。（2026-12-09 批 1 实测：该红为 `?v=318 出现 4 次`，
+     是计划内行为变更，不是产品缺陷。）
 3. 不改 `index.html` 文件名（147 个 `.py` + `test-merge.mjs` 直接引用它）。
 4. 不做阶段 3（按模块拆）与任何 UI 改版。
 5. 三个已知产品缺陷（`verify-habit-feedback` / `verify-site-mail` 两条 known-red、
