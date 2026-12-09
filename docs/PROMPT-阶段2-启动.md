@@ -86,7 +86,8 @@
 ### 3.5 规模基线
 
 `index.html` 27,443 行；`^\s*function 名(` 形式的声明 **807 处**（注意：旧文档里的
-「863」是另一种口径/更早版本，勿直接引用）。**147 个 e2e 脚本**直接引用 `index.html`
+「863」是另一种口径/更早版本，勿直接引用）。**147 个 `.py` + `e2e/test-merge.mjs`**
+（合计 148 个脚本）直接引用 `index.html`
 （旧说法「174」指的是依赖登录弹窗的脚本数，不是引用 index.html 的数量）。
 
 ### 3.6 行号口径与 AI-CONTEXT
@@ -143,7 +144,7 @@
 | 2 | 抽 `normalizeState` + 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
 | 3 | 抽 `mergeStates` + 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
 | 4 | 抽 `repairBackup` + 用例 | `node --test` 绿；`--module data` 绿 |
-| 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + 文档口径回填 | 见第七节；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
+| 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + 文档口径回填 | 见第十节（完成后回报五问）；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
 
 - 批 1 与批 5 必须跑 `--full --jobs 2 --retry`（约 34 分钟）；中间批跑相关模块，
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
@@ -216,7 +217,7 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
    用户长期看旧样式且永不自愈（见 §3.7）。
 2. 不改任何 e2e 断言。唯一例外是 `test-merge.mjs` 的取源路径（`index.html` → `assets/core.js`），
    只改取源、不改用例语义，并在交接写明理由。
-3. 不改 `index.html` 文件名（147 个 e2e 直接引用它）。
+3. 不改 `index.html` 文件名（147 个 `.py` + `test-merge.mjs` 直接引用它）。
 4. 不做阶段 3（按模块拆）与任何 UI 改版。
 5. 三个已知产品缺陷（`verify-habit-feedback` / `verify-site-mail` 两条 known-red、
    `lb_mail_color_ok` 死副本）**不在本阶段修**，只记录。
@@ -328,22 +329,31 @@ git ls-remote origin refs/heads/main > /tmp/r.txt 2>&1; echo "exit=$?"; cat /tmp
 
 **9.1.1 本机环境的一个坑：「直连」其实不直连**
 
-本机 shell 预设了代理环境变量（`env | grep -i proxy` 可复现）：
+本机 shell 预设了代理环境变量。**端口每次会话都可能变，不要照抄任何具体值**——
+现场读：
+
+```bash
+env | grep -i proxy
+# 本次实测 5404；写本文时为 8192；另一次会话是 4925。写死必过期。
+```
+
+形态固定，端口浮动：
 
 ```
-https_proxy=http://127.0.0.1:8192     ← 注意是 8192，不是 7890
-HTTP_PROXY=http://127.0.0.1:8192
+https_proxy=http://127.0.0.1:<PORT>     ← <PORT> 随会话分配，≠ 7890
+HTTP_PROXY=http://127.0.0.1:<PORT>
 NO_PROXY=127.0.0.1,localhost,::1
 ```
 
-所以不带 `-c http.proxy=` 的 `git push` 会走 **8192** 这个代理，表现为
-`schannel: server closed abruptly` 或 `CONNECT tunnel failed, response 502`——
+所以不带 `-c http.proxy=` 的 `git push` 会走**环境变量里的那个代理**（端口每次不同），
+表现为 `schannel: server closed abruptly` 或 `CONNECT tunnel failed, response 502` ——
 看起来像「直连失败」，其实是被一个不通的代理拦下了。
 
 两条可用写法（择一，均实测通过）：
 
 ```bash
 # A. 显式走 7890（推荐，最省事）
+#    7890 是本地客户端代理，不受上面那个环境变量端口影响
 git -c http.proxy=http://127.0.0.1:7890 push origin main > /tmp/push.log 2>&1; echo "exit=$?"
 
 # B. 真·直连：先摘掉代理变量
@@ -352,7 +362,7 @@ env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
 ```
 
 排查顺序：`exit` 非 0 → 看日志是 `schannel` 还是 `502/407` → 前者多为 TLS 抖动可重试，
-后者是代理问题（换 A 的写法或检查 7890 是否在跑）。**不要**因为第一次失败就断定「远端挂了」。
+后者是代理问题（换 A 的写法，或先确认 7890 在跑）。**不要**因为第一次失败就断定「远端挂了」。
 
 ---
 
