@@ -5172,7 +5172,7 @@
       ]
     }
   },
-  "generated_at": "2026-12-09T17:30:23+08:00",
+  "generated_at": "2026-12-09T17:43:49+08:00",
   "head": "1fc38f6",
   "selectors": {
     "#admin-panel": {
@@ -7182,11 +7182,11 @@
     },
     ".bar-col": {
       "found_in": [
+        "index.html:9811",
         "index.html:14507",
         "index.html:14531",
         "assets/app.css:161",
-        "assets/app.css:1114",
-        "assets/app.css:1117"
+        "assets/app.css:1114"
       ],
       "kind": "class",
       "refs": 5,
@@ -7460,6 +7460,7 @@
     },
     ".breath-status": {
       "found_in": [
+        "index.html:7561",
         "assets/app.css:3030",
         "assets/app.css:3037",
         "assets/app.css:3041"
@@ -7535,6 +7536,7 @@
     },
     ".breathing-card": {
       "found_in": [
+        "index.html:7551",
         "assets/app.css:3036",
         "assets/app.css:3054",
         "assets/app.css:3055"
@@ -7644,11 +7646,11 @@
     },
     ".bup-i": {
       "found_in": [
+        "index.html:8381",
         "assets/app.css:926",
         "assets/app.css:930",
         "assets/app.css:931",
-        "assets/app.css:932",
-        "assets/app.css:936"
+        "assets/app.css:932"
       ],
       "kind": "class",
       "refs": 4,
@@ -7685,10 +7687,10 @@
     ".cal-cell": {
       "found_in": [
         "index.html:9555",
+        "index.html:9602",
         "index.html:9627",
         "assets/app.css:157",
-        "assets/app.css:158",
-        "assets/app.css:544"
+        "assets/app.css:158"
       ],
       "kind": "class",
       "refs": 10,
@@ -7868,11 +7870,11 @@
     },
     ".cal-tab": {
       "found_in": [
+        "index.html:9075",
+        "index.html:9076",
         "assets/app.css:3529",
         "assets/app.css:3531",
-        "assets/app.css:3609",
-        "assets/app.css:3610",
-        "assets/theme-v2.css:723"
+        "assets/app.css:3609"
       ],
       "kind": "class",
       "refs": 3,
@@ -8032,11 +8034,11 @@
     },
     ".cd-card": {
       "found_in": [
+        "index.html:9149",
         "assets/theme-v2.css:1618",
         "assets/theme-v2.css:1626",
         "assets/theme-v2.css:1628",
-        "assets/theme-v2.css:1631",
-        "assets/theme-v2.css:1632"
+        "assets/theme-v2.css:1631"
       ],
       "kind": "class",
       "refs": 7,
@@ -8192,11 +8194,11 @@
     },
     ".cd-rd": {
       "found_in": [
+        "index.html:9240",
+        "index.html:9248",
+        "index.html:9253",
         "index.html:9330",
-        "index.html:9332",
-        "index.html:9333",
-        "assets/app.css:1789",
-        "assets/app.css:1791"
+        "index.html:9332"
       ],
       "kind": "class",
       "refs": 3,
@@ -8235,11 +8237,11 @@
     },
     ".cd-sw": {
       "found_in": [
+        "index.html:9257",
         "index.html:9281",
         "index.html:9391",
         "index.html:9396",
-        "assets/theme-v2.css:1679",
-        "assets/theme-v2.css:1681"
+        "assets/theme-v2.css:1679"
       ],
       "kind": "class",
       "refs": 3,
@@ -9095,10 +9097,10 @@
     ".habit-done": {
       "found_in": [
         "index.html:4885",
+        "index.html:6886",
         "assets/app.css:644",
         "assets/app.css:653",
-        "assets/app.css:654",
-        "assets/app.css:655"
+        "assets/app.css:654"
       ],
       "kind": "class",
       "refs": 6,
@@ -9184,10 +9186,10 @@
     ".habit-state": {
       "found_in": [
         "index.html:6781",
+        "index.html:6959",
         "assets/app.css:130",
         "assets/app.css:131",
-        "assets/app.css:132",
-        "assets/theme-v2.css:515"
+        "assets/app.css:132"
       ],
       "kind": "class",
       "refs": 11,
@@ -9420,11 +9422,11 @@
     },
     ".hcard-v2": {
       "found_in": [
+        "index.html:6775",
         "index.html:21018",
         "assets/theme-v2.css:472",
         "assets/theme-v2.css:476",
-        "assets/theme-v2.css:480",
-        "assets/theme-v2.css:485"
+        "assets/theme-v2.css:480"
       ],
       "kind": "class",
       "refs": 6,
@@ -9882,11 +9884,11 @@
     },
     ".hw-cell": {
       "found_in": [
+        "index.html:4753",
         "index.html:20950",
         "index.html:21225",
         "index.html:21234",
-        "index.html:27280",
-        "assets/theme-v2.css:532"
+        "index.html:27280"
       ],
       "kind": "class",
       "refs": 6,
@@ -9900,11 +9902,11 @@
     },
     ".hw-day": {
       "found_in": [
+        "index.html:8023",
         "assets/app.css:3181",
         "assets/app.css:3184",
         "assets/app.css:3187",
-        "assets/theme-v2.css:383",
-        "assets/theme-v2.css:388"
+        "assets/theme-v2.css:383"
       ],
       "kind": "class",
       "refs": 2,
@@ -10335,11 +10337,11 @@
     },
     ".layout-card": {
       "found_in": [
+        "index.html:18577",
+        "index.html:18582",
         "index.html:18588",
         "assets/app.css:3143",
-        "assets/app.css:3148",
-        "assets/app.css:3149",
-        "assets/theme-v2.css:1502"
+        "assets/app.css:3148"
       ],
       "kind": "class",
       "refs": 8,
@@ -10425,6 +10427,7 @@
     },
     ".log-delta": {
       "found_in": [
+        "index.html:14675",
         "assets/app.css:1153",
         "assets/app.css:1154",
         "assets/app.css:1155",
@@ -10753,11 +10756,11 @@
     },
     ".mcmp-row": {
       "found_in": [
+        "index.html:13546",
         "index.html:13556",
         "assets/app.css:283",
         "assets/app.css:285",
-        "assets/app.css:286",
-        "assets/app.css:287"
+        "assets/app.css:286"
       ],
       "kind": "class",
       "refs": 3,
@@ -10800,6 +10803,7 @@
     },
     ".mdebt": {
       "found_in": [
+        "index.html:13394",
         "assets/app.css:221",
         "assets/app.css:222",
         "assets/theme-v2.css:1239"
@@ -10914,6 +10918,7 @@
     },
     ".mdl-row": {
       "found_in": [
+        "index.html:17166",
         "assets/app.css:4606",
         "assets/app.css:4607",
         "assets/app.css:4608",
@@ -10944,7 +10949,8 @@
     },
     ".med-card": {
       "found_in": [
-        "index.html:5352"
+        "index.html:5352",
+        "index.html:7836"
       ],
       "kind": "class",
       "refs": 42,
@@ -11098,10 +11104,12 @@
       ]
     },
     ".med-mh": {
-      "found_in": [],
+      "found_in": [
+        "index.html:8697"
+      ],
       "kind": "class",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-trend-v41.py"
       ]
@@ -11376,10 +11384,10 @@
     ".med-slot": {
       "found_in": [
         "index.html:15207",
+        "index.html:15209",
         "assets/app.css:69",
         "assets/app.css:73",
-        "assets/app.css:1638",
-        "assets/app.css:1644"
+        "assets/app.css:1638"
       ],
       "kind": "class",
       "refs": 14,
@@ -11479,6 +11487,7 @@
     },
     ".med-tab": {
       "found_in": [
+        "index.html:7799",
         "assets/app.css:1431",
         "assets/app.css:1437",
         "assets/app.css:1438"
@@ -11711,6 +11720,7 @@
     },
     ".mlog": {
       "found_in": [
+        "index.html:13911",
         "assets/app.css:305",
         "assets/theme-v2.css:1273",
         "assets/theme-v2.css:2215",
@@ -12159,10 +12169,12 @@
       ]
     },
     ".move-card": {
-      "found_in": [],
+      "found_in": [
+        "index.html:7446"
+      ],
       "kind": "class",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move.py"
       ]
@@ -12278,6 +12290,7 @@
     },
     ".mrisk-dot": {
       "found_in": [
+        "index.html:14159",
         "assets/app.css:396",
         "assets/app.css:398"
       ],
@@ -12495,11 +12508,11 @@
     },
     ".mstart": {
       "found_in": [
+        "index.html:13468",
         "assets/app.css:263",
         "assets/app.css:265",
         "assets/app.css:268",
-        "assets/app.css:269",
-        "assets/theme-v2.css:1253"
+        "assets/app.css:269"
       ],
       "kind": "class",
       "refs": 3,
@@ -12633,6 +12646,7 @@
     },
     ".mv-card": {
       "found_in": [
+        "index.html:10755",
         "assets/app.css:3904",
         "assets/app.css:3905",
         "assets/app.css:4105"
@@ -13054,6 +13068,7 @@
     },
     ".no": {
       "found_in": [
+        "index.html:6764",
         "assets/theme-v2.css:678",
         "assets/theme-v2.css:679",
         "assets/theme-v2.css:680",
@@ -13123,11 +13138,11 @@
     },
     ".notice-row": {
       "found_in": [
+        "index.html:17120",
         "assets/app.css:3739",
         "assets/app.css:3745",
         "assets/app.css:3746",
-        "assets/app.css:3747",
-        "assets/app.css:3748"
+        "assets/app.css:3747"
       ],
       "kind": "class",
       "refs": 5,
@@ -13185,10 +13200,11 @@
     },
     ".nr-card": {
       "found_in": [
+        "index.html:17350",
+        "index.html:17997",
         "assets/app.css:4673",
         "assets/app.css:4674",
-        "assets/app.css:4675",
-        "assets/app.css:4676"
+        "assets/app.css:4675"
       ],
       "kind": "class",
       "refs": 14,
@@ -13514,6 +13530,7 @@
     ".pack-grid": {
       "found_in": [
         "index.html:4001",
+        "index.html:4010",
         "assets/app.css:3686",
         "assets/app.css:3693",
         "assets/app.css:4279"
@@ -13528,11 +13545,11 @@
     },
     ".pack-stat": {
       "found_in": [
+        "index.html:12624",
         "assets/theme-v2.css:2189",
         "assets/theme-v2.css:2190",
         "assets/theme-v2.css:2191",
-        "assets/theme-v2.css:2193",
-        "assets/theme-v2.css:2194"
+        "assets/theme-v2.css:2193"
       ],
       "kind": "class",
       "refs": 5,
@@ -13708,10 +13725,10 @@
     ".pip": {
       "found_in": [
         "index.html:4885",
+        "index.html:6738",
+        "index.html:6874",
         "index.html:6896",
-        "assets/app.css:69",
-        "assets/app.css:72",
-        "assets/app.css:634"
+        "assets/app.css:69"
       ],
       "kind": "class",
       "refs": 3,
@@ -13741,6 +13758,7 @@
     },
     ".pk": {
       "found_in": [
+        "index.html:4008",
         "assets/app.css:3687",
         "assets/app.css:3692",
         "assets/app.css:4161"
@@ -13855,6 +13873,7 @@
     },
     ".ps-cell": {
       "found_in": [
+        "index.html:16138",
         "assets/app.css:2889",
         "assets/app.css:2895",
         "assets/app.css:2896"
@@ -14038,6 +14057,7 @@
     ".qh-bar": {
       "found_in": [
         "index.html:8725",
+        "index.html:8727",
         "assets/app.css:3671",
         "assets/app.css:3672",
         "assets/app.css:3673"
@@ -14051,6 +14071,7 @@
     },
     ".qmile-i": {
       "found_in": [
+        "index.html:8743",
         "assets/app.css:4300",
         "assets/app.css:4303",
         "assets/app.css:4304",
@@ -14066,11 +14087,11 @@
     },
     ".qpack": {
       "found_in": [
+        "index.html:12652",
         "index.html:12655",
         "assets/app.css:4256",
         "assets/app.css:4257",
-        "assets/app.css:4258",
-        "assets/app.css:4260"
+        "assets/app.css:4258"
       ],
       "kind": "class",
       "refs": 2,
@@ -14082,6 +14103,7 @@
     },
     ".qpack-fold": {
       "found_in": [
+        "index.html:12671",
         "assets/app.css:4240",
         "assets/app.css:4244",
         "assets/app.css:4245",
@@ -14166,6 +14188,7 @@
     },
     ".qs-bar": {
       "found_in": [
+        "index.html:12489",
         "assets/app.css:4203",
         "assets/app.css:4205",
         "assets/app.css:4206"
@@ -14243,10 +14266,10 @@
     ".quit-add": {
       "found_in": [
         "index.html:4885",
+        "index.html:6858",
         "assets/app.css:664",
         "assets/app.css:673",
-        "assets/app.css:674",
-        "assets/app.css:675"
+        "assets/app.css:674"
       ],
       "kind": "class",
       "refs": 5,
@@ -14273,6 +14296,7 @@
     },
     ".quit-card": {
       "found_in": [
+        "index.html:7123",
         "assets/app.css:4129"
       ],
       "kind": "class",
@@ -14687,11 +14711,11 @@
     },
     ".se-cmd": {
       "found_in": [
+        "index.html:5259",
         "assets/app.css:1508",
         "assets/app.css:1510",
         "assets/app.css:1513",
-        "assets/app.css:1514",
-        "assets/app.css:1515"
+        "assets/app.css:1514"
       ],
       "kind": "class",
       "refs": 4,
@@ -14744,11 +14768,11 @@
     },
     ".se-item": {
       "found_in": [
+        "index.html:5259",
+        "index.html:5287",
         "index.html:27323",
         "assets/app.css:864",
-        "assets/app.css:869",
-        "assets/app.css:870",
-        "assets/app.css:871"
+        "assets/app.css:869"
       ],
       "kind": "class",
       "refs": 10,
@@ -15011,11 +15035,11 @@
     },
     ".sp-chan-opt": {
       "found_in": [
+        "index.html:23210",
         "index.html:23318",
         "assets/app.css:3979",
         "assets/app.css:3980",
-        "assets/app.css:3981",
-        "assets/app.css:3982"
+        "assets/app.css:3981"
       ],
       "kind": "class",
       "refs": 9,
@@ -15144,6 +15168,7 @@
     },
     ".sp-freq-opt": {
       "found_in": [
+        "index.html:23124",
         "index.html:23268",
         "assets/app.css:3972",
         "assets/app.css:3973",
@@ -15243,11 +15268,11 @@
     },
     ".sp-opt": {
       "found_in": [
+        "index.html:23035",
         "index.html:23334",
         "index.html:23351",
         "assets/app.css:3959",
-        "assets/app.css:3960",
-        "assets/app.css:3961"
+        "assets/app.css:3960"
       ],
       "kind": "class",
       "refs": 35,
@@ -15267,11 +15292,11 @@
     },
     ".sp-rec-opt": {
       "found_in": [
+        "index.html:23163",
+        "index.html:23165",
         "index.html:23296",
         "assets/app.css:4021",
-        "assets/app.css:4022",
-        "assets/app.css:4023",
-        "assets/app.css:4024"
+        "assets/app.css:4022"
       ],
       "kind": "class",
       "refs": 9,
@@ -15342,9 +15367,9 @@
     },
     ".st": {
       "found_in": [
-        "index.html:12657",
         "index.html:17935",
         "index.html:18219",
+        "index.html:23540",
         "assets/app.css:4074",
         "assets/app.css:4075"
       ],
@@ -15542,11 +15567,11 @@
     },
     ".stt-bar": {
       "found_in": [
+        "index.html:11121",
         "assets/app.css:4507",
         "assets/app.css:4508",
         "assets/app.css:4509",
-        "assets/app.css:4510",
-        "assets/app.css:4511"
+        "assets/app.css:4510"
       ],
       "kind": "class",
       "refs": 2,
@@ -15557,6 +15582,7 @@
     },
     ".stt-cell": {
       "found_in": [
+        "index.html:11331",
         "assets/app.css:4489",
         "assets/app.css:4496"
       ],
@@ -15569,11 +15595,11 @@
     },
     ".stt-chip": {
       "found_in": [
-        "assets/app.css:4449",
-        "assets/app.css:4452",
-        "assets/app.css:4453",
-        "assets/app.css:4454",
-        "assets/app.css:4455"
+        "index.html:11203",
+        "index.html:11213",
+        "index.html:11219",
+        "index.html:11297",
+        "assets/app.css:4449"
       ],
       "kind": "class",
       "refs": 3,
@@ -15907,11 +15933,11 @@
     },
     ".sw": {
       "found_in": [
+        "index.html:158",
+        "index.html:9286",
+        "index.html:14375",
         "index.html:21516",
-        "index.html:21550",
-        "index.html:21551",
-        "assets/app.css:4752",
-        "assets/app.css:4753"
+        "index.html:21550"
       ],
       "kind": "class",
       "refs": 1,
@@ -15991,11 +16017,11 @@
     },
     ".tag-chip": {
       "found_in": [
-        "assets/app.css:68",
-        "assets/app.css:72",
-        "assets/app.css:845",
-        "assets/app.css:848",
-        "assets/app.css:850"
+        "index.html:6984",
+        "index.html:8596",
+        "index.html:8599",
+        "index.html:8602",
+        "index.html:15066"
       ],
       "kind": "class",
       "refs": 9,
@@ -16010,9 +16036,9 @@
       "found_in": [
         "index.html:5350",
         "index.html:6110",
+        "index.html:8468",
         "index.html:15909",
-        "index.html:15910",
-        "index.html:18359"
+        "index.html:15910"
       ],
       "kind": "class",
       "refs": 69,
@@ -16054,11 +16080,11 @@
     },
     ".task-check": {
       "found_in": [
+        "index.html:8472",
         "assets/theme-v2.css:1094",
         "assets/theme-v2.css:1099",
         "assets/theme-v2.css:1100",
-        "assets/theme-v2.css:1101",
-        "assets/theme-v2.css:1137"
+        "assets/theme-v2.css:1101"
       ],
       "kind": "class",
       "refs": 15,
@@ -16143,10 +16169,10 @@
     ".task-stub": {
       "found_in": [
         "index.html:8447",
+        "index.html:8458",
         "assets/theme-v2.css:1103",
         "assets/theme-v2.css:1104",
-        "assets/theme-v2.css:1105",
-        "assets/theme-v2.css:1106"
+        "assets/theme-v2.css:1105"
       ],
       "kind": "class",
       "refs": 3,
@@ -16336,10 +16362,10 @@
     ".tk-sub": {
       "found_in": [
         "index.html:6110",
+        "index.html:19970",
         "index.html:19989",
         "index.html:20004",
-        "index.html:20365",
-        "index.html:22283"
+        "index.html:20365"
       ],
       "kind": "class",
       "refs": 10,
@@ -16450,9 +16476,9 @@
       "found_in": [
         "index.html:4887",
         "index.html:7275",
-        "index.html:8381",
         "index.html:9154",
-        "index.html:9480"
+        "assets/app.css:129",
+        "assets/app.css:1762"
       ],
       "kind": "class",
       "refs": 1,
@@ -16516,11 +16542,11 @@
     },
     ".ts-cell": {
       "found_in": [
+        "index.html:8548",
         "assets/app.css:793",
         "assets/app.css:795",
         "assets/app.css:797",
-        "assets/app.css:802",
-        "assets/app.css:803"
+        "assets/app.css:802"
       ],
       "kind": "class",
       "refs": 8,
@@ -16533,11 +16559,11 @@
     },
     ".ts-chip": {
       "found_in": [
+        "index.html:8552",
         "assets/app.css:787",
         "assets/app.css:790",
         "assets/app.css:791",
-        "assets/app.css:805",
-        "assets/theme-v2.css:833"
+        "assets/app.css:805"
       ],
       "kind": "class",
       "refs": 10,
@@ -16595,6 +16621,7 @@
     },
     ".tv-note": {
       "found_in": [
+        "index.html:19522",
         "assets/app.css:986",
         "assets/app.css:990",
         "assets/app.css:2163"
@@ -16708,10 +16735,10 @@
     ".vital-card": {
       "found_in": [
         "index.html:5351",
+        "index.html:7123",
         "index.html:7446",
-        "index.html:7836",
-        "assets/app.css:1196",
-        "assets/app.css:1200"
+        "index.html:7551",
+        "index.html:7679"
       ],
       "kind": "class",
       "refs": 61,
@@ -16742,11 +16769,11 @@
     },
     ".vital-grid": {
       "found_in": [
+        "index.html:8157",
         "assets/app.css:1191",
         "assets/app.css:1194",
         "assets/app.css:1224",
-        "assets/app.css:1227",
-        "assets/app.css:1228"
+        "assets/app.css:1227"
       ],
       "kind": "class",
       "refs": 12,
@@ -17094,6 +17121,7 @@
     },
     ".water-gap": {
       "found_in": [
+        "index.html:7661",
         "assets/app.css:1277",
         "assets/app.css:1278"
       ],
@@ -17392,11 +17420,11 @@
     },
     ".wk-col": {
       "found_in": [
+        "index.html:9480",
         "assets/app.css:3569",
         "assets/app.css:3570",
         "assets/app.css:3571",
-        "assets/app.css:3573",
-        "assets/theme-v2.css:1748"
+        "assets/app.css:3573"
       ],
       "kind": "class",
       "refs": 1,
@@ -17407,11 +17435,11 @@
     },
     ".wk-day": {
       "found_in": [
+        "index.html:9432",
         "assets/app.css:3542",
         "assets/app.css:3546",
         "assets/app.css:3547",
-        "assets/app.css:3548",
-        "assets/theme-v2.css:1736"
+        "assets/app.css:3548"
       ],
       "kind": "class",
       "refs": 1,
@@ -17595,6 +17623,7 @@
     },
     ".ww-dot": {
       "found_in": [
+        "index.html:14907",
         "assets/app.css:2776",
         "assets/app.css:2777",
         "assets/theme-v2.css:1376",
@@ -17707,11 +17736,11 @@
     },
     ".yes": {
       "found_in": [
+        "index.html:6767",
         "index.html:20992",
         "assets/theme-v2.css:682",
         "assets/theme-v2.css:683",
-        "assets/theme-v2.css:684",
-        "assets/theme-v2.css:687"
+        "assets/theme-v2.css:684"
       ],
       "kind": "class",
       "refs": 5,
@@ -17748,9 +17777,9 @@
     "by_kind": {
       "class": {
         "dead": 0,
-        "missing": 32,
+        "missing": 30,
         "total": 723,
-        "valid": 691
+        "valid": 693
       },
       "id": {
         "dead": 0,
@@ -17763,11 +17792,24 @@
       "dead": 0,
       "missing": 6,
       "occurrences": 942,
+      "scope": {
+        "index_side": {
+          "note": "262 是原始 grep 去重（含 4 条拼串残片）；258 是去掉残片后的去重数；427 是 data-act=\" 出现次数。测试侧只覆盖被引用的动作，与源码侧总数不等属正常。",
+          "open_quotes": 427,
+          "unique": 258,
+          "valid_names": 420
+        },
+        "test_side": {
+          "occurrences": 942,
+          "unique": 171
+        }
+      },
       "total": 171,
       "valid": 165
     },
     "dead": 0,
     "inputs": {
+      "note": "176 = e2e/ 下 178 个 .py 减去 _boot.py / _fixture.py 两个下划线开头的辅助模块；.mjs 与 php 后端单测不在本表范围。",
       "parse_errors": [],
       "scripts": 176
     },
@@ -17776,9 +17818,10 @@
       "expected": 13,
       "not_missing": []
     },
-    "missing": 35,
+    "missing": 33,
     "reconcile": {
-      "both": 691,
+      "both": 693,
+      "class_scope_note": "本口径 class 计数 723 为令牌级（复合选择器拆段 + 计入 JS 引号内片段）；看板 392 为选择器条目级（一个字符串一条）。差异来源即这两项，不是同一把尺子，勿直接对齐。",
       "data_act_in_index": {
         "open_quotes": 427,
         "unique": 258,
@@ -17789,17 +17832,17 @@
         "distinct": 575,
         "found": 559
       },
-      "source_classes": 2320,
-      "source_only": 1629,
+      "source_classes": 2315,
+      "source_only": 1622,
       "test_classes": 723,
-      "test_only": 32,
+      "test_only": 30,
       "whole_string_only": {
         "distinct": 463,
         "found": 453
       }
     },
-    "rule": "选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值，以及「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image）；valid 以 index.html + assets/*.css 源码命中为据。data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），不计入本组 total。",
+    "rule": "选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值，以及「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image）；valid 以 index.html + assets/*.css 源码命中为据。data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），不计入本组 total。输入范围：e2e/ 下 178 个 .py 去掉 2 个下划线开头的辅助模块（_boot.py / _fixture.py）共 176 个 —— 辅助模块不是可执行脚本，不扫。",
     "total": 842,
-    "valid": 807
+    "valid": 809
   }
 }

@@ -132,7 +132,13 @@ RE_ID_TOKEN = re.compile(r'#([A-Za-z_][\w-]*)')
 # ---------------------------------------------------------------- 正则：源码侧索引
 
 RE_SRC_CLASS_SEL = re.compile(r'\.([A-Za-z_][\w-]*)')
-RE_SRC_CLASS_ATTR = re.compile(r"""class\s*=\s*(["'])(.*?)\1""")
+# class 属性取值：**不要求闭合引号配对**。JS 拼串时闭合引号不在同一字面量内，例如
+#   '<div class="mh med-mh' + (isPrn(med) ? ' prn' : '') + '" ...>'
+# 这里取「class=" 之后直到 同引号 / 换行 / 字符串拼接符 + 之前」的片段，交给下面按空白
+# 切分、逐 token 去掉边缘引号再精确比对。
+# ⚠ 不做子串匹配、不用 \b 词边界：class="weight-stat-row" 里的 stat-row 必须**不**算命中
+#   （CSS 的 .stat-row 并不匹配它），判定只认「切分后的 token == 类名」。
+RE_SRC_CLASS_ATTR = re.compile(r"""class\s*=\s*(["'])(.*?)(?=\1|\n|\+|$)""", re.S)
 RE_SRC_CLASS_LIST = re.compile(r"""classList\.(?:add|remove|toggle|contains)\(\s*(["'])([^"']*)\1""")
 RE_SRC_ID_SEL = re.compile(r'#([A-Za-z_][\w-]*)')
 RE_SRC_ID_ATTR = re.compile(r"""\bid\s*=\s*(["'])([^"']*)\1""")
@@ -326,6 +332,9 @@ def build_source_index():
                     idx['all_class'].add(tok)
             for m in RE_SRC_CLASS_ATTR.finditer(line):
                 for tok in m.group(2).split():
+                    # 拼串断点前最后一个 token 会带尾引号（'med-mh\''），去掉边缘引号后
+                    # 再要求整体匹配类名形态 —— 既修掉漏判，又不会退化成子串匹配。
+                    tok = tok.strip('\'"')
                     if not re.match(r'^[A-Za-z_][\w-]*$', tok):
                         continue
                     idx['class'].setdefault(tok, []).append(where)
@@ -458,7 +467,7 @@ def _kind_counts(table, kind):
     return c
 
 
-def build(sample=0):
+def build(sample=0, head=None):
     names = sorted(fn for fn in os.listdir(E2E)
                    if fn.endswith('.py') and not fn.startswith('_'))
     if sample:
@@ -516,7 +525,9 @@ def build(sample=0):
                  'valid 以 index.html + assets/*.css 源码命中为据。'
                  'data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；'
                  '其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），'
-                 '不计入本组 total。'),
+                 '不计入本组 total。'
+                 '输入范围：e2e/ 下 178 个 .py 去掉 2 个下划线开头的辅助模块'
+                 '（_boot.py / _fixture.py）共 176 个 —— 辅助模块不是可执行脚本，不扫。'),
         'total': sel_counts['total'],
         'valid': sel_counts['valid'],
         'missing': sel_counts['missing'],
@@ -528,6 +539,19 @@ def build(sample=0):
             'total': act_counts['total'], 'valid': act_counts['valid'],
             'missing': act_counts['missing'], 'dead': act_counts['dead'],
             'occurrences': sum(e['refs'] for e in data_acts.values()),
+            # 两侧口径不同、数值不等属正常，写清避免误读：
+            #   测试引用侧 = 本表（只含被脚本引用过的动作，tests 必非空）
+            #   源码侧     = index.html 的字面量统计，去掉了 4 条 JS 拼串残片
+            'scope': {
+                'test_side': {'unique': act_counts['total'],
+                              'occurrences': sum(e['refs'] for e in data_acts.values())},
+                'index_side': {'unique': len(set(act_clean)),
+                               'open_quotes': doc_act['open_quotes'],
+                               'valid_names': doc_act['valid_names'],
+                               'note': ('262 是原始 grep 去重（含 4 条拼串残片）；'
+                                        '258 是去掉残片后的去重数；427 是 data-act=" 出现次数。'
+                                        '测试侧只覆盖被引用的动作，与源码侧总数不等属正常。')},
+            },
         },
         'attrs': {'total': attr_counts['total'], 'valid': attr_counts['valid'],
                   'missing': attr_counts['missing'], 'dead': attr_counts['dead']},
@@ -548,13 +572,21 @@ def build(sample=0):
             'rough_quote_scan': {'distinct': len(rough_classes), 'found': rough_found},
             'whole_string_only': {'distinct': len(whole_classes), 'found': whole_found},
             'data_act_in_index': doc_act,
+            # 与看板口径 392 的差异（只解释，不为了贴近它反调规则）：
+            # 本口径是「令牌级」——复合选择器 .a.b 记 2 条，JS 片段里的选择器也算；
+            # 看板 392 是「选择器条目」口径，一个字符串一条。两者不可直接比较。
+            'class_scope_note': ('本口径 class 计数 %d 为令牌级（复合选择器拆段 + 计入 JS 引号内片段）；'
+                                 '看板 392 为选择器条目级（一个字符串一条）。差异来源即这两项，'
+                                 '不是同一把尺子，勿直接对齐。' % len(class_keys)),
         },
-        'inputs': {'scripts': len(scripts), 'parse_errors': parse_errors},
+        'inputs': {'scripts': len(scripts), 'parse_errors': parse_errors,
+                   'note': ('176 = e2e/ 下 178 个 .py 减去 _boot.py / _fixture.py 两个'
+                            '下划线开头的辅助模块；.mjs 与 php 后端单测不在本表范围。')},
     }
 
     payload = {
         'generated_at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
-        'head': git_head(),
+        'head': head or git_head(),
         'summary': summary,
         'selectors': selectors,
         'data_acts': data_acts,
@@ -568,9 +600,13 @@ def main():
     ap.add_argument('--sample', type=int, default=0, metavar='N',
                     help='只扫前 N 个脚本，只打印不落盘（小样本试跑用）')
     ap.add_argument('--dry', action='store_true', help='全量试跑，只打印不落盘')
+    ap.add_argument('--head', default=None, metavar='SHA',
+                    help=('钉住 head 字段（默认取当前 HEAD）。只改 tools/ 或 docs/ 的提交不该让'
+                          '索引「看起来过期」，所以允许沿用生成基线；过期判据由批 3 定义：'
+                          'git diff --quiet <head> -- index.html assets api.php api/'))
     args = ap.parse_args()
 
-    payload, summary = build(sample=args.sample)
+    payload, summary = build(sample=args.sample, head=args.head)
 
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
