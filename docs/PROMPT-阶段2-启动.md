@@ -72,12 +72,13 @@
 **抽走函数后它必崩** → 必须同步改成读 `assets/core.js`。这是本阶段唯一允许的测试改动，
 且只改「取源路径」，不改用例语义。
 
-### 3.4 其它四个已核实的坑
+### 3.4 其它五个已核实的坑
 
 | 坑 | 事实 | 后果 |
 |---|---|---|
-| SW 预缓存 | `service-worker.js:8–12` 只有 `./index.html` + `app.css` + `theme-v2.css` | 不加 `./assets/core.js?v=' + VER` → **离线白屏** |
-| 版本号四处 | `?v=` / `APP_VERSION`(`index.html:369`) / SW `CACHE`(:3) / SW `VER`(:5) | 本次 v317 → **v318**，漏一处则客户端拿旧缓存 |
+| SW 预缓存清单 | `service-worker.js:6–19` 的 `ASSETS` 只有 `./index.html` + `home.html` + `manifest.json` + 两个 css + 图标 | 不加 `'./assets/core.js?v=' + VER` → **离线取不到 core.js** |
+| **SW 缓存键不匹配** | SW 用 `'./assets/app.css?v=' + VER`（拼出 `?v=v318`），HTML 写的是 `?v=318`；而 `caches.match(request)`（`service-worker.js:83`）**默认不忽略 query** | 两者 URL 不相等 → 静态资源离线命中不了缓存。今天只表现为「离线无样式」（JS 全内联），但 `core.js` 承载函数后就是 **`normalizeState is not a function` → 白屏**。批 1 必须改为 `caches.match(request, { ignoreSearch: true })` 并做离线验证 |
+| 版本号 4 类 6 处 | `?v=` ×3（`index.html:45/49/27418`）/ `APP_VERSION`(:369) / SW `CACHE`(:3) / SW `VER`(:5) | v317 → **v318**，漏一处则客户端拿旧缓存。注意：`index.html:2607/2931/2946/3016` 的 `v317` 是历史注释，**不许动** |
 | `--full` 收录规则 | 只收 `verify-` / `test-` / `regression-` 前缀的脚本 | 产物必须叫 **`e2e/test-core.mjs`**；计划稿写的 `core.test.mjs` **永不进 `--full`** |
 | 影响面工具 | `tools/impact.py` 的 `FRONT_PATHS` 含 `assets/` | 新文件自动纳入影响面分析，改完先跑它 |
 
@@ -106,7 +107,7 @@
 
 | 批 | 内容 | 验收 |
 |---|---|---|
-| 1 | 方案文档 + 依赖闭包分析 + 建 `assets/core.js`（只放命名空间骨架，行为零变化）+ `e2e/test-core.mjs` 骨架 + SW 预缓存 + 版本升 v318 | `node --test e2e/test-core.mjs` 能跑；`--full --jobs 2 --retry` 绿 117 / 红 0 / 已知 2 |
+| 1 | 方案文档 + 依赖闭包分析 + 建 `assets/core.js`（只放命名空间骨架，行为零变化）+ `e2e/test-core.mjs` 骨架 + SW 预缓存 + **SW 匹配改 `ignoreSearch` 并做离线验证** + 版本升 v318 | `node --test e2e/test-core.mjs` 能跑；断网刷新页面完整、`window.LB` 存在；`--full --jobs 2 --retry` 绿 117 / 红 0 / 已知 2 |
 | 2 | 抽 `normalizeState` + 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
 | 3 | 抽 `mergeStates` + 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
 | 4 | 抽 `repairBackup` + 用例 | `node --test` 绿；`--module data` 绿 |
