@@ -282,6 +282,34 @@ cat /tmp/r.txt
 
 判定顺序固定：**先 `$?`，后内容**。任何「先看输出再猜成败」的做法都会在失败时静默放过。
 
+**9.1.1 本机环境的一个坑：「直连」其实不直连**
+
+本机 shell 预设了代理环境变量（`env | grep -i proxy` 可复现）：
+
+```
+https_proxy=http://127.0.0.1:8192     ← 注意是 8192，不是 7890
+HTTP_PROXY=http://127.0.0.1:8192
+NO_PROXY=127.0.0.1,localhost,::1
+```
+
+所以不带 `-c http.proxy=` 的 `git push` 会走 **8192** 这个代理，表现为
+`schannel: server closed abruptly` 或 `CONNECT tunnel failed, response 502`——
+看起来像「直连失败」，其实是被一个不通的代理拦下了。
+
+两条可用写法（择一，均实测通过）：
+
+```bash
+# A. 显式走 7890（推荐，最省事）
+git -c http.proxy=http://127.0.0.1:7890 push origin main > /tmp/push.log 2>&1; echo "exit=$?"
+
+# B. 真·直连：先摘掉代理变量
+env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+    git -c http.version=HTTP/1.1 push origin main > /tmp/push.log 2>&1; echo "exit=$?"
+```
+
+排查顺序：`exit` 非 0 → 看日志是 `schannel` 还是 `502/407` → 前者多为 TLS 抖动可重试，
+后者是代理问题（换 A 的写法或检查 7890 是否在跑）。**不要**因为第一次失败就断定「远端挂了」。
+
 ---
 
 ## 十、完成后回报（写进交接文档）
