@@ -36,6 +36,10 @@ _boot.py / _fixture.py 两个下划线开头的辅助模块；.mjs 与 php 单�
     URL 片段（含 ://）、纯英文句子（字符白名单会挡掉大部分）、十六进制色值（#fff）、
     裸后缀字符串（'.py'）、类型选择器不是真 HTML 标签的伪选择器（t.db / php.exe / PIL.Image）、
     含 => / function / window. / document. 的 JS 语句（整段挡，引号内的选择器仍照扫）。
+  - 令牌级再排一类（在 tokenize 里，见 is_method_call）：**方法调用**。
+    `pg.on(` / `page.once(` / `pg.wait_for_function(` / `Object.assign(` 里的 `.name`
+    是方法名，不是类名；判据是「点号前是标识符或 `)`，点号后紧跟 `(`」，
+    因此 `.pip.on` / `.hc-btn.yes.on` / `:not(.on)` 这些真实类名一律保留。
   - 源码检索范围：index.html、assets/app.css、assets/theme-v2.css
     （assets/ 下只有这两个 css，无其他样式文件）
 
@@ -128,6 +132,8 @@ RE_ATTR_ANY = re.compile(r'\[[^\]]*\]')
 RE_TEMPLATE_VAL = re.compile(r'[%{}$+]')
 RE_CLASS_TOKEN = re.compile(r'\.([A-Za-z_][\w-]*)')
 RE_ID_TOKEN = re.compile(r'#([A-Za-z_][\w-]*)')
+# 方法调用判定用的「点号后紧跟 (」：`.name` → 方法/属性名，不是类名选择器。
+RE_CALL_PAREN = re.compile(r'\s*\(')
 
 # ---------------------------------------------------------------- 正则：源码侧索引
 
@@ -251,6 +257,23 @@ def selector_candidates(text):
     return out
 
 
+def is_method_call(s, start, end):
+    """`s[start:end]` 是 `.name` 且属于方法调用时返回 True。
+
+    判据（**不是给某个名字打特例**）：点号前紧邻一个标识符字符（或链式调用的 `)`），
+    点号后紧跟 `(` —— 这是成员访问/方法调用，`.name` 是方法名，不是类名选择器。
+      命中：pg.on( / page.once( / pg.wait_for_function( / Object.assign( / el.closest(
+      保留：.pip.on / .hc-btn.yes.on / .is-on / `:not(.on)`（后面是 `)`，不是 `(`）
+    依据：`.on` 作为 class token 出现在选择器串或 class="..." 里时，后面不会跟 `(`。
+    """
+    if start <= 0:
+        return False
+    prev = s[start - 1]
+    if not (prev.isalnum() or prev in '_$)'):
+        return False
+    return bool(RE_CALL_PAREN.match(s[end:]))
+
+
 def tokenize(sel):
     """选择器文本 → (classes, ids, acts, attrs)。
 
@@ -286,9 +309,13 @@ def tokenize(sel):
     rest = RE_ATTR_ANY.sub(' ', rest)
 
     for m in RE_CLASS_TOKEN.finditer(rest):
+        if is_method_call(rest, m.start(), m.end()):
+            continue                    # pg.on( / Object.assign( —— 方法名，不是类名
         classes.append(m.group(1))
     for m in RE_ID_TOKEN.finditer(rest):
         name = m.group(1)
+        if is_method_call(rest, m.start(), m.end()):
+            continue                    # #x 后面紧跟 ( 同样不是 id 选择器
         if RE_HEX.match(name):          # #fff 是色值不是 id
             continue
         ids.append(name)
@@ -520,8 +547,9 @@ def build(sample=0, head=None):
     summary = {
         'rule': ('选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / '
                  'locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；'
-                 '排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值，'
-                 '以及「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image）；'
+                 '排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值、'
+                 '「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image），'
+                 '以及方法调用（标识符.名( —— pg.on( / Object.assign(）；'
                  'valid 以 index.html + assets/*.css 源码命中为据。'
                  'data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；'
                  '其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），'

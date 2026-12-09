@@ -5172,7 +5172,7 @@
       ]
     }
   },
-  "generated_at": "2026-12-09T17:43:49+08:00",
+  "generated_at": "2026-12-09T19:51:40+08:00",
   "head": "1fc38f6",
   "selectors": {
     "#admin-panel": {
@@ -7091,21 +7091,6 @@
       "state": "valid",
       "tests": [
         "verify-batch3.py"
-      ]
-    },
-    ".assign": {
-      "found_in": [
-        "index.html:530",
-        "index.html:575",
-        "index.html:755",
-        "index.html:766",
-        "index.html:775"
-      ],
-      "kind": "class",
-      "refs": 1,
-      "state": "valid",
-      "tests": [
-        "check-doc-anchors.py"
       ]
     },
     ".az-hot": {
@@ -17778,8 +17763,8 @@
       "class": {
         "dead": 0,
         "missing": 30,
-        "total": 723,
-        "valid": 693
+        "total": 722,
+        "valid": 692
       },
       "id": {
         "dead": 0,
@@ -17820,8 +17805,8 @@
     },
     "missing": 33,
     "reconcile": {
-      "both": 693,
-      "class_scope_note": "本口径 class 计数 723 为令牌级（复合选择器拆段 + 计入 JS 引号内片段）；看板 392 为选择器条目级（一个字符串一条）。差异来源即这两项，不是同一把尺子，勿直接对齐。",
+      "both": 692,
+      "class_scope_note": "本口径 class 计数 722 为令牌级（复合选择器拆段 + 计入 JS 引号内片段）；看板 392 为选择器条目级（一个字符串一条）。差异来源即这两项，不是同一把尺子，勿直接对齐。",
       "data_act_in_index": {
         "open_quotes": 427,
         "unique": 258,
@@ -17833,16 +17818,16 @@
         "found": 559
       },
       "source_classes": 2315,
-      "source_only": 1622,
-      "test_classes": 723,
+      "source_only": 1623,
+      "test_classes": 722,
       "test_only": 30,
       "whole_string_only": {
-        "distinct": 463,
-        "found": 453
+        "distinct": 462,
+        "found": 452
       }
     },
-    "rule": "选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值，以及「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image）；valid 以 index.html + assets/*.css 源码命中为据。data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），不计入本组 total。输入范围：e2e/ 下 178 个 .py 去掉 2 个下划线开头的辅助模块（_boot.py / _fixture.py）共 176 个 —— 辅助模块不是可执行脚本，不扫。",
-    "total": 842,
-    "valid": 809
+    "rule": "选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值、「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image），以及方法调用（标识符.名( —— pg.on( / Object.assign(）；valid 以 index.html + assets/*.css 源码命中为据。data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），不计入本组 total。输入范围：e2e/ 下 178 个 .py 去掉 2 个下划线开头的辅助模块（_boot.py / _fixture.py）共 176 个 —— 辅助模块不是可执行脚本，不扫。",
+    "total": 841,
+    "valid": 808
   }
 }
