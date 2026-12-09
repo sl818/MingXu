@@ -8,10 +8,9 @@ import sys, json, hashlib, os
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'styles.json'
 # 复用第四批验证脚本的 mock 服务（它会在导入时启动本地服务器）
 _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_b4 = open(os.path.join(_root, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
-_code = _b4.split('with sync_playwright() as p:')[0]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = ['x', 'none']
-exec(_code)
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动，port 已就绪）
 VIEWS = ['today', 'board', 'habits', 'meds', 'weight', 'stats']
 SKINS = ['paper', 'mono']
 THEMES = ['light', 'dark']

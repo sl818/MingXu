@@ -8,46 +8,13 @@ import json, os, sys
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-head = open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
-head = head.split('with sync_playwright() as p:')[0]
+sys.argv = [sys.argv[0]]          # 与原引导段一致：清掉外部参数，避免 ONLY 生效
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动）
 
-# 把 mock 的 save 换成带乐观锁的版本，才能测真实的冲突合并
-OLD_SAVE = """            elif a in ('save', 'force'):
-                board['data'] = body['data']
-                board['rev'] += 1
-                try:
-                    SAVES[0] += 1
-                except NameError:
-                    pass
-                self._j({'ok': True, 'rev': board['rev'], 'updated_at': 1792813000000})"""
-NEW_SAVE = """            elif a == 'save':
-                base = body.get('base_rev')
-                if base is not None and int(base) != board['rev']:
-                    # 模拟另一台设备先写过：返回 409 + 云端现状，前端应合并后重试
-                    CONFLICTS[0] += 1
-                    self._j({'ok': False, 'error': '数据已被更新', 'code': 'conflict',
-                             'remote': {'data': board['data'], 'rev': board['rev']}}, 409)
-                    return
-                board['data'] = body['data']
-                board['rev'] += 1
-                try:
-                    SAVES[0] += 1
-                except NameError:
-                    pass
-                self._j({'ok': True, 'rev': board['rev'], 'updated_at': 1792813000000})
-            elif a == 'force':
-                board['data'] = body['data']
-                board['rev'] += 1
-                try:
-                    SAVES[0] += 1
-                except NameError:
-                    pass
-                self._j({'ok': True, 'rev': board['rev'], 'updated_at': 1792813000000})"""
-assert OLD_SAVE in head, 'mock save 分支未匹配'
-head = head.replace(OLD_SAVE, NEW_SAVE, 1)
-head = head.replace('LOAD_DELAY = [0]', 'LOAD_DELAY = [0]\nCONFLICTS = [0]', 1)
-sys.argv = [sys.argv[0]]
-exec(head)
+# 本脚本测的是「两台设备同时操作后库存不会少扣」，服务端要真的返回 409
+srv, port, board, stats = boot(save_mode='locked')
+conflicts = stats['conflicts']
 
 TODAY = '2026-10-25'
 PASS = FAIL = 0
@@ -151,7 +118,7 @@ with sync_playwright() as p:
     chk('30 片、每日 2 次 → 约 15 天', '15 天' in days, days)
 
     print('\n[3] 两台设备并发（关键：以前这里会少扣）')
-    base_conf = CONFLICTS[0]
+    base_conf = conflicts[0]
     # 模拟另一台设备也记了一次 20:00，并把云端 rev 推进（本设备的 rev 从此落后）
     board['data']['doses'].setdefault(TODAY, {}).setdefault('m_long1', {})['08:00'] = {
         'at': datetime(2026, 10, 25, 2, 30, 0).strftime('%Y-%m-%dT%H:%M:%S.000Z')
@@ -162,7 +129,7 @@ with sync_playwright() as p:
     # 本设备再记一次 10:00（此时 base_rev 落后 → 服务端 409）
     pg.evaluate("""() => { const b=document.querySelector('[data-act="med-take"][data-id="m_long1"][data-slot="20:00"]'); if(b) b.click(); }""")
     pg.wait_for_timeout(3000)
-    chk('确实发生了一次冲突（409）', CONFLICTS[0] > base_conf, '冲突次数 %d → %d' % (base_conf, CONFLICTS[0]))
+    chk('确实发生了一次冲突（409）', conflicts[0] > base_conf, '冲突次数 %d → %d' % (base_conf, conflicts[0]))
 
     print('    [调试] doses 结构:', json.dumps(board['data'].get('doses', {}), ensure_ascii=False)[:300])
     _day = board['data'].get('doses', {}).get(TODAY, {})
@@ -267,7 +234,7 @@ with sync_playwright() as p:
 
     # 模拟另一台设备此刻写过一次（云端 rev 前进，本设备 base_rev 落后）
     board['rev'] += 1
-    conflicts_before = CONFLICTS[0]
+    conflicts_before = conflicts[0]
 
     pg.evaluate("""() => {
         const rows=[...document.querySelectorAll('.med-row')];
@@ -279,7 +246,7 @@ with sync_playwright() as p:
     pg.click('#med-form button[type="submit"]')
     pg.wait_for_timeout(3200)
 
-    chk('改名触发了冲突合并', CONFLICTS[0] > conflicts_before, '冲突 %d → %d' % (conflicts_before, CONFLICTS[0]))
+    chk('改名触发了冲突合并', conflicts[0] > conflicts_before, '冲突 %d → %d' % (conflicts_before, conflicts[0]))
     merged = cloud_med('m_merge')
     chk('本地改的名字在合并后保住了', merged and merged['name'] == '本地新名', (merged or {}).get('name'))
     chk('合并后 stockBase 仍在（20）', merged and merged.get('stockBase') == 20, str((merged or {}).get('stockBase')))

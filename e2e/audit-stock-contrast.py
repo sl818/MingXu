@@ -9,10 +9,9 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-head = open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
-head = head.split('with sync_playwright() as p:')[0]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = [sys.argv[0]]
-exec(head)
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动，port 已就绪）
 
 # 盘点框只列出有库存基线的药，mock 里没有，补上
 for m in board['data']['meds']:

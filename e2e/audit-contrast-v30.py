@@ -3,9 +3,9 @@
 import json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-head = open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read().split('with sync_playwright() as p:')[0]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = [sys.argv[0]]
-exec(head)
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动，port 已就绪）
 
 board['data']['meds'] += [med('m_short_exp', '过期头孢', 'short', ['09:00'], start='2026-10-10', end='2026-10-20')]
 board['data']['doses'] = {'2026-10-25': {'m_prn1': {'prn_1': {'at': '2026-10-25T02:00:00.000Z'}}}}

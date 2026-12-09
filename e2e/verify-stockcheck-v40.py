@@ -9,10 +9,9 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-head = io.open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
-head = head.split('with sync_playwright() as p:')[0]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = [sys.argv[0]]
-exec(head)
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动，port 已就绪）
 
 # 给三个药补库存基线：阿莫西林 30、维生素D 30（标为待核对）、头孢 18
 for m in board['data']['meds']:

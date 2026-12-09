@@ -9,10 +9,9 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-head = io.open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read()
-head = head.split('with sync_playwright() as p:')[0]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = [sys.argv[0]]
-exec(head)
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动，port 已就绪）
 
 # 备用药要给一条服用记录，否则「按需服用 N 次」那行不出现
 board['data']['doses'].setdefault(TODAY, {})['m_prn1'] = {

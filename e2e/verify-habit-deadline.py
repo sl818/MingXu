@@ -15,9 +15,9 @@ import sys
 from datetime import datetime
 
 ROOT = 'C:/Users/slgzs/Desktop/ai-codex/workbuddy/Todo'
-head = open(os.path.join(ROOT, 'e2e', 'verify-batch4.py'), encoding='utf-8').read().split('with sync_playwright() as p:')[0]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = [sys.argv[0]]
-exec(head)
+from _boot import *  # noqa: E402,F401,F403  （mock server 在 import 时启动，port 已就绪）
 
 from playwright.sync_api import sync_playwright
 
