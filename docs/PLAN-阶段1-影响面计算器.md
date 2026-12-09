@@ -1,0 +1,222 @@
+# 阶段 1 · 影响面计算器 —— 执行方案（可独立开工）
+
+> 用途：新会话读本文件即可全程统筹，不需要翻历史对话。
+> 生成时间：2026-12-09 16:45 ｜ HEAD `9ccbb67`（= origin/main）｜ 前置：阶段 0、阶段 0.5 均已完成并推送
+> 上游设计来源：`_preview-e2e-plan-2026-12-08.html` 第 02 / 07 / 08 节（本文件已把结论固化，不必再读）
+
+---
+
+## 1. 一页摘要
+
+**做什么**：把「改一个函数要验哪些测试」从靠记忆变成靠工具算出来。三个索引生成器 + 一个入口。
+
+| 交付物 | 作用 |
+|---|---|
+| `tools/gen_contracts.py` → `e2e/contracts.json` | 扫 e2e 脚本里的选择器，反查源码，输出 **valid / missing / dead 三态 + 反向索引** |
+| `tools/gen_php_index.py` → `docs/PHP-CALLS.md` | 扫 `api.php` + `api/*.php`，输出函数定义与调用点，标注 **静态 / 动态 / 未检出** |
+| `tools/impact.py` | `git diff` → 查两份索引 → 输出「建议跑哪几个 e2e 脚本」 |
+
+**不做什么**：不改产品代码、不改任何现有测试、不 bump 版本、不修 known-red、不做阶段 2。
+
+**工期**：约 1 天（原估半天，因三个产物都必须做「三态」而非二值判断，已上调）。
+
+**验收一句话**：拿历史 10 次改动回测，**漏跑率 0**，平均建议脚本数 **≤ 8**。
+
+---
+
+## 2. 前置状态（必须亲眼确认，别信本文）
+
+```
+HEAD = 9ccbb67（= origin/main），产品代码零改动，版本仍 v317
+--full --jobs 2 --retry：绿 117 / 黄 0 / 红 0 / 已知 2 / 2058.0s / 退出码 0
+脚本口径：--full 收录 119 个（108 个 e2e py + 根 _check_script.mjs + 10 个 php）
+          e2e/ 目录下 py 文件 177 个（含 RECON_ONLY 与工具脚本）
+Python: C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python
+PHP:    C:\Users\slgzs\AppData\Local\Temp\php82\php.exe
+内存 ~0.9GB，跑测试时 --jobs 上限 2
+```
+
+开工先跑 `git status`：除历史未跟踪杂物（`.preview-shots/`、`.tmp-full-list.txt`、`产品页/`、`_shots/`、`deploy-v248/`）外应无改动。有别的改动 → 有并行会话在工作，先问。
+
+---
+
+## 3. 开工必读（按顺序，约 10 分钟）
+
+1. `tools/run_e2e.py` 的 `GROUPS` / `MODULES` / `FULL_PREFIXES` —— 决定「脚本名 → 模块键」的映射，`impact.py` 的建议清单必须能直接喂给 `--module`
+2. `tools/gen_ai_context.py` —— 现有生成器的写法约定（读文件、正则、写产物、不读回上下文），新生成器保持一致
+3. `docs/AI-CONTEXT.md` 开头 40 行 —— 模块划分口径
+
+---
+
+## 4. 接口契约（先定死，再写代码）
+
+### 4.1 `e2e/contracts.json`
+
+```json
+{
+  "generated_at": "2026-12-09T18:00:00+08:00",
+  "head": "9ccbb67",
+  "summary": {"total": 392, "valid": 379, "missing": 13, "dead": 0},
+  "selectors": {
+    ".hc-btn": {
+      "kind": "class",
+      "state": "valid",
+      "found_in": ["index.html:12345", "assets/app.css:888"],
+      "tests": ["verify-habit-btn.py", "verify-habit-month.py"]
+    }
+  },
+  "data_acts": {
+    "habit-ok": {"state": "valid", "found_in": ["index.html:9876"], "tests": ["verify-habit-btn.py"]}
+  }
+}
+```
+
+硬性要求：
+
+- **`tests` 是反向索引，必须生成**——`impact.py` 全靠它，缺了这份文件就只是一份清单；
+- **三态判定**：`valid`（源码里能查到）· `missing`（查不到但测试仍通过，多半是运行时拼串）· `dead`（查不到且该测试已红，即真腐化）；
+- **已知 13 个 missing**，不许当错误处理，也不许手工删：`cal-day` `essay-item` `essay-row` `habit-name` `heat-cell` `hstat-row` `med-name` `page-link` `scard` `stats-top` `today-head` `vital-name` `ww-lbl-band`；
+- 提取范围：`e2e/*.py` 里的字面量选择器（`'.xxx'`、`'#xxx'`、`'[data-act="xxx"]'`）；**要能识别 JS 片段里的选择器**（很多脚本在 `pg.evaluate` 里写 `querySelector('.x')`）；
+- 数量级参考：类名约 862 处引用、去重后 392 个；`data-act` 约 258 个。数字不必与参考值完全一致，但偏差 >20% 要解释。
+
+### 4.2 `docs/PHP-CALLS.md`
+
+Markdown 表格，一行一个函数：
+
+| 函数 | 定义位置 | 调用点（静态） | 调用检测 | 所属 action | 备注 |
+|---|---|---|---|---|---|
+| `lb_ics_build` | `api/ics.php:12` | — | 未检出 | `ics` | 可能由字符串回调触发 |
+
+硬性要求：
+
+- **三态调用检测**：`静态`（grep 到 `func(` 或 `call_user_func('func')`）· `动态`（命中字符串拼接 / 变量函数 / 数组回调）· `未检出`；
+- **已知 65 / 153 个函数检不到调用点**（样本：`lb_backup_*`、`lb_column_exists`、`lb_csrf`、`lb_ics_build`），这是正常的，**不要标成死代码**；
+- action 分支数以你自己扫出来的为准：看板一处写 44 个 action、另一处写 43 个分支，**以实测为准并在文件头注明**。
+
+### 4.3 `tools/impact.py`
+
+```
+python tools/impact.py                    # 对比工作区 vs HEAD
+python tools/impact.py --base HEAD~1      # 对比指定提交
+python tools/impact.py --json             # 机器可读
+python tools/impact.py --explain          # 每条建议附来源（哪个选择器/哪个函数）
+```
+
+输出（终端，**≤ 40 行**）：
+
+```
+改动：index.html（+12/-3）、api/ics.php（+4/-1）
+建议 6 个脚本：
+  verify-habit-btn.py        ← .hc-btn（index.html:12345）
+  verify-ics-ui.py           ← api/ics.php: lb_ics_build
+  ...
+模块建议：--module habit --module ics
+退出码：0=有建议  2=无匹配（需人工判断）  1=索引缺失/生成失败
+```
+
+硬性要求：
+
+- **归属算法**：改动行号 → 向上找最近的 `function` 声明 → 确定所属函数 → 查 `PHP-CALLS` 的反向引用；前端选择器同理（行号 → 最近的 `class`/`data-act` 契约）；
+- 无匹配时**必须返回 2 并打印「需人工判断」**，不能静默给空清单（否则误判成「不用测」）；
+- 索引文件缺失/过期（`head` 与当前 HEAD 不符）→ 打印提示并返回 1，**不要自动重建**（隐式重建会让回测不可重复）。
+
+---
+
+## 5. 三条设计约束（源自实测，别省）
+
+1. **产物必须生成，不许手写**。`contracts.json` 手写会到 1,500–2,000 行、吃大半个上下文且必然漏（看板第 07 节实测）。生成器跑完只把 `summary` 打印到终端，**不要把 json 读进上下文**。
+2. **三态不是可选项**。二值判断会交付 13 条噪音（前端）与 65 条误导（后端），清单一旦失去信任就没人用。
+3. **不修改被测代码与被测脚本**。这是纯新增工具，任何「顺手改一下 e2e 脚本让索引更准」的念头都要停 —— 那会让索引与脚本互相迁就，回测失去意义。
+
+---
+
+## 6. 执行批次（每批自验，不达标不推进）
+
+| 批 | 内容 | 验收 | 估时 |
+|---|---|---|---|
+| 1 | `gen_contracts.py` + `e2e/contracts.json` | 392±20 个选择器；valid/missing/dead 三态齐全；`tests` 反向索引非空；13 个已知 missing 全部落位 | 2.5h |
+| 2 | `gen_php_index.py` + `docs/PHP-CALLS.md` | 153±10 个函数；702±30 个调用点；`未检出` 65±10；action 数注明 | 2h |
+| 3 | `impact.py` | 三个场景手测：改 CSS 类名 / 改 PHP 函数 / 改纯文档（应返回 2 或空且有提示） | 2h |
+| 4 | 回测 10 次历史改动 | 漏跑率 0；平均建议数 ≤ 8；2 个负样本不误报 | 2h |
+| 5 | 收尾 | `--quick` 绿 14；`check-doc-anchors` 通过；文档 + 提交 | 1h |
+
+阶段 1 的产物不进 `--full`，所以**不需要跑全量**（省 35 分钟）；但第 5 批前建议跑一次 `--quick` 确认没碰坏测试工具链。
+
+---
+
+## 7. 回测口径（这是验收的核心，必须按此执行）
+
+**样本**：最近 10 次**触及产品代码**的提交（`git log --oneline -30` 里筛 `index.html` / `assets/` / `api.php` / `api/`），加 2 个**负样本**（纯 docs 或纯 e2e 改动）。
+
+**真值构造**（保守、可重复）：
+
+1. `git diff <commit>~1 <commit> -U0 -- index.html assets api.php api/` 得改动行；
+2. 对每处改动，取所在选择器/函数（与 `impact.py` 同算法，但**独立实现或人工核**，避免自证）；
+3. 用字面量 `grep` 在 `e2e/*.py` 里反查谁引用它 → 集合 **T**（必然受影响的脚本）；
+4. 跑 `impact.py --base <commit>` 得集合 **S**；
+5. `漏跑` = `T \ S`；`误报` = `S \ T`。
+
+**判定**：
+
+- 漏跑率必须 **0**（漏一个就算不达标，因为漏跑意味着「以为不用测，结果炸线上」）；
+- 平均 `|S|` **≤ 8**；
+- 负样本：`S` 应为空或 ≤2 个，且 `impact.py` 不能建议全量。
+
+**局限（写进文档，别隐瞒）**：本口径只能捕捉「字面量引用」，捕捉不到语义影响（改了 `lb_ics_build`，脚本通过 UI 间接覆盖）。所以在报告里必须写明「漏跑率 0 是在字面量口径下的结论」，并补一条：对其中 3 个关键提交，人工核对「是否有明显该跑却未列出的脚本」。
+
+---
+
+## 8. 验收七条（逐条贴结果）
+
+1. `python tools/gen_contracts.py` 可重入：连跑两次，`contracts.json` 除 `generated_at` 外完全一致；
+2. `contracts.json` 三态计数与 `summary` 自洽，13 个已知 missing 全部为 `missing`；
+3. `docs/PHP-CALLS.md` 函数数与实测一致，`未检出` 有明确标注而非「死代码」；
+4. `impact.py` 三种场景手测通过（有建议 / 无匹配返回 2 / 索引过期返回 1）；
+5. 10 次回测：漏跑率 **0**、平均建议数 **≤ 8**、2 个负样本不误报；
+6. `python e2e/check-doc-anchors.py` 通过；`npm`/`node` 无关，`--quick` 绿 14 / 红 0；
+7. `git diff --stat -- index.html assets/ api.php api/ e2e/` → **空**（除新增 `e2e/contracts.json`）。
+
+---
+
+## 9. 纪律
+
+- 只新增 `tools/gen_contracts.py`、`tools/gen_php_index.py`、`tools/impact.py`、`e2e/contracts.json`、`docs/PHP-CALLS.md`，以及必要的 `docs/` 说明；
+- **不改** `index.html` / `assets/` / `api.php` / `api/` / 任何现有 e2e 脚本 / `tools/run_e2e.py`；
+- 不 bump 版本（这些文件不进发布包）；
+- 提交一律 `git add <具体文件>`，不用 `-A` / `.`；未跟踪杂物（`.preview-shots/`、`.tmp-full-list.txt`、`产品页/`、`_shots/`、`deploy-v248/`）不得入库；
+- 推送先直连 `git -c http.version=HTTP/1.1 push origin main`，失败再走 `-c http.proxy=http://127.0.0.1:7890`；
+- 改完更新 `docs/CHANGE-MAP.md` 加一行 + 写本阶段交接。
+
+---
+
+## 10. 已知坑（继承自阶段 0 / 0.5，会踩）
+
+1. **非 ASCII 路径被 git 引号化**：`git show --name-only` 里中文文件名会变成 `"docs/\351\230..."`，`grep "^docs/"` 会漏。用 `git -c core.quotepath=false`。
+2. **控制台编码**：Windows 终端读 UTF-8 中文会乱码。所有产物用 Python 以 `encoding='utf-8'` 写文件；终端只打印 ASCII + 计数。
+3. **不要用 grep 判死代码**：类名由 JS 拼串生成（这正是 13 个 missing 的来源），`grep 不到` ≠ 不存在。
+4. **`--full` 的脚本清单不是 `e2e/*.py`**：`--full` 只收 119 个，`e2e/` 有 177 个 py；`RECON_ONLY`（含 `capture_styles.py`）永不进全量。建议清单必须只包含 `--full` 会跑的脚本，否则会给出跑不起来的名字。
+5. **假时钟**：105/177 个脚本装 `clock.install()`，任何「等条件」在假时钟下不推进。本阶段不需要跑浏览器，但如果为了验证去跑脚本，不要改等待方式。
+6. **别把产物读进上下文**：`contracts.json` 会有两三千行。生成后只 `print(summary)`；需要抽查时用 `--json` + `jq` 式筛选或 `head`。
+
+---
+
+## 11. 止损与上下文管理
+
+- **单批超过 2 倍估时**（如批 1 超过 5 小时）→ 停下汇报方案问题，别硬推；
+- 回测漏跑率 > 0 → 先判断是「算法漏」还是「真值构造错」，不要靠调阈值凑 0；
+- 每个产物落盘后**立刻 commit 一次**（四次小提交胜过最后一次性大提交），这样上下文断了也能续；
+- 中途上下文告急 → 写半成品交接（已完成的产物、待办的批、已知偏差），新会话接手成本 < 10 分钟。
+
+---
+
+## 12. 完成后写交接
+
+必须写清：
+
+1. 三个生成器的实际行数与产物规模（`contracts.json` 多少行、`PHP-CALLS.md` 多少行）；
+2. 三态分布（valid / missing / dead；静态 / 动态 / 未检出），与你实测数字和本文参考值的偏差及原因；
+3. 回测 10 次的具体清单（commit、改动文件、T、S、漏跑、误报）；
+4. `impact.py` 的实际提速（举例：某次改动从「跑一个模块 9 个脚本」降到「跑 3 个」）；
+5. 遗留问题（哪些语义影响抓不到、哪些 action 无法静态归属）。
+
+**不要往下做阶段 2**（抽 `core.js` 要新开会话）。
