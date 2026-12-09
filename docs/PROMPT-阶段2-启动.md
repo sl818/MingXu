@@ -148,6 +148,43 @@
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
 - 每批落盘后立刻单独 commit（`git add <具体文件>`，禁 `-A` / `.`）。
 
+### 5.1 批 1 的审批点与核对命令（本阶段唯一一次单审批点）
+
+**只保留一个审批点：交付 1 的方案文档**（含依赖闭包结论）。第一步的现状核对降级为自检——
+贴出结果，无异常直接进交付 1，不必等确认。只有下面四种情况需要停下报告：
+
+1. `git status --porcelain -uno` 非空（可能有并行会话在工作）；
+2. `--full` 条数不是 119（工具或环境已变）；
+3. `assets/core.js` 或 `e2e/test-core.mjs` 已存在（不是纯新增）；
+4. 版本不是 v317（可能已被别的会话 bump 过）。
+
+**核对命令（照抄，别自创）**：
+
+```bash
+# 全量条数：当前 119；加 test-core.mjs 后应为 120
+python tools/run_e2e.py --plan --full 2>/dev/null | grep -cE '\.(py|mjs|php)$'
+
+# 只核这 5 个文件的改动状态（本批所有改动都应在这 5 个路径里）
+git status --porcelain -- index.html service-worker.js assets/core.js \
+    e2e/test-core.mjs "docs/PLAN-阶段2-数据函数抽取.md"
+```
+
+- ⚠ **不要用 `wc -l` 数条数**：实测 `--plan --full` 输出 **137 行** =
+  2 行头（`PHP=` / `PY=`）+ 8 个组标题 + 若干空行 + 119 条命令。
+- ⚠ **不要裸用 `git status --porcelain`**：当前有 **101 行未跟踪杂物**
+  （`.preview-shots/`、`docs/images/*.png`、`产品页/`、`_shots/`、`deploy-v248/` …），
+  目标的那 5 条会被埋掉，没法判断。
+- ⚠ **不要用 `git diff --stat` 验收新增文件**：它只统计已跟踪文件，`assets/core.js` 等
+  三个新文件根本不会出现。
+
+**交付 1 的硬指标**：依赖闭包表必须给出**结论行**——「必抽 N 个符号 / 可注入 M 个 /
+是否触发退路（>10 个）」。只给符号清单不给结论，视为方案未完成，不进交付 2。
+
+**交付 2 的测试规模**：`e2e/test-core.mjs` 首批 **2 条用例**（`fake.LB` 是对象、`fake.LB !== null`）；
+批 2 起每个函数至少「正常 / 空值」各一条，抽完三个函数应 **≥ 6 条**。完成后报实际条数。
+`node:test` 输出是 TAP，run_e2e 的计数列会显示 `—`（它只认 `PASS x/y` 与 `x/y 通过`），
+**这是正常的**，判红仍靠退出码。
+
 ---
 
 ## 六、复核与测量纪律（阶段 1 用血换的）
