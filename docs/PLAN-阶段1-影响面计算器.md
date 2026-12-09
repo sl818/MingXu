@@ -1,7 +1,7 @@
 # 阶段 1 · 影响面计算器 —— 执行方案（可独立开工）
 
 > 用途：新会话读本文件即可全程统筹，不需要翻历史对话。
-> 生成时间：2026-12-09 16:45 ｜ HEAD `9ccbb67`（= origin/main）｜ 前置：阶段 0、阶段 0.5 均已完成并推送
+> 生成时间：2026-12-09 16:45 ｜ 生成时 HEAD `9ccbb67`；**本文入库后 HEAD = `1ba3a6d`**（只多一个 docs 提交，其余状态不变）｜ 前置：阶段 0、阶段 0.5 均已完成并推送
 > 上游设计来源：`_preview-e2e-plan-2026-12-08.html` 第 02 / 07 / 08 节（本文件已把结论固化，不必再读）
 
 ---
@@ -27,10 +27,10 @@
 ## 2. 前置状态（必须亲眼确认，别信本文）
 
 ```
-HEAD = 9ccbb67（= origin/main），产品代码零改动，版本仍 v317
+HEAD = 1ba3a6d（= origin/main；9ccbb67 之后只多一个 docs 提交），产品代码零改动，版本仍 v317
 --full --jobs 2 --retry：绿 117 / 黄 0 / 红 0 / 已知 2 / 2058.0s / 退出码 0
-脚本口径：--full 收录 119 个（108 个 e2e py + 根 _check_script.mjs + 10 个 php）
-          e2e/ 目录下 py 文件 177 个（含 RECON_ONLY 与工具脚本）
+脚本口径：--full 收录 119 个 = 107 个 py + 2 个 .mjs（根 _check_script.mjs、e2e/test-merge.mjs）+ 10 个 php
+          e2e/ 目录下 py 文件 177 个（含 RECON_ONLY 与工具脚本，不等于全量清单）
 Python: C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python
 PHP:    C:\Users\slgzs\AppData\Local\Temp\php82\php.exe
 内存 ~0.9GB，跑测试时 --jobs 上限 2
@@ -55,7 +55,7 @@ PHP:    C:\Users\slgzs\AppData\Local\Temp\php82\php.exe
 ```json
 {
   "generated_at": "2026-12-09T18:00:00+08:00",
-  "head": "9ccbb67",
+  "head": "1ba3a6d",
   "summary": {"total": 392, "valid": 379, "missing": 13, "dead": 0},
   "selectors": {
     ".hc-btn": {
@@ -77,7 +77,10 @@ PHP:    C:\Users\slgzs\AppData\Local\Temp\php82\php.exe
 - **三态判定**：`valid`（源码里能查到）· `missing`（查不到但测试仍通过，多半是运行时拼串）· `dead`（查不到且该测试已红，即真腐化）；
 - **已知 13 个 missing**，不许当错误处理，也不许手工删：`cal-day` `essay-item` `essay-row` `habit-name` `heat-cell` `hstat-row` `med-name` `page-link` `scard` `stats-top` `today-head` `vital-name` `ww-lbl-band`；
 - 提取范围：`e2e/*.py` 里的字面量选择器（`'.xxx'`、`'#xxx'`、`'[data-act="xxx"]'`）；**要能识别 JS 片段里的选择器**（很多脚本在 `pg.evaluate` 里写 `querySelector('.x')`）；
-- 数量级参考：类名约 862 处引用、去重后 392 个；`data-act` 约 258 个。数字不必与参考值完全一致，但偏差 >20% 要解释。
+- 数量级参考（**两个口径，别混用**）：
+  - `data-act`：去重 **262** 个、出现 **427** 次（实测命令 `grep -o 'data-act="[^"]*"' index.html | sort -u | wc -l`）；
+  - 类名：看板口径 **392 个 / 命中 379**；用粗口径扫 `e2e/*.py` 里的 `'.class'` 字面量是 **575 个 / 命中 560 / 缺失 15**。差异来自过滤规则（是否排除 `.5` 这类小数、文件后缀、`media` 条件、非选择器字符串）。
+  - **以你自己的生成器口径为准**，在 `summary` 里写清「统计规则 + 数字」，并与 392 对照解释差异；**不要为了让数字贴近 392 而反调过滤规则**（那是凑数，不是索引）。
 
 ### 4.2 `docs/PHP-CALLS.md`
 
@@ -90,8 +93,8 @@ Markdown 表格，一行一个函数：
 硬性要求：
 
 - **三态调用检测**：`静态`（grep 到 `func(` 或 `call_user_func('func')`）· `动态`（命中字符串拼接 / 变量函数 / 数组回调）· `未检出`；
-- **已知 65 / 153 个函数检不到调用点**（样本：`lb_backup_*`、`lb_column_exists`、`lb_csrf`、`lb_ics_build`），这是正常的，**不要标成死代码**；
-- action 分支数以你自己扫出来的为准：看板一处写 44 个 action、另一处写 43 个分支，**以实测为准并在文件头注明**。
+- **已知约 65 / 158 个函数检不到调用点**（样本：`lb_backup_*`、`lb_column_exists`、`lb_csrf`、`lb_ics_build`），这是正常的，**不要标成死代码**；
+- **实测参考（以你自己扫的为准，并在文件头写清复现命令）**：`api.php` 用 `switch ($action)` 分派，`grep -c "case '" api.php` 得 **44** 个 case（含 `force`）；`grep -ho "^\s*function lb_" api.php api/*.php | wc -l` 得 **158** 个函数。看板记的是 43 个分支 / 153 个函数，差异来自统计口径（是否含 `force`、是否只数 `lb_` 前缀），**不是文档前后矛盾**。
 
 ### 4.3 `tools/impact.py`
 
@@ -110,9 +113,11 @@ python tools/impact.py --explain          # 每条建议附来源（哪个选择
   verify-habit-btn.py        ← .hc-btn（index.html:12345）
   verify-ics-ui.py           ← api/ics.php: lb_ics_build
   ...
-模块建议：--module habit --module ics
+模块建议：--module habit --module calendar
 退出码：0=有建议  2=无匹配（需人工判断）  1=索引缺失/生成失败
 ```
+
+**模块键只能取 `tools/run_e2e.py` 的 `MODULES`**：`habit` `quit` `task` `money` `weight` `essay` `med` `move` `calendar` `stats` `nav` `notify` `admin` `data`。**没有 `ics` 键**——`verify-ics-*` 那几个脚本不在任何模块里，只能按文件名单独给出。
 
 硬性要求：
 
@@ -134,8 +139,8 @@ python tools/impact.py --explain          # 每条建议附来源（哪个选择
 
 | 批 | 内容 | 验收 | 估时 |
 |---|---|---|---|
-| 1 | `gen_contracts.py` + `e2e/contracts.json` | 392±20 个选择器；valid/missing/dead 三态齐全；`tests` 反向索引非空；13 个已知 missing 全部落位 | 2.5h |
-| 2 | `gen_php_index.py` + `docs/PHP-CALLS.md` | 153±10 个函数；702±30 个调用点；`未检出` 65±10；action 数注明 | 2h |
+| 1 | `gen_contracts.py` + `e2e/contracts.json` | 三态齐全、`tests` 反向索引非空、13 个已知 missing 全部落位；选择器数量与自报口径一致（参考 392，粗口径 575，差异必须解释） | 2.5h |
+| 2 | `gen_php_index.py` + `docs/PHP-CALLS.md` | 函数 158±10（实测 `function lb_*`）；调用点剔除定义后约 **709**（裸 grep `lb_*(` 为 867，含 158 处定义）；`未检出` 约 65；action case 数与文头声明一致 | 2h |
 | 3 | `impact.py` | 三个场景手测：改 CSS 类名 / 改 PHP 函数 / 改纯文档（应返回 2 或空且有提示） | 2h |
 | 4 | 回测 10 次历史改动 | 漏跑率 0；平均建议数 ≤ 8；2 个负样本不误报 | 2h |
 | 5 | 收尾 | `--quick` 绿 14；`check-doc-anchors` 通过；文档 + 提交 | 1h |
