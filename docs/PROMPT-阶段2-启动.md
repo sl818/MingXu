@@ -88,6 +88,37 @@
 「863」是另一种口径/更早版本，勿直接引用）。**147 个 e2e 脚本**直接引用 `index.html`
 （旧说法「174」指的是依赖登录弹窗的脚本数，不是引用 index.html 的数量）。
 
+### 3.6 行号口径与 AI-CONTEXT
+
+**所有行号以基线 `0e4cb4a`（插入 script 之前）为准。** 批 1 在 `index.html:115` 插入一行
+`<script src="assets/core.js?v=318"></script>` 之后，**所有 ≥116 的行号统一 +1**：
+
+| 对象 | 插入前 | 插入后 |
+|---|---|---|
+| `normalizeState` / `mergeStates` / `repairBackup` | 1541 / 2330 / 24356 | 1542 / 2331 / 24357 |
+| `MODULE_KEYS` / `isPlainObject` / `mergeMoveModule` | 246 / 666 / 2286 | 247 / 667 / 2287 |
+| `notifyLogLater` / `Norm` / `Merge` | 5768 / 5774 / 5802 | 5769 / 5775 / 5803 |
+| `APP_VERSION` | 369 | 370 |
+| `?v=` 三条（45 / 49 / 27418） | 45 / 49 / 27418 | 45 / 49 / 27419 |
+| 历史注释（2607 / 2931 / 2946 / 3016） | — | 各 +1，内容不许动 |
+
+- **批 1 不重算** `docs/AI-CONTEXT.md` 与 `docs/AI-CONTEXT-FUNCS.md`；
+- **批 5 收尾时统一跑** `python tools/gen_ai_context.py` 重新生成（行数变动 > 500 才需要，
+  本次约 560 行会跨过阈值），并在交接里记录生成前后的行数；
+- 交付 4 的版本位置**不要用行号描述**，用内容锚点（`grep -n "APP_VERSION = 'v317'"`），
+  因为「先插 script 还是先 bump」会改变行号。
+
+### 3.7 `ignoreSearch` 上线后的副作用（务必写进 PLAN 的「已知坑」）
+
+改前：预缓存键是 `?v=v318`、请求是 `?v=318`，永远 miss → 线上**永远走网络**，
+所以用户总能拿到最新样式（代价是慢，且有 HTTP 缓存头参与）。
+改后：命中缓存 → 线上改走**缓存优先**。
+
+于是「发版必须同步 bump SW 的 `CACHE` / `VER`」从一条纪律**升级为正确性前提**：
+漏 bump 就是用户长期看旧样式，没有报错、没有 404，排查成本远高于现在。
+所以 §八 红线里的「版本 4 类 6 处」不是形式主义——它是 `ignoreSearch` 的配套条件，
+两者必须同时成立，缺一个就会出现「缓存命中旧资源且永不自愈」。
+
 ---
 
 ## 四、三条硬约束（违反即回退）
@@ -107,11 +138,11 @@
 
 | 批 | 内容 | 验收 |
 |---|---|---|
-| 1 | 方案文档 + 依赖闭包分析 + 建 `assets/core.js`（只放命名空间骨架，行为零变化）+ `e2e/test-core.mjs` 骨架 + SW 预缓存 + **SW 匹配改 `ignoreSearch` 并做离线验证** + 版本升 v318 | `node --test e2e/test-core.mjs` 能跑；断网刷新页面完整、`window.LB` 存在；`--full --jobs 2 --retry` 绿 117 / 红 0 / 已知 2 |
+| 1 | 方案文档 + 依赖闭包分析 + 建 `assets/core.js`（只放命名空间骨架，行为零变化）+ `e2e/test-core.mjs` 骨架 + SW 预缓存 + **SW 匹配改 `ignoreSearch` 并做离线验证** + 版本升 v318 | `node --test e2e/test-core.mjs` 能跑；断网刷新页面完整、`window.LB` 存在；`--full --jobs 2 --retry` **总数 120 / 绿 118 / 红 0 / 已知 2**（新增 `test-core.mjs` 使总数 119→120，绿数从 117 变 118，**不是回归**） |
 | 2 | 抽 `normalizeState` + 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
 | 3 | 抽 `mergeStates` + 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
 | 4 | 抽 `repairBackup` + 用例 | `node --test` 绿；`--module data` 绿 |
-| 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + 文档口径回填 | 见第七节 |
+| 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + 文档口径回填 | 见第七节；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
 
 - 批 1 与批 5 必须跑 `--full --jobs 2 --retry`（约 34 分钟）；中间批跑相关模块，
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
@@ -141,8 +172,10 @@
 
 ## 八、红线
 
-1. 本阶段**要改产品代码**（与阶段 1 相反）：每次改 `index.html` / `assets/` 必 bump v318 四处 +
-   SW 预缓存；**上线与出包不主动做**，等用户明确指令。
+1. 本阶段**要改产品代码**（与阶段 1 相反）：每次改 `index.html` / `assets/` 必 bump **4 类 6 处**
+   （v317 → v318）+ SW 预缓存；**上线与出包不主动做**，等用户明确指令。
+   ⚠ 批 1 上了 `ignoreSearch` 之后，版本同步从「纪律」变成「正确性前提」——漏 bump =
+   用户长期看旧样式且永不自愈（见 §3.7）。
 2. 不改任何 e2e 断言。唯一例外是 `test-merge.mjs` 的取源路径（`index.html` → `assets/core.js`），
    只改取源、不改用例语义，并在交接写明理由。
 3. 不改 `index.html` 文件名（147 个 e2e 直接引用它）。
