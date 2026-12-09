@@ -170,14 +170,19 @@ def open_panel(pg):
 
 # ---------------- 静态：顶层字段三处同步 ----------------
 src = open(DOC + '/index.html', encoding='utf-8').read()
+# v318 起 core.js 承载数据函数：静态断言改为联合取源，否则批 2/3/4 搬走函数后这里会逐批转红
+try:
+    src += '\n' + open(DOC + '/assets/core.js', encoding='utf-8').read()
+except OSError:
+    pass
 if run('static'):
     rec('normalizeState 里有 notifyLog', 'data.notifyLog = notifyLogNorm(data.notifyLog);' in src)
     rec('repairBackup 的 out 里有 notifyLog', 'notifyLog: notifyLogNorm(data.notifyLog),' in src)
     rec('mergeStates 里有 notifyLog 合并', 'out.notifyLog = notifyLogMerge(remote.notifyLog, local.notifyLog);' in src)
     m = re.search(r"APP_VERSION = 'v(\d+)'", src)
     ver = m.group(1) if m else ''
-    rec('版本号同步（APP_VERSION 与 ?v= 一致、出现 3 次）',
-        bool(ver) and src.count('?v=' + ver) == 3,
+    rec('版本号同步（APP_VERSION 与 ?v= 一致、出现 4 次）',
+        bool(ver) and src.count('?v=' + ver) == 4,
         'APP_VERSION=v%s · ?v=%s 出现 %d 次' % (ver, ver, src.count('?v=' + ver)))
     rec('Hero 入口刷新函数已挂在三处状态变更点',
         src.count('heroNotifyEntryRefresh();') == 3, '调用 %d 次' % src.count('heroNotifyEntryRefresh();'))
