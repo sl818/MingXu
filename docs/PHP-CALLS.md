@@ -2,8 +2,8 @@
 
 > 本文件由 `tools/gen_php_index.py` 生成，**请勿手改**。改动 PHP 后重跑即可。
 
-generated_at: 2026-12-10T20:13:24+08:00
-head: fa73a3b
+generated_at: 2026-12-10T22:07:35+08:00
+head: d5de633
 reproduce: python tools/gen_php_index.py
 
 ## 口径
