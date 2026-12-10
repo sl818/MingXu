@@ -21,7 +21,8 @@
 
 1. 按业务域跨区块取函数（**不是按连续区块切**，见 §十 的分布）：`assets/ui/breathe.js` + `assets/ui/water.js`。
 2. `index.html` 保留同名 `function` 包装（调用点零改动）。
-3. 版本 **v321**（7 个固定点 + 2 个新 `<script src>` → `?v=321` 共 **9 处**）。
+3. 版本 **v321**：`?v=321` **9 处**（含 SW 注册那行）+ `APP_VERSION` + SW `CACHE` / `VER`，
+   合计 **12 个同步点**（两层分开数，见交付 4）。
 4. SW `ASSETS` 增两行。
 5. 把 `verify-notify-center.py` 的计数断言改成**语义断言**（见交付 5，已授权）。
 
@@ -111,9 +112,14 @@ ls e2e-logs 2>/dev/null | wc -l                # 跑闸门前应为 0（见 §9 
       → ui/breathe.js → ui/water.js → 主 IIFE
 ```
 
-- 版本 **9 处**：`?v=321` ×8（45 app.css / 49 theme-v2.css / 115 tools / 116 domain / 117 core /
-  118 essay / 新增 breathe / 新增 water）+ `APP_VERSION` + SW `CACHE` / `VER`。
-  （注：SW 注册那行 `service-worker.js?v=` 也是 `?v=`，故 `grep -c "?v=321"` 期望 **9**，不是 8。）
+- 版本同步 **12 个点**，分两层数，别混：
+
+  - **`grep -c "?v=321" index.html` 期望 9**：45 `app.css` / 49 `theme-v2.css` / 115 tools /
+    116 domain / 117 core / 118 essay / **新增 breathe** / **新增 water** / **SW 注册那行**
+    （现 26,486，加两行后约 26,488）。
+  - **另 3 处不是 `?v=` 形式**：`APP_VERSION`（现 353）、SW `CACHE`、SW `VER`。
+
+  9 + 3 = 12。**回报里两层分开报**，只报「9」会漏掉 SW 的三个点。
 - SW `ASSETS` 增两行：`'./assets/ui/breathe.js?v=' + VER`、`'./assets/ui/water.js?v=' + VER`，**不写死 321**。
 - `CACHE` 改 `lifeboard-shell-v321`。
 
@@ -230,7 +236,8 @@ else echo "未同步 HEAD=$h origin=$r"; fi
 2. 交付 1 的「搬 / 不搬」两列表 + 跨域依赖说明（若有）。
 3. `breathe.js` / `water.js` 各搬了多少函数、「N 个函数 / N 个真一致 / 差异 0」+ 比对方式。
 4. `index.html` 里 `<script>` 的实际**行号与顺序**（应为 9 个），原样贴。
-5. 版本 9 处实测：`grep -c '?v=321'`（期望 9）、`APP_VERSION`、SW `CACHE`/`VER`、`ASSETS` 两行原文。
+5. 版本 **12 点**实测：`grep -c '?v=321'`（期望 **9**，含 SW 注册）+ `APP_VERSION` + SW `CACHE` / `VER`
+   三行原文 + `ASSETS` 两行原文。
 6. 交付 5 的**负向对照输出**（去掉一个 `?v=` → 该脚本红；恢复 → 绿）。
 7. `saveWaterSettings` 的三行值（改前 / 改后 / 刷新后）。
 8. 四条防线输出（含两个 `EXISTS` 行）。
