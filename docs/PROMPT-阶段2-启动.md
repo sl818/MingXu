@@ -179,13 +179,16 @@
 |---|---|---|
 | 1 | 方案文档 + 依赖闭包分析 + 建 `assets/core.js`（只放命名空间骨架，行为零变化）+ `e2e/test-core.mjs` 骨架 + SW 预缓存 + **SW 匹配改 `ignoreSearch` 并做离线验证** + 版本升 v318 | `node --test e2e/test-core.mjs` 能跑；断网刷新页面完整、`window.LB` 存在；`--full --jobs 2 --retry` **总数 120 / 绿 118 / 红 0 / 已知 2**（新增 `test-core.mjs` 使总数 119→120，绿数从 117 变 118，**不是回归**） |
 | 2 | 抽 **`mergeStates`**（依赖最少：5 个）+ 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
-| 3 | 抽 **`normalizeState`**（24 个依赖）+ 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
+| 3 | 抽 **`normalizeState`**（24 个依赖）+ 用例 | `node --test` 绿；habit / quit / calendar **三个模块分别跑**（`--module` 每次只能给一个）绿 |
 | 4 | 抽 `repairBackup`（26 个依赖）+ 用例 | `node --test` 绿；`--module data` 绿 |
 | 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + **版本 7 点同步升 v319** + 文档口径回填 | 见第十节（完成后回报五问）；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
 
 - 批 1 与批 5 必须跑 `--full --jobs 2 --retry`（约 34 分钟）；中间批跑相关模块，
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
 - 每批落盘后立刻单独 commit（`git add <具体文件>`，禁 `-A` / `.`）。
+- ⚠ **`--module` 每次只能给一个**：`run_e2e.py` 里它是普通参数（非 `action='append'`），
+  写 `--module habit --module quit` 时**只跑 `quit`**（2026-12-10 实测 `--plan` 只剩 `[模块:quit]`）。
+  要跑多个模块就分多次调用——否则验收看起来绿的，实际漏了两个模块。
 - **`tools/impact.py` 在批 2–4 期间不可用**：`e2e/contracts.json`（head `1fc38f6`）与
   `docs/PHP-CALLS.md`（head `68c6d0f`）自批 1 改产品文件后即过期，工具按设计**不自动重建**。
   替代做法：`grep -rn "<符号名>" e2e/*.py e2e/*.mjs` 得手工清单，并在回报里**贴命令与结果**
