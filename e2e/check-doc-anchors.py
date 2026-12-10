@@ -139,6 +139,13 @@ def main():
     core_js_path = os.path.join(ROOT, 'assets', 'core.js')
     core_js = load(core_js_path) if os.path.exists(core_js_path) else ''
     all_code += core_js
+    # 阶段 3 批 1：L0/L1/L4 试点迁出 assets/tools.js、assets/domain/domain.js、
+    # assets/ui/essay.js。同上一条，只改取源——不纳入的话 todayStr / addDays 等
+    # 会变成「函数不存在」的假报错，而它们只是换了文件。
+    for rel in ('assets/tools.js', 'assets/domain/domain.js', 'assets/ui/essay.js'):
+        p = os.path.join(ROOT, *rel.split('/'))
+        if os.path.exists(p):
+            all_code += load(p)
 
     themes_css = ''
     themes_dir = os.path.join(ROOT, 'themes')

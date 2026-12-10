@@ -205,3 +205,46 @@ test('repairBackup 空对象：返回骨架对象且不抛错', () => {
   assert.deepStrictEqual(r.weights, [], 'weights 应为空数组');
   assert.deepStrictEqual(r.essays, [], 'essays 应为空数组');
 });
+
+/* ============================================================
+   阶段 3 批 1：可写绑定的三条机制用例（10 → 13）
+   ------------------------------------------------------------
+   判据一律落在**宿主变量**上，不断言 D 自己的属性：
+   Object.assign 把 accessor 拍平成数据属性之后，D 上照样能读到那个值、
+   写 D 也「看起来成功」，断言 D 的用例在坏实现下永远是绿的。
+   ============================================================ */
+
+test('可写绑定：setter 回写到宿主（不是写进 D）', () => {
+  const fake = {};
+  new Function('window', src)(fake);
+  const host = { view: 'today' };
+  fake.LB.bind({
+    get view() { return host.view; },
+    set view(v) { host.view = v; }
+  });
+  fake.LB.view = 'essay';
+  assert.strictEqual(host.view, 'essay', '写 LB.view 必须回写宿主变量，而不是只在 D/LB 上留一个影子值');
+});
+
+test('可写绑定：只给 getter 时不回写宿主（判别力）', () => {
+  const fake = {};
+  new Function('window', src)(fake);
+  const host = { view: 'today' };
+  fake.LB.bind({ get view() { return host.view; } });
+  const desc = Object.getOwnPropertyDescriptor(fake.LB, 'view');
+  assert.ok(desc && typeof desc.get === 'function', 'LB.view 应是 bind 逐字复制的 getter');
+  assert.strictEqual(desc.set, undefined, '没注入 setter 时不许凭空造一个 setter');
+  assert.throws(() => { fake.LB.view = 'essay'; }, TypeError,
+    '严格模式下写「只有 getter」的 accessor 必须抛 TypeError，不许静默吞掉');
+  assert.strictEqual(host.view, 'today', '没有 setter 时宿主不许被改');
+});
+
+test('可写绑定：二次 bind 累积，前 35 键仍在且可读', () => {
+  const fake = {};
+  new Function('window', src)(fake);
+  fake.LB.bind(backupDeps());   /* 35 键：含 SCHEMA_VERSION = 6 */
+  fake.LB.bind(stubDeps());     /* 只 5 键，且与前一组的键部分重叠 */
+  const r = fake.LB.repairBackup({});
+  assert.strictEqual(r.schemaVersion, 6,
+    '二次 bind 后 SCHEMA_VERSION 仍应可读：D 是同一个对象，逐键覆盖、其余保留');
+});

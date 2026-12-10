@@ -612,7 +612,20 @@
   const D = {};
 
   function bind(deps) {
-    Object.assign(D, deps);                    /* 累积：批 2 的 5 + 批 3 的 23 + 批 4 的 7 = 35 个键（DI-35） */
+    /* 累积：批 2 的 5 + 批 3 的 23 + 批 4 的 7 = 35 个键（DI-35）。
+       不用 Object.assign：它会把源对象上的 accessor 立即求值成普通数据属性，
+       后果是「读」冻结在 bind 那一刻、「写」只落在 D 自己身上、不回写宿主，且两条都不报错。
+       defineProperty 逐键写回 D，天然是「覆盖单键、保留其余」，累积语义不变。 */
+    for (const k of Object.keys(deps)) {
+      const desc = Object.getOwnPropertyDescriptor(deps, k);
+      Object.defineProperty(D, k, desc);
+      /* 可写绑定（阶段 3）额外挂到 LB：L4 文件用 LB.state / LB.view 直接读写宿主，
+         不必各自再 bind 一次。只挂 accessor——普通函数与常量仍留在 D 里，
+         免得把内部符号摊到公共面上；LB 已有的同名键（bind / mergeStates …）不覆盖。 */
+      if ((desc.get || desc.set) && !Object.prototype.hasOwnProperty.call(w.LB, k)) {
+        Object.defineProperty(w.LB, k, desc);
+      }
+    }
     mergeStatesImpl = makeMergeStates(D);
     normalizeStateImpl = makeNormalizeState(D);
     repairBackupImpl = makeRepairBackup(D);

@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=319">
+<link rel="stylesheet" href="assets/app.css?v=320">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=319">
+<link rel="stylesheet" href="assets/theme-v2.css?v=320">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -112,7 +112,10 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
-<script src="assets/core.js?v=319"></script>
+<script src="assets/tools.js?v=320"></script>
+<script src="assets/domain/domain.js?v=320"></script>
+<script src="assets/core.js?v=320"></script>
+<script src="assets/ui/essay.js?v=320"></script>
 
 <script>
 (function () {
@@ -121,29 +124,9 @@
   /* ============================================================
      基础工具
      ============================================================ */
-  const $ = (sel, root) => (root || document).querySelector(sel);
-  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
-  const pad2 = n => String(n).padStart(2, '0');
-  const fmt = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
-  const parseD = s => {
-    const p = String(s).split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2]);
-  };
-  const addDays = (d, n) => {
-    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    x.setDate(x.getDate() + n);
-    return x;
-  };
-  const todayStr = () => fmt(new Date());
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  /* v200：478 每天最多 5 组（陛下定的上限，一刀切）。
-     放在工具常量区，是因为 ensureBreathingHabit（迁移路径，靠前）也要用它；
-     所有跟「每天几组」有关的上下限都走这个常量，别再散落魔法数。 */
-  const BREATHE_MAX_GROUPS = 5;
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-  const uid = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6);
+  /* L0 已迁到 assets/tools.js（v320）。这里解构取回同名绑定，调用点零改动。
+     const 没有提升，这行必须留在 IIFE 最前；任何用到它们的代码都得排在它之后。 */
+  const { $, $$, pad2, fmt, parseD, addDays, todayStr, clamp, BREATHE_MAX_GROUPS, esc, uid } = LB.tools;
 
   /* ===== 组件 HTML 构建器（P2 结构收敛）：弹窗/抽屉共用的字符串拼装 =====
      只拼装、不绑事件；输出必须与被替换的手写片段逐字符一致。
@@ -367,7 +350,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v319';
+  const APP_VERSION = 'v320';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -3382,16 +3365,10 @@
     return Array.isArray(state.cravings) ? state.cravings : [];
   }
   /* 秒级时间戳 → 'YYYY-MM-DD' / 'HH:MM'（本地时区，和 todayStr 同一口径） */
-  function tsDay(ts) { return fmt(new Date(Number(ts) * 1000)); }
-  function tsHHMM(ts) {
-    const d = new Date(Number(ts) * 1000);
-    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  }
+  function tsDay(ts) { return LB.domain.tsDay(ts); }
+  function tsHHMM(ts) { return LB.domain.tsHHMM(ts); }
   /* <input type="datetime-local"> 要的是 'YYYY-MM-DDTHH:MM'（本地时区，不带秒） */
-  function dtLocalVal(ts) {
-    const d = new Date(Number(ts) * 1000);
-    return fmt(d) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  }
+  function dtLocalVal(ts) { return LB.domain.dtLocalVal(ts); }
   function habitById(hid) {
     /* 模块的记录键（h_water 等）优先返回模块视图，别去读冻结锚点 */
     const key = moduleKeyOf(hid);
@@ -4252,7 +4229,7 @@
     return n;
   }
 
-  function shiftDay(d, n) { return fmt(addDays(new Date(d + 'T00:00:00'), n)); }
+  function shiftDay(d, n) { return LB.domain.shiftDay(d, n); }
   /* 某一天的连续天数（不是固定的「今天」）：切到历史日期时也要说真话。
      当天还没达标就从昨天起算，和 habitStreak 的口径一致。 */
   function streakOn(h, d) {
@@ -8628,31 +8605,14 @@
   const WK_HOUR_H = 44;        /* 每小时 44px，24 小时共 1056px */
 
   /* 那一周的周一（周日 getDay()=0，要往前回 6 天） */
-  function weekStartOf(d) {
-    const base = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    return addDays(base, -((base.getDay() + 6) % 7));
-  }
+  function weekStartOf(d) { return LB.domain.weekStartOf(d); }
 
-  function hhmmMin(v) {
-    const s = String(v || '');
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return -1;
-    return Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-  }
+  function hhmmMin(v) { return LB.domain.hhmmMin(v); }
 
   /* 某条待办是否「命中」这一天。单次看 due，每月重复按「几号」展开
      ——周视图要能看到「每月 24 日的体检」，否则未来几周全是空的。
      规则与 nextRepeatDate 保持一致（monthly 取当月最后一天兜底）。 */
-  function taskHitsDay(t, ds) {
-    if (!t || t.archivedAt || t.status === 'done' || t.status === 'cancelled') return false;
-    const repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
-    if (repeat === 'none') return t.due === ds;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || ''))) return false;
-    if (ds < t.due) return false;
-    const d = parseD(ds);
-    const md = clamp(Number(t.repeatDay) || 1, 1, 31);
-    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    return d.getDate() === Math.min(md, last);
-  }
+  function taskHitsDay(t, ds) { return LB.domain.taskHitsDay(t, ds); }
 
   /* 一天里的所有安排：blocks 是有时间的，allday 是没时间的待办 */
   function weekDayBlocks(ds) {
@@ -8750,11 +8710,7 @@
      只存一个日期，未来还是过去由「今天」决定 —— 存成状态的话，明天就对不上了。
      v313：从日历页底部卡片抽成独立页。分类 / 每条配色 / 每年重复 / 置顶 / 进度条；
      提醒仍走通知路由的「倒数日」板块，禁止绕过。 */
-  function cdDiff(date) {
-    const d = parseD(date);
-    if (!d || isNaN(d.getTime())) return 0;
-    return Math.round((d.getTime() - parseD(todayStr()).getTime()) / 86400000);
-  }
+  function cdDiff(date) { return LB.domain.cdDiff(date); }
   /* 这条「下一次」是哪天、还有几天、第几次：
      一次性 → 就是 date 本身；每年重复 → 今年同月日，过了就取明年（2/29 平年落 2/28）。
      正因为总有「下一次」，每年重复的条目永远不会掉进「已过去」——生日不该显示「已过去 300 天」。 */
@@ -8775,22 +8731,7 @@
   }
   /* 进度条：起点 → 目标日。每年重复取上一轮同月日；一次性取条目的 start（老数据没有就不画）。
      返回 -1 = 不画。宁可空着，也不编一个假百分比。 */
-  function cdProgress(c, cy) {
-    let start = '';
-    if (c.repeat === 'yearly') {
-      const d = parseD(cy.target);
-      const y = d.getFullYear() - 1;
-      const dim = new Date(y, d.getMonth() + 1, 0).getDate();
-      start = fmt(new Date(y, d.getMonth(), Math.min(d.getDate(), dim)));
-    } else {
-      start = String(c.start || '');
-    }
-    if (!start || start >= cy.target) return -1;
-    const total = Math.round((parseD(cy.target).getTime() - parseD(start).getTime()) / 86400000);
-    if (total <= 0) return -1;
-    const done = Math.round((parseD(todayStr()).getTime() - parseD(start).getTime()) / 86400000);
-    return Math.max(0, Math.min(1, done / total));
-  }
+  function cdProgress(c, cy) { return LB.domain.cdProgress(c, cy); }
   function cdWhenCn(target) {
     const d = parseD(target);
     if (!d || isNaN(d.getTime())) return String(target || '');
@@ -12641,10 +12582,7 @@
     const m = state.money;
     return (m && typeof m === 'object' && !Array.isArray(m)) ? m : moneySeed();
   }
-  function moneyNum(v) {
-    const n = Number(v);
-    return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
-  }
+  function moneyNum(v) { return LB.domain.moneyNum(v); }
   function moneyList(k) {
     const v = money()[k];
     return Array.isArray(v) ? v : [];
@@ -12692,25 +12630,11 @@
   }
 
   /* 月份工具（不带时分秒，避免夏令时那种坑） */
-  function ymNow() {
-    const d = new Date();
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
-  }
-  function ymAdd(ym, n) {
-    const y = Number(String(ym).slice(0, 4));
-    const m = Number(String(ym).slice(5, 7)) - 1 + n;
-    const d = new Date(y, m, 1);
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
-  }
-  function ymLabel(ym) {
-    if (!/^\d{4}-\d{2}$/.test(String(ym || ''))) return '—';
-    return Number(String(ym).slice(0, 4)) + ' 年 ' + Number(String(ym).slice(5, 7)) + ' 月';
-  }
+  function ymNow() { return LB.domain.ymNow(); }
+  function ymAdd(ym, n) { return LB.domain.ymAdd(ym, n); }
+  function ymLabel(ym) { return LB.domain.ymLabel(ym); }
   /* 表格 / 对比表里用短格式：手机上「2028 年 5 月」会被挤成两行 */
-  function ymShort(ym) {
-    if (!/^\d{4}-\d{2}$/.test(String(ym || ''))) return '—';
-    return String(ym).replace('-', '.');
-  }
+  function ymShort(ym) { return LB.domain.ymShort(ym); }
 
   /* 按 id 并集，**同一 id 取 u 更大的那份**。
      债、流水这类是可编辑实体，跟 packs 不一样——远端那份可能是旧的，
@@ -12972,11 +12896,7 @@
   /* 金额显示。整数不补小数，有角分才补两位 ——
      以前一律 toFixed(0)，填 780.5 会显示成 781，账面差 5 毛。
      四舍五入到分再判断，避免 0.1+0.2 那种浮点尾巴把整数显示成 780.00。 */
-  function moneyFmt(n) {
-    const v = Math.round((Number(n) || 0) * 100) / 100;
-    if (Math.abs(v % 1) < 0.005) return String(Math.round(v));
-    return v.toFixed(2);
-  }
+  function moneyFmt(n) { return LB.domain.moneyFmt(n); }
 
   function moneyCurveSvg(series) {
     const W = 640, H = 132, L = 6, R = 6, T = 10, B = 16;
@@ -13687,11 +13607,7 @@
   let moneyLoanTry = { cash: 10000, pay: 1000, n: 12 };
 
   /* 月息几分：1 分 = 1% 月息，1 厘 = 0.1% */
-  function moneyRateWords(apr) {
-    const m = apr / 12;
-    if (!(m > 0)) return '0';
-    return m >= 1 ? (Math.round(m * 10) / 10) + ' 分' : (Math.round(m * 100) / 100 * 10) + ' 厘';
-  }
+  function moneyRateWords(apr) { return LB.domain.moneyRateWords(apr); }
 
   /* 真实年化：借 cash，每月还 pay，还 n 期。
      二分求月利率让「未来还款的现值 = 到手金额」，再乘 12。
@@ -15499,254 +15415,36 @@
      支持：# 标题（1-4 级）、**粗体**、*斜体*、`代码`、
            - 列表、> 引用、[文字](链接)、空行分段、单换行软换行。
      ============================================================ */
-  const MD_CODE_MARK = '\u0001mdc';
-  const MD_ESC_MARK = '\u0001mde';
 
   /* 链接地址只放行 http / https / mailto；
      javascript:、data:、vbscript: 一律丢掉（否则点一下就跑脚本）。
      地址里的 & 之前被 esc() 转义过，这里先还原再校验。 */
-  function mdSafeUrl(u) {
-    const s = String(u == null ? '' : u).trim().replace(/&amp;/g, '&');
-    if (!/^(https?:\/\/|mailto:)/i.test(s)) return '';
-    return s;
-  }
+  function mdSafeUrl(u) { return LB.ui.essay.mdSafeUrl(u); }
 
   /* 行内语法：反斜杠转义 → 行内代码 → 删除线 → 粗体 → 斜体 → 链接。
      转义和代码先摘出来占位，免得 \* 与 ** 互相干扰。 */
-  function mdInline(text) {
-    const codes = [], escs = [];
-    let s = String(text == null ? '' : text);
-    s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~>])/g, function (_, c) {
-      escs.push(c);
-      return MD_ESC_MARK + (escs.length - 1) + '\u0003';
-    });
-    s = s.replace(/`([^`\n]+)`/g, function (_, c) {
-      codes.push(c);
-      return MD_CODE_MARK + (codes.length - 1) + '\u0002';
-    });
-    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/(^|[^\w*])\*([^*\n]+)\*(?![\w*])/g, '$1<em>$2</em>');
-    s = s.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/g, function (_, t, u) {
-      const url = mdSafeUrl(u);
-      if (!url) return t;
-      return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + t + '</a>';
-    });
-    s = s.replace(new RegExp(MD_CODE_MARK + '(\\d+)\\u0002', 'g'), function (_, i) {
-      return '<code>' + codes[Number(i)] + '</code>';
-    });
-    s = s.replace(new RegExp(MD_ESC_MARK + '(\\d+)\\u0003', 'g'), function (_, i) {
-      return escs[Number(i)];
-    });
-    return s;
-  }
+  function mdInline(text) { return LB.ui.essay.mdInline(text); }
 
   /* 表格：| 单元格 | 单元格 | 的内容行拆成数组 */
-  function mdCells(line) {
-    let t = line.trim();
-    if (t.indexOf('|') === 0) t = t.slice(1);
-    if (t.length && t.lastIndexOf('|') === t.length - 1) t = t.slice(0, -1);
-    return t.split('|').map(x => x.trim());
-  }
-  function mdTableSep(line) {
-    return /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(line);
-  }
+  function mdCells(line) { return LB.ui.essay.mdCells(line); }
+  function mdTableSep(line) { return LB.ui.essay.mdTableSep(line); }
 
   /* 列表建树：主列表 + 缩进挂到上一项的子列表（缩进 2 空格或 1 个 Tab 算一级） */
-  function mdList(rows) {
-    const groups = [];
-    let cur = null;
-    rows.forEach(function (r) {
-      if (!cur || r.ordered !== cur.ordered) {
-        cur = { ordered: r.ordered, items: [] };
-        groups.push(cur);
-        cur.items.push(r);
-        return;
-      }
-      if (r.level > 0 && cur.items.length) {
-        const parent = cur.items[cur.items.length - 1];
-        if (!parent.children) parent.children = { ordered: r.ordered, items: [] };
-        parent.children.items.push(r);
-        return;
-      }
-      cur.items.push(r);
-    });
-    return groups.map(function (g) {
-      const tag = g.ordered ? 'ol' : 'ul';
-      return '<' + tag + '>' + g.items.map(function (it) {
-        let inner = it.html;
-        if (it.task !== null && it.task !== undefined) {
-          inner = '<span class="md-task' + (it.task ? ' done' : '') + '"><span class="md-box"></span>' + inner + '</span>';
-        }
-        if (it.children) {
-          const ctag = it.children.ordered ? 'ol' : 'ul';
-          inner += '<' + ctag + '>' + it.children.items.map(c => '<li>' + c.html + '</li>').join('') + '</' + ctag + '>';
-        }
-        return '<li>' + inner + '</li>';
-      }).join('') + '</' + tag + '>';
-    }).join('');
-  }
+  function mdList(rows) { return LB.ui.essay.mdList(rows); }
 
   /* 块级语法：围栏代码块、水平线、标题、表格、列表（含任务项与嵌套）、引用、段落。
      仍然逐行交给 esc()，只有围栏代码块整段转义。 */
-  function mdRender(src) {
-    const lines = String(src == null ? '' : src).replace(/\r\n?/g, '\n').split('\n');
-    let html = '';
-    let para = [], quote = [], rows = [];
-    let inFence = false, fenceLang = '', fenceBuf = [];
-
-    const flushPara = () => { if (para.length) { html += '<p>' + para.join('<br>') + '</p>'; para = []; } };
-    const flushList = () => { if (rows.length) { html += mdList(rows); rows = []; } };
-    const flushQuote = () => { if (quote.length) { html += '<blockquote>' + quote.join('<br>') + '</blockquote>'; quote = []; } };
-    const flushAll = () => { flushPara(); flushList(); flushQuote(); };
-
-    for (let i = 0; i < lines.length; i++) {
-      const raw = lines[i], t = raw.trim();
-
-      /* 围栏代码块：``` 开始到下一个 ```，内容整段转义、不做任何行内解析 */
-      if (t.indexOf('```') === 0) {
-        if (!inFence) {
-          flushAll();
-          inFence = true;
-          fenceLang = t.slice(3).trim();
-          fenceBuf = [];
-        } else {
-          html += '<pre class="md-pre"' + (fenceLang ? ' data-lang="' + esc(fenceLang) + '"' : '') +
-            '><code>' + esc(fenceBuf.join('\n')) + '</code></pre>';
-          inFence = false;
-          fenceLang = '';
-          fenceBuf = [];
-        }
-        continue;
-      }
-      if (inFence) { fenceBuf.push(raw); continue; }
-
-      if (!t) { flushAll(); continue; }
-
-      /* 水平线：--- / *** / ___（至少三个） */
-      if (/^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(t)) {
-        flushAll();
-        html += '<hr class="md-hr">';
-        continue;
-      }
-
-      /* 标题 */
-      const h = /^(#{1,4})\s+(.*)$/.exec(t);
-      if (h) {
-        flushAll();
-        const lv = h[1].length;
-        html += '<h' + lv + '>' + mdInline(esc(h[2])) + '</h' + lv + '>';
-        continue;
-      }
-
-      /* 表格：当前行含竖线且下一行是 |---|---| 分隔行 */
-      if (t.indexOf('|') >= 0 && i + 1 < lines.length && mdTableSep(lines[i + 1])) {
-        flushAll();
-        const head = mdCells(t), body = [];
-        i += 2;
-        while (i < lines.length && lines[i].indexOf('|') >= 0 && lines[i].trim()) {
-          body.push(mdCells(lines[i]));
-          i++;
-        }
-        i--;
-        html += '<table class="md-table"><thead><tr>' +
-          head.map(c => '<th>' + mdInline(esc(c)) + '</th>').join('') + '</tr></thead><tbody>' +
-          body.map(r => '<tr>' + head.map((_, k) =>
-            '<td>' + mdInline(esc(r[k] == null ? '' : r[k])) + '</td>').join('') + '</tr>').join('') +
-          '</tbody></table>';
-        continue;
-      }
-
-      /* 列表：无序 - * +、有序 1. 1)、任务项 - [ ] / - [x]、缩进算子列表 */
-      const li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(raw);
-      if (li) {
-        flushPara(); flushQuote();
-        let text = li[3], task = null;
-        const tk = /^\[( |x|X)\]\s+(.*)$/.exec(text);
-        if (tk) { task = tk[1].toLowerCase() === 'x'; text = tk[2]; }
-        rows.push({
-          level: li[1].replace(/\t/g, '    ').length >= 2 ? 1 : 0,
-          ordered: /\d/.test(li[2]),
-          html: mdInline(esc(text)),
-          task: task
-        });
-        continue;
-      }
-
-      /* 引用：> 开头；空引用行算段内换行 */
-      const q = /^>\s?(.*)$/.exec(t);
-      if (q) {
-        flushPara(); flushList();
-        quote.push(q[1] ? mdInline(esc(q[1])) : '');
-        continue;
-      }
-
-      flushList(); flushQuote();
-      para.push(mdInline(esc(t)));
-    }
-    if (inFence) html += '<pre class="md-pre"><code>' + esc(fenceBuf.join('\n')) + '</code></pre>';
-    flushAll();
-    return html;
-  }
+  function mdRender(src) { return LB.ui.essay.mdRender(src); }
 
   /* 卡片摘要：全部压成行内（列表变「·」、表格变「a · b」、代码块变行内码），
      这样 .essay-text 的四行截断还能按原来的样子工作。 */
-  function mdInlineAll(src) {
-    const lines = String(src == null ? '' : src).replace(/\r\n?/g, '\n').split('\n');
-    const out = [];
-    let inFence = false, fenceBuf = [];
-    for (let i = 0; i < lines.length; i++) {
-      const raw = lines[i], t = raw.trim();
-      if (t.indexOf('```') === 0 || inFence) {
-        if (inFence && t.indexOf('```') === 0) {
-          if (fenceBuf.length) out.push('<code class="md-code-flat">' + mdInline(esc(fenceBuf.join(' · '))) + '</code>');
-          inFence = false; fenceBuf = [];
-        } else { inFence = true; if (t.indexOf('```') !== 0) fenceBuf.push(t); }
-        continue;
-      }
-      if (!t) continue;
-      if (/^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(t)) continue;
-      if (t.indexOf('|') >= 0 && i + 1 < lines.length && mdTableSep(lines[i + 1])) {
-        out.push('<span class="md-tbl">' + mdCells(t).map(c => mdInline(esc(c))).join(' · ') + '</span>');
-        continue;
-      }
-      const h = /^(#{1,4})\s+(.*)$/.exec(t);
-      if (h) { out.push('<strong class="md-h">' + mdInline(esc(h[2])) + '</strong>'); continue; }
-      const li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(raw);
-      if (li) {
-        let text = li[3];
-        const tk = /^\[( |x|X)\]\s+(.*)$/.exec(text);
-        if (tk) text = (tk[1].toLowerCase() === 'x' ? '☑ ' : '☐ ') + tk[2];
-        out.push('<span class="md-li">' + mdInline(esc(text)) + '</span>');
-        continue;
-      }
-      const q = /^>\s?(.*)$/.exec(t);
-      if (q) { out.push('<span class="md-quote">' + mdInline(esc(q[1])) + '</span>'); continue; }
-      out.push(mdInline(esc(t)));
-    }
-    if (inFence && fenceBuf.length) out.push('<code class="md-code-flat">' + mdInline(esc(fenceBuf.join(' · '))) + '</code>');
-    return out.join('<br>');
-  }
+  function mdInlineAll(src) { return LB.ui.essay.mdInlineAll(src); }
 
   /* 摘要截断：尽量切在换行处，并把被切断的行内标记补齐，
      不然会渲染出半截语法（比如一个孤零零的 **）。 */
-  function mdClip(text, max) {
-    let s = String(text == null ? '' : text);
-    if (s.length <= max) return { text: s, cut: false };
-    s = s.slice(0, max);
-    const br = s.lastIndexOf('\n');
-    if (br > max * 0.55) s = s.slice(0, br);
-    s = s.replace(/\[[^\]\n]*\]\([^)\n]*$/, '').replace(/\[[^\]\n]*$/, '');
-    if ((s.match(/\*\*/g) || []).length % 2) s += '**';
-    if ((s.match(/`/g) || []).length % 2) s += '`';
-    if ((s.replace(/\*\*/g, '').match(/\*/g) || []).length % 2) s += '*';
-    return { text: s, cut: true };
-  }
+  function mdClip(text, max) { return LB.ui.essay.mdClip(text, max); }
 
-  function essayPreviewHtml(text) {
-    const c = mdClip(text, 180);
-    return mdInlineAll(c.text) + (c.cut ? '…' : '');
-  }
+  function essayPreviewHtml(text) { return LB.ui.essay.essayPreviewHtml(text); }
 
   function viewEssays() {
     const all = essayAll();
@@ -19098,15 +18796,7 @@
     $$('.task.drop-before, .task.drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
   }
 
-  function cnDate(ds) {
-    if (!ds) return '';
-    /* parseD 只认 'YYYY-MM-DD'，把 ISO 串（createdAt / archivedAt 都是 ISO）
-       塞进去会得到 NaN月NaN日。非纯日期的一律交给 Date 解析，按本地时区算。 */
-    const raw = String(ds);
-    const d = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? parseD(raw) : new Date(raw);
-    if (isNaN(d.getTime())) return '';
-    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
-  }
+  function cnDate(ds) { return LB.domain.cnDate(ds); }
 
   let archDropAt = 0;
 
@@ -21752,58 +21442,10 @@
 
   /* ===== Markdown 工具条（随笔编辑 / 待办任务描述共用） =====
      与 mdRender 的语法一一对应；按钮把标记写进 textarea，尽量保住光标与选区。 */
-  function mdToolbarHtml() {
-    const btns = [
-      ['h1', 'H1', '一级标题'], ['h2', 'H2', '二级标题'],
-      ['h3', 'H3', '三级标题'], ['h4', 'H4', '四级标题'],
-      ['b', '粗体', '粗体 **文本**'], ['i', '斜体', '斜体 *文本*'],
-      ['code', '代码', '行内代码 `文本`'], ['ul', '· 列表', '无序列表'],
-      ['ol', '1. 列表', '有序列表'], ['quote', '引用', '引用 > 文本'],
-      ['link', '链接', '链接 [文字](网址)']
-    ];
-    return '<div class="md-bar">' + btns.map(b =>
-      '<button type="button" data-act="md-ins" data-md="' + b[0] + '" title="' + b[2] + '">' + b[1] + '</button>'
-    ).join('') + '</div>';
-  }
+  function mdToolbarHtml() { return LB.ui.essay.mdToolbarHtml(); }
 
   /* 行级标记：取光标所在整行（跨行逐行），已带同款标记则取消 */
-  function mdApply(ta, kind) {
-    const v = ta.value, s0 = ta.selectionStart, e0 = ta.selectionEnd;
-    const commit = (text, a, b) => { ta.value = text; ta.focus(); try { ta.setSelectionRange(a, b); } catch (err) {} };
-    const LINE = {
-      h1: { pre: '# ', re: /^#\s+/ }, h2: { pre: '## ', re: /^##\s+/ },
-      h3: { pre: '### ', re: /^###\s+/ }, h4: { pre: '#### ', re: /^####\s+/ },
-      ul: { pre: '- ', re: /^[-*]\s+/ }, ol: { pre: '1. ', re: /^\d+[.)]\s+/ },
-      quote: { pre: '> ', re: /^>\s?/ }
-    };
-    if (LINE[kind]) {
-      const cfg = LINE[kind];
-      const ls = v.lastIndexOf('\n', s0 - 1) + 1;
-      let le = v.indexOf('\n', e0);
-      if (le < 0) le = v.length;
-      const lines = v.slice(ls, le).split('\n');
-      const stripRe = /^(#{1,4}\s+|[-*+]\s+|\d+[.)]\s+|>\s?)/;
-      const hasAll = lines.every(l => cfg.re.test(l));
-      const out = lines.map(l => (hasAll ? l.replace(stripRe, '') : cfg.pre + l.replace(stripRe, ''))).join('\n');
-      commit(v.slice(0, ls) + out + v.slice(le), ls, ls + out.length);
-      return;
-    }
-    const sel = v.slice(s0, e0);
-    if (kind === 'b' || kind === 'i' || kind === 'code') {
-      const m = { b: '**', i: '*', code: '`' }[kind];
-      if (sel) commit(v.slice(0, s0) + m + sel + m + v.slice(e0), s0 + m.length, e0 + m.length);
-      else commit(v.slice(0, s0) + m + m + v.slice(e0), s0 + m.length, s0 + m.length);
-      return;
-    }
-    if (kind === 'link') {
-      if (sel) {
-        const at = s0 + sel.length + 3;
-        commit(v.slice(0, s0) + '[' + sel + '](https://)' + v.slice(e0), at, at + 8);
-      } else {
-        commit(v.slice(0, s0) + '[文字](https://)' + v.slice(e0), s0 + 1, s0 + 3);
-      }
-    }
-  }
+  function mdApply(ta, kind) { return LB.ui.essay.mdApply(ta, kind); }
 
   /* 随笔全文弹窗：只读，正文按 Markdown 渲染。
      底部留「编辑」入口——看完可以直接改。 */
@@ -24132,96 +23774,33 @@
      2) UID 用「业务类型-业务 id」，同一条日程重复导入只会覆盖，
         不会像流水账一样越导越多。
      ============================================================ */
-  const ICS_DOMAIN = 'wanfeng-todo';
-  const ICS_TZ = 'Asia/Shanghai';
-  const ICS_WEEK = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const ICS_WEEK = LB.domain.ICS_WEEK;
   /* 北京时间固定 +8、没有夏令时，所以只要一个 STANDARD 块就够，
      不用跟着日历 App 的时区库走 */
-  const ICS_VTIMEZONE = [
-    'BEGIN:VTIMEZONE',
-    'TZID:' + ICS_TZ,
-    'BEGIN:STANDARD',
-    'DTSTART:19700101T000000',
-    'TZOFFSETFROM:+0800',
-    'TZOFFSETTO:+0800',
-    'TZNAME:CST',
-    'END:STANDARD',
-    'END:VTIMEZONE'
-  ].join('\r\n');
+  const ICS_VTIMEZONE = LB.domain.ICS_VTIMEZONE;
 
-  function icsEsc(v) {
-    return String(v == null ? '' : v)
-      .replace(/\\/g, '\\\\')
-      .replace(/;/g, '\\;')
-      .replace(/,/g, '\\,')
-      .replace(/\r?\n/g, '\\n');
-  }
+  function icsEsc(v) { return LB.domain.icsEsc(v); }
 
   /* RFC 5545 折行：每行不超过 75 字节，续行以单个空格开头。
      中文一个字 3 字节，必须按字符累加字节数，不能按字符数切。 */
-  function icsFold(line) {
-    const enc = new TextEncoder();
-    if (enc.encode(line).length <= 75) return line;
-    const out = [];
-    let cur = '', curLen = 0;
-    for (const ch of line) {
-      const n = enc.encode(ch).length;
-      if (curLen + n > 74) { out.push(cur); cur = ' ' + ch; curLen = 1 + n; }
-      else { cur += ch; curLen += n; }
-    }
-    if (cur) out.push(cur);
-    return out.join('\r\n');
-  }
+  function icsFold(line) { return LB.domain.icsFold(line); }
 
-  function icsUtc(d) {
-    return d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) +
-      'T' + pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + '00Z';
-  }
+  function icsUtc(d) { return LB.domain.icsUtc(d); }
 
   /* 本地时间字段，配合 DTSTART;TZID 使用。
      为什么不用 UTC：07:00 的事件换算成 UTC 是前一天 23:00，
      带 BYDAY 的每周重复就会被系统日历算到前一天去。 */
-  function icsLocal(d) {
-    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
-      'T' + pad2(d.getHours()) + pad2(d.getMinutes()) + '00';
-  }
+  function icsLocal(d) { return LB.domain.icsLocal(d); }
 
   /* 按天推进但保留时分。全局 addDays() 只保留年月日，
      直接用在日程上会把 08:00 的药变成半夜 00:00。 */
-  function icsAddDays(d, n) {
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
-  }
+  function icsAddDays(d, n) { return LB.domain.icsAddDays(d, n); }
 
   /* 把一个「北京时间的某天某时」换算成 UTC，供 RRULE 的 UNTIL 使用。
      手工减 8 小时，不经过浏览器时区，免得在非东八区打开时偏掉。 */
-  function icsUtcCst(y, mo, day, hh, mm) {
-    const t = new Date(Date.UTC(y, mo - 1, day, hh - 8, mm));
-    return t.getUTCFullYear() + pad2(t.getUTCMonth() + 1) + pad2(t.getUTCDate()) +
-      'T' + pad2(t.getUTCHours()) + pad2(t.getUTCMinutes()) + '00Z';
-  }
+  function icsUtcCst(y, mo, day, hh, mm) { return LB.domain.icsUtcCst(y, mo, day, hh, mm); }
 
-  function icsEvent(uidStr, start, end, summary, desc, rrule) {
-    const lines = [
-      'BEGIN:VEVENT',
-      'UID:' + uidStr + '@' + ICS_DOMAIN,
-      'DTSTAMP:' + icsUtc(new Date()),
-      'DTSTART;TZID=' + ICS_TZ + ':' + icsLocal(start),
-      'DTEND;TZID=' + ICS_TZ + ':' + icsLocal(end),
-      'SUMMARY:' + icsEsc(summary),
-      'DESCRIPTION:' + icsEsc(desc || '来自 明序'),
-      'TRANSP:TRANSPARENT'
-    ];
-    if (rrule) lines.push('RRULE:' + rrule);
-    lines.push(
-      'BEGIN:VALARM',
-      'TRIGGER:-PT0M',
-      'ACTION:DISPLAY',
-      'DESCRIPTION:' + icsEsc(summary),
-      'END:VALARM',
-      'END:VEVENT'
-    );
-    return lines.map(icsFold).join('\r\n');
-  }
+  function icsEvent(uidStr, start, end, summary, desc, rrule) { return LB.domain.icsEvent(uidStr, start, end, summary, desc, rrule); }
 
   function buildICS() {
     const now = new Date();
@@ -24614,17 +24193,7 @@
     if (after) after.scrollTop = y;
   }
 
-  function nextRepeatDate(date, repeat, weekday, day) {
-    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? parseD(date) : parseD(todayStr());
-    if (repeat === 'monthly') {
-      const target = clamp(Number(day) || base.getDate(), 1, 31);
-      const y = base.getFullYear();
-      const m = base.getMonth() + 1;
-      const last = new Date(y, m + 1, 0).getDate();
-      return fmt(new Date(y, m, Math.min(target, last)));
-    }
-    return fmt(addDays(base, 1));
-  }
+  function nextRepeatDate(date, repeat, weekday, day) { return LB.domain.nextRepeatDate(date, repeat, weekday, day); }
 
   function completeRecurringTask(t, date) {
     if (!t || t.repeat !== 'monthly') return null;
@@ -26914,7 +26483,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=319', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=320', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
