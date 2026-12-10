@@ -1,7 +1,7 @@
 # 阶段 3 · 批 2 提示词 · 水 / 呼吸业务域（breathe.js + water.js）
 
 > 读者：阶段 3 批 2 的执行会话。**本文件自包含**。
-> 基线 HEAD `0c7b039`（v320）｜`index.html` **26,511 行**｜`core.js` 639 行
+> 基线 HEAD `dd5a256`（v320；其前两个提交仅 docs，产品文件自 `09fdc00` 起未变）｜`index.html` **26,511 行**｜`core.js` 639 行
 > 统筹方实测数据见 §十；**行号一律当场重量，不许抄本文**。
 
 ---
@@ -226,7 +226,15 @@ elif [ "$h" = "$r" ]; then echo "已同步 $h"
 else echo "未同步 HEAD=$h origin=$r"; fi
 ```
 
-**收尾必做**（批 1 漏过一次）：`gen_contracts.py` + `gen_php_index.py` 重建索引，再 `impact.py --single 575e7d9` 验退出 0。
+**收尾必做，顺序不能反**（批 1 在这里踩过，导致索引一提交就过期）：
+
+1. **先提交并推送产品改动**（commit A）。
+2. **再**跑 `gen_contracts.py` + `gen_php_index.py`。这两个脚本用 `git rev-parse HEAD` 写 `head` 字段，
+   必须在 A **之后**跑；在 A 之前跑，`head` 会停在 A 之前的 commit，索引一提交就被判过期。
+   （批 1 就是提交前重建，`head` 停在 `90b69ef`，而产品提交是 `09fdc00` → `impact.py` 至今报过期。）
+3. 索引 + 文档**单独提交**（commit B），再 `impact.py --single 575e7d9` 验退出 0。
+
+即本批应有两笔提交：`阶段3批2：…（v321）` 与 `docs: 索引重建与文档`。
 
 ---
 
