@@ -1,8 +1,10 @@
 (function (w) {
   'use strict';
-  /* 阶段 2：数据函数抽取。批 2 搬入 mergeStates；依赖由 index.html 通过 bind 注入。 */
+  /* 阶段 2：数据函数抽取。批 2 搬入 mergeStates，批 3 搬入 normalizeState。
+     依赖由 index.html 通过 bind 注入；D 是累积容器，两个实现共用一份。 */
 
   let mergeStatesImpl = null;
+  let normalizeStateImpl = null;
 
   function makeMergeStates(deps) {
     const { isPlainObject, mergeMoveModule, MODULE_KEYS, notifyLogMerge, mergeById } = deps;
@@ -280,9 +282,155 @@
     return mergeStatesImpl(remote, local);
   }
 
-  function bind(deps) { mergeStatesImpl = makeMergeStates(deps); }
+  function makeNormalizeState(deps) {
+    const { parseD, uid, PRIO, PRIO_MIGRATE, seedState, normalizeBodyProfile,
+            normalizeWeightRecord, normalizeEssayRecord, isPlainObject, ensureModules,
+            normalizeChecks, normalizeSkips, normalizeCravings, normalizePacks,
+            normalizeMoods, normalizeNotices, normalizeCountdowns, migrateState,
+            notifyLogNorm, normalizeCardOrder, normalizeMoney, schedOf,
+            sanitizeNotifyPlan, normalizeNavOrder } = deps;
+    return function normalizeState(data) {
+      /* ↓↓↓ 原 index.html:1542–1664 的函数体，逐字照搬 ↓↓↓ */
+    if (!data || typeof data !== 'object' || !Array.isArray(data.habits) || !Array.isArray(data.tasks)) return null;
+    data.habits = data.habits.filter(h => h && typeof h === 'object');
+    data.habits.forEach(h => {
+      h.archivedAt = h.archivedAt ? String(h.archivedAt) : (h.archived === true ? new Date().toISOString() : '');
+      h.notify = h.notify !== false;
+      h.notifyFreq = ['daily', 'weekly', 'monthly'].indexOf(h.notifyFreq) >= 0 ? h.notifyFreq : 'daily';
+      const nwd = Number(h.notifyWeekday);
+      h.notifyWeekday = (nwd >= 0 && nwd <= 6) ? Math.round(nwd) : 1;
+      const nmd = Number(h.notifyMonthday);
+      h.notifyMonthday = (nmd >= 1 && nmd <= 31) ? Math.round(nmd) : 1;
+      h.notifyNote = String(h.notifyNote || '');
+      /* 截止时刻只对「保持 × 单次目标」有意义，其他类型/多目标一律清空 */
+      const dl = String(h.deadline || '');
+      h.deadline = (h.type === 'build' && !h.med && (Number(h.target) || 1) <= 1
+        && /^([01]\d|2[0-3]):[0-5]\d$/.test(dl)) ? dl : '';
+      /* 小习惯 2.0：节奏字段。老数据没有这个键就不写，
+         schedOf() 缺省会按 daily 处理，因此不需要迁移。 */
+      if (h.sched && typeof h.sched === 'object') h.sched = schedOf(h);
+      /* 通知计划：结构校验，无此键不写（老数据零迁移，三处同步之二） */
+      if (h.notifyPlan && typeof h.notifyPlan === 'object') {
+        const npS = sanitizeNotifyPlan(h.notifyPlan);
+        if (npS) h.notifyPlan = npS; else delete h.notifyPlan;
+      }
+      const hu = Number(h.updatedAt);
+      h.updatedAt = (isFinite(hu) && hu > 0) ? hu : 0;
+    });
+    data.tasks = data.tasks.filter(t => t && typeof t === 'object');
+    data.tasks.forEach(t => {
+      t.repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
+      t.repeatTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.repeatTime || '')) ? t.repeatTime : '20:00';
+      /* 任务级渠道：复用 notifyPlan 清洗（v230），无此键不写 */
+      if (t.notifyPlan && typeof t.notifyPlan === 'object') {
+        const npT = sanitizeNotifyPlan(t.notifyPlan);
+        if (npT && npT.channels) t.notifyPlan = { channels: npT.channels }; else delete t.notifyPlan;
+      }
+      const due = t.due && /^\d{4}-\d{2}-\d{2}$/.test(String(t.due)) ? parseD(t.due) : null;
+      const wd = Number(t.repeatWeekday);
+      const rd = Number(t.repeatDay);
+      t.repeatWeekday = (wd >= 0 && wd <= 6) ? Math.round(wd) : (due ? due.getDay() : 0);
+      t.repeatDay = (rd >= 1 && rd <= 31) ? Math.round(rd) : (due ? due.getDate() : 1);
+      t.repeatNextId = String(t.repeatNextId || '');
+      t.repeatFrom = String(t.repeatFrom || '');
+      t.archivedAt = t.archivedAt ? String(t.archivedAt) : '';
+      t.notify = t.notify !== false;
+      t.notifyTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.notifyTime || '')) ? t.notifyTime : '09:00';
+      t.notifyNote = String(t.notifyNote || '');
+      /* v127 子任务：只留「有标题的对象」，顺便补 id 和布尔 done。
+         老数据没有这个字段，补成空数组，界面上不显示进度条。 */
+      if (!Array.isArray(t.subtasks)) t.subtasks = [];
+      t.subtasks = t.subtasks.filter(function (x) {
+        return x && typeof x === 'object' && String(x.title || '').trim() !== '';
+      }).map(function (x) {
+        return {
+          id: String(x.id || uid()),
+          title: String(x.title).slice(0, 80),
+          done: !!x.done
+        };
+      });
+      /* v276 任务评论：用户手写的过程记录，追加型；空文本丢弃，正文上限 2000 */
+      if (!Array.isArray(t.comments)) t.comments = [];
+      t.comments = t.comments.filter(function (x) {
+        return x && typeof x === 'object' && String(x.text || '').trim() !== '';
+      }).map(function (x) {
+        return {
+          id: String(x.id || uid()),
+          text: String(x.text).slice(0, 2000),
+          at: String(x.at || ''),
+          updatedAt: String(x.updatedAt || '')
+        };
+      });
+      /* 时间块：填了才在周视图里画真实色块，没填的落在「全天」行。
+         时长按 15 分钟对齐，范围 15 分钟–12 小时；0 表示没设。 */
+      t.startTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.startTime || '')) ? t.startTime : '';
+      const tDur = Number(t.duration);
+      t.duration = (isFinite(tDur) && tDur >= 15 && tDur <= 720) ? Math.round(tDur / 15) * 15 : 0;
+      /* v246 抽屉：优先级 3→4 档迁移（低→普通、中→中等、高→非常紧急），未知值归「普通」 */
+      if (!PRIO[t.priority] && PRIO_MIGRATE[t.priority]) t.priority = PRIO_MIGRATE[t.priority];
+      if (!PRIO[t.priority]) t.priority = '普通';
+      /* 开始日期：老数据缺省取创建日的日期部分，再退截止日；v287 起空串＝明确不设开始 */
+      if (t.startDate === undefined || t.startDate === null) {
+        const cd = String(t.createdAt || '').slice(0, 10);
+        t.startDate = /^\d{4}-\d{2}-\d{2}$/.test(cd) ? cd
+          : (/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || '')) ? String(t.due) : '');
+      } else if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.startDate))) {
+        t.startDate = '';
+      }
+      t.dueTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '';
+    });
+    if (Array.isArray(data.meds)) data.meds = data.meds.filter(m => m && typeof m === 'object');
+    data.weights = Array.isArray(data.weights) ? data.weights.map(normalizeWeightRecord).filter(Boolean) : [];
+    data.essays = Array.isArray(data.essays) ? data.essays.map(normalizeEssayRecord).filter(Boolean) : [];
+    data.bodyProfile = normalizeBodyProfile(data.bodyProfile);
+    if ((!data.bodyProfile.age || !data.bodyProfile.height) && data.weights.length) {
+      const latestWeight = data.weights.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
+      if (latestWeight && latestWeight.age && latestWeight.height) {
+        data.bodyProfile = normalizeBodyProfile({ age: latestWeight.age, height: latestWeight.height });
+      }
+    }
+    data.checks = normalizeChecks(data.checks, data.events);
+    data.notes = isPlainObject(data.notes) ? data.notes : {};
+    data.moods = normalizeMoods(data.moods);
+    data.events = Array.isArray(data.events) ? data.events : [];
+    data.cravings = normalizeCravings(data.cravings);
+    data.skips = normalizeSkips(data.skips);
+    data.packs = normalizePacks(data.packs);
+    data.notices = normalizeNotices(data.notices);
+    data.cardOrder = normalizeCardOrder(data.cardOrder);
+    data.cardOrderAt = Math.max(0, Math.round(Number(data.cardOrderAt) || 0));
+    data.money = normalizeMoney(data.money);
+    data.moneyAt = Math.max(0, Math.round(Number(data.moneyAt) || 0));
+    data.navOrder = normalizeNavOrder(data.navOrder);
+    data.navOrderAt = Math.max(0, Math.round(Number(data.navOrderAt) || 0));
+    data.countdowns = normalizeCountdowns(data.countdowns);
+    data.doses = isPlainObject(data.doses) ? data.doses : {};
+    /* v304：站内通知流水（新顶层字段，三处同步之一）。老数据没有这个键 → 规范化成空流水 */
+    data.notifyLog = notifyLogNorm(data.notifyLog);
+    migrateState(data);
+    /* 四个常驻模块（v170）：放在 migrateState 之后、Object.assign(seedState) 之前，
+       这样「老数据只有 habits」时能从锚点提取，而 seedState 的默认值不会覆盖用户的配置。 */
+    ensureModules(data);
+    return Object.assign(seedState(), data);
+      /* ↑↑↑ 到此为止 ↑↑↑ */
+    };
+  }
+
+  function normalizeState(data) {
+    if (!normalizeStateImpl) throw new Error('LB.bind 未调用：normalizeState 的依赖尚未注入');
+    return normalizeStateImpl(data);
+  }
+
+  const D = {};
+
+  function bind(deps) {
+    Object.assign(D, deps);                    /* 累积：批 2 的 5 个键 + 本批的 24 个共存 */
+    mergeStatesImpl = makeMergeStates(D);
+    normalizeStateImpl = makeNormalizeState(D);
+  }
 
   w.LB = w.LB || {};
   w.LB.bind = bind;
   w.LB.mergeStates = mergeStates;
+  w.LB.normalizeState = normalizeState;
 })(typeof window !== 'undefined' ? window : globalThis);
