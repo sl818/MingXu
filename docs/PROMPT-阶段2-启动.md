@@ -181,7 +181,7 @@
 | 2 | 抽 **`mergeStates`**（依赖最少：5 个）+ 改 `test-merge.mjs` 读 core.js + 用例 | `test-merge.mjs` 15/15；`--module data` 绿 |
 | 3 | 抽 **`normalizeState`**（24 个依赖）+ 用例 | `node --test` 绿；`--module habit --module quit --module calendar` 绿 |
 | 4 | 抽 `repairBackup`（26 个依赖）+ 用例 | `node --test` 绿；`--module data` 绿 |
-| 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + 文档口径回填 | 见第十节（完成后回报五问）；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
+| 5 | 收尾：`CHANGE-MAP` 一行 + 交接 + `--quick` 绿 14 + `gen_ai_context.py` 重算 + **版本 7 点同步升 v319** + 文档口径回填 | 见第十节（完成后回报五问）；`--full` 对比基线仍为 **120 / 118 / 0 / 2** |
 
 - 批 1 与批 5 必须跑 `--full --jobs 2 --retry`（约 34 分钟）；中间批跑相关模块，
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
@@ -254,6 +254,11 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
    （v317 → v318）+ SW 预缓存；**上线与出包不主动做**，等用户明确指令。
    ⚠ 批 1 上了 `ignoreSearch` 之后，版本同步从「纪律」变成「正确性前提」——漏 bump =
    用户长期看旧样式且永不自愈（见 §3.7）。
+   **★ 阶段 2 例外（2026-12-10 定）**：本阶段不部署，线上仍是 v317，中间版本没有客户端接收者。
+   故**版本号只在两处动**：批 1 已升 v318；批 5 收尾统一升 v319，同时同步 **7 个点**
+   （index 45 / 49 / 115 / 27419 / 370 + SW `CACHE` / `VER`），并全量重跑确认 120 / 118 / 0 / 2。
+   **批 2 / 3 / 4 一律不动版本号**——每多一次 bump 就多 7 个同步点、多一个「半同步」窗口。
+   例外前提是「不部署」；若中途要上线验证，此例外作废，恢复每批 bump。
 2. 不改任何 e2e 断言。**已授权的例外只有两条**，都限定「只改取源 / 常量，不改用例语义」，
    并且必须在交接里写明理由：
    - `test-merge.mjs` 的取源路径（`index.html` → `assets/core.js`）；
