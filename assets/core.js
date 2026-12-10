@@ -1,10 +1,11 @@
 (function (w) {
   'use strict';
-  /* 阶段 2：数据函数抽取。批 2 搬入 mergeStates，批 3 搬入 normalizeState。
-     依赖由 index.html 通过 bind 注入；D 是累积容器，两个实现共用一份。 */
+  /* 阶段 2：数据函数抽取。批 2 搬入 mergeStates，批 3 搬入 normalizeState，批 4 搬入 repairBackup。
+     依赖由 index.html 通过 bind 注入；D 是累积容器，三个实现共用一份。 */
 
   let mergeStatesImpl = null;
   let normalizeStateImpl = null;
+  let repairBackupImpl = null;
 
   function makeMergeStates(deps) {
     const { isPlainObject, mergeMoveModule, MODULE_KEYS, notifyLogMerge, mergeById } = deps;
@@ -421,16 +422,205 @@
     return normalizeStateImpl(data);
   }
 
+  function makeRepairBackup(deps) {
+    const { fmt, parseD, clamp, uid, TAGS, PRIO, PRIO_MIGRATE, STATUS, PINNED_IDS,
+            normalizeBodyProfile, normalizeWeightRecord, normalizeEssayRecord, normalizeModules,
+            normalizeChecks, normalizeCravings, normalizePacks, normalizeMoods, normalizeNotices,
+            normalizeCountdowns, SCHEMA_VERSION, notifyLogNorm, normalizeCardOrder, normalizeMoney,
+            schedOf, sanitizeNotifyPlan, normalizeNavOrder } = deps;
+    return function repairBackup(data) {
+      /* ↓↓↓ 原 index.html:24012–24183 的函数体，逐字照搬 ↓↓↓ */
+    const usedIds = new Set();
+    const fixId = (prefix, raw) => {
+      let id = String(raw == null ? '' : raw);
+      if (!id || usedIds.has(id)) id = prefix + uid();
+      usedIds.add(id);
+      return id;
+    };
+    const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+    const list = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object');
+    const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    const dateStr = v => {
+      const s = String(v || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+      return fmt(parseD(s)) === s ? s : '';
+    };
+
+    const habits = list(data.habits)
+      .filter(h => String(h.name || '').trim())
+      .map(h => {
+        const id = fixId('h_', h.id);
+        return Object.assign({}, h, {
+          id: id,
+          name: String(h.name).trim().slice(0, 20),
+          icon: String(h.icon || '✅').slice(0, 4),
+          type: (h.type === 'quit' || h.type === 'smoke') ? h.type : 'build',
+          target: clamp(parseInt(h.target, 10) || 1, 1, 99),
+          unit: String(h.unit || '次').slice(0, 4),
+          color: /^#[0-9a-f]{6}$/i.test(String(h.color || '')) ? String(h.color) : '#2f6f5e',
+          note: String(h.note || '').slice(0, 40),
+          pinned: PINNED_IDS.indexOf(id) >= 0,
+          med: id === 'h_med',
+          deadline: (String(h.type || 'build') === 'build' && (Number(h.target) || 1) <= 1
+            && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h.deadline || ''))) ? String(h.deadline) : '',
+          archivedAt: h.archivedAt ? String(h.archivedAt) : (h.archived === true ? new Date().toISOString() : ''),
+          /* 小习惯 2.0：节奏只做结构校验，非法值归一成 daily 而不是抛错 */
+          sched: (h.sched && typeof h.sched === 'object') ? schedOf(h) : undefined,
+          notifyPlan: (h.notifyPlan && typeof h.notifyPlan === 'object')
+            ? (sanitizeNotifyPlan(h.notifyPlan) || undefined) : undefined,
+          updatedAt: (Number(h.updatedAt) > 0) ? Number(h.updatedAt) : 0
+        });
+      });
+
+    const tasks = list(data.tasks)
+      .filter(t => String(t.title || '').trim())
+      .map(t => Object.assign({}, t, {
+        id: fixId('t_', t.id),
+        title: String(t.title).trim().slice(0, 80),
+        note: String(t.note || '').slice(0, 300),
+        status: has(STATUS, t.status) ? t.status : 'todo',
+        tag: has(TAGS, t.tag) ? t.tag : '其他',
+        priority: has(PRIO, t.priority) ? t.priority
+          : (PRIO_MIGRATE[t.priority] || '普通'),
+        startDate: (function (v) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return String(v);
+          const cd = String(t.createdAt || '').slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(cd)) return cd;
+          return dateStr(t.due);
+        })(t.startDate),
+        dueTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '',
+        due: dateStr(t.due),
+        doneAt: dateStr(t.doneAt) || null,
+        prevStatus: has(STATUS, t.prevStatus) ? t.prevStatus : '',
+        repeat: t.repeat === 'monthly' ? 'monthly' : 'none',
+        repeatTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.repeatTime || '')) ? t.repeatTime : '20:00',
+        repeatWeekday: (Number(t.repeatWeekday) >= 0 && Number(t.repeatWeekday) <= 6)
+          ? Math.round(Number(t.repeatWeekday))
+          : (dateStr(t.due) ? parseD(dateStr(t.due)).getDay() : 0),
+        repeatDay: (Number(t.repeatDay) >= 1 && Number(t.repeatDay) <= 31)
+          ? Math.round(Number(t.repeatDay))
+          : (dateStr(t.due) ? parseD(dateStr(t.due)).getDate() : 1),
+        repeatNextId: String(t.repeatNextId || ''),
+        repeatFrom: String(t.repeatFrom || ''),
+        comments: (Array.isArray(t.comments) ? t.comments : [])
+          .filter(c => c && typeof c === 'object' && String(c.text || '').trim() !== '')
+          .map(c => ({ id: String(c.id || uid()), text: String(c.text).slice(0, 2000),
+                       at: String(c.at || ''), updatedAt: String(c.updatedAt || '') }))
+      }));
+
+    const meds = list(data.meds)
+      .filter(m => String(m.name || '').trim())
+      .map(m => Object.assign({}, m, {
+        id: fixId('med_', m.id),
+        name: String(m.name).trim().slice(0, 30)
+      }));
+
+    const weights = list(data.weights)
+      .map(w => normalizeWeightRecord(w))
+      .filter(Boolean)
+      .map(w => Object.assign(w, { id: fixId('w_', w.id) }));
+
+    const essays = list(data.essays)
+      .map(e => normalizeEssayRecord(e))
+      .filter(Boolean)
+      .map(e => Object.assign(e, { id: fixId('e_', e.id) }));
+
+    let bodyProfile = normalizeBodyProfile(data.bodyProfile);
+    if ((!bodyProfile.age || !bodyProfile.height) && weights.length) {
+      const latestWeight = weights.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
+      if (latestWeight && latestWeight.age && latestWeight.height) {
+        bodyProfile = normalizeBodyProfile({ age: latestWeight.age, height: latestWeight.height });
+      }
+    }
+
+    const cleanChecks = normalizeChecks(data.checks, list(data.events));
+
+    const cleanDoses = {};
+    Object.keys(obj(data.doses)).forEach(d => {
+      const day = data.doses[d];
+      if (!dateStr(d) || !day || typeof day !== 'object' || Array.isArray(day)) return;
+      const outDay = {};
+      Object.keys(day).forEach(mid => {
+        const slots = day[mid];
+        if (!slots || typeof slots !== 'object' || Array.isArray(slots)) return;
+        const outSlots = {};
+        Object.keys(slots).forEach(slot => {
+          const entry = slots[slot];
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(slot) && slot.indexOf('prn_') !== 0) return;
+          if (entry && typeof entry === 'object' && !Array.isArray(entry)) outSlots[slot] = entry;
+        });
+        if (Object.keys(outSlots).length) outDay[mid] = outSlots;
+      });
+      if (Object.keys(outDay).length) cleanDoses[d] = outDay;
+    });
+
+    const cleanMoods = normalizeMoods(data.moods);
+
+    /* v78 前这里是「白名单」：只列上面这 14 个字段，其余一概丢弃。
+       v68 加进来的 cravings / packs、v71 的 notices、v75 的 cardOrder、v76 的 countdowns
+       全都没同步进来——导入那一刻它们被静默丢掉，紧接着 save() 又把这份残缺的 state
+       推上云端，等于把用户数据直接抹掉（导出是全量、导入是白名单，两边从来就不对称）。
+       现在改成：已知的新字段显式 normalize，**其余不认识的顶层键原样带过**。
+       多带一个无害字段的代价是零，漏记一次的代价是用户的数据。 */
+    const out = {
+      version: 2,
+      schemaVersion: SCHEMA_VERSION,
+      view: 'today',
+      habits: habits,
+      /* 模块配置：导入旧备份时 habits 里还有四条锚点，normalizeModules 会从它们提取 */
+      modules: normalizeModules(data.modules, habits),
+      modulesAt: Math.max(0, Math.round(Number(data.modulesAt) || 0)),
+      checks: cleanChecks,
+      notes: obj(data.notes),
+      moods: cleanMoods,
+      events: list(data.events),
+      meds: meds,
+      doses: cleanDoses,
+      tasks: tasks,
+      bodyProfile: bodyProfile,
+      weights: weights,
+      essays: essays,
+      cravings: normalizeCravings(data.cravings),
+      packs: normalizePacks(data.packs),
+      notices: normalizeNotices(data.notices),
+      /* v304：站内通知流水（新顶层字段，三处同步之二——漏这里导入备份会丢已读状态） */
+      notifyLog: notifyLogNorm(data.notifyLog),
+      countdowns: normalizeCountdowns(data.countdowns),
+      cardOrder: normalizeCardOrder(data.cardOrder),
+      cardOrderAt: Math.max(0, Math.round(Number(data.cardOrderAt) || 0)),
+      money: normalizeMoney(data.money),
+      moneyAt: Math.max(0, Math.round(Number(data.moneyAt) || 0)),
+      navOrder: normalizeNavOrder(data.navOrder),
+      navOrderAt: Math.max(0, Math.round(Number(data.navOrderAt) || 0))
+    };
+
+    /* 兜底：以后再加顶层字段也不会被这张表吃掉 */
+    Object.keys(data).forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(out, k)) return;
+      out[k] = data[k];
+    });
+    return out;
+      /* ↑↑↑ 到此为止 ↑↑↑ */
+    };
+  }
+
+  function repairBackup(data) {
+    if (!repairBackupImpl) throw new Error('LB.bind 未调用：repairBackup 的依赖尚未注入');
+    return repairBackupImpl(data);
+  }
+
   const D = {};
 
   function bind(deps) {
-    Object.assign(D, deps);                    /* 累积：批 2 的 5 个键 + 本批的 24 个共存 */
+    Object.assign(D, deps);                    /* 累积：批 2 的 5 + 批 3 的 23 + 批 4 的 7 = 35 个键（DI-35） */
     mergeStatesImpl = makeMergeStates(D);
     normalizeStateImpl = makeNormalizeState(D);
+    repairBackupImpl = makeRepairBackup(D);
   }
 
   w.LB = w.LB || {};
   w.LB.bind = bind;
   w.LB.mergeStates = mergeStates;
   w.LB.normalizeState = normalizeState;
+  w.LB.repairBackup = repairBackup;
 })(typeof window !== 'undefined' ? window : globalThis);

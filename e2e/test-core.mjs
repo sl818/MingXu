@@ -132,3 +132,76 @@ test('normalizeState 未 bind 必须抛错且提示 LB.bind', () => {
   assert.throws(() => fake7.LB.normalizeState({ habits: [], tasks: [] }), /LB\.bind 未调用/,
     '未 bind 就调用必须抛错，不许静默降级');
 });
+
+/* 阶段 2 批 4：repairBackup 的 26 个依赖。其中 19 个复用 normDeps()，
+   新增的 7 个在这里按「够用」实现——fmt 必须与 parseD 互逆，
+   否则 dateStr() 会把合法日期判成非法并清空，用例就测不出真实行为。 */
+function backupDeps() {
+  const pad = n => String(n).padStart(2, '0');
+  let seq = 0;
+  return Object.assign(fullDeps(), {
+    fmt: d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    TAGS: { '健康': '#2f7d5c', '生活': '#8a6524', '工作': '#9a5a2f', '学习': '#6b5b8e', '其他': '#6f7468' },
+    STATUS: { todo: '未开始', doing: '进行中', done: '已完成', cancelled: '已取消' },
+    PINNED_IDS: ['h_med', 'h_water'],
+    normalizeModules: raw => (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}),
+    SCHEMA_VERSION: 6,
+    uid: () => 'bk' + (++seq)
+  });
+}
+
+test('repairBackup 正常还原：导出备份形状 → 带 version / schemaVersion，habits 每条都有 id', () => {
+  const fake8 = {};
+  new Function('window', src)(fake8);
+  fake8.LB.bind(backupDeps());
+  const data = {
+    habits: [{ id: 'h1', name: '喝水', type: 'build', target: 8, unit: '杯', icon: '💧' }],
+    tasks: [{ id: 't1', title: '写周报', status: 'todo', tag: '工作', priority: '普通', due: '2026-12-10' }],
+    checks: { '2026-12-09': { h1: 1 } },
+    money: { debts: [], log: [] }
+  };
+  const r = fake8.LB.repairBackup(data);
+  assert.strictEqual(r.version, 2, '还原结果必须带 version=2');
+  assert.strictEqual(r.schemaVersion, 6, 'schemaVersion 应取 SCHEMA_VERSION');
+  assert.strictEqual(r.habits.length, 1, '名称非空的习惯应保留');
+  assert.ok(r.habits.every(h => typeof h.id === 'string' && h.id), '每条 habits 都必须有 id');
+  assert.strictEqual(r.habits[0].id, 'h1', '合法 id 应原样保留');
+  assert.deepStrictEqual(r.checks, data.checks, 'checks 应经 normalizeChecks 原样带过');
+  assert.strictEqual(r.money, data.money, 'money 应经 normalizeMoney 原样带过');
+});
+
+test('repairBackup 旧备份缺字段：其余顶层键补成空结构，未知键原样带过', () => {
+  const fake9 = {};
+  new Function('window', src)(fake9);
+  fake9.LB.bind(backupDeps());
+  let r;
+  assert.doesNotThrow(() => {
+    r = fake9.LB.repairBackup({ habits: [], tasks: [], customKey: { keep: 1 } });
+  }, '缺字段的旧备份不应抛错');
+  assert.deepStrictEqual(r.checks, {}, 'checks 缺省应为空对象');
+  assert.deepStrictEqual(r.moods, {}, 'moods 缺省应为空对象');
+  assert.deepStrictEqual(r.doses, {}, 'doses 缺省应为空对象');
+  assert.deepStrictEqual(r.modules, {}, 'modules 缺省应为空对象');
+  assert.deepStrictEqual(r.money, {}, 'money 缺省应为空对象');
+  assert.deepStrictEqual(r.notifyLog, { items: [] }, 'notifyLog 缺省应走规范化并补空流水');
+  assert.deepStrictEqual(r.cravings, [], 'cravings 缺省应为空数组');
+  assert.deepStrictEqual(r.countdowns, [], 'countdowns 缺省应为空数组');
+  assert.deepStrictEqual(r.customKey, { keep: 1 },
+    '不认识的顶层键必须原样带过（兜底：以后再加顶层字段也不会被吃掉）');
+});
+
+test('repairBackup 空对象：返回骨架对象且不抛错', () => {
+  const fake10 = {};
+  new Function('window', src)(fake10);
+  fake10.LB.bind(backupDeps());
+  let r;
+  assert.doesNotThrow(() => { r = fake10.LB.repairBackup({}); }, '空对象不应抛错');
+  assert.strictEqual(r.version, 2, '骨架也必须带 version=2');
+  assert.strictEqual(r.view, 'today', 'view 必须重置为 today');
+  assert.deepStrictEqual(r.habits, [], 'habits 应为空数组');
+  assert.deepStrictEqual(r.tasks, [], 'tasks 应为空数组');
+  assert.deepStrictEqual(r.meds, [], 'meds 应为空数组');
+  assert.deepStrictEqual(r.weights, [], 'weights 应为空数组');
+  assert.deepStrictEqual(r.essays, [], 'essays 应为空数组');
+});
