@@ -20,6 +20,9 @@
 2. `index.html` 留同名 `function` 包装（**必须是 function 声明，`VIEWS` 顶层立即求值**）。
 3. 版本 **v323**：`?v=323` **11 处** + `APP_VERSION` + SW `CACHE` / `VER` = **14 点**。
 4. SW `ASSETS` 增一行。
+5. **修 SW 的版本串双 v 缺陷**（方案 A，见 §四 交付 6）——这是既存缺陷，不是本批引入，
+   但本批本来就要改 SW 的 `ASSETS` 与 `CACHE`，一次改动 + 一次 `--full` 同时覆盖。
+6. **给这个缺陷加一条守护**（见 §四 交付 7，已获授权）。
 
 **不做**
 
@@ -27,7 +30,7 @@
 - 不搬区块内任何 `return LB.domain.xxx(...)` 的一行包装（先 `grep -n` 数清，逐个跳过）
 - 不改 UI、不动 `render()` / `ACTIONS` / `bindView` 本体、不部署、不修 known-red
 
-**估时**：实现 2.5–3h ｜ 验收 1.5h。
+**估时**：实现 2.5–3.5h ｜ 验收 1.5h（含 SW 改造与守护）。
 
 ---
 
@@ -111,6 +114,43 @@ SW `ASSETS` 增 `'./assets/ui/money.js?v=' + VER`，`CACHE` 改 `lifeboard-shell
 
 ### 交付 5 · `check-doc-anchors.py` 语料 += 1（已授权）
 
+### 交付 6 · SW 版本串改造（既存缺陷，本批顺手修）
+
+**缺陷**：`service-worker.js:5` 是 `const VER = 'v322'`（带 v），而 `ASSETS` 写成
+`'./assets/app.css?v=' + VER` → 拼出 **`?v=v322`**；`index.html` 里却是 **`?v=322`**。
+两串不一致，只因 `service-worker.js:90` 用了 `caches.match(request, { ignoreSearch: true })`
+才没暴露。缺陷于 `2ba9e8f`（v128）引入，存活约 190 个版本。
+
+**改法（方案 A，语义最干净）**：
+
+```js
+const VER = '323';                            /* 纯数字串，与 index.html 的 ?v= 逐字符对齐 */
+const CACHE = 'lifeboard-shell-v' + VER;      /* 派生，不手写 */
+```
+
+- `CACHE` 必须改成派生，**不许**同时保留 `'lifeboard-shell-v323'` 字面量（两处定义 = 又一个新的双源）。
+- `ASSETS` 的 10 行 `'?v=' + VER` 保持不动，改完自动得到 `?v=323`。
+- **第 4 行那句注释要改**：原文「HTML 里也是同一个版本串」是错的（正是它掩盖了不一致），
+  改成「HTML 的 `?v=` 与本文的 `VER` 必须是同一个数字串」。
+- **不要顺手去掉 `ignoreSearch`**。那是缓存匹配语义变更，要单独一批评估。
+- 改完验证 `CACHE` 仍等于 `lifeboard-shell-v323`（与旧命名同构，老用户不会多下一次全量）。
+
+### 交付 7 · 给双 v 加守护（**本条已获授权，第 5 条例外**）
+
+在 `e2e/verify-notify-center.py` 里加一条断言（它已经是「版本一致性」的归属地）：
+
+> 读 `service-worker.js` 的 `const VER` 值，断言 `'v' + VER === APP_VERSION`。
+
+实现注意：
+
+- 用正则取 `const VER = '([^']+)'` 与 `const APP_VERSION = '([^']+)'`，**不要**把值写死在测试里。
+- 断言失败时的报错信息要带两个实际值，例：`SW VER='v322' ≠ APP_VERSION='v323'`。
+- **必须做负向对照**：把 SW 的 `VER` 临时改成 `'999'`，确认该脚本变红，贴输出，再恢复。
+
+理由留档：这个缺陷活了 190 个版本，根因是 `grep -rl "service-worker" e2e/*.py` 零命中——
+没有任何脚本核对这两个串。方案 A 从结构上消除了双 v，但「VER 与 APP_VERSION 同步」仍需人工，
+这条断言就是那个人的替代品。
+
 ---
 
 ## 五、验收
@@ -151,6 +191,19 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                  # 11
 
 每项贴「操作前值 / 操作后值」。**不要求刷新后保持**（第 14 条坑：金钱数据是落库的，但视图状态不是）。
 
+**SW 版本串一致性机检（本批新增，缺一不可）**
+
+```bash
+grep -c "?v=v" service-worker.js              # 必须 0（双 v 已消除）
+grep -c "'?v=' + VER" service-worker.js       # 期望 10（2 css + 8 js）
+grep -E "^const VER" service-worker.js        # 应为 '323'
+grep -E "^const CACHE" service-worker.js      # 应为 'lifeboard-shell-v' + VER（派生）
+grep -oE "\?v=[0-9]+" index.html | sort -u    # 只应出现 ?v=323
+```
+
+最后一条是**正向对照**：SW 拼出的版本与 `index.html` 的 `?v=` 必须逐字符相同。
+改前 `?v=v322` vs `?v=322`，改后两边都是 `?v=323`。
+
 **首屏双冒烟**：`file://` + http 各一次，0 error；贴 `Object.keys(LB.ui)` 与 `money` 导出项数。
 
 ---
@@ -163,6 +216,8 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                  # 11
 4. 不动 `render()` / `ACTIONS` / `bindView` 本体；不修 known-red。
 5. **验收通过、统筹书面放行后**才提交推送。
 6. 不部署、不出包。
+7. **不改 `caches.match` 的 `ignoreSearch`**。双 v 修完不等于可以收紧缓存匹配——那是行为变更，
+   要单独一批评估（改错会让离线直接白屏）。本批只动字符串来源。
 
 ---
 
@@ -188,6 +243,7 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                  # 11
 8. 四条防线输出。
 9. `--module money` / `nav` / 两个手跑 / `--full` 汇总。
 10. 双冒烟 + `Object.keys(LB.ui)` + `check-doc-anchors` + 两笔 commit 的 stat 与 SHA 判定。
+11. **SW 改造实测**：五条机检输出（含 `?v=v` 计数为 0）+ `CACHE` 派生后的实际值 + 守护断言的**负向对照输出**。
 
 ---
 
@@ -239,3 +295,19 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                  # 11
 | 全量基线 | 120 条；批 3 实测 **118 绿 / 0 红 / 已知 2 / 2513.7s** |
 
 **数字会漂移，写进回报前自己 `grep -n` 复测。**
+
+### 附加 · SW 双 v 缺陷（2026-12-10 22:48 实测 @ `789c23e`）
+
+| 观测 | 值 |
+|---|---|
+| `service-worker.js:5` | `const VER = 'v322'`（**带 v**） |
+| `service-worker.js:11–19` | `'./assets/app.css?v=' + VER` → 拼出 **`?v=v322`** |
+| `index.html` 全部 `?v=` | **`?v=322`**（10 处，不带 v）→ 两串不一致 |
+| 为何未暴露 | `service-worker.js:90` `caches.match(request, { ignoreSearch: true })` |
+| 引入提交 | `2ba9e8f`（v128），约 190 个版本前 |
+| 测试守护 | **无**（`grep -rl "service-worker" e2e/*.py` 零命中） |
+| 第 4 行注释 | 「HTML 里也是同一个版本串」——**这句是错的**，正是不一致被掩盖的认知根源 |
+
+影响分级：**当前无功能故障**（`ignoreSearch` 让页面请求仍能命中预缓存）。
+隐患一（高）：一旦 `ignoreSearch` 被去掉或收窄，10 个预缓存项全部失效，离线取不到 CSS/JS。
+隐患二（中）：缓存键与页面引用永远不同，无法做到「改版本号 = 换新键」的精确汰换。 
