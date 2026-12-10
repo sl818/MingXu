@@ -16,8 +16,8 @@ function extractFunction(src, name) {
 }
 
 const isPlainObjectSrc = extractFunction(html, 'isPlainObject');
-const mergeStatesSrc = extractFunction(html, 'mergeStates');
 const mergeMoveSrc = extractFunction(html, 'mergeMoveModule');
+const mergeByIdSrc = extractFunction(html, 'mergeById');
 /* v304 站内通知中心起 mergeStates 会调 notifyLogMerge，而它又依赖
    notifyLogNorm / notifyLogLater —— 三个都得抠出来注入，否则 ReferenceError。 */
 const notifyLogLaterSrc = extractFunction(html, 'notifyLogLater');
@@ -26,6 +26,7 @@ const notifyLogMergeSrc = extractFunction(html, 'notifyLogMerge');
 
 const isPlainObject = new Function('return ' + isPlainObjectSrc)();
 const mergeMoveModule = new Function('isPlainObject', 'return ' + mergeMoveSrc)(isPlainObject);
+const mergeById = new Function('return ' + mergeByIdSrc)();
 const notifyLogLater = new Function('return ' + notifyLogLaterSrc)();
 const notifyLogNorm = new Function('return ' + notifyLogNormSrc)();
 const notifyLogMerge = new Function('notifyLogNorm', 'notifyLogLater',
@@ -34,9 +35,19 @@ const notifyLogMerge = new Function('notifyLogNorm', 'notifyLogLater',
 const mkMatch = html.match(/const\s+MODULE_KEYS\s*=\s*\[([^\]]*)\]/);
 if (!mkMatch) throw new Error('MODULE_KEYS not found');
 const MODULE_KEYS = eval('[' + mkMatch[1] + ']');
-const mergeStates = new Function('isPlainObject', 'mergeMoveModule', 'MODULE_KEYS',
-  'notifyLogMerge',
-  'return ' + mergeStatesSrc)(isPlainObject, mergeMoveModule, MODULE_KEYS, notifyLogMerge);
+/* 阶段 2 批 2：mergeStates 已搬入 assets/core.js，不再从 index.html 抠函数。
+   五个依赖仍从 index.html 抠（与线上同一份源码），装配后 LB.bind 注入再调用。 */
+const coreSrc = fs.readFileSync('assets/core.js', 'utf8');
+const win = {};
+new Function('window', coreSrc)(win);          // 经典脚本，不是模块
+win.LB.bind({
+  isPlainObject: isPlainObject,
+  mergeMoveModule: mergeMoveModule,
+  MODULE_KEYS: MODULE_KEYS,
+  notifyLogMerge: notifyLogMerge,
+  mergeById: mergeById
+});
+const mergeStates = win.LB.mergeStates;
 
 let pass = 0, fail = 0;
 function eq(actual, expected, name) {
@@ -156,6 +167,24 @@ console.log('场景 I：一侧没有 skips 字段 → 不报错');
   const local = { habits: [], tasks: [], checks: {}, skips: { '2026-11-18': { a: 1 } }, moods: {}, doses: {}, notes: {}, events: [] };
   const m = mergeStates(remote, local);
   eq(m.skips['2026-11-18'], { a: 1 }, '旧客户端没有这个字段也能合并');
+}
+
+console.log('场景 L：清债按 id 合并（mergeById）—— 同 id 取 u 更大的，单边新增保留');
+{
+  const remote = {
+    habits: [], tasks: [], checks: {}, moods: {}, doses: {}, notes: {}, events: [], bodyProfile: {},
+    money: { debts: [{ id: 'd1', name: '信用卡', balance: 5000, u: 1 }, { id: 'd2', name: '房贷', balance: 90000, u: 3 }] },
+    moneyAt: 1
+  };
+  const local = {
+    habits: [], tasks: [], checks: {}, moods: {}, doses: {}, notes: {}, events: [], bodyProfile: {},
+    money: { debts: [{ id: 'd1', name: '信用卡', balance: 4200, u: 5 }, { id: 'd3', name: '车贷', balance: 70000, u: 2 }] },
+    moneyAt: 1
+  };
+  const m = mergeStates(remote, local);
+  eq(m.money.debts.map(d => [d.id, d.balance]).sort(),
+    [['d1', 4200], ['d2', 90000], ['d3', 70000]],
+    '同 id 取 u 更大的本地份（4200），单边新增 d2/d3 都保留');
 }
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');

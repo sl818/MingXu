@@ -133,6 +133,12 @@ def main():
     if os.path.exists(app_css_path):
         app_css = load(app_css_path)
     all_code = index + app_css + backend_src + root_php + tools_src
+    # 阶段 2 批 2：数据函数开始搬入 assets/core.js（mergeStates 及其内嵌 mergeByDay /
+    # mergeChecksByDay 等辅助）。语料不含这份，DATA-MODEL 里对这些函数的引用会全部变成
+    # 「函数不存在」的假报错——与 v116 把 CSS 外移后必须纳入 app.css 同理，只改取源。
+    core_js_path = os.path.join(ROOT, 'assets', 'core.js')
+    core_js = load(core_js_path) if os.path.exists(core_js_path) else ''
+    all_code += core_js
 
     themes_css = ''
     themes_dir = os.path.join(ROOT, 'themes')
