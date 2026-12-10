@@ -18,7 +18,9 @@
 
 1. 搬主区块 `11,820–12,973`（`moneySubtitle` → `saveMoneyDebt` 结束）。
 2. `index.html` 留同名 `function` 包装（**必须是 function 声明，`VIEWS` 顶层立即求值**）。
-3. 版本 **v323**：`?v=323` **11 处** + `APP_VERSION` + SW `CACHE` / `VER` = **14 点**。
+3. 版本 **v323**：`?v=323` **11 处**（`index.html`）+ `APP_VERSION = 'v323'`；
+   SW 侧 `VER` 为**纯数字 `'323'`**、`CACHE` 为派生——这两处**不再含 `v323` 字面量**。
+   同步位置仍是 14 个（11 + 1 + 2），但**不能再用 `grep -c v323` 去数 SW**（交付 6 改了形态）。
 4. SW `ASSETS` 增一行。
 5. **修 SW 的版本串双 v 缺陷**（方案 A，见 §四 交付 6）——这是既存缺陷，不是本批引入，
    但本批本来就要改 SW 的 `ASSETS` 与 `CACHE`，一次改动 + 一次 `--full` 同时覆盖。
@@ -105,12 +107,16 @@ ls e2e-logs 2>/dev/null | wc -l    # 应为 0（跑闸门前先挪走）
 
 `<script>` 顺序：`17 → 34 → tools → domain → core → essay → breathe → water → calendar → money → 主 IIFE`（**10 个**）。
 
-版本 **14 点**，两层数清：
+版本同步，三个层面：
 
-- `grep -c "?v=323"` 期望 **11**：2 css + 8 script + SW 注册
-- 另 3 处非 `?v=`：`APP_VERSION`、SW `CACHE`、SW `VER`
+- `grep -c "?v=323" index.html` 期望 **11**：2 css + 8 script + SW 注册
+- `APP_VERSION = 'v323'`
+- SW 侧**由交付 6 处理**：`VER = '323'`（纯数字）+ `CACHE = 'lifeboard-shell-v' + VER`（派生）
 
-SW `ASSETS` 增 `'./assets/ui/money.js?v=' + VER`，`CACHE` 改 `lifeboard-shell-v323`。
+SW `ASSETS` 增 `'./assets/ui/money.js?v=' + VER`。
+
+> ⚠ **不要在交付 4 里手写 `CACHE = 'lifeboard-shell-v323'`**。交付 6 要求 `CACHE` 由 `VER` 派生，
+> 两处都写就等于亲手造一个新的双源——正是本批要修的那个缺陷。
 
 ### 交付 5 · `check-doc-anchors.py` 语料 += 1（已授权）
 
@@ -121,19 +127,22 @@ SW `ASSETS` 增 `'./assets/ui/money.js?v=' + VER`，`CACHE` 改 `lifeboard-shell
 两串不一致，只因 `service-worker.js:90` 用了 `caches.match(request, { ignoreSearch: true })`
 才没暴露。缺陷于 `2ba9e8f`（v128）引入，存活约 190 个版本。
 
-**改法（方案 A，语义最干净）**：
+**改法（方案 A，语义最干净）——三件事必须一起做，顺序不能错**：
+
+当前文件顺序是 `CACHE`(3) 在 `VER`(5) **之前**。若原地把 `CACHE` 改成 `'lifeboard-shell-v' + VER`，
+会命中 **TDZ**（`const` 无提升，`Cannot access 'VER' before initialization`），SW 在 `install` 前就抛错 →
+**注册失败、无缓存**，而报错不在页面上，只表现为「离线外壳全废」。所以：
 
 ```js
-const VER = '323';                            /* 纯数字串，与 index.html 的 ?v= 逐字符对齐 */
-const CACHE = 'lifeboard-shell-v' + VER;      /* 派生，不手写 */
+/* 带 ?v= 的资源：HTML 的 ?v= 与本文的 VER 必须是同一个数字串，发版时一起改 */
+const VER = '323';                            /* ① 提到 CACHE 之前；纯数字，无 v 前缀 */
+const CACHE = 'lifeboard-shell-v' + VER;      /* ② 派生，不手写；实际值仍 lifeboard-shell-v323 */
+const ASSETS = [                              /* ③ 10 行 '?v=' + VER 保持不动 */
 ```
 
-- `CACHE` 必须改成派生，**不许**同时保留 `'lifeboard-shell-v323'` 字面量（两处定义 = 又一个新的双源）。
-- `ASSETS` 的 10 行 `'?v=' + VER` 保持不动，改完自动得到 `?v=323`。
-- **第 4 行那句注释要改**：原文「HTML 里也是同一个版本串」是错的（正是它掩盖了不一致），
-  改成「HTML 的 `?v=` 与本文的 `VER` 必须是同一个数字串」。
+- `CACHE` 必须派生，**不许**同时保留 `'lifeboard-shell-v323'` 字面量（两处定义 = 又一个新的双源）。
+- **第 4 行注释要改**：原文「HTML 里也是同一个版本串」是错的（正是不一致被掩盖的认知根源）。
 - **不要顺手去掉 `ignoreSearch`**。那是缓存匹配语义变更，要单独一批评估。
-- 改完验证 `CACHE` 仍等于 `lifeboard-shell-v323`（与旧命名同构，老用户不会多下一次全量）。
 
 ### 交付 7 · 给双 v 加守护（**本条已获授权，第 5 条例外**）
 
@@ -194,12 +203,15 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                  # 11
 **SW 版本串一致性机检（本批新增，缺一不可）**
 
 ```bash
-grep -c "?v=v" service-worker.js              # 必须 0（双 v 已消除）
-grep -c "'?v=' + VER" service-worker.js       # 期望 10（2 css + 8 js）
-grep -E "^const VER" service-worker.js        # 应为 '323'
-grep -E "^const CACHE" service-worker.js      # 应为 'lifeboard-shell-v' + VER（派生）
-grep -oE "\?v=[0-9]+" index.html | sort -u    # 只应出现 ?v=323
+grep -E "^const VER = '[0-9]+';" service-worker.js   # 命中即证明 VER 无 v 前缀（强判据）
+grep -c "?v=' + VER" service-worker.js               # 改前 9 → 改后 10（2 css + 8 js）
+grep -E "^const CACHE" service-worker.js             # 应为 'lifeboard-shell-v' + VER（派生）
+grep -oE "\?v=[0-9]+" index.html | sort -u           # 只应出现 ?v=323
 ```
+
+> ⚠ **两条常见的错命令，别用**（我第一版写错过）：
+> `grep -c "?v=v"` 恒为 0——源码里从来没有 `?v=v` 这个字面量，它是拼接产物，改前改后都是 0，证明不了任何事；
+> `grep -c "'?v=' + VER"` 也多了一个前置单引号，实际命中 0。正确模式是 `?v=' + VER`。
 
 最后一条是**正向对照**：SW 拼出的版本与 `index.html` 的 `?v=` 必须逐字符相同。
 改前 `?v=v322` vs `?v=322`，改后两边都是 `?v=323`。
@@ -238,7 +250,7 @@ grep -oE "\?v=[0-9]+" index.html | sort -u    # 只应出现 ?v=323
 3. `grep "return LB.domain\."` 在 11,820–12,973 区间的输出（证明跳过清单完整）。
 4. 搬运量 + 「N 个函数 / N 个真一致 / 差异 0」+ 比对方式。
 5. `<script>` 实际行号与顺序（10 个）。
-6. 版本 14 点实测。
+6. 版本同步实测：`?v=323` 计数（期望 11）+ `APP_VERSION` + SW 侧按交付 6 形态（`VER` 纯数字、`CACHE` 派生）。
 7. 三次 `state` 写入验证（操作前 / 操作后）。
 8. 四条防线输出。
 9. `--module money` / `nav` / 两个手跑 / `--full` 汇总。
