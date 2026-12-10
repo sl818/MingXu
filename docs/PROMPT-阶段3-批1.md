@@ -26,6 +26,15 @@
 **估时**：实现 3–4h ｜ 验收 1.5h（5 个模块 + 1 次 `--full` 约 35 分钟）。
 **这一批是全程唯一「同时动注入表 + 新增三个文件 + 首次改变加载顺序」的批次，风险密度最高。红了不要往下推。**
 
+**执行顺序（交付 1 是审批点，等待期不空转）**
+
+```
+交付 1（出清单）→ 停，等「范围批准」
+  ↓ 等待期间并行做：交付 5（bind）→ 交付 7（三条用例 + 两段故意红）→ 交付 6（script/SW/v320）
+  ↓ 收到批准后一口气做：交付 2（tools.js）→ 交付 3（domain.js）→ 交付 4（essay.js）
+  ↓ 然后统一验收（§五），中途不再停
+```
+
 ---
 
 ## 二、必读（4 份，≤15 分钟）
@@ -104,8 +113,16 @@ function bind(deps) {
 3. `essay.js` 的范围：`15,508–15,857` + `21,755–21,893` 两块的确切函数边界。
 4. 拟改的 `bind` 新实现（10 行以内，形如逐键 `getOwnPropertyDescriptor` 判断）。
 
-> **审批口径**：统筹只审「范围与分层」，不审代码风格。回报后停，等「范围批准」再进交付 2。
-> 预计等待 10–30 分钟。**未获批就搬代码 = 违规**。
+> **审批口径**：统筹只审「范围与分层」，不审方案与代码风格。清单**三列足够**：
+> 函数名 / 自由变量 / 是否仅依赖 L0。
+> **看到 `state`、`document`、`LB.` 出现在第三列（或自由变量列）的任何一行，立刻停**——
+> 那说明该函数不属 `domain`，要重新划界，不许硬塞。
+>
+> **等待期不要空转**，先做与范围无关的四件事（全部不依赖 domain 边界）：
+> 交付 5（`bind` 改造）、交付 7 的三条机制用例与 `test-core` 骨架、交付 6 的三个 `<script>` 装配与
+> SW `ASSETS`、版本 v320 七点。做完这些再等清单，不浪费。
+>
+> **清单获批后一口气搬完（交付 2/3/4），中途不再停。**
 
 ### 交付 2 · `assets/tools.js`（L0）
 
@@ -137,14 +154,11 @@ function bind(deps) {
 
 ```js
 function bind(deps) {
-  Object.keys(deps).forEach(function (k) {
-    var d = Object.getOwnPropertyDescriptor(deps, k);
-    if (d && (d.get || d.set)) {
-      Object.defineProperty(D, k, { get: d.get, set: d.set, enumerable: true, configurable: true });
-    } else {
-      D[k] = deps[k];
-    }
-  });
+  /* 不用 Object.assign：它会把 accessor 立即求值成数据属性（读冻结、写不回宿主）。
+     defineProperty 逐键写回 D，天然是「覆盖单键、保留其余」，累积语义不变。 */
+  for (const k of Object.keys(deps)) {
+    Object.defineProperty(D, k, Object.getOwnPropertyDescriptor(deps, k));
+  }
   mergeStatesImpl = makeMergeStates(D);
   normalizeStateImpl = makeNormalizeState(D);
   repairBackupImpl = makeRepairBackup(D);
@@ -153,9 +167,12 @@ function bind(deps) {
 
 要求：
 
-- **不改**三个 `makeXxx(D)` 的调用方式；35 个既有键走 `else` 分支，行为不变。
-- `core.js` 行数会变（+8 行左右），**核心文件行数变化不影响 `index.html`**。
-- 新增两条 `test-core.mjs` 用例（见交付 7），**用例必须能抓到「退回 Object.assign」这种坏实现**。
+- **不改**三个 `makeXxx(D)` 的调用方式；35 个既有键是数据属性，`getOwnPropertyDescriptor` 直传即等价。
+- **必须保留「累积」语义**：`D` 始终是同一个对象，逐键覆盖、其余保留。
+  ⚠ **绝对不许改成 `D = deps` / `Object.assign` 之外的「整体替换」写法**——
+  `test-merge.mjs` 只 bind 5 个键，一改成整体替换，前三批的 impl 立刻拿不到依赖，
+  现象会伪装成「测试环境问题」，极难查。
+- `core.js` 行数会变（约 +6 行），不影响 `index.html`。
 
 ### 交付 6 · `index.html` 接入 + 版本 v320
 
@@ -176,16 +193,27 @@ function bind(deps) {
 3. `service-worker.js` 的 `ASSETS` 增三行，写成 `'./assets/xxx.js?v=' + VER`，**不写死 320**。
 4. `ASSETS` 变了 → `CACHE` 名必须变（`lifeboard-shell-v320`）。
 
-### 交付 7 · `e2e/test-core.mjs` 增两条（10 → 12）
+### 交付 7 · `e2e/test-core.mjs` 增三条（10 → 13）
 
 ```js
-test('可写绑定：setter 回写到宿主（不是写进 D）', () => { /* host 变 */ });
-test('可写绑定：只给 getter 时不回写宿主（判别力）', () => { /* host 不变 */ });
+test('可写绑定：setter 回写到宿主（不是写进 D）', ...);   // 断言 宿主 === 'x'
+test('可写绑定：只给 getter 时不回写宿主（判别力）', ...);  // 断言 宿主不变
+test('可写绑定：二次 bind 累积，前 35 键仍在且可读', ...);  // 先 35 键、再 5 键
 ```
 
-**必须做一次「故意红」自证**：先把 `bind` 的实现临时退回 `Object.assign`，跑 `node --test e2e/test-core.mjs`，
-确认**正向用例变红**，把那段红输出贴进回报，再恢复 `defineProperty` 重跑至 12/12。
-没有这段「故意红」输出，视为交付 7 未完成——这是本批唯一能证明测试有判别力的方式。
+第三条是给未来重写 `bind` 的人留的防线：没有它，累积语义只存在于注释里。
+验证方式——先 `bind` 一份含 `mergeStates` 全部依赖的 35 键对象，再 `bind` 一个只含 5 键的对象，
+断言此前 35 键里的任意一个（如 `SCHEMA_VERSION`）仍可读到。
+
+**必须做两次「故意红」自证，缺一即交付 7 未完成：**
+
+| 破坏方式 | 哪条必须红 | 证明什么 |
+|---|---|---|
+| `bind` 退回 `Object.assign` | **正向用例** | 它测的是宿主，不是 `D` 自己的属性 |
+| 删掉注入的 `set view` | **反向用例** | 反向用例真的能区分「有 setter / 无 setter」 |
+
+两段都要贴红输出（含失败断言原文 + 所在行），然后恢复、重跑至 **13 / 13**。
+没有这两段，本批无法证明测试有判别力——这是全程唯一一次能证明的机会。
 
 ---
 
@@ -194,7 +222,7 @@ test('可写绑定：只给 getter 时不回写宿主（判别力）', () => { /
 ```bash
 PY=C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python.exe
 
-node --test e2e/test-core.mjs      # 12 / 12
+node --test e2e/test-core.mjs      # 13 / 13
 node e2e/test-merge.mjs            # 16 / 16
 
 # 五个模块，逐个跑（--module 每次只能给一个）
@@ -283,7 +311,8 @@ else echo "未同步 HEAD=$h origin-main=$r"; fi
 3. `domain.js` 的**逐函数逐字节比对结果**：「N 个函数 / N 个真一致 / 差异 0」+ 比对方式。
 4. `essay.js` 搬了哪几个函数、各自行号区间、正文是否逐字节一致。
 5. `bind` 改造前后的 `core.js` diff（`git diff` 片段）。
-6. **「故意红」的输出**：退回 `Object.assign` 时哪条用例红、红在哪一行断言；恢复后 12/12。
+6. **两段「故意红」的输出**（各含失败断言原文与行号）：① `bind` 退回 `Object.assign` → 正向用例红；
+   ② 删掉 `set view` → 反向用例红；恢复后 **13 / 13**。
 7. `index.html` 里 `<script>` 的**实际六行顺序**（原样贴）。
 8. 版本 7 点 + SW `ASSETS` 三行的实测：`grep -c '?v=320'`（期望 4）、`grep -c "v320"`（期望 6）、`ASSETS` 三行原文。
 9. 五模块 + 全量的汇总行（总数/绿/红/已知/用时/退出码），`--full` 从 `e2e-logs/full-b1.log` 读。

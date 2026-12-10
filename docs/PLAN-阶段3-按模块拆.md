@@ -262,7 +262,7 @@ setter 真实路径延后到**批 7（quit）**。替代防线见 §9.2，四条
 ```bash
 PY=C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python.exe
 
-node --test e2e/test-core.mjs          # 批 1 起 12 条（原 10 + 2 条 setter）
+node --test e2e/test-core.mjs          # 批 1 起 13 条（原 10 + 3 条机制：正向 / 反向 / 累积）
 node e2e/test-merge.mjs                # 16 条
 $PY tools/run_e2e.py --module <本批>    # 一次一个，多次调用
 $PY tools/run_e2e.py --full --jobs 2 --retry > e2e-logs/full-<批号>.log 2>&1
@@ -273,10 +273,16 @@ echo "FULL_EXIT=$?"                    # 与上一行同一次调用
 
 ### 9.2 setter 的四条防线（缺一不可）
 
-1. **正向用例**：`bind` 给了 get/set → `D.view = 'x'` → 从宿主读回 `x`。
+1. **正向用例**：`bind` 给了 get/set → `LB.view = 'x'` → **宿主变量 `=== 'x'`**（不是断言 `LB.view`，
+   后者在 `Object.assign` 拍平后也绿）。
 2. **反向用例（判别力证明）**：只给 getter、不给 setter → 写回后**宿主值不变**。
-   没有这条，正向用例在 setter 断掉时也可能绿（测的是自己写的桩）。
-   以上两条进 `e2e/test-core.mjs`，批 1 落地。
+   没有这条，正向用例在 setter 断掉时也可能绿。
+3. **累积用例**：先 `bind` 35 键、再 `bind` 5 键 → 断言前 35 键仍在且可读。
+   这条是给未来重写 `bind` 的人留的——没有它，累积语义只存在于注释里
+   （`test-merge.mjs` 只 bind 5 个键，一旦 `bind` 被改成整体替换，前三批的 impl 立刻拿不到依赖，
+   现象会像「测试环境问题」）。
+
+以上三条进 `e2e/test-core.mjs`，批 1 落地，总用例 **10 → 13**。
 3. **裸写清零（两步，先证文件在、再计数；每批贴两条输出，不自报）**：
 
    ```bash
