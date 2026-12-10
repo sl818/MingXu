@@ -132,8 +132,18 @@ for (const k of Object.keys(deps)) {
 1. **只镜 accessor**（当前仅 `state` / `view` 两个），不把 35 个键铺到 `LB` 上，避免与
    `LB.bind` / `LB.mergeStates` 等既有导出撞名；`hasOwnProperty` 守卫已兜住撞名，但撞名即视为设计错误，要改名。
 2. **`LB.state` / `LB.view` 是 L4 读写宿主的唯一通道**，不得绕过它去改 `D`。
-3. **禁止整体替换**：`LB.state = {}` 会重置全局状态。L4 只允许字段级写（`LB.state.tasks.push(...)`）或
-   在确实需要整体迁移时调用既有迁移函数，不许直接赋值一个新对象。
+3. **禁止整体替换 `LB.state` 本身**：`LB.state = {}` 会重置全局状态，必须禁止。
+   但**「字段级写」有两种形态，都允许**（批 4 澄清，2026-12-10 23:00）：
+
+   | 形态 | 例子 | 判定 |
+   |---|---|---|
+   | 改子对象内部 | `LB.state.tasks.push(...)` | 允许 |
+   | **替换子对象**（copy-on-write） | `LB.state.money = m`（`m` 是 `normalizeMoney()` 的深拷贝） | **允许**，这是既有设计 |
+   | 替换整个 state | `LB.state = {...}` | **禁止** |
+
+   判据：赋值左侧是否只有 `LB.state.<一个字段>`。是 → 允许；只有 `LB.state` → 禁止。
+   把 `LB.state.money = m` 改写成 `LB.state.money.debts.push(...)` 是**语义变更**（从 copy-on-write 变成原地改共享对象），
+   不属于「等价搬移」，不许做。
 
 镜像的 `configurable` 必须为 true（对象字面量 accessor 默认即是），否则第二次 `bind` 无法重定义。
 
