@@ -126,12 +126,12 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html   # 11（另有 let st
 | 3 | `assets/domain.js`（L1） | 只依赖 L0 | 纯函数，无 DOM / 无 state |
 | 4 | `assets/core.js`（L3） | 只依赖 L1 | 现有 626 行，`bind` 由 index.html 调用 |
 | 5 | `assets/views/*.js`（L4） | L0–L3 | 文件之间**不许互相 require**；跨视图调用走 `LB.views.x` |
-| 6 | `<script>` L5（index.html 内联 IIFE） | 全部 | 末尾 `render(); cloudInit(); checkResetToken();`（26,936–26,938） |
+| 6 | `<script>` L5（index.html 内联 IIFE） | 全部 | 末尾 `iconSpriteHtml()`（26,934）→ `render()`（26,935）→ `cloudInit()`（26,936）→ `checkResetToken()`（26,937） |
 
 ### 4.2 三条硬约束
 
 1. **`window.LB.bind({...})` 必须发生在任何 L4 文件执行其函数之前**。L4 文件在顶层只注册、不执行。
-2. **`state` 初始化（1,608）→ `bind`（1,621）→ 首次 `render()`（26,936）** 的相对顺序与现在完全一致。
+2. **`state` 初始化（1,608）→ `bind`（1,621）→ 首次 `render()`（26,935）** 的相对顺序与现在完全一致。
 3. **首屏用例**：批 1 起每批必跑 `verify-three-layouts.py` + `verify-nav-order.py`（`nav` 模块）。
 
 ---
@@ -205,7 +205,13 @@ setter 真实路径延后到**批 7（quit）**。替代防线见 §9.2，四条
 - 与 `tools.js` 同属 L0/L1，分开两批会导致 `LB.bind` 的注入表被改两次（第一次指 `index.html`、
   第二次指 `tools.js`），多一次半同步窗口，正是阶段 2 要避免的那类浪费。
 
-**这一条超出你的并批授权，请在批 PLAN 时一并确认或否决。** 若否决，改为 12 批（domain 独立为批 2）。
+**已追认（2026-12-10 15:14）：11 批按现表执行。** 附三个条件，已并入 §8 批 1 与 §9.3：
+
+1. `domain.js` **逐函数逐字节比对**（不是抽样），回报给「N 个函数 / N 个真一致 / 差异 0」，
+   方式照阶段 2：`git show HEAD^:index.html` 切片 vs 新文件正文。
+2. 批 1 加跑 `--module calendar` 与 `--module stats`（ICS 与统计口径的调用方就在这两个模块；
+   `--full` 虽覆盖，模块级能早 30 分钟定位）。批 1 = **5 个模块 + 1 次全量**（`essay`/`data`/`calendar`/`stats`/`nav`）。
+3. 批 1 红的归因顺序写进提示词：红在 `calendar` / `stats` / `notify` → **先怀疑 `domain.js` 搬错或加载顺序，再怀疑环境**。
 
 ---
 
@@ -216,7 +222,7 @@ setter 真实路径延后到**批 7（quit）**。替代防线见 §9.2，四条
 
 | 批 | 文件域（业务域） | 代码区块（行号） | 体量 | 验收模块 | 补充脚本（手跑） |
 |---|---|---|---|---|---|
-| 1 | **tools.js（L0）+ domain.js（L1）+ essay.js 试点** | 124–146；日期/金额/统计口径/ICS/MD 待定界；15,508–15,857；21,755–21,893 | ≈2.7k | `essay` · `data` | — |
+| 1 | **tools.js（L0）+ domain.js（L1）+ essay.js 试点** | 124–146；日期/金额/统计口径/ICS/MD 待定界；15,508–15,857；21,755–21,893 | ≈2.7k | `essay` · `data` · `calendar` · `stats` · `nav` | — |
 | 2 | **habits 域：breathe.js + water.js** | 9,809–10,013；22,493–22,578；10,027–10,197；22,346–22,453 | ≈570 | `habit`（仅覆盖习惯卡） | `verify-breath.py` · `verify-breathe-page.py` · `verify-water.py` |
 | 3 | **plan.js（a）：日历 + 周视图 + 倒数日** | 8,334–8,614；8,631–8,742；8,753–9,209 | ≈846 | `calendar` | `verify-countdown-notify.py` |
 | 4 | **plan.js（b）：计划 + 预算 + 清债** | 13,127–13,235；13,271–13,654；12,603–12,836；12,962–13,095 | ≈1.0k | `money` | `verify-budget-actions.py` |
@@ -271,8 +277,14 @@ echo "FULL_EXIT=$?"                    # 与上一行同一次调用
 2. **反向用例（判别力证明）**：只给 getter、不给 setter → 写回后**宿主值不变**。
    没有这条，正向用例在 setter 断掉时也可能绿（测的是自己写的桩）。
    以上两条进 `e2e/test-core.mjs`，批 1 落地。
-3. **裸写清零（机检，每批贴输出，不自报）**：
-   `grep -cE "(^|[^.[:alnum:]_])(state|view)[[:space:]]*=[^=]" assets/views/<本批文件>` **必须为 0**。
+3. **裸写清零（两步，先证文件在、再计数；每批贴两条输出，不自报）**：
+
+   ```bash
+   test -f assets/domain/xxx.js && echo EXISTS     # 先证明文件在：grep 对不存在的文件也输出 0、退出码 2
+   grep -cE "^[[:space:]]*(state|view)[[:space:]]*=[^=]" assets/domain/xxx.js   # 必须 0
+   ```
+
+   口径与 §3.3 对齐（行首缩进后）；**不再用 `[^.[:alnum:]_]`**——它会把行首空格算进去，两处口径会打架。
 4. **赋值一致性**：`grep -cE "^[[:space:]]+(state|view)[[:space:]]*=[^=]" index.html` 搬后与搬前一致
    （搬移只改包装不改调用点；数字变了说明误改了别处）。
 
@@ -281,6 +293,12 @@ echo "FULL_EXIT=$?"                    # 与上一行同一次调用
 - `nav` 模块（`verify-three-layouts` + `verify-nav-order`）——首屏与切页防线。
 - `python e2e/check-doc-anchors.py`。
 - `git show --stat --oneline HEAD` 逐行核对（改动清单以它为准，不看提示词里手写的列表）。
+
+### 9.4 归因顺序（批 1 起生效，写进每批提示词）
+
+红出现在 `calendar` / `stats` / `notify` → **先怀疑 `domain.js` 搬错或加载顺序，再怀疑环境**。
+理由是这三个模块是 L1 的主要调用方：domain 一旦搬错（日期偏移、金额精度、统计口径），
+最先在这三处显形；而环境类假红（端口、`icalendar`、超时）通常表现为整个脚本启动失败而非断言红。
 
 ---
 
@@ -299,7 +317,7 @@ echo "FULL_EXIT=$?"                    # 与上一行同一次调用
 | `render(` 调用 | 264 处 |
 | `render()` 本体 | 18,923–19,029（107 行，分派器，13 个局部声明） |
 | `ACTIONS` 表 | 24,678 |
-| `let state` / `bind` / 首次 `render()` | 1,608 / 1,621 / 26,936 |
+| `let state` / `bind` / 首次 `render()` | 1,608 / 1,621 / 26,935 |
 
 ### A.2 裸绑定写分布（需 setter 的行，口径见 §3.3）
 
