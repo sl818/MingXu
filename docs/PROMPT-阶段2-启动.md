@@ -186,6 +186,14 @@
 - 批 1 与批 5 必须跑 `--full --jobs 2 --retry`（约 34 分钟）；中间批跑相关模块，
   但**每批都要跑 `node --test e2e/test-core.mjs`**。
 - 每批落盘后立刻单独 commit（`git add <具体文件>`，禁 `-A` / `.`）。
+- **`tools/impact.py` 在批 2–4 期间不可用**：`e2e/contracts.json`（head `1fc38f6`）与
+  `docs/PHP-CALLS.md`（head `68c6d0f`）自批 1 改产品文件后即过期，工具按设计**不自动重建**。
+  替代做法：`grep -rn "<符号名>" e2e/*.py e2e/*.mjs` 得手工清单，并在回报里**贴命令与结果**
+  （不接受「已 grep」这种自报）；**批 5 统一跑** `python tools/gen_contracts.py` +
+  `python tools/gen_ai_context.py` 重建，并在交接记录重建前后的行数。
+- ⚠ **改动清单不要手工列**：批 2 曾按提示词里写死的「5 个文件」核对，实际提交是 5 个但组成不同
+  （`service-worker.js` 未改、`check-doc-anchors.py` 改了）。从批 3 起，验收改为
+  **`git show --stat --oneline HEAD` 逐行核对**：出现在提交里但不在计划内的文件，必须给出理由。
 - **顺序按依赖数从小到大**（5 → 24 → 26），让注入机制先在最小面上建起来；`mergeStates` 另有
   `test-merge.mjs` 的 15 条断言兜底，是三个函数里验证强度最高的一个，先搬它错得最快也最响。
 
@@ -259,14 +267,19 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
    （index 45 / 49 / 115 / 27419 / 370 + SW `CACHE` / `VER`），并全量重跑确认 120 / 118 / 0 / 2。
    **批 2 / 3 / 4 一律不动版本号**——每多一次 bump 就多 7 个同步点、多一个「半同步」窗口。
    例外前提是「不部署」；若中途要上线验证，此例外作废，恢复每批 bump。
-2. 不改任何 e2e 断言。**已授权的例外只有两条**，都限定「只改取源 / 常量，不改用例语义」，
-   并且必须在交接里写明理由：
+2. 不改任何 e2e 断言。**已授权例外见下**（不再写死条数，新增须统筹书面同意），
+   都限定「只改取源 / 常量，不改用例语义」，并且必须在交接里写明理由：
    - `test-merge.mjs` 的取源路径（`index.html` → `assets/core.js`）；
    - `verify-notify-center.py` 的两处静态假设：取源改为「`index.html` + `assets/core.js` 联合」、
      `?v=` 计数由 3 改 4。理由：v318 新增 `<script src="assets/core.js?v=318">` 是第 4 处；
      且批 2/3/4 把三函数搬走后，该脚本 174–176 行的「函数体内有某字符串」断言会逐批转红，
      一次改完优于分三批各红一次。（2026-12-09 批 1 实测：该红为 `?v=318 出现 4 次`，
      是计划内行为变更，不是产品缺陷。）
+   - `check-doc-anchors.py` 的扫描语料纳入 `assets/core.js`（+6 行，只追加语料，不改匹配规则）。
+     理由：函数搬走后，`docs/DATA-MODEL.md` 对 `mergeByDay()` 这类**内嵌辅助**的引用会变成
+     「函数不存在」的假报错；与 v116 把 CSS 外移后纳入 `app.css`、v282 外移主题后纳入
+     `theme-v2.css` 同类。负向对照已做：临时移走 `assets/core.js` 时该检查器仍准确报出
+     `[函数不存在] mergeByDay()` 一条，说明它没有因此放过真实缺失。
 3. 不改 `index.html` 文件名（147 个 `.py` + `test-merge.mjs` 直接引用它）。
 4. 不做阶段 3（按模块拆）与任何 UI 改版。
 5. 三个已知产品缺陷（`verify-habit-feedback` / `verify-site-mail` 两条 known-red、
