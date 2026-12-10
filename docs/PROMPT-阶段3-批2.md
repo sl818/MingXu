@@ -1,7 +1,10 @@
 # 阶段 3 · 批 2 提示词 · 水 / 呼吸业务域（breathe.js + water.js）
 
 > 读者：阶段 3 批 2 的执行会话。**本文件自包含**。
-> 基线 HEAD `dd5a256`（v320；其前两个提交仅 docs，产品文件自 `09fdc00` 起未变）｜`index.html` **26,511 行**｜`core.js` 639 行
+> **基线不写死 commit**——写死必过期：每加一个 docs 提交就落后一次（批 1、批 2 各踩过一回）。
+> 判据改用四项硬指标：`index.html` **26,511 行**、`core.js` **639 行**、`?v=320` **7 处**、
+> `APP_VERSION` 为 **v320**。四项对上即产品文件未变，HEAD 停在哪个 docs 提交都不影响。
+> 产品文件最后改动于 `09fdc00`（阶段 3 批 1）。
 > 统筹方实测数据见 §十；**行号一律当场重量，不许抄本文**。
 
 ---
@@ -50,7 +53,7 @@
 ## 三、现状自检（先跑，偏差立即停报）
 
 ```bash
-git log -3 && git status --porcelain -uno      # HEAD 应为 0c7b039；-uno 应为空
+git log -3 && git status --porcelain -uno      # -uno 必须为空；HEAD 不校验 commit，只要求产品文件未变
 wc -l index.html assets/core.js                # 26511 / 639
 grep -c "?v=320" index.html                    # 7
 node --test e2e/test-core.mjs                  # 13 / 13
