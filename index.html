@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=320">
+<link rel="stylesheet" href="assets/app.css?v=321">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=320">
+<link rel="stylesheet" href="assets/theme-v2.css?v=321">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -112,10 +112,12 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
-<script src="assets/tools.js?v=320"></script>
-<script src="assets/domain/domain.js?v=320"></script>
-<script src="assets/core.js?v=320"></script>
-<script src="assets/ui/essay.js?v=320"></script>
+<script src="assets/tools.js?v=321"></script>
+<script src="assets/domain/domain.js?v=321"></script>
+<script src="assets/core.js?v=321"></script>
+<script src="assets/ui/essay.js?v=321"></script>
+<script src="assets/ui/breathe.js?v=321"></script>
+<script src="assets/ui/water.js?v=321"></script>
 
 <script>
 (function () {
@@ -350,7 +352,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v320';
+  const APP_VERSION = 'v321';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -669,17 +671,7 @@
 
   /* 478 提醒的默认时间点 —— 每天几组就几个点，在 07:00–21:00 之间铺开。
      只是「建议值」，用户可以在提醒区逐个改。（上限常量 BREATHE_MAX_GROUPS 在工具常量区） */
-  function breatheDefaultTimes(n) {
-    const k = Math.max(1, Math.min(BREATHE_MAX_GROUPS, Math.round(Number(n) || 1)));
-    const from = 7 * 60, to = 21 * 60;
-    const out = [];
-    for (let i = 0; i < k; i++) {
-      /* 先落到 5 分钟刻度，再转成 HH:MM（先除后加，顺序反了会算出 45:30 这种非法值） */
-      const mm = k === 1 ? 15 * 60 : Math.round((from + (to - from) * (i / (k - 1))) / 5) * 5;
-      out.push(pad2(Math.floor(mm / 60) % 24) + ':' + pad2(mm % 60));
-    }
-    return out;
-  }
+  function breatheDefaultTimes(n) { return LB.ui.breathe.breatheDefaultTimes(n); }
 
   /* v200：算出 k 个「互不相同」的时间点 —— 保留用户已经改过的，只补缺口。
      ① 先收旧值里合法且不重复的（按原顺序，前几组的时间点不会被挪）
@@ -688,46 +680,7 @@
      为什么不能「扩容时整体重算 dflt(k)」：那会把用户改过的前几个点冲掉，比原问题更糟。
      为什么必须去重：后端推送去重键是「日期|kind|id|时刻」，两个时刻相同 → 第二条被
      唯一索引吃掉，那一组就永远收不到提醒（v196 复查问题 ①）。 */
-  function breatheFillTimes(olds, k) {
-    const n = Math.max(1, Math.min(BREATHE_MAX_GROUPS, Math.round(Number(k) || 1)));
-    const TIME_OK = function (s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || '')); };
-    const src = Array.isArray(olds) ? olds : [];
-    const used = {};
-    const out = new Array(n).fill('');
-    /* 第一轮：按**位置**收旧值里合法且不重复的 —— 位置固定，第 N 组还是第 N 组 */
-    for (let i = 0; i < n; i++) {
-      const s = String(src[i] || '');
-      if (TIME_OK(s) && !used[s]) {
-        used[s] = 1;
-        out[i] = s;
-      }
-    }
-    /* 第二轮：空位优先取 dflt 里还没被占用的（用户心里的「建议值」还是那几个） */
-    const dflt = breatheDefaultTimes(n);
-    for (let i = 0; i < n; i++) {
-      if (out[i]) continue;
-      const t = dflt.filter(function (x) { return !used[x]; })[0];
-      if (t) {
-        used[t] = 1;
-        out[i] = t;
-      }
-    }
-    /* 第三轮：还空着的（用户填了重复值、dflt 又用完了）→ 07:00–21:00 找空档 */
-    for (let i = 0; i < n; i++) {
-      if (out[i]) continue;
-      for (let m = 7 * 60; m <= 21 * 60; m += 5) {
-        const t = pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
-        if (used[t]) continue;
-        used[t] = 1;
-        out[i] = t;
-        break;
-      }
-    }
-    /* v204：按时间升序返回。线上拟真测试发现：1 组 15:00 → 改 3 组，会得出
-       15:00 / 07:00 / 14:00 这种乱序（保留旧值 + 追加缺口的必然结果）。
-       「第 N 个时间点 = 第 N 组」的语义要求它单调递增，所以这里统一排一次。 */
-    return out.filter(Boolean).sort(function (a, b) { return a < b ? -1 : (a > b ? 1 : 0); });
-  }
+  function breatheFillTimes(olds, k) { return LB.ui.breathe.breatheFillTimes(olds, k); }
 
   function moduleDefaults(key) {
     const iso = new Date().toISOString();
@@ -1602,6 +1555,14 @@
           normalizeMoney 12722 / schedOf 15013 / sanitizeNotifyPlan 15062 / normalizeNavOrder 18341）。
         bind 只把引用存进 D，不在此处执行它们。 */
   window.LB.bind({
+    /* 阶段 3 批 2：可写通道（L4 用 LB.state / LB.view 读写宿主的唯一入口）。
+       get/set 必须成对注入 —— 只给 getter 时 `state = v` 在模块作用域里要么落成
+       局部变量、要么严格模式抛错，前者不报错、不白屏，只是状态不回写，比崩溃难查。
+       bind 只把 accessor 镜像到 LB，35 个普通键不铺开（PLAN §3.4 第 1 条）。 */
+    get state() { return state; },
+    set state(v) { state = v; },
+    get view() { return view; },
+    set view(v) { view = v; },
     /* mergeStates 的 5 个（isPlainObject 与 normalizeState 共用，不重复写） */
     isPlainObject: isPlainObject,
     mergeMoveModule: mergeMoveModule,
@@ -1641,6 +1602,26 @@
     normalizeModules: normalizeModules,
     SCHEMA_VERSION: SCHEMA_VERSION
   });
+
+  /* 阶段 3 批 2（v321）：L4 业务域（水 / 呼吸）的宿主依赖注入。
+     函数与常量在 init 里直接赋值；两个 let 变量（notifyRoute / breatheStatRange）走 getter，
+     否则 init 那一刻的快照会冻结——之后 ACTIONS 改了值，L4 读到的还是旧的（不报错、只算错）。
+     必须在 LB.bind 之后、首次 render() 之前调用。 */
+  (function () {
+    const host = {
+      countOf: countOf, met: met, streakOn: streakOn,
+      moduleDefaults: moduleDefaults, moduleAsHabit: moduleAsHabit, vitalCard: vitalCard,
+      fmtDur: fmtDur, humanDuration: humanDuration,
+      moveStatLineSvg: moveStatLineSvg, moveStatBarsHtml: moveStatBarsHtml,
+      notifyBoardChannels: notifyBoardChannels, notifyRouteLoad: notifyRouteLoad,
+      saveModuleNotifyChannels: saveModuleNotifyChannels,
+      save: save, render: render, notify: notify, isPlainObject: isPlainObject,
+      get notifyRoute() { return notifyRoute; },
+      get breatheStatRange() { return breatheStatRange; }
+    };
+    LB.ui.breathe.init(host);
+    LB.ui.water.init(host);
+  })();
   /* 刷新停在当前页：切页时写 hash（replaceState 不产生历史）。
      hash 的校验与恢复延后到启动段（VIEWS 是 const，这里有 TDZ），先存裸值。 */
   const bootHash = decodeURIComponent((location.hash || '').replace(/^#/, ''));
@@ -6855,111 +6836,22 @@
   /* 喝水：毫升换算 / 上次时刻 / 今日时间线
      规则：前 (n-1) 杯按 perMl，最后一杯补齐到目标总量（2300 - 8×250 = 300 ml）。
      checks 里仍存「次数」，所以历史数据不用迁移。 */
-  function waterTimesN(h) { return Math.max(1, Math.min(24, Math.round(Number(h.target) || 9))); }
-  function waterPerMl(h) { return Math.max(50, Math.round(Number(h.perMl) || 250)); }
-  function waterGoalMl(h) {
-    const n = waterTimesN(h), per = waterPerMl(h);
-    return Math.max(Number(h.goalMl) || n * per, n * per);
-  }
-  function waterMlOf(h, count) {
-    const n = waterTimesN(h), per = waterPerMl(h);
-    const lastMl = waterGoalMl(h) - (n - 1) * per;
-    const c = Math.max(0, Math.round(count));
-    if (c <= 0) return 0;
-    if (c < n) return c * per;
-    return (n - 1) * per + lastMl + (c - n) * per;
-  }
-  function waterLastAt(h, d) {
-    if (d !== todayStr() || !Array.isArray(state.events)) return null;
-    for (let i = state.events.length - 1; i >= 0; i--) {
-      const e = state.events[i];
-      if (e && e.id === h.id && e.d === d && Number(e.delta) > 0) {
-        const at = new Date(e.at);
-        if (!isNaN(at.getTime())) return at;
-      }
-    }
-    return null;
-  }
+  function waterTimesN(h) { return LB.ui.water.waterTimesN(h); }
+  function waterPerMl(h) { return LB.ui.water.waterPerMl(h); }
+  function waterGoalMl(h) { return LB.ui.water.waterGoalMl(h); }
+  function waterMlOf(h, count) { return LB.ui.water.waterMlOf(h, count); }
+  function waterLastAt(h, d) { return LB.ui.water.waterLastAt(h, d); }
   /* 今日每次喝水的时刻；5 分钟内的连点合并成一条（14:45 ×3） */
-  function waterDayTimes(h, d) {
-    if (!Array.isArray(state.events)) return [];
-    const raw = [];
-    state.events.forEach(e => {
-      if (!e || e.id !== h.id || e.d !== d || Number(e.delta) <= 0) return;
-      const at = new Date(e.at);
-      if (!isNaN(at.getTime())) raw.push(at);
-    });
-    raw.sort((a, b) => a - b);
-    const merged = [];
-    raw.forEach(at => {
-      const last = merged[merged.length - 1];
-      if (last && at.getTime() - last.at.getTime() < 5 * 60000) { last.n++; return; }
-      merged.push({ at, n: 1 });
-    });
-    return merged.map(x => ({
-      at: x.at,
-      n: x.n,
-      label: pad2(x.at.getHours()) + ':' + pad2(x.at.getMinutes()) + (x.n > 1 ? ' ×' + x.n : '')
-    }));
-  }
+  function waterDayTimes(h, d) { return LB.ui.water.waterDayTimes(h, d); }
 
   /* 右上：近 7 天迷你柱（均量只算前 6 天，今天还没过完） */
-  function waterWeekHtml(h) {
-    const today = todayStr();
-    const goal = waterGoalMl(h) || 1;
-    const days = [];
-    let sum = 0, cnt = 0;
-    for (let i = 6; i >= 0; i--) {
-      const ds = fmt(addDays(new Date(), -i));
-      const ml = waterMlOf(h, countOf(ds, h.id));
-      days.push({ ds, ml, today: ds === today });
-      if (i >= 1) { sum += ml; cnt++; }
-    }
-    const avg = cnt ? Math.round(sum / cnt) : 0;
-    const bars = days.map(d => {
-      const cls = 'height:' + Math.min(100, Math.max(0, d.ml / goal * 100)).toFixed(1) + '%';
-      return '<i class="' + (d.ml > 0 ? 'has' : '') + (d.today ? ' is-today' : '') + '"' +
-        ' style="' + cls + '" title="' + d.ds.slice(5) + ' · ' + d.ml + ' ml"></i>';
-    }).join('');
-    return '<div class="water-week">' +
-      '<div class="ww-bars">' + bars + '</div>' +
-      '<span class="ww-avg">近 7 天均<b>' + avg + '</b>ml</span>' +
-    '</div>';
-  }
+  function waterWeekHtml(h) { return LB.ui.water.waterWeekHtml(h); }
 
   /* 底部：06:00–23:00 分布条 */
-  function waterDistHtml(h, d) {
-    const list = waterDayTimes(h, d);
-    if (!list.length) return '';
-    const S = 6 * 60, E = 23 * 60;
-    const pct = t => {
-      const m = t.getHours() * 60 + t.getMinutes();
-      return Math.max(0, Math.min(100, (m - S) / (E - S) * 100));
-    };
-    const dots = list.map(x =>
-      '<i style="left:' + pct(x.at).toFixed(2) + '%" title="' + x.label + '"></i>').join('');
-    const ticks = [6, 9, 12, 15, 18, 21].map(t =>
-      '<span style="left:' + pct(new Date(2000, 0, 1, t, 0)).toFixed(2) + '%">' + pad2(t) + '</span>').join('');
-    return '<div class="water-dist">' +
-      '<div class="wd-track">' + dots + '</div>' +
-      '<div class="wd-axis">' + ticks + '</div>' +
-    '</div>';
-  }
+  function waterDistHtml(h, d) { return LB.ui.water.waterDistHtml(h, d); }
 
   /* 节奏建议：还剩几杯、离 22:00 还有多久、建议多久一杯 */
-  function waterPaceText(h, count) {
-    const n = waterTimesN(h);
-    const left = n - Math.max(0, Math.round(count));
-    if (left <= 0) return '';
-    const now = new Date();
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    const remain = 22 * 60 - nowMin;
-    if (remain <= 0) return '已经过了 22:00，还差 ' + left + ' 杯；睡前别一次灌太多';
-    if (remain < 20) return '离 22:00 只剩 ' + remain + ' 分钟，还差 ' + left + ' 杯，有点赶';
-    const gap = Math.round(remain / left);
-    if (gap < 15) return '离 22:00 还有 ' + humanDuration(remain) + '，还差 ' + left + ' 杯，得赶一赶';
-    return '离 22:00 还有 ' + humanDuration(remain) + ' · 还差 ' + left + ' 杯 · 建议每 ' + gap + ' 分钟一杯';
-  }
+  function waterPaceText(h, count) { return LB.ui.water.waterPaceText(h, count); }
 
   /* ============================================================
      运动卡：本周七段环 + 连续 / 本月 / 上次 / 习惯时刻
@@ -9747,406 +9639,45 @@
      ============================================================ */
   let breatheStatRange = 7;   /* 页内统计的日期档位：近7天 / 近1月 / 近3月 / 全部 */
 
-  function breatheModule() {
-    return (state.modules && state.modules.breathe) ? state.modules.breathe : moduleDefaults('breathe');
-  }
-  function breatheGroups(m) { return Math.max(1, Math.min(BREATHE_MAX_GROUPS, Math.round(Number(m.groups) || 1))); }
-  function breatheCycles(m) { return Math.max(1, Math.min(8, Math.round(Number(m.cycles) || 4))); }
+  function breatheModule() { return LB.ui.breathe.breatheModule(); }
+  function breatheGroups(m) { return LB.ui.breathe.breatheGroups(m); }
+  function breatheCycles(m) { return LB.ui.breathe.breatheCycles(m); }
 
-  function breatheHead(m) {
-    const g = breatheGroups(m), c = breatheCycles(m);
-    return '<div class="page-head">' +
-      '<div><h2>478呼吸法</h2><p class="sub">4-7-8 呼吸 · 每天 <b>' + g + '</b> 组 · 每组 <b>' + c +
-        '</b> 次循环 · 一组约 <b>' + fmtDur(c * 19) + '</b></p></div>' +
-    '</div>';
-  }
+  function breatheHead(m) { return LB.ui.breathe.breatheHead(m); }
 
-  function breatheBenefitsHtml() {
-    const items = [
-      ['🌬️', '快速镇静', '长呼气能较快激活副交感神经，心率跟着慢下来，人容易静下来。'],
-      ['😌', '缓解焦虑', '把注意力放在数秒数上，紧张感会跟着每一次呼气散掉。'],
-      ['💤', '改善睡眠', '睡前做一组，配合鼻吸口呼，身体会更快滑进深睡。'],
-      ['🧠', '提升专注', '稳定的呼吸节奏帮你收敛思绪，把注意力拉回当下。'],
-      ['❤️', '稳定血压', '规律练习有助血管张力稳定，坚持越久收益越明显。'],
-      ['🫁', '温和练肺', '屏息与深呼吸交替，是对呼吸肌一次不费力的训练。']
-    ].map(function (it) {
-      return '<div class="w-benefit"><span class="ico">' + it[0] + '</span><b>' + it[1] + '</b><p>' + it[2] + '</p></div>';
-    }).join('');
-    return '<section class="panel"><h3 class="w-sec-title">478呼吸法的介绍</h3>' +
-      '<p class="w-sec-lead">4-7-8 呼吸把注意力交给呼吸本身，是最容易上手的放松练习之一。</p>' +
-      '<div class="w-benefit-grid">' + items + '</div>' +
-      '<div class="w-sci"><b>怎么做</b>　吸气 4 秒 → 屏息 7 秒 → 呼气 8 秒，一组做 4 次循环（约 1 分 16 秒）。' +
-        '刚开始屏息 7 秒会略感憋气，可以先把循环减到 2–3 次，熟练了再加回来。</div>' +
-    '</section>';
-  }
+  function breatheBenefitsHtml() { return LB.ui.breathe.breatheBenefitsHtml(); }
 
-  function breatheSettingsHtml(m) {
-    const g = breatheGroups(m), c = breatheCycles(m);
-    return '<section class="panel"><h3 class="w-sec-title">478呼吸法设置</h3>' +
-      '<p class="w-sec-lead">设置直接在本页完成，不再跳出对话框。</p>' +
-      '<div class="w-locked"><span class="ico">🌬️</span><b>478呼吸法</b>' +
-        '<span class="lock">🔒 图标、名称、颜色与备注由系统固定，不可修改</span></div>' +
-      /* v200：novalidate + 输入框不设 max —— 否则浏览器原生校验会在 submit 之前把提交拦掉，
-         用户点「保存设置」毫无反应（代码里的 clamp 根本走不到）。范围交给保存时收敛并回填。 */
-      '<form id="breathe-settings-form" novalidate>' +
-        '<div class="w-fields br-fields">' +
-          '<div class="w-field"><span class="f-label">每天几组 <span class="unit">(组)</span></span>' +
-            '<input name="groups" type="number" min="1" step="1" value="' + g + '"><small>1–' + BREATHE_MAX_GROUPS + ' 组，提醒时间点跟着组数走</small></div>' +
-          '<div class="w-field"><span class="f-label">每组循环次数 <span class="unit">(次)</span></span>' +
-            '<input name="cycles" type="number" min="1" step="1" value="' + c + '"><small>1–8 次，一组 = 吸4·屏7·呼8</small></div>' +
-        '</div>' +
-        '<p class="w-link-hint" id="breathe-link-hint"></p>' +
-        '<div class="w-save"><button type="submit" class="btn primary">保存设置</button></div>' +
-      '</form>' +
-    '</section>';
-  }
+  function breatheSettingsHtml(m) { return LB.ui.breathe.breatheSettingsHtml(m); }
 
   /* 区间聚合：组数 / 次数 / 达标天数 / 达标率 / 完成度。R=0 表示「全部」。 */
-  function breatheRangeAgg(h, R) {
-    const target = Math.max(1, Number(h.target) || 1);
-    const dates = [];
-    if (!R) {
-      Object.keys(state.checks || {}).sort().forEach(function (ds) {
-        if (countOf(ds, h.id) > 0) dates.push(ds);
-      });
-    } else {
-      for (let i = R - 1; i >= 0; i--) dates.push(fmt(addDays(new Date(), -i)));
-    }
-    const counts = dates.map(function (ds) { return countOf(ds, h.id); });
-    let sum = 0, metN = 0, active = 0, maxN = 0, pctSum = 0;
-    counts.forEach(function (n, i) {
-      sum += n;
-      if (n > 0) active++;
-      if (n > maxN) maxN = n;
-      if (met(h, dates[i])) metN++;
-      pctSum += Math.min(1, n / target);
-    });
-    return {
-      dates: dates, counts: counts, sum: sum, metN: metN, active: active, maxN: maxN,
-      pct: dates.length ? Math.round(pctSum / dates.length * 100) : 0,
-      rate: dates.length ? Math.round(metN / dates.length * 100) : 0
-    };
-  }
+  function breatheRangeAgg(h, R) { return LB.ui.breathe.breatheRangeAgg(h, R); }
 
   /* v203：统计内容（三环 + 6 小卡 + 趋势 + 算法说明）—— 478 页内与统计页的 478 块**共用这一段**，
      保证两处完全一致；档位 R 由调用方给（页内用自己的四档，统计页用全局 7/30/90/全部）。 */
-  function breatheStatsBody(h, R) {
-    const d = todayStr();
-    const target = Math.max(1, Number(h.target) || 1);
-    const cycles = Math.max(1, Math.min(8, Number(h.breatheCycles) || 4));
-    const todayN = countOf(d, h.id);
-    const todayPct = Math.max(0, Math.min(100, Math.round(todayN / target * 100)));
-    const streak = streakOn(h, d);
-    R = [0, 7, 30, 90].indexOf(Number(R)) >= 0 ? Number(R) : 30;
-    const agg = breatheRangeAgg(h, R);
-    const rLab = R ? '近 ' + R + ' 天' : '全部';
-    /* 累计（全部历史） */
-    let allGroups = 0;
-    Object.keys(state.checks || {}).forEach(function (ds) {
-      allGroups += countOf(ds, h.id);
-    });
-    let trend;
-    if (R) {
-      const labels = agg.dates.map(function (ds) { return ds.slice(5); });
-      trend = '<h4 class="stt-sub">每日完成 <span class="stt-sub-n">组 · ' + rLab + '</span></h4>' +
-        moveStatLineSvg(agg.counts, labels, { labelStep: R <= 7 ? 1 : (R <= 30 ? 5 : 15) });
-    } else {
-      const byMonth = {};
-      Object.keys(state.checks || {}).forEach(function (ds) {
-        const n = countOf(ds, h.id);
-        if (n > 0) { const mk = ds.slice(0, 7); byMonth[mk] = (byMonth[mk] || 0) + n; }
-      });
-      const mks = Object.keys(byMonth).sort().slice(-12);
-      const items = mks.map(function (mk) { return { l: mk.slice(2), v: byMonth[mk] }; });
-      trend = '<h4 class="stt-sub">按月完成 <span class="stt-sub-n">组 · 最近 ' + mks.length + ' 个月</span></h4>' +
-        (items.length ? moveStatBarsHtml(items, { fill: true }) : '<p class="stt-none">还没有任何记录。</p>');
-    }
-    return '<div class="w-kpi-grid">' +
-        '<div class="w-kpi"><div class="w-ring" style="--p:' + todayPct + ';--rc:#5b8f8a"><b>' + todayPct + '%</b></div>' +
-          '<span class="k-label">今日完成度</span><span class="k-sub">已完成 ' + todayN + ' / ' + target + ' 组</span></div>' +
-        '<div class="w-kpi"><div class="w-ring" style="--p:' + agg.pct + ';--rc:#7a6a4a"><b>' + agg.pct + '%</b></div>' +
-          /* v204：说清「按现在设的几组折算」——改目标后历史会重算，别让人以为数据丢了 */
-          '<span class="k-label">' + rLab + '完成度</span><span class="k-sub">按现行 ' + target + ' 组折算</span></div>' +
-        /* v202：连续达标不用环（streak×10 当进度，超过 10 天就满环，看不出差别）→ 纯数字 */
-        '<div class="w-kpi br-plain"><b class="k-big">' + streak + '</b>' +
-          '<span class="k-label">连续达标（天）</span><span class="k-sub">' +
-          (streak ? '当前已连续 ' + streak + ' 天' : '还没有连续达标') + '</span></div>' +
-      '</div>' +
-      '<div class="w-mini-grid br-mini-grid">' +
-        '<div class="w-mini"><b>' + agg.sum + '</b><span>' + rLab + '完成组数</span></div>' +
-        '<div class="w-mini"><b>' + (agg.sum * cycles) + '</b><span>' + rLab + '呼吸次数</span></div>' +
-        '<div class="w-mini"><b>' + agg.metN + '</b><span>' + rLab + '达标天数</span></div>' +
-        '<div class="w-mini"><b>' + agg.rate + '%</b><span>' + rLab + '达标率</span></div>' +
-        '<div class="w-mini"><b>' + allGroups + '</b><span>累计组数</span></div>' +
-        '<div class="w-mini"><b>' + (allGroups * cycles) + '</b><span>累计呼吸次数</span></div>' +
-      '</div>' +
-      '<div class="w-hours br-trend">' + trend + '</div>' +
-      '<div class="w-algo"><b>达标算法</b>：当天完成的组数 ≥ 每天几组（当前 ' + target + ' 组）即达标；' +
-        '呼吸次数按「组数 × 每组循环次数（当前 ' + cycles + ' 次）」折算。' +
-        /* v204（方案 A）：把「改目标会重算历史」明说出来 —— 这是按当前目标折算的必然结果，
-           不写清楚，用户把 1 组改成 3 组后会以为历史数据丢了。 */
-        '<b>改了「每天几组」之后，历史达标天数会按新目标重新判定</b>（所有日子用同一把尺子量，' +
-        '所以调高目标时以前的达标天数会变少）。' +
-        /* v201（方案 A）：两档分母不同，说明要分开写 ——
-           「近 N 天」含没记录的日子，分母就是 N；「全部」只统计有记录的日子，分母是有记录的天数。 */
-        (R ? rLab + '达标率 = 达标天数 ÷ ' + rLab + '（没记录的日子算 0）。'
-          : '全部达标率 = 达标天数 ÷ <b>有记录的天数</b>（只统计有记录的日子）。') +
-      '</div>';
-  }
+  function breatheStatsBody(h, R) { return LB.ui.breathe.breatheStatsBody(h, R); }
 
   /* 478 页内的「数据统计」区块：标题 + 档位条 + 上面那段内容（四档与统计页统一为 近 7 天/近 30 天/近 90 天/全部） */
-  function breatheStatsHtml(h) {
-    const R = breatheStatRange;
-    const RLAB = [[7, '近 7 天'], [30, '近 30 天'], [90, '近 90 天'], [0, '全部']];
-    const switchHtml = '<div class="br-range">' + RLAB.map(function (x) {
-      return '<button type="button" class="' + (R === x[0] ? 'active' : '') +
-        '" data-act="set-breathe-range" data-range="' + x[0] + '">' + x[1] + '</button>';
-    }).join('') + '</div>';
-    return '<section class="panel"><h3 class="w-sec-title">数据统计</h3>' +
-      '<p class="w-sec-lead">达标 = 当天完成的组数 ≥ 每天几组；呼吸次数 = 组数 × 每组循环次数。</p>' +
-      switchHtml +
-      breatheStatsBody(h, R) +
-    '</section>';
-  }
+  function breatheStatsHtml(h) { return LB.ui.breathe.breatheStatsHtml(h); }
 
-  function breatheNotifyHtml(m) {
-    const notify = m.notify !== false;
-    /* v216：渠道真源是通知路由板块矩阵；没加载到先渲染默认值并触发懒加载 */
-    const bc = notifyBoardChannels('breathe');
-    if (notify && !bc.synced && notifyRoute === undefined) notifyRouteLoad();
-    const groups = breatheGroups(m);
-    const times = (Array.isArray(m.notifyTimes) && m.notifyTimes.length) ? m.notifyTimes : breatheDefaultTimes(groups);
-    const CHAN_ITEMS = [['browser','🔔','浏览器通知'], ['wecom','💬','企业微信群'], ['mail','✉️','邮件通知']];
-    const chanHtml = CHAN_ITEMS.map(function (c) {
-      const on = !!bc.ch[c[0]];
-      return '<label class="w-chan' + (on ? ' on' : '') + '"><span class="ci">' + c[1] + '</span>' + c[2] +
-        '<input type="checkbox" name="channels" value="' + c[0] + '"' + (on ? ' checked' : '') + '></label>';
-    }).join('');
-    const timeRows = times.slice(0, groups).map(function (t, i) {
-      return '<div class="w-dt-row"><span>第 ' + (i + 1) + ' 组</span>' +
-        '<input type="time" name="bt' + i + '" value="' + esc(t) + '"></div>';
-    }).join('');
-    return '<section class="panel"><h3 class="w-sec-title">478呼吸法提醒</h3>' +
-      '<p class="w-sec-lead">每天固定时间提醒你做一组；做几组就有几个提醒点。</p>' +
-      '<form id="breathe-notify-form">' +
-        '<div class="w-toggle-row"><div><b>开启呼吸提醒</b><small>关闭后不推送任何呼吸提醒</small></div>' +
-          '<label class="w-switch"><input type="checkbox" name="notify"' + (notify ? ' checked' : '') + '><i></i></label></div>' +
-        '<div id="breathe-notify-body"' + (notify ? '' : ' class="w-notify-off"') + '>' +
-          '<p style="font-size:12.5px;font-weight:600;margin:0 0 10px">提醒渠道（可多选）</p>' +
-          '<div class="w-chan-grid">' + chanHtml + '</div>' +
-          /* v216：渠道真源是通知路由板块矩阵（breathe 板块），这里勾选直接生效；
-             与「通知路由」页同一份数据，两边改都同步。 */
-          '<p class="w-chan-note">渠道与「通知路由」页是同一份设置，两边改都生效。</p>' +
-          '<div style="margin-top:18px">' +
-            '<p style="font-size:12.5px;font-weight:600;margin:0 0 10px">提醒方式</p>' +
-            '<div class="w-mode-grid br-mode-grid"><label class="w-mode on"><span>每天固定时间推送</span>' +
-              '<span>按「每天几组」生成提醒点</span><input type="radio" name="mode" value="daily" checked></label></div>' +
-            '<div class="w-daily-times" id="breathe-times">' + timeRows + '</div>' +
-            '<p class="w-freq-note">按「每天 <b>' + groups + '</b> 组」自动生成 ' + groups +
-              ' 个提醒时间，逐个可以改；真实推送通道稍后开放，这里先把设置记下来。</p>' +
-          '</div>' +
-        '</div>' +
-        '<div class="w-save"><button type="submit" class="btn primary">保存提醒设置</button></div>' +
-      '</form>' +
-    '</section>';
-  }
+  function breatheNotifyHtml(m) { return LB.ui.breathe.breatheNotifyHtml(m); }
 
-  function viewBreathe() {
-    const h = moduleAsHabit('breathe');
-    const m = breatheModule();
-    return '<div class="breathe-page" style="--hc:' + esc(m.color || '#5b8f8a') + '">' +
-      breatheHead(m) +
-      vitalCard(h, todayStr()) +
-      breatheBenefitsHtml() +
-      breatheSettingsHtml(m) +
-      breatheStatsHtml(h) +
-      breatheNotifyHtml(m) +
-    '</div>';
-  }
+  function viewBreathe() { return LB.ui.breathe.viewBreathe(); }
 
   /* ============ 喝水页改版（v173） ============ */
-  function waterHead(m) {
-    return '<div class="page-head">' +
-      '<div><h2>喝水</h2><p class="sub">喝水小助手 · 每次 <b>' + esc(m.perMl || 250) + '</b> ml · 每天 <b>' + esc(m.goalMl || 2300) + '</b> ml</p></div>' +
-    '</div>';
-  }
+  function waterHead(m) { return LB.ui.water.waterHead(m); }
 
-  function waterBenefitsHtml() {
-    const items = [
-      ['⚡', '保持精力', '缺水 2% 就会乏力、注意力下降，及时补水让你整天在线。'],
-      ['🧠', '提神醒脑', '大脑约 75% 是水，缺水容易头痛、反应变慢。'],
-      ['🔥', '帮助控重', '饭前一杯水增加饱腹感，还能小幅提升代谢。'],
-      ['🫀', '呵护关节与皮肤', '软骨与皮肤都靠水分润滑和保湿。'],
-      ['🛡️', '帮助排毒', '肾脏需要足够水分排出代谢废物。'],
-      ['💧', '促进代谢', '帮助身体消化吸收、运输营养到全身。']
-    ].map(function (it) {
-      return '<div class="w-benefit"><span class="ico">' + it[0] + '</span><b>' + it[1] + '</b><p>' + it[2] + '</p></div>';
-    }).join('');
-    return '<section class="panel"><h3 class="w-sec-title">喝水的好处</h3>' +
-      '<p class="w-sec-lead">为什么每天要喝够水？参考主流喝水应用的科普，帮你养成习惯。</p>' +
-      '<div class="w-benefit-grid">' + items + '</div>' +
-      '<div class="w-sci"><b>科学建议</b>　《中国居民膳食指南》建议成年人每天饮水 1500–1700 ml，运动或高温天可增至 2300 ml 以上；少量多次，别等口渴才喝。</div>' +
-    '</section>';
-  }
+  function waterBenefitsHtml() { return LB.ui.water.waterBenefitsHtml(); }
 
-  function waterSettingsHtml(m) {
-    const goal = Math.round(Number(m.goalMl) || 2300);
-    const per = Math.round(Number(m.perMl) || 250);
-    const cups = Math.round(Number(m.cups) || 9);
-    return '<section class="panel"><h3 class="w-sec-title">喝水设置</h3>' +
-      '<p class="w-sec-lead">设置直接在本页完成，不再跳出对话框。</p>' +
-      '<div class="w-locked"><span class="ico">💧</span><b>喝水</b><span class="lock">🔒 图标与名称由系统固定，不可修改</span></div>' +
-      '<form id="water-settings-form">' +
-        '<div class="w-fields">' +
-          '<div class="w-field"><span class="f-label">每天总量 <span class="unit">(ml)</span></span>' +
-            '<input name="goalMl" type="number" min="200" max="8000" step="50" value="' + goal + '"><small>建议 1500–2500 ml</small></div>' +
-          '<div class="w-field"><span class="f-label">每次喝多少 <span class="unit">(ml)</span></span>' +
-            '<input name="perMl" type="number" min="50" max="1000" step="10" value="' + per + '"><small>一杯约 200–300 ml</small></div>' +
-          '<div class="w-field"><span class="f-label">每天几杯 <span class="unit">(次)</span></span>' +
-            '<input name="cups" type="number" min="1" max="24" value="' + cups + '"><small>= 总量 ÷ 每次，自动联动</small></div>' +
-        '</div>' +
-        '<p class="w-link-hint" id="water-link-hint"></p>' +
-        '<div class="w-save"><button type="submit" class="btn primary">保存设置</button></div>' +
-      '</form>' +
-    '</section>';
-  }
+  function waterSettingsHtml(m) { return LB.ui.water.waterSettingsHtml(m); }
 
   /* 近 7 天喝水时刻，按 6 个时段分桶（从 events 的 at 时刻取） */
-  function waterHourBuckets(h, days) {
-    const buckets = [0, 0, 0, 0, 0, 0];
-    const today = todayStr();
-    /* v192：统计页要跟随 7/30/90 天，故加可选天数；喝水页不传，仍是近 7 天 */
-    /* v203：days = 0 表示「全部」（统计页全部档）—— 不设下限，直接从最早开始算 */
-    const n = days === 0 ? 0 : Math.max(1, Number(days) || 7);
-    const from = n ? fmt(addDays(new Date(), -(n - 1))) : '';
-    (Array.isArray(state.events) ? state.events : []).forEach(function (e) {
-      if (!e || e.id !== h.id || Number(e.delta) <= 0) return;
-      const ds = String(e.d || '');
-      if (ds < from || ds > today) return;
-      const at = new Date(e.at);
-      if (isNaN(at.getTime())) return;
-      const hh = at.getHours();
-      let idx;
-      if (hh >= 6 && hh < 9) idx = 0;
-      else if (hh >= 9 && hh < 12) idx = 1;
-      else if (hh >= 12 && hh < 14) idx = 2;
-      else if (hh >= 14 && hh < 17) idx = 3;
-      else if (hh >= 17 && hh < 20) idx = 4;
-      else if (hh >= 20 && hh < 23) idx = 5;
-      else return;
-      buckets[idx] += Math.round(Number(e.delta));
-    });
-    return buckets;
-  }
+  function waterHourBuckets(h, days) { return LB.ui.water.waterHourBuckets(h, days); }
 
-  function waterStatsHtml(h) {
-    const d = todayStr();
-    const goal = waterGoalMl(h) || 1;
-    const todayMl = Math.round(waterMlOf(h, countOf(d, h.id)));
-    const pct = function (ml) { return Math.max(0, Math.min(100, Math.round(ml / goal * 100))); };
-    function avgPct(n) {
-      let sum = 0;
-      for (let i = n - 1; i >= 0; i--) {
-        sum += waterMlOf(h, countOf(fmt(addDays(new Date(), -i)), h.id)) / goal;
-      }
-      return Math.round(sum / n * 100);
-    }
-    const p7 = avgPct(7), p30 = avgPct(30);
-    const streak = streakOn(h, d);
-    let totalMl = 0, met30 = 0, sum7 = 0;
-    Object.keys(state.checks || {}).forEach(function (ds) { totalMl += waterMlOf(h, countOf(ds, h.id)); });
-    for (let i = 0; i < 30; i++) { if (met(h, fmt(addDays(new Date(), -i)))) met30++; }
-    /* v207：改成 i = 0..6（**含今天**）。原来从昨天算起，刚喝完一杯、日均仍是 0，
-       看着像没记上；而同一块的 p7 / p30 / met30 都是含今天的，只有这一处不一致。 */
-    for (let i = 0; i < 7; i++) { sum7 += waterMlOf(h, countOf(fmt(addDays(new Date(), -i)), h.id)); }
-    const avg7 = Math.round(sum7 / 7);
-    const buckets = waterHourBuckets(h);
-    const maxB = Math.max.apply(null, buckets.concat([1]));
-    const LABELS = ['6–9 时', '9–12 时', '12–14 时', '14–17 时', '17–20 时', '20–23 时'];
-    const bars = buckets.map(function (n, i) {
-      return '<div class="w-hour"><span>' + n + '</span><i style="height:' + Math.round(n / maxB * 72) + 'px"></i><span>' + LABELS[i] + '</span></div>';
-    }).join('');
-    return '<section class="panel"><h3 class="w-sec-title">数据统计</h3>' +
-      '<p class="w-sec-lead">达标 = 当天喝水量 ≥ 目标总量；完成度按天平均。</p>' +
-      '<div class="w-kpi-grid">' +
-        '<div class="w-kpi"><div class="w-ring" style="--p:' + pct(todayMl) + ';--rc:#dc2626"><b>' + pct(todayMl) + '%</b></div><span class="k-label">今日完成度</span><span class="k-sub">已喝 ' + todayMl + ' / ' + goal + ' ml</span></div>' +
-        '<div class="w-kpi"><div class="w-ring" style="--p:' + p7 + ';--rc:#8a6a3a"><b>' + p7 + '%</b></div><span class="k-label">7 天完成度</span><span class="k-sub">近 7 天平均</span></div>' +
-        '<div class="w-kpi"><div class="w-ring" style="--p:' + p30 + ';--rc:#75644e"><b>' + p30 + '%</b></div><span class="k-label">30 天完成度</span><span class="k-sub">近 30 天平均</span></div>' +
-      '</div>' +
-      '<div class="w-mini-grid">' +
-        '<div class="w-mini"><b>' + streak + '</b><span>连续达标（天）</span></div>' +
-        '<div class="w-mini"><b>' + Math.round(totalMl).toLocaleString() + '</b><span>累计喝水（ml）</span></div>' +
-        '<div class="w-mini"><b>' + met30 + '</b><span>近 30 天达标（天）</span></div>' +
-        '<div class="w-mini"><b>' + avg7.toLocaleString() + '</b><span>近 7 天日均（ml）</span></div>' +
-      '</div>' +
-      '<div class="w-hours"><p style="font-size:12.5px;font-weight:600;margin:0 0 10px">喝水时段分布 · 近 7 天（杯）</p><div class="w-hour-bars">' + bars + '</div></div>' +
-      '<div class="w-algo"><b>达标算法</b>：当天喝水量 ≥ 目标总量（默认 2300 ml）即达标；今日完成度 = 今日已喝 ÷ 目标；7 天 / 30 天完成度 = 对应周期内每天完成度的平均值。</div>' +
-    '</section>';
-  }
+  function waterStatsHtml(h) { return LB.ui.water.waterStatsHtml(h); }
 
-  function waterNotifyHtml(m) {
-    const notify = m.notify !== false;
-    /* v216：渠道真源是通知路由的板块矩阵；没加载到就先渲染默认值并触发懒加载 */
-    const bc = notifyBoardChannels('water');
-    if (notify && !bc.synced && notifyRoute === undefined) notifyRouteLoad();
-    const mode = m.notifyMode === 'daily' ? 'daily' : 'each';
-    const dailyCount = [1, 2, 3].indexOf(Number(m.notifyDailyCount)) >= 0 ? Number(m.notifyDailyCount) : 2;
-    const dt = isPlainObject(m.notifyDailyTimes) ? m.notifyDailyTimes : {};
-    const CHAN_ITEMS = [['browser', '🔔', '浏览器通知'], ['wecom', '💬', '企业微信群'], ['mail', '✉️', '邮件通知']];
-    const chanHtml = CHAN_ITEMS.map(function (c) {
-      const on = !!bc.ch[c[0]];
-      return '<label class="w-chan' + (on ? ' on' : '') + '"><span class="ci">' + c[1] + '</span>' + c[2] +
-        '<input type="checkbox" name="channels" value="' + c[0] + '"' + (on ? ' checked' : '') + '></label>';
-    }).join('');
-    return '<section class="panel"><h3 class="w-sec-title">喝水提醒</h3>' +
-      '<p class="w-sec-lead">按时提醒你喝水，渠道与频率都可自定义。</p>' +
-      '<form id="water-notify-form">' +
-        '<div class="w-toggle-row"><div><b>开启喝水提醒</b><small>关闭后不推送任何喝水通知</small></div>' +
-          '<label class="w-switch"><input type="checkbox" name="notify"' + (notify ? ' checked' : '') + '><i></i></label></div>' +
-        '<div id="water-notify-body"' + (notify ? '' : ' class="w-notify-off"') + '>' +
-          '<p style="font-size:12.5px;font-weight:600;margin:0 0 10px">提醒渠道（可多选）</p>' +
-          '<div class="w-chan-grid">' + chanHtml + '</div>' +
-          '<p class="w-freq-note">渠道与「通知路由」页是同一份设置，两边改都生效。</p>' +
-          '<div style="margin-top:18px">' +
-            '<p style="font-size:12.5px;font-weight:600;margin:0 0 10px">提醒方式</p>' +
-            '<div class="w-mode-grid">' +
-              '<label class="w-mode' + (mode === 'each' ? ' on' : '') + '"><span>每次喝水提醒</span><span>按杯数均分到一天</span><input type="radio" name="mode" value="each"' + (mode === 'each' ? ' checked' : '') + '></label>' +
-              '<label class="w-mode' + (mode === 'daily' ? ' on' : '') + '"><span>每天喝水提醒</span><span>固定每天 1–3 次</span><input type="radio" name="mode" value="daily"' + (mode === 'daily' ? ' checked' : '') + '></label>' +
-            '</div>' +
-            '<div id="water-mode-each"' + (mode === 'each' ? '' : ' style="display:none"') + '>' +
-              '<div class="w-freq-row">' +
-                '<div class="w-field"><span class="f-label">从</span><input type="time" name="notifyStart" value="' + esc(m.notifyStart || '08:00') + '"></div>' +
-                '<div class="w-field"><span class="f-label">到</span><input type="time" name="notifyEnd" value="' + esc(m.notifyEnd || '21:00') + '"></div>' +
-              '</div>' +
-              '<p class="w-freq-note">根据「每天 <b>' + Math.round(Number(m.cups) || 9) + '</b> 杯」在起止时间之间均分提醒，最后一杯标红。</p>' +
-              '<div class="w-slots" id="water-slots"></div>' +
-            '</div>' +
-            '<div id="water-mode-daily"' + (mode === 'daily' ? '' : ' style="display:none"') + '>' +
-              '<div class="w-freq-row"><span class="f-label">每天提醒次数</span>' +
-                '<div class="w-seg" id="water-daily-count">' +
-                  [1, 2, 3].map(function (n) { return '<button type="button" data-n="' + n + '"' + (n === dailyCount ? ' class="on"' : '') + '>' + n + ' 次</button>'; }).join('') +
-                '</div></div>' +
-              '<div class="w-daily-times" id="water-daily-times"></div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="w-save"><button type="submit" class="btn primary">保存提醒设置</button></div>' +
-      '</form>' +
-    '</section>';
-  }
+  function waterNotifyHtml(m) { return LB.ui.water.waterNotifyHtml(m); }
 
-  function viewWater() {
-    const h = moduleAsHabit('water');
-    const m = (state.modules && state.modules.water) ? state.modules.water : moduleDefaults('water');
-    return '<div class="water-page" style="--hc:' + esc(m.color || '#4c7f96') + '">' +
-      waterHead(m) +
-      vitalCard(h, todayStr()) +
-      waterBenefitsHtml() +
-      waterSettingsHtml(m) +
-      waterStatsHtml(h) +
-      waterNotifyHtml(m) +
-    '</div>';
-  }
+  function viewWater() { return LB.ui.water.viewWater(); }
   /* ============ 运动页 2.0（v175） ============ */
   function moveModule() {
     return (state.modules && state.modules.move) ? state.modules.move : moduleDefaults('move');
@@ -21999,261 +21530,22 @@
     }
   }
 
-  function bindWaterPage() {
-    const sf = $('#water-settings-form');
-    if (sf) {
-      const g = sf.querySelector('[name="goalMl"]');
-      const p = sf.querySelector('[name="perMl"]');
-      const c = sf.querySelector('[name="cups"]');
-      const hint = $('#water-link-hint');
-      const num = function (el, lo, hi) { return Math.max(lo, Math.min(hi, Math.round(Number(el.value) || 0))); };
-      const syncHint = function () {
-        const goal = num(g, 200, 8000), per = num(p, 50, 1000), cups = num(c, 1, 24);
-        const total = cups * per;
-        const last = Math.max(per, goal - (cups - 1) * per);
-        let html = '每天 <b>' + cups + '</b> 杯 × 每杯 <b>' + per + '</b> ml = <b>' + total + '</b> ml';
-        if (goal >= total) {
-          html += ' · 总量 <b>' + goal + '</b> ml，最后一杯 <b>' + last + '</b> ml';
-        } else {
-          html += ' · <b>已超过设定的总量 ' + goal + ' ml</b>，实际按 ' + total + ' ml 算（最后一杯 ' + per + ' ml）';
-        }
-        if (hint) hint.innerHTML = html;
-      };
-      if (g && p && c) {
-        /* v206：把三向互相覆盖改成**单向**
-           · 改「总量」或「每杯」→ 杯数自动重算（杯数是派生量，重算不丢用户数据，这是原设计，保留）
-           · 改「杯数」→ **不再倒推覆盖总量**（那是主数据；原来一碰杯数，2300 就永久变成 2250，线上实测复现过）
-           真正的目标仍由 waterGoalMl() 读取时兜底（保证最后一杯不溢出）。 */
-        g.addEventListener('input', function () { c.value = Math.max(1, Math.ceil(num(g, 200, 8000) / num(p, 50, 1000))); syncHint(); });
-        p.addEventListener('input', function () { c.value = Math.max(1, Math.ceil(num(g, 200, 8000) / num(p, 50, 1000))); syncHint(); });
-        c.addEventListener('input', syncHint);
-        syncHint();
-      }
-    }
+  function bindWaterPage() { return LB.ui.water.bindWaterPage(); }
 
-    const nf = $('#water-notify-form');
-    if (nf) {
-      const sw = nf.querySelector('[name="notify"]');
-      if (sw) sw.addEventListener('change', function () {
-        const body = $('#water-notify-body');
-        if (body) body.classList.toggle('w-notify-off', !sw.checked);
-      });
-      nf.querySelectorAll('[name="channels"]').forEach(function (box) {
-        box.addEventListener('change', function () { box.closest('.w-chan').classList.toggle('on', box.checked); });
-      });
-      nf.querySelectorAll('[name="mode"]').forEach(function (r) {
-        r.addEventListener('change', function () {
-          nf.querySelectorAll('.w-mode').forEach(function (x) { x.classList.remove('on'); });
-          r.closest('.w-mode').classList.add('on');
-          const each = r.value === 'each';
-          const e = $('#water-mode-each'), d = $('#water-mode-daily');
-          if (e) e.style.display = each ? '' : 'none';
-          if (d) d.style.display = each ? 'none' : '';
-        });
-      });
-      const seg = $('#water-daily-count');
-      const timesBox = $('#water-daily-times');
-      const water = (state.modules && state.modules.water) ? state.modules.water : null;
-      const dt = (water && isPlainObject(water.notifyDailyTimes)) ? water.notifyDailyTimes : {};
-      const renderDaily = function (n) {
-        if (seg) seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', Number(b.dataset.n) === n); });
-        const names = ['早上', '中午', '下午'];
-        const flds = ['dailyMorning', 'dailyNoon', 'dailyAfternoon'];
-        const defaults = [dt.morning || '08:00', dt.noon || '12:30', dt.afternoon || '15:00'];
-        let html = '';
-        for (let i = 0; i < n; i++) {
-          html += '<div class="w-dt-row"><span>' + names[i] + '</span><input type="time" name="' + flds[i] + '" value="' + defaults[i] + '"></div>';
-        }
-        if (timesBox) timesBox.innerHTML = html;
-      };
-      if (seg) seg.addEventListener('click', function (ev) {
-        const b = ev.target.closest('button'); if (!b) return;
-        renderDaily(Number(b.dataset.n));
-      });
-      const cur = seg ? Number((seg.querySelector('button.on') || seg.querySelector('button')).dataset.n) : 2;
-      renderDaily(cur);
-    }
-  }
+  function saveWaterSettings(form) { return LB.ui.water.saveWaterSettings(form); }
 
-  function saveWaterSettings(form) {
-    const get = function (n) { const el = form.querySelector('[name="' + n + '"]'); return el ? el.value.trim() : ''; };
-    if (!state.modules) state.modules = {};
-    const m = state.modules.water || moduleDefaults('water');
-    const per = clamp(Math.round(Number(get('perMl')) || 250), 50, 1000);
-    const cups = clamp(Math.round(Number(get('cups')) || 9), 1, 24);
-    /* v206：不再用 Math.max(goalMl, cups×per) 抬高用户填的值 —— 那会让「改杯数就吞掉自定义总量」。
-       存的就是用户填的；读取时 waterGoalMl() 会取 max 兜底（保证最后一杯不溢出）。 */
-    const goal = clamp(Math.round(Number(get('goalMl')) || 2300), 200, 8000);
-    m.perMl = per; m.cups = cups; m.goalMl = goal;
-    m.updatedAt = new Date().toISOString();
-    state.modules.water = m;
-    state.modulesAt = Date.now();
-    save(); render();
-    notify('ok', '喝水设置已保存');
-  }
-
-  function saveWaterNotify(form) {
-    const get = function (n) { const el = form.querySelector('[name="' + n + '"]'); return el ? el.value.trim() : ''; };
-    if (!state.modules) state.modules = {};
-    const m = state.modules.water || moduleDefaults('water');
-    m.notify = !!form.querySelector('[name="notify"]').checked;
-    /* v216：渠道不再写进模块快照（旧字段保留但不再使用），真源是通知路由板块矩阵。
-       时间与频率仍归模块自己（schedule / ICS 读这里）。 */
-    const chOn = { wecom: false, mail: false, browser: false };
-    form.querySelectorAll('[name="channels"]:checked').forEach(function (el) {
-      if (chOn[el.value] !== undefined) chOn[el.value] = true;
-    });
-    const modeEl = form.querySelector('[name="mode"]:checked');
-    m.notifyMode = modeEl && modeEl.value === 'daily' ? 'daily' : 'each';
-    const segOn = form.querySelector('#water-daily-count button.on');
-    m.notifyDailyCount = segOn ? clamp(Number(segOn.dataset.n) || 2, 1, 3) : 2;
-    const TIME_OK = function (s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(s); };
-    const dt = isPlainObject(m.notifyDailyTimes) ? m.notifyDailyTimes : {};
-    m.notifyDailyTimes = {
-      morning: TIME_OK(get('dailyMorning')) ? get('dailyMorning') : (dt.morning || '08:00'),
-      noon: TIME_OK(get('dailyNoon')) ? get('dailyNoon') : (dt.noon || '12:30'),
-      afternoon: TIME_OK(get('dailyAfternoon')) ? get('dailyAfternoon') : (dt.afternoon || '15:00')
-    };
-    m.notifyStart = TIME_OK(get('notifyStart')) ? get('notifyStart') : '08:00';
-    m.notifyEnd = TIME_OK(get('notifyEnd')) ? get('notifyEnd') : '21:00';
-    m.updatedAt = new Date().toISOString();
-    state.modules.water = m;
-    state.modulesAt = Date.now();
-    save();
-    /* 渠道部分更新：成功回填 boards 再重绘（失败则还原为服务端真源并提示） */
-    saveModuleNotifyChannels('water', chOn)
-      .then(function () { render(); notify('ok', '提醒设置已保存 · 渠道已同步到通知路由'); })
-      .catch(function (e) {
-        render();
-        notify('err', '提醒设置已保存；渠道保存失败：' + (e && e.message ? e.message : '网络错误'));
-      });
-  }
+  function saveWaterNotify(form) { return LB.ui.water.saveWaterNotify(form); }
 
   /* ============ 478 呼吸法页改版（v194）：页内设置 + 提醒 ============ */
   /* 组数一变，提醒区的时间框数量跟着变（已填的值保留，新增的补不重复的默认点）。
      v200：走 breatheFillTimes —— 扩容时不会再补出一个跟现有时间一模一样的点。 */
-  function syncBreatheTimes(n) {
-    const box = $('#breathe-times');
-    if (!box) return;
-    const cur = Array.prototype.map.call(box.querySelectorAll('input[type="time"]'), function (el) { return el.value; });
-    const k = Math.max(1, Math.min(BREATHE_MAX_GROUPS, Math.round(Number(n) || 1)));
-    const times = breatheFillTimes(cur, k);
-    let html = '';
-    for (let i = 0; i < k; i++) {
-      html += '<div class="w-dt-row"><span>第 ' + (i + 1) + ' 组</span>' +
-        '<input type="time" name="bt' + i + '" value="' + esc(times[i] || '') + '"></div>';
-    }
-    box.innerHTML = html;
-  }
+  function syncBreatheTimes(n) { return LB.ui.breathe.syncBreatheTimes(n); }
 
-  function bindBreathePage() {
-    const sf = $('#breathe-settings-form');
-    if (sf) {
-      const g = sf.querySelector('[name="groups"]');
-      const c = sf.querySelector('[name="cycles"]');
-      const hint = $('#breathe-link-hint');
-      const num = function (el, lo, hi) { return Math.max(lo, Math.min(hi, Math.round(Number(el.value) || 0))); };
-      const syncHint = function () {
-        const gr = num(g, 1, BREATHE_MAX_GROUPS), cy = num(c, 1, 8);
-        /* 输入时**不**夹住输入框（夹了没法先打「1」再打「2」），只在提示里告诉他超了 */
-        const rawG = Math.round(Number(g.value) || 0), rawC = Math.round(Number(c.value) || 0);
-        if (hint) hint.innerHTML = '每天 <b>' + gr + '</b> 组 · 每组 <b>' + cy + '</b> 次循环 = 每天 <b>' +
-          (gr * cy) + '</b> 次呼吸（约 <b>' + fmtDur(gr * cy * 19) + '</b>）' +
-          (rawG > BREATHE_MAX_GROUPS ? ' · <b>上限 ' + BREATHE_MAX_GROUPS + ' 组</b>，保存后按 ' + BREATHE_MAX_GROUPS + ' 组存' : '') +
-          (rawG < 1 ? ' · <b>至少 1 组</b>' : '') +
-          (rawC > 8 ? ' · <b>每组最多 8 次</b>' : '') +
-          (rawC < 1 ? ' · <b>每组至少 1 次</b>' : '');
-        syncBreatheTimes(gr);
-      };
-      if (g && c) {
-        g.addEventListener('input', syncHint);
-        c.addEventListener('input', syncHint);
-        syncHint();
-      }
-    }
-    const nf = $('#breathe-notify-form');
-    if (nf) {
-      const sw = nf.querySelector('[name="notify"]');
-      if (sw) sw.addEventListener('change', function () {
-        const body = $('#breathe-notify-body');
-        if (body) body.classList.toggle('w-notify-off', !sw.checked);
-      });
-      nf.querySelectorAll('[name="channels"]').forEach(function (box) {
-        box.addEventListener('change', function () { box.closest('.w-chan').classList.toggle('on', box.checked); });
-      });
-    }
-  }
+  function bindBreathePage() { return LB.ui.breathe.bindBreathePage(); }
 
-  function saveBreatheSettings(form) {
-    const get = function (n) { const el = form.querySelector('[name="' + n + '"]'); return el ? el.value.trim() : ''; };
-    if (!state.modules) state.modules = {};
-    const m = state.modules.breathe || moduleDefaults('breathe');
-    const prevGroups = breatheGroups(m);
-    const rawG = Math.round(Number(get('groups')) || 0);
-    const rawC = Math.round(Number(get('cycles')) || 0);
-    const groups = clamp(rawG, 1, BREATHE_MAX_GROUPS);
-    const cycles = clamp(rawC, 1, 8);
-    const old = Array.isArray(m.notifyTimes) ? m.notifyTimes : [];
-    /* v200：扩组数时保留已填的时间点、只补不重复的缺口。
-       以前直接取 dflt[i]，dflt 末位恒为 21:00，而旧末位通常也是 21:00 →
-       补出一个一模一样的时刻 → 后端推送去重把后一条吃掉，那一组永远收不到提醒。 */
-    const times = breatheFillTimes(old, groups);
-    m.groups = groups;
-    m.cycles = cycles;
-    m.notifyTimes = times;
-    m.suggestTime = times[0] || m.suggestTime;
-    m.updatedAt = new Date().toISOString();
-    state.modules.breathe = m;
-    state.modulesAt = Date.now();
-    /* render 会用新的 groups 重绘输入框 → 被夹住的值自动回填到界面上（用户看得见改成了几） */
-    save(); render();
-    /* v204（方案 A）：改组数会让历史达标天数按新目标重判，明说一句，别让人以为数据丢了 */
-    notify('ok', rawG > BREATHE_MAX_GROUPS
-      ? '已保存 · 每天几组按上限改为 ' + BREATHE_MAX_GROUPS + ' 组，历史达标率会按新目标重算'
-      : (rawC > 8 ? '已保存 · 每组循环次数按上限改为 8 次'
-        : ((rawG < 1 || rawC < 1) ? '已保存 · 数值已按最小 1 修正'
-          : (groups !== prevGroups
-            ? '已保存 · 每天 ' + groups + ' 组，历史达标率会按新目标重算'
-            : '478呼吸法设置已保存'))));
-  }
+  function saveBreatheSettings(form) { return LB.ui.breathe.saveBreatheSettings(form); }
 
-  function saveBreatheNotify(form) {
-    if (!state.modules) state.modules = {};
-    const m = state.modules.breathe || moduleDefaults('breathe');
-    m.notify = !!form.querySelector('[name="notify"]').checked;
-    /* v216：渠道不再写进模块快照，真源是通知路由板块矩阵（breathe） */
-    const chOn = { wecom: false, mail: false, browser: false };
-    form.querySelectorAll('[name="channels"]:checked').forEach(function (el) {
-      if (chOn[el.value] !== undefined) chOn[el.value] = true;
-    });
-    /* v200：以界面上实际存在的输入框为准 —— 用户把「每天几组」改大但没点「保存设置」时，
-       提醒区已经多出几个框，以前只读已保存的 groups，多填的时间会被静默丢掉。 */
-    const boxes = Array.prototype.slice.call(form.querySelectorAll('[name^="bt"]'));
-    const olds = boxes.map(function (el) { return String(el.value || '').trim(); });
-    const prevGroups = breatheGroups(m);
-    const n = clamp(boxes.length || prevGroups, 1, BREATHE_MAX_GROUPS);
-    const TIME_OK = function (s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || '')); };
-    const valid = olds.filter(TIME_OK);
-    const dup = valid.length !== new Set(valid).size;
-    const times = breatheFillTimes(olds, n);
-    m.groups = n;
-    m.notifyTimes = times;
-    m.suggestTime = times[0] || m.suggestTime;
-    m.notifyFreq = 'daily';
-    m.updatedAt = new Date().toISOString();
-    state.modules.breathe = m;
-    state.modulesAt = Date.now();
-    save();
-    const baseMsg = dup
-      ? '提醒设置已保存 · 重复的时间已自动错开'
-      : (n !== prevGroups ? '提醒设置已保存 · 每天几组同步为 ' + n + ' 组' : '提醒设置已保存');
-    saveModuleNotifyChannels('breathe', chOn)
-      .then(function () { render(); notify('ok', baseMsg + ' · 渠道已同步到通知路由'); })
-      .catch(function (e) {
-        render();
-        notify('err', baseMsg + '；渠道保存失败：' + (e && e.message ? e.message : '网络错误'));
-      });
-  }
+  function saveBreatheNotify(form) { return LB.ui.breathe.saveBreatheNotify(form); }
 
   /* ============ 运动 2.0（v175）：新建/编辑弹窗、打卡、记录、提醒保存 ============ */
 
@@ -26483,7 +25775,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=320', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=321', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

@@ -170,6 +170,7 @@ def open_panel(pg):
 
 # ---------------- 静态：顶层字段三处同步 ----------------
 src = open(DOC + '/index.html', encoding='utf-8').read()
+html = src          # 只含 index.html：下面 <script src> / <link> 的版本断言必须只看这一份
 # v318 起 core.js 承载数据函数：静态断言改为联合取源，否则批 2/3/4 搬走函数后这里会逐批转红
 try:
     src += '\n' + open(DOC + '/assets/core.js', encoding='utf-8').read()
@@ -181,9 +182,20 @@ if run('static'):
     rec('mergeStates 里有 notifyLog 合并', 'out.notifyLog = notifyLogMerge(remote.notifyLog, local.notifyLog);' in src)
     m = re.search(r"APP_VERSION = 'v(\d+)'", src)
     ver = m.group(1) if m else ''
-    rec('版本号同步（APP_VERSION 与 ?v= 一致、出现 7 次）',
-        bool(ver) and src.count('?v=' + ver) == 7,
-        'APP_VERSION=v%s · ?v=%s 出现 %d 次' % (ver, ver, src.count('?v=' + ver)))
+    # v321 起改成语义断言：原来断言「?v= 出现 7 次」，每加一个 <script src> 就要改一次数字，
+    # 是脆断言。现在断言「每个 <script src> 的 URL 都带 ?v= + 当前版本」——数量不再写死。
+    tags = re.findall(r'<script[^>]*\ssrc="([^"]+)"', html)
+    nover = [u for u in tags if '?v=' not in u]
+    wrong = [u for u in tags if '?v=' in u and u.split('?v=', 1)[1].split('&')[0] != ver]
+    rec('每个 <script src> 都带 ?v=（共 %d 个）' % len(tags),
+        bool(ver) and bool(tags) and not nover, '缺 ?v= 的：%s' % (json.dumps(nover, ensure_ascii=False) if nover else '无'))
+    rec('<script src> 的 ?v= 全部等于 APP_VERSION',
+        bool(ver) and not wrong, 'APP_VERSION=v%s · 不一致：%s' % (ver, json.dumps(wrong, ensure_ascii=False) if wrong else '无'))
+    links = re.findall(r'<link[^>]*href="([^"]+\.css[^"]*)"', html)
+    rec('两个 css 都带当前版本（共 %d 个）' % len(links),
+        len(links) >= 2 and all('?v=' in u for u in links)
+        and all(u.split('?v=', 1)[1].split('&')[0] == ver for u in links),
+        json.dumps(links, ensure_ascii=False))
     rec('Hero 入口刷新函数已挂在三处状态变更点',
         src.count('heroNotifyEntryRefresh();') == 3, '调用 %d 次' % src.count('heroNotifyEntryRefresh();'))
 
