@@ -1,7 +1,8 @@
 # 阶段 3 · 批 1 提示词 · 地基三文件 + 注入形态改造
 
 > 读者：阶段 3 批 1 的执行会话。**本文件自包含**，不需要翻历史对话。
-> 基线 HEAD `54d7341`（v319）｜`index.html` 26,942 行｜`assets/core.js` 626 行
+> 基线 HEAD `089ccdc`（v319；其前三个提交均为 docs，产品文件自 `be3cbf7` 起未变）
+> `index.html` 26,942 行｜`assets/core.js` 626 行
 > 统筹方已核实的数据见 §十，**行号一律当场重量，不许抄本文**。
 
 ---
@@ -50,7 +51,7 @@
 ## 三、现状自检（先跑，出现偏差立即停报）
 
 ```bash
-git log -3 && git status --porcelain -uno      # HEAD 应为 54d7341；-uno 应为空
+git log -3 && git status --porcelain -uno      # HEAD 应为 089ccdc 或其后仅 docs；-uno 应为空
 wc -l index.html assets/core.js                # 26942 / 626
 node --test e2e/test-core.mjs                  # 10 条全绿
 node e2e/test-merge.mjs                        # 16 条全绿
@@ -185,7 +186,8 @@ function bind(deps) {
 <script src="assets/ui/essay.js?v=320"></script>
 ```
 
-（顺序与位置以契约表为准：tools → domain → core → ui，全部在内联 IIFE **之前**。）
+（顺序与位置以契约表为准：**17 与 34 两段内联保持原位**；原 115 行那一行 `core.js` 扩成上面 4 行；
+117 的主 IIFE 紧随其后不动。）
 
 2. 版本 **7 个固定点**（行号当场 `grep -n` 复核，本文的 45/49/115/26917/370 是 15:14 实测）：
    `?v=320` ×4（index 45 / 49 / 115 / 26917）+ `APP_VERSION`（370）+ SW `CACHE`（3）/ `VER`（5）。
@@ -257,7 +259,11 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html
 
 1. `file://` 直开 `index.html`：无白屏、控制台无报错、进今日页有内容。
 2. `python -m http.server` 起本地服务，访问：同上。
-3. 回报里贴出 `index.html` 中 `<script>` 的**实际六行顺序**。
+3. 回报里贴出 `index.html` 中**全部 `<script>` 标签**实际行号与顺序。
+   现状是 **4 个**（17 主题初始化 / 34 `file://` 检查 / 115 `core.js` / 117 主 IIFE），
+   本批新增 3 个后应为 **7 个**，顺序固定为：
+   `17 → 34 → tools.js → domain/domain.js → core.js → ui/essay.js → 117 主 IIFE`。
+   **原样贴出这 7 行，不接受「已按契约表配置」这种转述。**
 
 **文档锚点**：`$PY e2e/check-doc-anchors.py`（应通过）。
 
@@ -313,7 +319,7 @@ else echo "未同步 HEAD=$h origin-main=$r"; fi
 5. `bind` 改造前后的 `core.js` diff（`git diff` 片段）。
 6. **两段「故意红」的输出**（各含失败断言原文与行号）：① `bind` 退回 `Object.assign` → 正向用例红；
    ② 删掉 `set view` → 反向用例红；恢复后 **13 / 13**。
-7. `index.html` 里 `<script>` 的**实际六行顺序**（原样贴）。
+7. `index.html` 里**全部 `<script>` 标签**的实际行号与顺序（应为 7 个，含 17 / 34 两段内联），原样贴。
 8. 版本 7 点 + SW `ASSETS` 三行的实测：`grep -c '?v=320'`（期望 4）、`grep -c "v320"`（期望 6）、`ASSETS` 三行原文。
 9. 五模块 + 全量的汇总行（总数/绿/红/已知/用时/退出码），`--full` 从 `e2e-logs/full-b1.log` 读。
 10. 四条防线的输出（含 `EXISTS` 行）+ 首屏冒烟两次结果 + `check-doc-anchors` 退出码。
@@ -337,7 +343,7 @@ else echo "未同步 HEAD=$h origin-main=$r"; fi
 
 ---
 
-## 十、已核实数据（统筹实测，2026-12-10 15:14 / HEAD `54d7341`）
+## 十、已核实数据（统筹实测 2026-12-10 15:14 @ `54d7341`；15:45 复核 @ `089ccdc`，产品文件未变）
 
 | 对象 | 值 |
 |---|---|
