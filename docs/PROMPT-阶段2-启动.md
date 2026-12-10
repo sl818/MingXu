@@ -37,6 +37,9 @@
 
 ## 三、已核实现状（2026-12-09 20:50 实测，行号以基线 `0e4cb4a` 为准）
 
+> ★ 阶段 2 已于 2026-12-10 完成：三函数已迁至 `assets/core.js`。本节行号为**抽取前基线**，
+> 仅作追溯；现行行号见 `docs/AI-CONTEXT.md`。
+
 ### 3.1 三个函数都在同一个 IIFE 内
 
 `index.html` 第 116 行 `<script>`、117 行 `(function () {`、118 行 `'use strict';`——
@@ -95,7 +98,7 @@
 |---|---|---|
 | SW 预缓存清单 | `service-worker.js:6–19` 的 `ASSETS` 只有 `./index.html` + `home.html` + `manifest.json` + 两个 css + 图标 | 不加 `'./assets/core.js?v=' + VER` → **离线取不到 core.js** |
 | **SW 缓存键不匹配** | SW 用 `'./assets/app.css?v=' + VER`（拼出 `?v=v318`），HTML 写的是 `?v=318`；而 `caches.match(request)`（`service-worker.js:83`）**默认不忽略 query** | 两者 URL 不相等 → 静态资源离线命中不了缓存。今天只表现为「离线无样式」（JS 全内联），但 `core.js` 承载函数后就是 **`normalizeState is not a function` → 白屏**。批 1 必须改为 `caches.match(request, { ignoreSearch: true })` 并做离线验证 |
-| 版本号 4 类 6 处 | `?v=` ×3（`index.html:45/49/27418`）/ `APP_VERSION`(:369) / SW `CACHE`(:3) / SW `VER`(:5) | v317 → **v318**，漏一处则客户端拿旧缓存。注意：`index.html:2607/2931/2946/3016` 的 `v317` 是历史注释，**不许动** |
+| 版本号 4 类 7 处 | `?v=` ×4（`index.html:45/49/115/26917`）/ `APP_VERSION`(:370) / SW `CACHE`(:3) / SW `VER`(:5) | v318 → **v319**，漏一处则客户端拿旧缓存。**v318 起 `core.js` 也带 `?v=`，故 7 处**。注意：`index.html:2607/2931/2946/3016` 的 `v317` 是历史注释，**不许动** |
 | `--full` 收录规则 | 只收 `verify-` / `test-` / `regression-` 前缀的脚本 | 产物必须叫 **`e2e/test-core.mjs`**；计划稿写的 `core.test.mjs` **永不进 `--full`** |
 | 影响面工具 | `tools/impact.py` 的 `FRONT_PATHS` 含 `assets/` | 新文件自动纳入影响面分析，改完先跑它 |
 
@@ -134,7 +137,7 @@
 
 于是「发版必须同步 bump SW 的 `CACHE` / `VER`」从一条纪律**升级为正确性前提**：
 漏 bump 就是用户长期看旧样式，没有报错、没有 404，排查成本远高于现在。
-所以 §八 红线里的「版本 4 类 6 处」不是形式主义——它是 `ignoreSearch` 的配套条件，
+所以 §八 红线里的「版本 7 处」不是形式主义——它是 `ignoreSearch` 的配套条件，
 两者必须同时成立，缺一个就会出现「缓存命中旧资源且永不自愈」。
 
 ---
@@ -261,7 +264,7 @@ git status --porcelain -- index.html service-worker.js assets/core.js \
 
 ## 八、红线
 
-1. 本阶段**要改产品代码**（与阶段 1 相反）：每次改 `index.html` / `assets/` 必 bump **4 类 6 处**
+1. 本阶段**要改产品代码**（与阶段 1 相反）：每次改 `index.html` / `assets/` 必 bump **4 类 7 处**
    （v317 → v318）+ SW 预缓存；**上线与出包不主动做**，等用户明确指令。
    ⚠ 批 1 上了 `ignoreSearch` 之后，版本同步从「纪律」变成「正确性前提」——漏 bump =
    用户长期看旧样式且永不自愈（见 §3.7）。
