@@ -9,7 +9,7 @@
 
 ## 一、任务与角色
 
-把「日历 / 周视图 / 倒数日」搬进 **`assets/ui/calendar.js`**，约 **20 个函数 / 586 行**。
+把「日历 / 周视图 / 倒数日」搬进 **`assets/ui/calendar.js`**，约 **19 个函数 / 712 行**。
 
 **这一批的主要风险与批 2 不同**：批 2 的风险在 `LB.state`（1 条通道），批 3 的风险在 **4 个 `let` 视图状态**——
 `selectedDate` / `calMonth` / `calMode` / `calWeek`。漏掉任何一个的 getter，表现为**切月/切周不生效、不报错**，
@@ -17,7 +17,9 @@
 
 **要做**
 
-1. 搬主区块 `8,473–9,042`（`calTaskTitle` → `viewMonth`，**连续**，但排除 §十 标注的两个）。
+1. 搬主区块 `8,473–9,170`（`calTaskTitle` → `viewMonth` 结束，**连续**），
+   **但跳过其中 5 行 domain 包装**（8,500 / 8,502 / 8,507 / 8,605 / 8,626）——它们已经是
+   `function xxx() { return LB.domain.xxx(); }` 的一行转发，留在 `index.html` 即可，搬过去等于再包一层。
 2. 搬跨区块的倒数日常量与分类函数（`1,415–1,430`）。
 3. `index.html` 保留同名 `function` 包装。
 4. 版本 **v322**：`?v=322` **10 处**（2 css + 7 script + SW 注册）+ `APP_VERSION` + SW `CACHE` / `VER` = **13 点**。
@@ -197,7 +199,11 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                    # 1
 
 ## 十、已核实数据（统筹实测 2026-12-10 20:30 @ `7779973`）
 
-**主区块 8,473–9,042（连续，约 570 行）**
+**主区块 8,473–9,170（连续，约 698 行；扣掉 5 行包装 = 实搬 693 行）**
+
+> ⚠ 下表只给**起点行**。唯一的终点是 **9,170**（`viewMonth` 结束，紧接 9,177 的 `monthReviewData`）。
+> 其余每个函数的体量请自行按括号配平确定——`viewMonth` 本身就有 **128 行**（9,042–9,170），
+> 误当它 1 行会切掉区块末尾。
 
 | 行 | 函数 | 备注 |
 |---|---|---|
@@ -206,7 +212,7 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                    # 1
 | 8,500 / 8,502 / 8,507 | `weekStartOf` / `hhmmMin` / `taskHitsDay` | **已是 domain 包装（各 1 行），不必搬** |
 | 8,510 | `weekDayBlocks` | |
 | 8,594 | `calTabsHtml` | |
-| 8,605 / 8,626 | `cdDiff` / `cdProgress` | **已是 domain 包装（各 1 行）** |
+| 8,605 / 8,626 | `cdDiff` / `cdProgress` | **已是 domain 包装（各 1 行），不必搬** |
 | 8,609 / 8,627 / 8,632 / 8,638 / 8,676 | `cdCycle` / `cdWhenCn` / `cdColorOf` / `cdCard` / `cdSection` | |
 | 8,684 | `viewCountdown` | |
 | 8,734 | `countdownModal` | |
@@ -214,7 +220,7 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html                    # 1
 | 8,888 | `cdSyncSwatches` | |
 | 8,902 | `viewWeek` | |
 | 9,029 | `viewCalendar` | |
-| 9,042 | `viewMonth` | 终点 |
+| 9,042–9,170 | `viewMonth` | **区块终点，128 行** |
 
 **跨区块（1,412–1,430，约 19 行）**：常量 `CD_CAT`（**1,412–1,415，多行数组**）/ `CD_CAT_COLOR`（1,416）/
 `CD_PALETTE`（1,417）+ `cdCatOf`（1,419）/ `cdCatName`（1,423）/ `cdColorOk`（1,428）。
