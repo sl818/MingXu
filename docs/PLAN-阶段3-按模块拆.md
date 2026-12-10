@@ -37,7 +37,10 @@
 
 ```
 L0  tools      基础工具与常量      ≈ 250 行   ← 已核实无依赖（124–146，10 个 const 箭头）
-L1  domain     纯领域             ≈ 2.0k     ← 日期/金额/统计口径/ICS 生成/Markdown 渲染
+L1  domain     纯领域             **实测 175 行**（原估 2.0k，假设失效）
+               └ 日期基元 / 金额格式化 / ICS 生成
+               └ 统计口径（met·dayStats·rateOver·taskStats·habitDayAcc）闭包读 state
+                 → 归 L3 派生层，**不属 L1**（批 1 实测，2026-12-10 16:00）
 L2  platform   DOM·存储·通知·HTTP  ≈ 1.5k
 L3  store      state·迁移·合并·同步           ← 已在 core.js（626 行），本阶段只做增量
 L4  views      ×N 业务文件域       ≈ 14k
@@ -108,6 +111,31 @@ grep -cE "^[[:space:]]+state[[:space:]]*=[^=]" index.html   # 11（另有 let st
 **上界的含义**：这 17 + 11 行是「搬走视图文件后必须变成 `D.state` / `D.view`」的**全部**行。
 宽口径里的 `state.view = x`（18 处属性写）走 getter 即可，**不计入**上界。
 `state` 是对象，内部可变（`state.tasks.push`）不需要 setter，只有整体重赋值需要。
+
+### 3.4 L4 的读写通道：`LB.state` / `LB.view`（批 1 定，2026-12-10 16:00）
+
+`D` 是 `core.js` 的模块私有对象，L4 文件拿不到。所以 `bind` 在写 `D` 的同时，
+把 **accessor 键**额外镜像到 `window.LB`：
+
+```js
+for (const k of Object.keys(deps)) {
+  const desc = Object.getOwnPropertyDescriptor(deps, k);
+  Object.defineProperty(D, k, desc);
+  if ((desc.get || desc.set) && !Object.prototype.hasOwnProperty.call(w.LB, k)) {
+    Object.defineProperty(w.LB, k, desc);   /* 只有 accessor 镜像，35 个普通键不铺开 */
+  }
+}
+```
+
+三条约束（后续批次必须遵守）：
+
+1. **只镜 accessor**（当前仅 `state` / `view` 两个），不把 35 个键铺到 `LB` 上，避免与
+   `LB.bind` / `LB.mergeStates` 等既有导出撞名；`hasOwnProperty` 守卫已兜住撞名，但撞名即视为设计错误，要改名。
+2. **`LB.state` / `LB.view` 是 L4 读写宿主的唯一通道**，不得绕过它去改 `D`。
+3. **禁止整体替换**：`LB.state = {}` 会重置全局状态。L4 只允许字段级写（`LB.state.tasks.push(...)`）或
+   在确实需要整体迁移时调用既有迁移函数，不许直接赋值一个新对象。
+
+镜像的 `configurable` 必须为 true（对象字面量 accessor 默认即是），否则第二次 `bind` 无法重定义。
 
 ---
 
@@ -222,7 +250,7 @@ setter 真实路径延后到**批 7（quit）**。替代防线见 §9.2，四条
 
 | 批 | 文件域（业务域） | 代码区块（行号） | 体量 | 验收模块 | 补充脚本（手跑） |
 |---|---|---|---|---|---|
-| 1 | **tools.js（L0）+ domain.js（L1）+ essay.js 试点** | 124–146；日期/金额/统计口径/ICS/MD 待定界；15,508–15,857；21,755–21,893 | ≈2.7k | `essay` · `data` · `calendar` · `stats` · `nav` | — |
+| 1 | **tools.js（L0）+ domain.js（L1）+ ui/essay.js 试点** | 124–146（11 符号）；domain 29 符号 ≈175 行；15,502–15,749 + 21,755–21,806 ≈489 行 | ≈0.7k | `essay` · `data` · `calendar` · `stats` · `nav` | — |
 | 2 | **habits 域：breathe.js + water.js** | 9,809–10,013；22,493–22,578；10,027–10,197；22,346–22,453 | ≈570 | `habit`（仅覆盖习惯卡） | `verify-breath.py` · `verify-breathe-page.py` · `verify-water.py` |
 | 3 | **plan.js（a）：日历 + 周视图 + 倒数日** | 8,334–8,614；8,631–8,742；8,753–9,209 | ≈846 | `calendar` | `verify-countdown-notify.py` |
 | 4 | **plan.js（b）：计划 + 预算 + 清债** | 13,127–13,235；13,271–13,654；12,603–12,836；12,962–13,095 | ≈1.0k | `money` | `verify-budget-actions.py` |
