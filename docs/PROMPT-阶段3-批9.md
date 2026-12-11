@@ -196,15 +196,25 @@ echo "FULL_EXIT=$?"
 | 数据层               | 3,359–4,107                                | `habitById` `activeHabits` `assessmentHabits` `habitStreak` `habitWeek` `habitDayMark` `habitWeekLabelled` `habitWeekDone` `isDeadlineHabit` `habitBest` | **多数留 L0**（被 `met`/`habitDayAcc` 调）                                                                            |
 | 动作 / 文案           | 3,686 / 4,376 / 4,588                      | `logHabit` `habitStateText` `findHabitByName`                                                                                                            | `logHabit` 被 ACTIONS(17,329/17,342/17,571) + habit 内部(4,678/13,586) 调 → **待判**（与批 7 的 `takeDose` 同类，留 L0 则零注入） |
 | **动效（known-red）** | **4,350**                                  | **`habitPulse`**                                                                                                                                         | **搬，不修**                                                                                                       |
-| 习惯卡               | 6,249 / 6,817                              | `habitCard` `habitTotalCount`                                                                                                                            | 搬（`habitCard` 归属待确认）                                                                                           |
+| 习惯卡 | 6,107 / 6,249 / 6,817 | `habitCardV2` `habitCard` `habitTotalCount` | **`habitCardV2` 与 `habitCard` 必须同批**（6,251 内分派）；`habitTotalCount` 留 L0（另被 `breathingCard` 6,855 调） |
+| **节奏编辑器** | 9,832 / 9,836 / 9,841 / 9,860 / 9,877 / 14,237 / 14,549 | `schedWdOrder` `schedWdSame` `schedWdTagRefresh` `schedSyncBarHtml` `schedSyncBarRefresh` **`schedRender`(151 行)** **`initSchedForm`(45 行)** | **首版漏列，本批纳入**（`habitModal` 日程区的唯一实现，`schedDraft` 是它的状态） |
 | 共用件               | 7,456                                      | `monthHabitsInfo`                                                                                                                                        | **不搬**（批 6 判）                                                                                                  |
 | L3 派生             | 7,730 / 9,946                              | `habitDayAcc` `habitDueOn`                                                                                                                               | **不搬**                                                                                                         |
 | 批 5 夹心            | 9,602 / 9,611 / 9,671                      | `habitSortHtml` `habitManageRows` `archivedHabitRows`                                                                                                    | 搬（批 5 判「留批 9」）                                                                                                 |
 | 月度行               | 9,965 / 9,978                              | `habitMonthRow` `habitMonthOverview`                                                                                                                     | 搬                                                                                                              |
 | 视图与绑定             | 10,057 / 13,714 / 14,595 / 14,812 / 14,818 | `viewHabits` `bindHabitForm` `habitModal` `currentHabit` `saveHabitForm`                                                                                 | 搬                                                                                                              |
 
-**已确认的 `let`**：**只有 2 个**——`cardSortMode`(1,662，批 8 踢出) · `habitSort`(9,599)。  
-（`statsHabitTab`(7,395) 是 stats 域的，批 6 已注入，不属本批；全仓 `^  let` 已逐条核过，无第三个别名。）
+**`let` 清单（2026-12-11 21:00 实测修正，首版写错两条）**：
+
+| let | 定义 | 读 | 写 | 判定 |
+|---|---|---|---|---|
+| `habitSort` | 9,599 | 9,605 / 9,623 / 9,625（L4 内） | 18,008（ACTIONS） | 只读 → **getter** |
+| **`schedDraft`** | **14,235** | `schedRender` 47 / `initSchedForm` 30 / `saveHabitForm` 18 / `schedSyncBarHtml` 3 / `schedWdTagRefresh` 3 | **14,550（`initSchedForm` 内）** | **双向 → getter + setter** |
+| ~~`cardSortMode`~~ | 1,662 | 7,243–7,356（**全在 `viewToday`**） | 17,427 / 17,429（ACTIONS） | **搬移集合内零引用 → 不注入，留 L0** |
+
+> **`schedDraft` 是首版漏列的双向 `let`**，另被 5 处页面级 `document` 委托监听直接读改
+> （14,392–14,449 `click` / 14,468 `input` / 14,500–14,545 `change`），与批 8 的 `dtpEl` 同类：
+> **声明留宿主，getter + setter 注入**。漏 setter 的表现是「打开编辑弹窗后节奏区空白、保存时节奏被重置」，不报错。
 
 | 其他                       | 值                                  |
 | ------------------------ | ---------------------------------- |
