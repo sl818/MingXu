@@ -1,9 +1,11 @@
 # 阶段 3 · 批 9 提示词 · 习惯域（habit.js）
 
-> 读者：阶段 3 批 9 的执行会话。**本文件自包含**。
-> **基线不写死 commit**，用四项硬指标：`index.html` **19,240 行**、`core.js` **639 行**、
-> `?v=327` **15 处**、`APP_VERSION` 为 **v327**。四项对上即产品文件未变。
+> 读者：阶段 3 批 9 的执行会话。**本文件自包含**。  
+> **基线不写死 commit**，用四项硬指标：`index.html` **19,240 行**、`core.js` **639 行**、  
+> `?v=327` **15 处**、`APP_VERSION` 为 **v327**。四项对上即产品文件未变。  
 > 产品文件最后改动于批 8（待提交）。
+
+
 
 ---
 
@@ -53,7 +55,7 @@ git status --porcelain -uno        # 必须为空
 wc -l index.html assets/core.js    # 19240 / 639
 grep -c "?v=327" index.html        # 15
 grep -n "APP_VERSION = 'v327'" index.html   # 361 附近
-grep -nE "get state\(\)|set state\(|get view\(\)|set view\(" index.html  # 应在 1567–1570
+grep -nE "get state\(\)|set state\(|get view\(\)|set view\(" index.html  # 应在 1568–1571
 node --test e2e/test-core.mjs      # 13 / 13
 node e2e/test-merge.mjs            # 16 / 16
 ls e2e-logs 2>/dev/null | wc -l    # 应为 0
@@ -67,11 +69,11 @@ ls e2e-logs 2>/dev/null | wc -l    # 应为 0
 
 ### 交付 1（**审批点，做完停一次**）· 三表 + 归属判断
 
-**表一 · 搬**：函数名 / 行号 / 自由变量 / `LB.state` / 视图 `let`。
+**表一 · 搬**：函数名 / 行号 / 自由变量 / `LB.state` / 视图 `let`。  
 **可搬数用闭包算**（批 8 的七步算法可直接复用）。
 
-**表二 · 不搬**：函数名 / 行号 / 理由。**已知四类**：
-① 2 个迁移 ② `monthHabitsInfo`（共用件）③ 已建包装（`monthHabitRowsHtml` 7,506 / `quitHabit` 7,747 / `dayTasks` 等）
+**表二 · 不搬**：函数名 / 行号 / 理由。**已知四类**：  
+① 2 个迁移 ② `monthHabitsInfo`（共用件）③ 已建包装（`monthHabitRowsHtml` 7,506 / `quitHabit` 7,747 / `dayTasks` 等）  
 ④ 被 L3 派生函数直调者（`activeHabits` 3,989 / `assessmentHabits` 4,000 / `habitStreak` 4,051 / `habitWeek` 4,107 / `habitDayAcc` 7,730 / `habitDueOn` 9,946）。
 
 **表三 · `state` 读写矩阵** + **`let` 清单**（含双向判定）。
@@ -95,7 +97,7 @@ ls e2e-logs 2>/dev/null | wc -l    # 应为 0
 
 ### 交付 4 · 接入 + v328（**交付 2/3 完成后**才落地 `<script>`）
 
-`<script>` 顺序：`… → quit → task → habit → 主 IIFE`（**15 个**）。
+`<script>` 顺序：`… → quit → task → habit → 主 IIFE`（**16 个** = 2 前置内联 + 13 外链 + 1 主 IIFE）。
 
 版本 **19 点**：`grep -c "?v=328"` 期望 **16**（2 css + 13 script + SW 注册）+ `APP_VERSION` + SW `VER='328'` + `CACHE` 派生。
 
@@ -118,7 +120,7 @@ echo "FULL_EXIT=$?"
 
 `--module habit` 含 7 个脚本：`verify-habit-btn` / `-daytip` / `-deadline` / `-feedback` / `-month` / `-sched` / `-notify`。
 
-> **`verify-habit-feedback` 是 known-red（P2）**，本批**预期仍红**——那是既有产品缺陷，不是本批引入。
+> **`verify-habit-feedback` 是 known-red（P2）**，本批**预期仍红**——那是既有产品缺陷，不是本批引入。  
 > 判据：该脚本红 + 其余 6 绿 + `--full` 总数 120 / 绿 118 / 红 0 / 已知 2 / 退出码 0。
 
 **四条防线**：`habit.js` EXISTS + 裸写 0 + `index.html` view 17 / state 11。
@@ -145,12 +147,12 @@ echo "FULL_EXIT=$?"
 
 ## 七、提交与推送
 
-**A**：`assets/ui/habit.js` `index.html` `service-worker.js` `e2e/check-doc-anchors.py`
-**B**：`docs/CHANGE-MAP.md` `docs/AI-CONTEXT.md` `docs/AI-CONTEXT-FUNCS.md` `docs/PHP-CALLS.md`
+**A**：`assets/ui/habit.js` `index.html` `service-worker.js` `e2e/check-doc-anchors.py`  
+**B**：`docs/CHANGE-MAP.md` `docs/AI-CONTEXT.md` `docs/AI-CONTEXT-FUNCS.md` `docs/PHP-CALLS.md`  
 `e2e/contracts.json`
 
-> **B 不含 HANDOFF 台账。** 台账由统筹在收到 A/B SHA 后自行补一行——避免「B 里写自己的 SHA」
-> 的自引用死循环（批 8 因此多了一笔 C 笔 `879ca32`）。执行会话**不碰 `docs/HANDOFF-*`**。
+> **B 不含 HANDOFF 台账。** 台账由统筹在收到 A/B SHA 后自行补一行——避免「B 里写自己的 SHA」  
+> 的自引用死循环（批 8 因此多了一笔 C 笔 `879ca32`）。执行会话**不碰 `docs/HANDOFF-*`**。  
 > 本批只有 **A/B 两笔**，没有第三笔。
 
 禁止 `-A` / `.`。顺序：A → 推送 → 三个生成器 → B。
@@ -187,31 +189,31 @@ echo "FULL_EXIT=$?"
 
 **关键词命中 35 个，但含 2 迁移 + 5 包装 + 6 个 L3 数据层**：
 
-| 分类 | 行号 | 内容 | 处置 |
-|---|---|---|---|
-| 迁移 | 532 / 543 | `migrateQuitHabit` `ensureBreathingHabit` | **不搬** |
-| 模块转换 | 1,128 / 1,151 | `moduleAsHabit` `moduleHabits` | **留 L0**（已被 `assessmentHabits` 4,005 调 → L3 派生；另被 4,997 / 5,133 消费） |
-| 数据层 | 3,359–4,107 | `habitById` `activeHabits` `assessmentHabits` `habitStreak` `habitWeek` `habitDayMark` `habitWeekLabelled` `habitWeekDone` `isDeadlineHabit` `habitBest` | **多数留 L0**（被 `met`/`habitDayAcc` 调） |
-| 动作 / 文案 | 3,686 / 4,376 / 4,588 | `logHabit` `habitStateText` `findHabitByName` | `logHabit` 被 ACTIONS(17,329/17,342/17,571) + habit 内部(4,678/13,586) 调 → **待判**（与批 7 的 `takeDose` 同类，留 L0 则零注入） |
-| **动效（known-red）** | **4,350** | **`habitPulse`** | **搬，不修** |
-| 习惯卡 | 6,249 / 6,817 | `habitCard` `habitTotalCount` | 搬（`habitCard` 归属待确认） |
-| 共用件 | 7,456 | `monthHabitsInfo` | **不搬**（批 6 判） |
-| L3 派生 | 7,730 / 9,946 | `habitDayAcc` `habitDueOn` | **不搬** |
-| 批 5 夹心 | 9,602 / 9,611 / 9,671 | `habitSortHtml` `habitManageRows` `archivedHabitRows` | 搬（批 5 判「留批 9」） |
-| 月度行 | 9,965 / 9,978 | `habitMonthRow` `habitMonthOverview` | 搬 |
-| 视图与绑定 | 10,057 / 13,714 / 14,595 / 14,812 / 14,818 | `viewHabits` `bindHabitForm` `habitModal` `currentHabit` `saveHabitForm` | 搬 |
+| 分类                | 行号                                         | 内容                                                                                                                                                       | 处置                                                                                                             |
+| ----------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 迁移                | 532 / 543                                  | `migrateQuitHabit` `ensureBreathingHabit`                                                                                                                | **不搬**                                                                                                         |
+| 模块转换              | 1,128 / 1,151                              | `moduleAsHabit` `moduleHabits`                                                                                                                           | **留 L0**（已被 `assessmentHabits` 4,005 调 → L3 派生；另被 4,997 / 5,133 消费）                                            |
+| 数据层               | 3,359–4,107                                | `habitById` `activeHabits` `assessmentHabits` `habitStreak` `habitWeek` `habitDayMark` `habitWeekLabelled` `habitWeekDone` `isDeadlineHabit` `habitBest` | **多数留 L0**（被 `met`/`habitDayAcc` 调）                                                                            |
+| 动作 / 文案           | 3,686 / 4,376 / 4,588                      | `logHabit` `habitStateText` `findHabitByName`                                                                                                            | `logHabit` 被 ACTIONS(17,329/17,342/17,571) + habit 内部(4,678/13,586) 调 → **待判**（与批 7 的 `takeDose` 同类，留 L0 则零注入） |
+| **动效（known-red）** | **4,350**                                  | **`habitPulse`**                                                                                                                                         | **搬，不修**                                                                                                       |
+| 习惯卡               | 6,249 / 6,817                              | `habitCard` `habitTotalCount`                                                                                                                            | 搬（`habitCard` 归属待确认）                                                                                           |
+| 共用件               | 7,456                                      | `monthHabitsInfo`                                                                                                                                        | **不搬**（批 6 判）                                                                                                  |
+| L3 派生             | 7,730 / 9,946                              | `habitDayAcc` `habitDueOn`                                                                                                                               | **不搬**                                                                                                         |
+| 批 5 夹心            | 9,602 / 9,611 / 9,671                      | `habitSortHtml` `habitManageRows` `archivedHabitRows`                                                                                                    | 搬（批 5 判「留批 9」）                                                                                                 |
+| 月度行               | 9,965 / 9,978                              | `habitMonthRow` `habitMonthOverview`                                                                                                                     | 搬                                                                                                              |
+| 视图与绑定             | 10,057 / 13,714 / 14,595 / 14,812 / 14,818 | `viewHabits` `bindHabitForm` `habitModal` `currentHabit` `saveHabitForm`                                                                                 | 搬                                                                                                              |
 
-**已确认的 `let`**：**只有 2 个**——`cardSortMode`(1,662，批 8 踢出) · `habitSort`(9,599)。
+**已确认的 `let`**：**只有 2 个**——`cardSortMode`(1,662，批 8 踢出) · `habitSort`(9,599)。  
 （`statsHabitTab`(7,395) 是 stats 域的，批 6 已注入，不属本批；全仓 `^  let` 已逐条核过，无第三个别名。）
 
-| 其他 | 值 |
-|---|---|
-| `index.html` / `core.js` | 19,240 / 639 |
-| `?v=327` / `APP_VERSION` | 15 / 361 |
-| `state` 访问器 | 1,567–1,570 |
-| 裸写 | 17 / 11 |
-| 用例 | 13 / 16 |
-| 全量基线 | 120 / 118 / 0 / 2 / 0（批 8，2854.3s） |
-| `assets/ui/` 已建 | 9 个（essay…task） |
+| 其他                       | 值                                  |
+| ------------------------ | ---------------------------------- |
+| `index.html` / `core.js` | 19,240 / 639                       |
+| `?v=327` / `APP_VERSION` | 15 / 361                           |
+| `state` 访问器              | 1,568–1,571                        |
+| 裸写                       | 17 / 11                            |
+| 用例                       | 13 / 16                            |
+| 全量基线                     | 120 / 118 / 0 / 2 / 0（批 8，2854.3s） |
+| `assets/ui/` 已建          | 9 个（essay…task）                    |
 
 **数字会漂移，写进回报前自己 `grep -n` 复测。**
