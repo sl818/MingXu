@@ -186,19 +186,31 @@ echo "FULL_EXIT=$?"
 | 数据层 | 3,770–4,058 | **32 个**，分三类：①纯数据/辅助约 28 个（`medById` `isPrn` `cnCount` `mealLabelOf` `offsetText` `mealTimingText` `medDayText` `defaultSlots` `timeSlotsHtml` `medDoseSlots` `medActiveOn` `medScheduledFor` `medScheduledCount` `doseAt` `medTakenFor` `medTakenCount` `medAllTaken` `medNextDose` `hasMedDoses` `prnKeys` `medStockBaseAtMs` `medStockBase` `medStockUsed` `medStockRemain` `medStockDays` `medStockLabel` `medStockBaseLabel` `medCourseLabelOn` `medCourseLabel`）②视图弹窗 2 个（`openStockCheck`(3,971) `saveStockCheck`(4,009)）③动作 1 个（`takeDose`(4,058)，写 `state.doses`） | **逐个判**：被 `met` 等 L3 调用的留 L0；弹窗/动作是否属本批由交付 1 定 |
 | 卡片 | 7,123 / 7,237 / 7,391 | `vitalCard` / `medCard` / `medSheetHtml` | `vitalCard` 待判通用；另两个搬 |
 | 依从率 | 8,646–8,689 | `medAdherenceDay` `medAdherenceRange` `medAdherenceMoM` `medTrendBody` | 搬 |
-| 健康小结 | 8,785 | `monthSummaryData` | 搬（确认不属统计域） |
+| 健康小结 | 8,785 | `monthSummaryData` | **不搬**（跨域汇总：习惯+模块+用药+体重+打卡率，15 键含 6 个 L3；调用者 `openMonthSummary`(8,904) 属月度回顾域，留批 6） |
 | 体重 | 12,290–12,513 | **12 个**：`calcBmi`(12,290) `bmiCategory` `weightRecords` `weightForDate` `weightInRange` `weightRangeSwitchHtml` `weightLineChart` `weightBandText` `weightSummaryHtml` `weightFatPanel` `weightFatSpark` `weightStatsPanel` | 搬 |
 | **habit 夹心** | 12,555 / 12,564 / 12,624 | `habitSortHtml` `habitManageRows` `archivedHabitRows` | **不搬**（habit 域，留批 9） |
 | med 排序 + 入口 | 12,644–13,208 | **4 个排序**：`medPhaseOf`(12,644) `medMealRank`(12,654) `medSortFn`(12,658) `medShortName`(12,668)；入口 `viewMeds`(12,756) `viewWeight`(13,208) | 排序若被数据层用则留；入口搬 |
 | 绑定保存 | 19,128 / 19,284 / 19,308 / 21,211 | `bindMedForm` `bindWeightForm` `saveWeightForm` `saveMedForm` | 搬 |
+
+**B 组（§十 首版漏列的 6 个，交付 1 实测补入，纳入本批）**：
+
+| 函数 | 行号 | 说明 |
+|---|---|---|
+| `medRowHtml` | 12,676 | 用药行渲染，`viewMeds` 三处 `.map(medRowHtml)` 引用（12,782/12,785/12,797），**必须与 viewMeds 同搬** |
+| `medFormModal` | 19,006 | 用药新增/编辑表单弹窗 |
+| `profileModal` | 19,194 | 身体档案弹窗 |
+| `saveBodyProfileForm` | 19,214 | 档案保存（写 `bodyProfile`） |
+| `weightModal` | 19,249 | 体重记录弹窗 |
+| `refreshMedSheet` | 21,854 | 用药弹层刷新（调 `medSheetHtml`） |
 
 > **边界警告**：体重区块（12,290–12,513）与 med 排序（12,644 起）之间**夹着 3 个 habit 函数**
 > （12,555–12,624），不要把它们当成健康域一起搬。
 > 数据层 32 个不是铁板一块，`openStockCheck`/`saveStockCheck` 是弹窗、`takeDose` 是动作，
 > 交付 1 要逐个判「被 L3 调用 / 是视图 / 是动作」，不能一刀切。
 
-> 全部 61 个候选里，**数据层 32 个要先逐个判**（纯数据留 L0、弹窗/动作可能搬）；实搬预计 22–28 个。
-> 边界判断的关键是「谁调它」：被 `met()`/`countOf()` 调 → 留 L0 注入；只被视图/绑定调 → 搬。
+> 实搬 **33 个 / 1,477 行**（A 组 27 + B 组 6）；数据层 32 个经交付 1 逐条核，**真正被 L3 直接调用的是 5 个**
+> （`medScheduledCount` `medTakenCount` `hasMedDoses` `medScheduledFor` `doseAt`），另有 6 个经传递链触达，
+> 其余 18 个不触 L3 但仍按「数据层留 L0」处理。边界判断的关键是「谁调它」：被 `met()`/`countOf()` 调 → 留 L0 注入；只被视图/绑定调 → 搬。
 
 | 其他 | 值 |
 |---|---|
