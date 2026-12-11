@@ -147,7 +147,11 @@ echo "FULL_EXIT=$?"
 
 **A**：`assets/ui/habit.js` `index.html` `service-worker.js` `e2e/check-doc-anchors.py`
 **B**：`docs/CHANGE-MAP.md` `docs/AI-CONTEXT.md` `docs/AI-CONTEXT-FUNCS.md` `docs/PHP-CALLS.md`
-`e2e/contracts.json` + HANDOFF 台账批 9 行
+`e2e/contracts.json`
+
+> **B 不含 HANDOFF 台账。** 台账由统筹在收到 A/B SHA 后自行补一行——避免「B 里写自己的 SHA」
+> 的自引用死循环（批 8 因此多了一笔 C 笔 `879ca32`）。执行会话**不碰 `docs/HANDOFF-*`**。
+> 本批只有 **A/B 两笔**，没有第三笔。
 
 禁止 `-A` / `.`。顺序：A → 推送 → 三个生成器 → B。
 
@@ -186,9 +190,9 @@ echo "FULL_EXIT=$?"
 | 分类 | 行号 | 内容 | 处置 |
 |---|---|---|---|
 | 迁移 | 532 / 543 | `migrateQuitHabit` `ensureBreathingHabit` | **不搬** |
-| 模块转换 | 1,128 / 1,151 | `moduleAsHabit` `moduleHabits` | 逐个判（可能被 L3 调） |
+| 模块转换 | 1,128 / 1,151 | `moduleAsHabit` `moduleHabits` | **留 L0**（已被 `assessmentHabits` 4,005 调 → L3 派生；另被 4,997 / 5,133 消费） |
 | 数据层 | 3,359–4,107 | `habitById` `activeHabits` `assessmentHabits` `habitStreak` `habitWeek` `habitDayMark` `habitWeekLabelled` `habitWeekDone` `isDeadlineHabit` `habitBest` | **多数留 L0**（被 `met`/`habitDayAcc` 调） |
-| 动作 / 文案 | 3,686 / 4,376 / 4,588 | `logHabit` `habitStateText` `findHabitByName` | 逐个判 |
+| 动作 / 文案 | 3,686 / 4,376 / 4,588 | `logHabit` `habitStateText` `findHabitByName` | `logHabit` 被 ACTIONS(17,329/17,342/17,571) + habit 内部(4,678/13,586) 调 → **待判**（与批 7 的 `takeDose` 同类，留 L0 则零注入） |
 | **动效（known-red）** | **4,350** | **`habitPulse`** | **搬，不修** |
 | 习惯卡 | 6,249 / 6,817 | `habitCard` `habitTotalCount` | 搬（`habitCard` 归属待确认） |
 | 共用件 | 7,456 | `monthHabitsInfo` | **不搬**（批 6 判） |
@@ -197,7 +201,8 @@ echo "FULL_EXIT=$?"
 | 月度行 | 9,965 / 9,978 | `habitMonthRow` `habitMonthOverview` | 搬 |
 | 视图与绑定 | 10,057 / 13,714 / 14,595 / 14,812 / 14,818 | `viewHabits` `bindHabitForm` `habitModal` `currentHabit` `saveHabitForm` | 搬 |
 
-**已确认的 `let`**：`cardSortMode`(1,662，批 8 踢出) · `habitSort`(9,599)。其余请自己 grep（`grep -nE "^  let .*[Hh]abit"`）。
+**已确认的 `let`**：**只有 2 个**——`cardSortMode`(1,662，批 8 踢出) · `habitSort`(9,599)。
+（`statsHabitTab`(7,395) 是 stats 域的，批 6 已注入，不属本批；全仓 `^  let` 已逐条核过，无第三个别名。）
 
 | 其他 | 值 |
 |---|---|
