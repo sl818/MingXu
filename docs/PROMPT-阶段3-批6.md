@@ -9,7 +9,7 @@
 
 ## 一、任务与角色
 
-把「统计 + 月度回顾」搬进 **`assets/ui/stats.js`**，**16 个函数 / ≈1,600 行**。
+把「统计 + 月度回顾」搬进 **`assets/ui/stats.js`**，**16 个候选函数（`monthOverview` 归属待交付 1 定）/ ≈1,300 行**。
 
 **本批与批 5 的一个关键差异**：这两个子域是**耦合**的——`viewStats`(11,547) 内部直接调
 `monthReviewBody`(11,832)，所以「统计」和「月度回顾」必须**同一批搬**，否则 `viewStats` 搬走后
@@ -62,9 +62,9 @@ ls e2e-logs 2>/dev/null | wc -l    # 应为 0
 **表一 · 搬**：函数名 / 行号 / 自由变量 / 是否用 `LB.state` / 是否用 `let` 视图状态。
 
 **表二 · 不搬**：函数名 / 行号 / 理由。本批要重点判：
-`monthOverview`(8,070) 与 `monthReviewBody`(8,339) 是「月度回顾」的两个入口，确认它们的调用方——
-`monthReviewBody` 被 `viewStats`(11,832) 调，`monthOverview` 被谁调（今日页？统计页？）？
-**如果 `monthOverview` 被今日页直接调用，它也要一起搬**（否则又是反向依赖）。
+`monthOverview`(8,070) 已被证实**被 `calendar.js` 消费**（批 3 的 init 注入表 8,246 `monthOverview: monthOverview`），
+不是死代码。搬进 `stats.js` 会让 `calendar.js` 依赖 `LB.ui.stats`，形成横向依赖；留 L0 则两者各自注入。
+**请给出归属建议与理由，我批的时候定。** 其余 `month*` 的归属按调用图（`monthOverview` → X、`viewStats`/`openMonthSummary` → Y）逐一定。
 
 **表三 · `state` 读写矩阵**：`viewStats`/`algoModal` 读 `state.moods`/`state.mods` 等，确认无整体替换。
 
@@ -172,9 +172,22 @@ echo "FULL_EXIT=$?"
 | 工具 | 4,097 | `statsRangeDays` | 小工具 |
 | 月度回顾 | 7,888 / 7,996 / 8,046 / 8,070 / 8,118 / 8,264 / 8,339 / 8,384 | `monthMedPanel` `monthHabitsInfo` `monthHabitRowsHtml` `monthOverview` `monthWeightSide` `monthReviewData` `monthReviewBody` `monthSummaryData` | `monthSummaryData` 批 5 判留批 6，本批纳入 |
 | 统计面板 | 9,773 / 9,842 / 9,868 / 9,963 | `statsWaterPanel` `statsBreathePanel` `statsMovePanel` `moduleStatPanel`（分发器） | `moduleStatPanel` 按 key 分发到三个 panel |
-| 统计主体 | 10,977 / 11,547 / 11,879 | `algoModal`（约 570 行）`viewStats`（约 332 行）`statsSegHtml` | `viewStats` 11,832 调 `monthReviewBody`；`algoModal` 由 ACTIONS 20,644 分发 |
+| 统计主体 | 10,977–11,077 / 11,547–11,878 / 11,879–11,888 | `algoModal`（**101 行**，不是 570）`viewStats`（332 行）`statsSegHtml`（10 行） | **中间 11,078–11,546 是 money 数据层 + 包装，不搬**；`viewStats` 11,832 调 `monthReviewBody`；`algoModal` 由 ACTIONS 20,644 分发 |
 
 **耦合证据**：`viewStats`(11,547) 内部 11,832 调 `monthReviewBody()`；`algoModal` 由 `ACTIONS['algo-open']`(20,644) 分发。
+
+**⚠ 本批最关键的归属难题：`monthOverview`(8,070) 被日历域消费，不是死代码。**
+
+`monthOverview` 的唯一「消费者」是 **`calendar.js`**——它在批 3 的 init 注入表（现 8,246）里
+`monthOverview: monthOverview`，供日历月视图调用。所以：
+
+- 搬进 `stats.js` → `calendar.js` 的注入要改成 `LB.ui.stats.monthOverview`，形成 **calendar → stats 横向依赖**；
+- 留 L0 → `calendar.js` 和 `stats.js` 各自注入它，无横向依赖。
+
+**交付 1 必须先把「月度回顾」的完整调用图拉出来**（`monthOverview` → 哪些 `month*`，
+`viewStats`/`openMonthSummary` → 哪些 `month*`），再决定每个 `month*` 的归属，**不要按 §十 的清单照搬**。
+§十 的月度回顾 8 个是候选，不是最终名单。
+
 **数据层留 L0**：`calcBmi`/`bmiCategory`/`weightRecords`/`weightForDate`/`weightInRange`（批 5 已判，现在是函数体仍在 index.html，本批不碰）。
 
 | 其他 | 值 |
