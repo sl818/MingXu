@@ -142,10 +142,11 @@ def main():
     # 阶段 3 批 1：L0/L1/L4 试点迁出 assets/tools.js、assets/domain/domain.js、
     # assets/ui/essay.js。同上一条，只改取源——不纳入的话 todayStr / addDays 等
     # 会变成「函数不存在」的假报错，而它们只是换了文件。
+    # 阶段 3 批 8（v327）：任务看板域搬入 assets/ui/task.js。同上，只改取源。
     for rel in ('assets/tools.js', 'assets/domain/domain.js', 'assets/ui/essay.js',
                 'assets/ui/breathe.js', 'assets/ui/water.js', 'assets/ui/calendar.js',
                 'assets/ui/money.js', 'assets/ui/health.js', 'assets/ui/stats.js',
-                'assets/ui/quit.js'):
+                'assets/ui/quit.js', 'assets/ui/task.js'):
         p = os.path.join(ROOT, *rel.split('/'))
         if os.path.exists(p):
             all_code += load(p)
