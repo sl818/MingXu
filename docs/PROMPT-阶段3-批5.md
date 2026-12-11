@@ -11,13 +11,13 @@
 
 把「健康域」搬进 **`assets/ui/health.js`**——含用药、体重、健康小结三块。
 
-**这一批与批 4 的本质区别**：批 4 是**连续区块**（11,820–12,973 一整段），批 5 是**跨 6 个区块**取函数，
+**这一批与批 4 的本质区别**：批 4 是**连续区块**（11,820–12,973 一整段），批 5 是**跨 7 个区块**取函数，
 且候选里混着**数据层函数**（被 `met()` / `countOf()` 等 L3 派生函数调用）——这些**不能进 L4**，
 否则又是「数据层 → UI 层」的反向依赖（批 3 的 `cdCatOf` 教训）。
 
 **要做**
 
-1. 按业务域跨 6 个区块取**视图层 + 绑定 + 表单**函数，搬进 `assets/ui/health.js`。
+1. 按业务域跨 7 个区块取**视图层 + 绑定 + 表单**函数，搬进 `assets/ui/health.js`。
 2. **数据层函数留 L0**，通过注入供 L4 使用。
 3. 版本 **v324**：`?v=324` **12 处** + `APP_VERSION` + SW `VER='324'`（纯数字）+ `CACHE` 派生 = **15 个同步点**。
 4. SW `ASSETS` 增一行。
@@ -179,18 +179,25 @@ echo "FULL_EXIT=$?"
 
 ## 十、已核实数据（统筹实测 2026-12-11 13:10 @ `ef86e49`）
 
-**候选 58 个函数，跨 6 个区块**（这是「业务域切」，不是「区块切」）：
+**候选约 61 个（58 个健康域 + 3 个夹在中间的 habit 域），跨 7 个区块**（这是「业务域切」，不是「区块切」）：
 
 | 区块 | 行号 | 内容 | 处置 |
 |---|---|---|---|
-| 数据层 | 3,770–4,055 | `medById` `medDayText` `medDoseSlots` `medActiveOn` `medScheduledFor` `medScheduledCount` `medTakenFor` `medTakenCount` `medAllTaken` `medNextDose` `medStock*`(9) `medCourseLabel*`(2) | **大概率不搬**（被 `met` 等 L3 调用，交付 1 确认） |
+| 数据层 | 3,770–4,058 | **32 个**，分三类：①纯数据/辅助约 28 个（`medById` `isPrn` `cnCount` `mealLabelOf` `offsetText` `mealTimingText` `medDayText` `defaultSlots` `timeSlotsHtml` `medDoseSlots` `medActiveOn` `medScheduledFor` `medScheduledCount` `doseAt` `medTakenFor` `medTakenCount` `medAllTaken` `medNextDose` `hasMedDoses` `prnKeys` `medStockBaseAtMs` `medStockBase` `medStockUsed` `medStockRemain` `medStockDays` `medStockLabel` `medStockBaseLabel` `medCourseLabelOn` `medCourseLabel`）②视图弹窗 2 个（`openStockCheck`(3,971) `saveStockCheck`(4,009)）③动作 1 个（`takeDose`(4,058)，写 `state.doses`） | **逐个判**：被 `met` 等 L3 调用的留 L0；弹窗/动作是否属本批由交付 1 定 |
 | 卡片 | 7,123 / 7,237 / 7,391 | `vitalCard` / `medCard` / `medSheetHtml` | `vitalCard` 待判通用；另两个搬 |
 | 依从率 | 8,646–8,689 | `medAdherenceDay` `medAdherenceRange` `medAdherenceMoM` `medTrendBody` | 搬 |
 | 健康小结 | 8,785 | `monthSummaryData` | 搬（确认不属统计域） |
-| 体重 + 排序 + 入口 | 12,297–13,208 | `bmiCategory` `weightRecords` `weightForDate` `weightInRange` `weightRangeSwitchHtml` `weightLineChart` `weightBandText` `weightSummaryHtml` `weightFatPanel` `weightFatSpark` `weightStatsPanel`；`medPhaseOf` `medMealRank` `medSortFn`；`viewMeds`(12,756) `viewWeight`(13,208) | 搬（`medSortFn` 若被数据层用则留，交付 1 确认） |
+| 体重 | 12,290–12,513 | **12 个**：`calcBmi`(12,290) `bmiCategory` `weightRecords` `weightForDate` `weightInRange` `weightRangeSwitchHtml` `weightLineChart` `weightBandText` `weightSummaryHtml` `weightFatPanel` `weightFatSpark` `weightStatsPanel` | 搬 |
+| **habit 夹心** | 12,555 / 12,564 / 12,624 | `habitSortHtml` `habitManageRows` `archivedHabitRows` | **不搬**（habit 域，留批 9） |
+| med 排序 + 入口 | 12,644–13,208 | **4 个排序**：`medPhaseOf`(12,644) `medMealRank`(12,654) `medSortFn`(12,658) `medShortName`(12,668)；入口 `viewMeds`(12,756) `viewWeight`(13,208) | 排序若被数据层用则留；入口搬 |
 | 绑定保存 | 19,128 / 19,284 / 19,308 / 21,211 | `bindMedForm` `bindWeightForm` `saveWeightForm` `saveMedForm` | 搬 |
 
-> 全部 58 个候选里，**数据层约 20 个大概率不搬**，实搬预计 25–30 个。
+> **边界警告**：体重区块（12,290–12,513）与 med 排序（12,644 起）之间**夹着 3 个 habit 函数**
+> （12,555–12,624），不要把它们当成健康域一起搬。
+> 数据层 32 个不是铁板一块，`openStockCheck`/`saveStockCheck` 是弹窗、`takeDose` 是动作，
+> 交付 1 要逐个判「被 L3 调用 / 是视图 / 是动作」，不能一刀切。
+
+> 全部 61 个候选里，**数据层 32 个要先逐个判**（纯数据留 L0、弹窗/动作可能搬）；实搬预计 22–28 个。
 > 边界判断的关键是「谁调它」：被 `met()`/`countOf()` 调 → 留 L0 注入；只被视图/绑定调 → 搬。
 
 | 其他 | 值 |
