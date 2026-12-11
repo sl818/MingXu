@@ -198,6 +198,19 @@ if run('static'):
         json.dumps(links, ensure_ascii=False))
     rec('Hero 入口刷新函数已挂在三处状态变更点',
         src.count('heroNotifyEntryRefresh();') == 3, '调用 %d 次' % src.count('heroNotifyEntryRefresh();'))
+    # v323：SW 版本串「双 v」缺陷的守护。该缺陷自 2ba9e8f(v128) 存活约 190 个版本，
+    # 根因是 e2e 里没有任何脚本核对这两个串；方案 A 从结构上消除了双 v 来源，
+    # 但「VER 与 APP_VERSION 同步」仍需人工，这条断言就是那个人的替代品。
+    # 值全部正则取，不写死——否则每次发版都要改测试。
+    try:
+        swsrc = open(DOC + '/service-worker.js', encoding='utf-8').read()
+    except OSError:
+        swsrc = ''
+    msw = re.search(r"const VER = '([^']+)'", swsrc)
+    swver = msw.group(1) if msw else ''
+    rec('SW 的 VER 与 APP_VERSION 同步（\'v\' + VER === APP_VERSION）',
+        bool(swver) and ('v' + swver) == ('v' + ver),
+        'SW VER=%s · APP_VERSION=v%s' % (swver or '<未找到>', ver or '<未找到>'))
 
 with sync_playwright() as p:
     br = p.chromium.launch(channel='chrome', headless=True)
