@@ -75,6 +75,8 @@ ls e2e-logs 2>/dev/null | wc -l    # 应为 0
 1. **`taskRow`(7,059)** —— 今日页的任务行，与 `medCard`/`vitalCard` 同在「卡片」区。它被 `viewToday` 用还是被看板用？两处都用的话，搬进 `task.js` 后 `viewToday`（L5）要注入——L5→L4 合法，包装透明，但请确认调用点数量。
 2. **`dayTasks`(7,919)** —— 批 3 判「留批 8」，本批是它的归属批次。确认它的调用方（今日页？日历？看板？）。
 3. **`taskFxRun`(5,583)** —— 动画工具，是被 task 独占还是多域共用？
+4. **⚠ 任务域有 9 个视图 `let`，其中 5 个是双向（L4 内写）** —— **必须 getter + setter**，漏了会静默失效。完整读写表见 §十 末。这是本批比批 7 更危险的地方（批 7 的 7 个全只读）。
+5. `dragId`(1,708) / `cardSortMode`(1,661) 归属待判——前者可能是通用拖拽，后者可能是今日页卡片排序。
 
 等待期并行：交付 4 **只算命令**。
 
@@ -120,6 +122,17 @@ echo "FULL_EXIT=$?"
 **四条防线**：`task.js` EXISTS + 裸写 0 + `index.html` view 17 / state 11。
 
 **`state` 写入专项**：新建任务 → 看板立即出现；拖动改状态 → 列位置立即变；加评论 → 时间线立即追加。贴「操作前/后」。
+
+**5 个双向 `let` 专项（本批独有，不能省）**：
+
+| let | 验证动作 | 期望 |
+|---|---|---|
+| `detailTaskId` | 点任务卡打开详情抽屉 | 日志/评论自动回填，不是空白 |
+| `taskSnap` / `taskSigNoChan` | 打开编辑抽屉，改一个字段 | 关闭时有「未保存」确认（脏检测生效） |
+| `taskSnapNoChan` | 同上 | 同上 |
+| `dragId` | 拖动一张卡到另一列 | 落位成功、卡片不乱飞 |
+
+任何一项「没反应」= setter 漏了，**不许放过**。
 
 **首屏双冒烟**：`file://` + http；`Object.keys(LB.ui)` 应含 `task`。
 
@@ -202,5 +215,27 @@ echo "FULL_EXIT=$?"
 | 用例 | 13 / 16 |
 | 全量基线 | 120 / 118 / 0 / 2 / 0（批 7，2105.0s） |
 | `assets/ui/` 已建 | essay breathe water calendar money health stats quit（8 个） |
+
+### 任务域视图 `let` 的读写表（**9 个，其中 5 个双向**）
+
+| let | 定义行 | 写点 | 判定 |
+|---|---|---|---|
+| `taskRange` | 1,684 | 18,610（ACTIONS） | 只读 → getter |
+| `boardFilterDay` | 7,421 | 19,373–19,396（ACTIONS） | 只读 → getter |
+| `todayTasksOpen` | 7,432 | 19,353 / 19,357（ACTIONS） | 只读 → getter |
+| `boardQuick` | 7,436 | 19,372 / 19,384（ACTIONS） | 只读 → getter |
+| `boardTag` | 7,437 | 19,378（ACTIONS） | 只读 → getter |
+| **`detailTaskId`** | 14,486 | **14,642（`renderTaskDetail` 内）** | **双向 → getter + setter** |
+| **`taskSnap`** | 14,754 | **14,791 / 14,948（`bindTaskDetail` / `renderTaskEdit` 内）** | **双向 → getter + setter** |
+| **`taskSigNoChan`** | 14,756 | **14,780（`bindTaskDetail` 内）** | **双向 → getter + setter** |
+| **`taskSnapNoChan`** | 14,757 | **14,792 / 14,949** | **双向 → getter + setter** |
+
+> **这 4 个表单快照 `let` + `detailTaskId` 是本批的静默失效源**：如果只给 getter，
+> 「打开抽屉后异步日志回填失败」「表单脏检测永远显示未改」「拖拽状态丢失」都会发生，
+> 而且**不报错**。判据：写点在 14,6xx–14,9xx（`bindTaskDetail` / `renderTaskDetail` / `renderTaskEdit`），
+> 都在 L4 内，**不在 ACTIONS**。
+>
+> `dragId`(1,708，写点 13,960/13,970 在 `bindBoard` 内) 与 `cardSortMode`(1,661，写点 19,017 在 ACTIONS)
+> 归属待你判——`dragId` 若被看板独占则也是双向。
 
 **数字会漂移，写进回报前自己 `grep -n` 复测。**
