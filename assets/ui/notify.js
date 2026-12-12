@@ -1,19 +1,22 @@
-/* 明序 · L4 业务域：通知（通知中心 / 站内流水 / 渠道与浏览器通知 / 板块渠道门禁）
-   阶段 3 批 11a（v330）自 index.html 逐函数搬出：38 个函数 / 537 行 + 2 个模块内声明。
+/* 明序 · L4 业务域：通知（通知中心 / 站内流水 / 渠道与浏览器通知 / 板块渠道门禁 /
+   通知路由矩阵 / 模板 / 站点邮件模板）
+   阶段 3 批 11a（v330）+ 11b（v331）自 index.html 逐函数搬出：
+   11a 38 函数 / 544 行（中心 / 日志 / 渠道 / 门禁）；11b 45 函数 / 1,056 行（路由矩阵 / 模板 / 计划视图）。
    函数体逐字节未改，仅两类授权改写：
      1) state. -> LB.state.（只改代码标识符，字符串与注释原样）
-     2) 8 个宿主 let -> V.xxx（notifyCenterShown 双向；notifyRoute / notifyPlan /
-        pushCfg / mailCfg / mode / view / cloud 只读）
+     2) 21 个宿主 let -> V.xxx（10 个双向：notifyCenterShown / notifyRoute / notifyPlan /
+        siteMailTpl / siteMailTplScenes / siteMailTplVars / notifyPlanStale / notifyRouteLoading /
+        notifyHistory / notifyHistoryLoading；其余 11 个只读）
    依赖：L0 assets/tools.js 直取（$ esc fmt pad2 parseD todayStr）
-        + 宿主注入 18 函数 + 12 常量 + 8 accessor（其中 1 个带 setter）= 38 键。
-   留 L0 不搬：notify（181 调用行的总闸）、notifyUndoable、heroNotifyEntryRefresh（e2e 静态断言
-        按「调用 3 次」计点，留 L0 免改断言）、notifyLogLater / notifyLogNorm /
-        notifyLogMerge（core.js mergeStates 与 normalizeState 直调，e2e/test-merge 取源装配）、4 个常量族（11b 用）、
-        notice* 提醒 6 个（公告发布，独立功能）、sanitizeNotifyPlan / notifyPlanOf（数据协议与排程）。
-   跨批：notifyBoardName / notifyRouteLoad / notifyRowChannels 属 11b，本批以宿主函数注入；
-        11b 落地后 index.html 同名包装仍是 function 声明（提升），init 引用自动指向新包装。
-   ⚠ 原 index.html:8967 的顶层裸调用 notifyWatchChannelGuards() 已移到 init(host) 之后
-     （注入完成→NOTIFY_BOARDS 可用），仍早于首次 render()；只装一个挂在 documentElement 的观察器。
+        + 宿主注入 20 函数 + 12 常量 + 21 accessor（其中 10 个带 setter）= 53 键。
+   本域私有数据：8 个常量（NOTIFY_CHANNELS / NOTIFY_TPL_SCENES / NOTIFY_HIST_STATUS / NOTIFY_HIST_CHIP /
+        NOTIFY_SRC_CN / NOTIFY_KIND_CN / NOTIFY_PRI_RANK / SITE_TPL_FAKE）与 notifyLogoSvgSeq
+        随 11b 一并搬入——全仓引用点都在本域内，宿主零消费者，故不注入（TDZ 随之消失）。
+   留 L0 不搬：notify（181 调用行总闸）、notifyUndoable、heroNotifyEntryRefresh（e2e 静态断言计点）、
+        notifyLogLater / notifyLogNorm / notifyLogMerge（core.js 直调，L3 数据层）、
+        notifyPlanOf / sanitizeNotifyPlan / normalizeNotices（排程与归一化）、notice* 6 个（公告发布）。
+   11b 提升：notifyBoardName / notifyRouteLoad / notifyRowChannels 由 11a 的「注入键」改为本模块函数
+        （同名 let + function 会 SyntaxError，故 FN_KEYS 删除、host 对象删除、调用点不动）。
    下面每个函数前的 index.html:a–b 是搬迁时的行号快照；原位现已换成同名包装。 */
 (function (w) {
   'use strict';
@@ -26,8 +29,10 @@
     return function () { throw new Error('LB.ui.notify.init 未调用：' + name + ' 尚未注入'); };
   }
 
-  /* 18 个宿主函数依赖（留 L0 的通用组件 / 数据层 / 11b 待搬函数） */
+  /* 20 个宿主函数依赖 */
   const FN_KEYS = [
+    'cdCatName',
+    'cdCycle',
     'cloudApi',
     'goView',
     'heroNotifyEntryRefresh',
@@ -35,9 +40,8 @@
     'isModuleOn',
     'mailLoad',
     'notify',
-    'notifyBoardName',
-    'notifyRouteLoad',
-    'notifyRowChannels',
+    'notifyUndoable',
+    'openConfirmPop',
     'openModal',
     'pushLoad',
     'remindDismissedOn',
@@ -47,6 +51,7 @@
     'save',
     'todayTodoItems',
     'updateShell'];
+
   /* 12 个常量：整表注入（L0 的 todayTodoItems / viewConfig / ACTIONS 仍在消费） */
   const CONST_KEYS = [
     'NOTIFY_LOG_KEEP_DAYS',
@@ -61,10 +66,13 @@
     'NOTIFY_BOARD_FALLBACK',
     'NOTIFY_CHAN_CN',
     'NOTIFY_BOARDS'];
-  /* 8 个宿主 accessor：7 只读 + 1 双向（notifyCenterShown 的 ACTIONS 15,135 也写） */
-  const LIVE_KEYS = ['notifyRoute', 'notifyPlan', 'pushCfg', 'mailCfg', 'notifyCenterShown', 'mode', 'view', 'cloud'];
-  const SETTER_KEYS = ['notifyCenterShown'];
 
+  /* 21 个宿主 accessor：11 只读 + 10 双向（写点见 SETTER_KEYS 注释） */
+  const LIVE_KEYS = ['notifyRoute', 'notifyPlan', 'pushCfg', 'mailCfg', 'notifyCenterShown', 'mode', 'view', 'cloud', 'siteMailTpl', 'siteMailTplScenes', 'siteMailTplVars', 'siteMailTplScene', 'siteMailTplTab', 'notifyPlanStale', 'notifyRouteLoading', 'notifyTplScene', 'nrFilter', 'nrActiveItem', 'notifyHistory', 'notifyHistoryLoading', 'nrHistFilter'];
+  const SETTER_KEYS = ['notifyRoute', 'notifyPlan', 'siteMailTpl', 'siteMailTplScenes', 'siteMailTplVars', 'notifyPlanStale', 'notifyRouteLoading', 'notifyHistory', 'notifyHistoryLoading', 'notifyCenterShown'];
+
+  let cdCatName = notReady('cdCatName');
+  let cdCycle = notReady('cdCycle');
   let cloudApi = notReady('cloudApi');
   let goView = notReady('goView');
   let heroNotifyEntryRefresh = notReady('heroNotifyEntryRefresh');
@@ -72,9 +80,8 @@
   let isModuleOn = notReady('isModuleOn');
   let mailLoad = notReady('mailLoad');
   let notify = notReady('notify');
-  let notifyBoardName = notReady('notifyBoardName');
-  let notifyRouteLoad = notReady('notifyRouteLoad');
-  let notifyRowChannels = notReady('notifyRowChannels');
+  let notifyUndoable = notReady('notifyUndoable');
+  let openConfirmPop = notReady('openConfirmPop');
   let openModal = notReady('openModal');
   let pushLoad = notReady('pushLoad');
   let remindDismissedOn = notReady('remindDismissedOn');
@@ -96,8 +103,9 @@
   let NOTIFY_BOARD_FALLBACK = null;
   let NOTIFY_CHAN_CN = null;
   let NOTIFY_BOARDS = null;
+  /* 本域私有数据（11b 随迁，不注入）：logo 内联 SVG 的自增序号 */
+  let notifyLogoSvgSeq = 0;
 
-  /* 宿主 let 的唯一通道：只读给 getter，双向给 getter + setter（init 强制校验） */
   const V = {
     get notifyRoute() { throw new Error('LB.ui.notify.init 未调用：notifyRoute 尚未注入'); },
     get notifyPlan() { throw new Error('LB.ui.notify.init 未调用：notifyPlan 尚未注入'); },
@@ -107,6 +115,28 @@
     get mode() { throw new Error('LB.ui.notify.init 未调用：mode 尚未注入'); },
     get view() { throw new Error('LB.ui.notify.init 未调用：view 尚未注入'); },
     get cloud() { throw new Error('LB.ui.notify.init 未调用：cloud 尚未注入'); },
+    get siteMailTpl() { throw new Error('LB.ui.notify.init 未调用：siteMailTpl 尚未注入'); },
+    get siteMailTplScenes() { throw new Error('LB.ui.notify.init 未调用：siteMailTplScenes 尚未注入'); },
+    get siteMailTplVars() { throw new Error('LB.ui.notify.init 未调用：siteMailTplVars 尚未注入'); },
+    get siteMailTplScene() { throw new Error('LB.ui.notify.init 未调用：siteMailTplScene 尚未注入'); },
+    get siteMailTplTab() { throw new Error('LB.ui.notify.init 未调用：siteMailTplTab 尚未注入'); },
+    get notifyPlanStale() { throw new Error('LB.ui.notify.init 未调用：notifyPlanStale 尚未注入'); },
+    get notifyRouteLoading() { throw new Error('LB.ui.notify.init 未调用：notifyRouteLoading 尚未注入'); },
+    get notifyTplScene() { throw new Error('LB.ui.notify.init 未调用：notifyTplScene 尚未注入'); },
+    get nrFilter() { throw new Error('LB.ui.notify.init 未调用：nrFilter 尚未注入'); },
+    get nrActiveItem() { throw new Error('LB.ui.notify.init 未调用：nrActiveItem 尚未注入'); },
+    get notifyHistory() { throw new Error('LB.ui.notify.init 未调用：notifyHistory 尚未注入'); },
+    get notifyHistoryLoading() { throw new Error('LB.ui.notify.init 未调用：notifyHistoryLoading 尚未注入'); },
+    get nrHistFilter() { throw new Error('LB.ui.notify.init 未调用：nrHistFilter 尚未注入'); },
+    set notifyRoute(v) { throw new Error('LB.ui.notify.init 未调用：notifyRoute 尚未注入（写）'); },
+    set notifyPlan(v) { throw new Error('LB.ui.notify.init 未调用：notifyPlan 尚未注入（写）'); },
+    set siteMailTpl(v) { throw new Error('LB.ui.notify.init 未调用：siteMailTpl 尚未注入（写）'); },
+    set siteMailTplScenes(v) { throw new Error('LB.ui.notify.init 未调用：siteMailTplScenes 尚未注入（写）'); },
+    set siteMailTplVars(v) { throw new Error('LB.ui.notify.init 未调用：siteMailTplVars 尚未注入（写）'); },
+    set notifyPlanStale(v) { throw new Error('LB.ui.notify.init 未调用：notifyPlanStale 尚未注入（写）'); },
+    set notifyRouteLoading(v) { throw new Error('LB.ui.notify.init 未调用：notifyRouteLoading 尚未注入（写）'); },
+    set notifyHistory(v) { throw new Error('LB.ui.notify.init 未调用：notifyHistory 尚未注入（写）'); },
+    set notifyHistoryLoading(v) { throw new Error('LB.ui.notify.init 未调用：notifyHistoryLoading 尚未注入（写）'); },
     set notifyCenterShown(v) { throw new Error('LB.ui.notify.init 未调用：notifyCenterShown 尚未注入（写）'); },
   };
 
@@ -136,6 +166,8 @@
         configurable: true, enumerable: true
       });
     }
+    cdCatName = host.cdCatName;
+    cdCycle = host.cdCycle;
     cloudApi = host.cloudApi;
     goView = host.goView;
     heroNotifyEntryRefresh = host.heroNotifyEntryRefresh;
@@ -143,9 +175,8 @@
     isModuleOn = host.isModuleOn;
     mailLoad = host.mailLoad;
     notify = host.notify;
-    notifyBoardName = host.notifyBoardName;
-    notifyRouteLoad = host.notifyRouteLoad;
-    notifyRowChannels = host.notifyRowChannels;
+    notifyUndoable = host.notifyUndoable;
+    openConfirmPop = host.openConfirmPop;
     openModal = host.openModal;
     pushLoad = host.pushLoad;
     remindDismissedOn = host.remindDismissedOn;
@@ -169,10 +200,48 @@
     NOTIFY_BOARDS = host.NOTIFY_BOARDS;
   }
 
-  /* 模块内声明：原 index.html 顶层，两个消费者都在本批函数里 */
+  /* 模块内声明：原 index.html 顶层，消费者都在本模块 */
   let notifyGuardObserver = null;
   const notifyGuardedEls = new WeakSet();
 
+  const NOTIFY_CHANNELS = [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']];
+
+  const NOTIFY_TPL_SCENES = [
+    ['med', '用药'], ['task', '待办'], ['habit', '习惯'], ['water', '喝水'], ['move', '运动'],
+    ['breathe', '478'], ['report', '小结'], ['notice', '自定义'], ['countdown', '倒数日'],
+    ['debt', '还款'], ['test', '测试消息']
+  ];
+
+  /* v224：历史记录按提醒聚合渲染——一张卡 = 一次提醒，组内逐渠道标成败 */
+  const NOTIFY_HIST_STATUS = {
+    ok: ['成功', 'ok'], part: ['部分成功', 'p2'], fail: ['失败', 'warn'], skip: ['未发送', 'quiet']
+  };
+
+  const NOTIFY_HIST_CHIP = {
+    ok: ['✓ 已发送', 'chip-ok'], fail: ['✗ 失败', 'chip-bad']
+  };
+
+  const NOTIFY_SRC_CN = {
+    med: '用药', task: '待办', habit: '习惯', water: '喝水', move: '运动',
+    breathe: '478', quit: '戒除', report: '小结', notice: '自定义',
+    countdown: '倒数日', debt: '还款', browser: '浏览器', test: '测试'
+  };
+
+  const NOTIFY_KIND_CN = {
+    med: '用药提醒', task: '待办到点', habit: '习惯提醒',
+    water: '习惯提醒', move: '习惯提醒', breathe: '习惯提醒', quit: '习惯提醒',
+    notice: '自定义提醒', countdown: '倒数日', debt: '还款提醒', report: '每日小结'
+  };
+
+  const NOTIFY_PRI_RANK = { '紧急': 0, '当日': 1, '日常': 2 };
+
+  const SITE_TPL_FAKE = {
+    '{验证码}': '123456',
+    '{重置链接}': 'https://todo.csl88.top/?reset=1&token=预览占位',
+    '{有效期}': '10 分钟',
+    '{站点名}': '明序',
+    '{用户邮箱}': 'you@example.com'
+  };
 
   /* index.html:5079–5082 */
   function notifyLogNow() {
@@ -794,6 +863,1152 @@
     return n;
   }
 
+  /* index.html:9026–9030 */
+  function notifyBoardName(id) {
+    if (id === 'browser') return '浏览器';
+    const hit = NOTIFY_BOARDS.filter(function (b) { return b.id === id; })[0];
+    return hit ? hit.name : (id || '其他');
+  }
+
+  /* index.html:9032–9070 */
+  async function notifyRouteLoad() {
+    if (V.notifyRouteLoading || V.notifyRoute !== undefined) return;
+    if (V.mode === 'landing' || !V.cloud.user) return;
+    V.notifyRouteLoading = true;
+    try {
+      const r = await cloudApi('notify_prefs');
+      V.notifyRoute = {
+        boards: (r && r.boards) || null,
+        quiet: (r && r.quietCfg) || { on: false, start: '23:00', end: '07:00' },
+        report: (r && r.report) || { morning: '08:20', noon: '12:30', evening: '20:00' },
+        templates: (r && r.templates) || null,
+        kinds: (r && r.kinds) || {},
+        global: !(r && r.global === false)
+      };
+      try {
+        const p = await cloudApi('push_preview');
+        V.notifyPlan = (p && Array.isArray(p.items)) ? p.items : [];
+      } catch (e) {
+        V.notifyPlan = [];
+      }
+      /* v268：站点邮件模板只有管理员能拉（服务端接口还有 lb_admin 兜底） */
+      if (V.cloud.user && V.cloud.user.is_admin) {
+        try {
+          const st = await cloudApi('site_mail_tpl');
+          V.siteMailTpl = (st && st.tpl) ? st.tpl : null;
+          V.siteMailTplScenes = (st && Array.isArray(st.scenes)) ? st.scenes : [];
+          V.siteMailTplVars = (st && Array.isArray(st.vars)) ? st.vars : [];
+        } catch (e) {
+          V.siteMailTpl = null;
+        }
+      }
+    } catch (e) {
+      V.notifyRoute = null;
+      V.notifyPlan = [];
+    }
+    V.notifyRouteLoading = false;
+    notifyHistoryLoad();
+    if (V.view === 'notifyroute' || V.view === 'water' || V.view === 'breathe' || V.view === 'move') render();
+  }
+
+  /* index.html:9072–9084 */
+  async function notifyHistoryLoad() {
+    if (V.notifyHistoryLoading || V.notifyHistory !== undefined) return;
+    if (V.mode === 'landing' || !V.cloud.user) return;
+    V.notifyHistoryLoading = true;
+    try {
+      const r = await cloudApi('push_history');
+      V.notifyHistory = (r && Array.isArray(r.items)) ? r.items : [];
+    } catch (e) {
+      V.notifyHistory = null;
+    }
+    V.notifyHistoryLoading = false;
+    if (V.view === 'notifyroute') render();
+  }
+
+  /* index.html:9087–9091 */
+  function renderNotifyHistory() {
+    const box = document.getElementById('nr-hist-list');
+    if (!box) return;
+    box.innerHTML = notifyHistoryRowsHtml();
+  }
+
+  /* index.html:9101–9158 */
+  function notifyHistoryRowsHtml() {
+    const all = Array.isArray(V.notifyHistory) ? V.notifyHistory : [];
+    /* 筛「失败」= 组内任一渠道失败（部分成功的卡也要能翻出来） */
+    const list = V.nrHistFilter ? all.filter(function (r) {
+      if (V.nrHistFilter === 'fail') {
+        return (r.rows || []).some(function (x) { return x.status === 'fail'; });
+      }
+      return r.status === V.nrHistFilter;
+    }) : all;
+    if (!all.length) {
+      return '<p class="nr-empty">暂无发送记录（服务端每次实际尝试发送时才开始记）。</p>';
+    }
+    if (!list.length) {
+      return '<p class="nr-empty">没有符合筛选条件的记录。</p>';
+    }
+    const chanName = function (c) {
+      return c === 'wecom' ? '企微' : (c === 'mail' ? '邮件' : c);
+    };
+    return list.map(function (g) {
+      const st = NOTIFY_HIST_STATUS[g.status] || [g.status, 'quiet'];
+      const board = (V.notifyRoute && V.notifyRoute.boards && V.notifyRoute.boards[g.board]) || null;
+      const browserOn = !!(board && board.channels && board.channels.browser);
+      /* 渠道行：服务端各渠道的成败 + 浏览器（勾了就标「本地」） */
+      /* v267：同一条提醒同一渠道折叠成一行，失败重试过就标出次数 */
+      let chips = g.rows.map(function (row) {
+        const spec = NOTIFY_HIST_CHIP[row.status];
+        if (!spec) return '';
+        const tries = Number(row.tries) || 1;
+        const retryTag = (tries > 1 && row.status === 'fail')
+          ? ' · 已重试 ' + (tries - 1) + ' 次' : '';
+        return '<span class="nr-chip ' + spec[1] + '">' + esc(chanName(row.channel)) + ' ' + spec[0] +
+          retryTag + '</span>';
+      }).join('');
+      if (browserOn) {
+        chips += '<span class="nr-chip off">浏览器 · 本地</span>';
+      }
+      /* 失败原因：每个失败渠道一行 */
+      const errs = g.rows.filter(function (row) { return row.status === 'fail' && row.error; })
+        .map(function (row) {
+          const tries = Number(row.tries) || 1;
+          const retryTag = tries > 1 ? '（已尝试 ' + tries + ' 次）' : '';
+          return '<span class="nr-err">' + esc(chanName(row.channel) + '：' + row.error + retryTag) + '</span>';
+        }).join('');
+      const skipNote = (g.status === 'skip' && g.rows[0] && g.rows[0].error)
+        ? '<span class="nr-err">' + esc(g.rows[0].error) + '</span>' : '';
+      const off = g.status === 'skip';
+      return '<div class="nr-card' + (off ? ' off' : '') + '" style="cursor:default">' +
+        '<span class="nr-ctop">' +
+          '<span class="nr-badge ' + st[1] + '">' + st[0] + '</span>' +
+          '<span class="nr-badge quiet">' + esc(NOTIFY_SRC_CN[g.kind] || g.kind || '提醒') + '</span>' +
+          '<span class="nr-ctime">' + esc(String(g.at || '').replace('T', ' ').slice(0, 16)) + '</span>' +
+        '</span>' +
+        '<span class="nr-ctitle">' + esc(String(g.content || '').split('\n')[0] || '（无文案）') + '</span>' +
+        (chips ? '<span class="nr-cchan"><span class="nr-chiplabel">渠道</span>' + chips + '</span>' : '') +
+        skipNote + errs +
+      '</div>';
+    }).join('');
+  }
+
+  /* index.html:9160–9186 */
+  function notifyHistoryHtml() {
+    const all = Array.isArray(V.notifyHistory) ? V.notifyHistory : [];
+    const nPart = all.filter(function (r) { return r.status === 'part'; }).length;
+    const nFail = all.filter(function (r) { return r.status === 'fail'; }).length;
+    const nSkip = all.filter(function (r) { return r.status === 'skip'; }).length;
+    const stat = all.length
+      ? all.length + ' 次 · 部分成功 ' + nPart + ' · 失败 ' + nFail + ' · 未发送 ' + nSkip
+      : '还没开始记录';
+    const opt = function (v, label) {
+      return '<option value="' + v + '"' + (V.nrHistFilter === v ? ' selected' : '') + '>' + label + '</option>';
+    };
+    return notifyRoutePanel('历史推送记录', stat,
+      '<p class="nr-note">服务端每次实际尝试发送时记一条：成功、失败（含返回提示）、因板块/实例停用而未发送。' +
+        '浏览器本地通知不在这里；记录保留 14 天。<br>' +
+        '<b>发送失败会按分钟自动重试</b>：在提醒时间前后 3 分钟窗口内，每分钟试一次，最多试 3 次，' +
+        '成功即停；同一渠道没配置时压根不会发出，也不会每分钟重复记一条。' +
+        '因此同一条提醒同一渠道在下面只显示一条，并标出「已重试 N 次」。</p>' +
+      '<div class="nr-toolbar">' +
+        '<label>状态<select id="nr-h-st">' +
+          opt('', '全部') + opt('ok', '成功') + opt('part', '部分成功') + opt('fail', '失败') + opt('skip', '未发送') +
+        '</select></label>' +
+        '<span class="nr-spacer"></span>' +
+        '<span class="nr-stat" id="nr-hist-stat">' + stat + '</span>' +
+        '<button type="button" class="btn ghost" data-act="notify-hist-refresh">刷新</button>' +
+      '</div>' +
+      '<div class="nr-grid" id="nr-hist-list">' + notifyHistoryRowsHtml() + '</div>');
+  }
+
+  /* index.html:9188–9191 */
+  function notifyRoutePanel(title, sub, body) {
+    return '<div class="panel nr-panel"><h3>' + esc(title) +
+      (sub ? '<span class="nr-sub">' + esc(sub) + '</span>' : '') + '</h3>' + body + '</div>';
+  }
+
+  /* index.html:9193–9220 */
+  function notifyRouteGlobalHtml() {
+    const on = !(V.notifyRoute && V.notifyRoute.global === false);
+    const pushOn = !!(V.pushCfg && V.pushCfg.enabled);
+    const mailOn = !!(V.mailCfg && V.mailCfg.enabled && V.mailCfg.hasSecret);
+    const perm = (typeof Notification !== 'undefined') ? Notification.permission : 'default';
+    const row = function (name, ok, okText, badText, act, actText) {
+      return '<div class="nr-ch"><b>' + name + '</b><span class="nr-dot ' + (ok ? 'ok' : 'bad') + '"></span>' +
+        '<span class="muted-sm">' + esc(ok ? okText : badText) + '</span>' +
+        (act ? '<button type="button" class="nr-ch-act" data-act="' + act + '">' + esc(actText) + '</button>' : '') +
+        '</div>';
+    };
+    return notifyRoutePanel('全局总控', '总闸门与渠道',
+      '<div class="nr-master">' +
+        '<span class="nr-gl">通知总开关</span>' +
+        '<button type="button" class="nr-sw' + (on ? ' on' : '') + '" data-act="notify-global-toggle"></button>' +
+        '<span class="nr-note-inline">' + (on ? '按下面的板块与渠道正常发送' : '已全部暂停，板块配置保持不变') + '</span>' +
+      '</div>' +
+      '<div class="nr-chs">' +
+        row('企业微信', pushOn, '已配置，服务正常', '未配置：去「配置」页填机器人地址',
+            pushOn ? 'nr-wecom-toggle' : '', pushOn ? '暂停' : '') +
+        row('邮件', mailOn, '已配置，服务正常', '未配置：去「配置」页配 SMTP',
+            'nr-mail-goto', mailOn ? '去调整' : '去配置') +
+        row('浏览器', perm === 'granted', '已授权', perm === 'denied' ? '被系统拦截' : '未授权',
+            perm === 'granted' ? '' : 'nr-browser-enable', perm === 'granted' ? '' : '开启通知') +
+      '</div>' +
+      '<p class="nr-note">浏览器是页面本地通知（关网页即失效）；企业微信与邮件由服务器到点发送。' +
+      '未通过配置检测的渠道不会发送。</p>');
+  }
+
+  /* index.html:9222–9226 */
+  function notifyBoardOn(def) {
+    if (def.module) return isModuleOn(def.module);
+    const row = V.notifyRoute && V.notifyRoute.boards ? V.notifyRoute.boards[def.id] : null;
+    return !row || row.on !== false;
+  }
+
+  /* index.html:9229–9237 */
+  function notifyChannelAllOn(ch) {
+    if (!V.notifyRoute || !V.notifyRoute.boards) return false;
+    let all = true;
+    NOTIFY_BOARDS.forEach(function (def) {
+      const eff = notifyBoardChannels(def.id).ch;
+      if (!eff[ch]) all = false;
+    });
+    return all;
+  }
+
+  /* index.html:9239–9297 */
+  function notifyRouteBoardsHtml() {
+    const boards = (V.notifyRoute && V.notifyRoute.boards) || {};
+    const rows = NOTIFY_BOARDS.map(function (def) {
+      const on = notifyBoardOn(def);
+      const ch = (boards[def.id] && boards[def.id].channels) || {};
+      const cells = NOTIFY_CHANNELS.map(function (c) {
+        const onCh = !!ch[c[0]];
+        return '<td><button type="button" class="nr-chk' + (onCh && on ? ' on' : '') + '"' +
+          (on ? '' : ' disabled') + ' data-act="notify-board-ch" data-b="' + def.id + '" data-ch="' + c[0] + '"' +
+          ' title="' + esc(def.name + ' · ' + c[1] + (onCh ? '已勾选' : '未勾选')) + '">' +
+          (onCh ? '✓' : '') + '</button></td>';
+      }).join('');
+      const entryTxt = def.entry === 'dual'
+        ? '<small class="nr-entry">' + esc('✓ 与「' + (def.entryName || '模块页') + '」同一份设置') +
+          (def.inst ? ' · 每个运动可单独开关' : '') + '</small>'
+        : '';
+      return '<tr class="' + (on ? '' : 'off') + '">' +
+        '<td><span class="nr-name"><span class="nr-ico">' + def.icon + '</span><span><b>' + esc(def.name) + '</b>' +
+          '<small>' + (def.module ? '跟随功能模块开关' : (on ? '已启用' : '已停用 · 数据保留')) + '</small>' +
+          entryTxt + '</span></span></td>' +
+        '<td><button type="button" class="nr-sw' + (on ? ' on' : '') + '" data-act="notify-board-toggle" data-b="' + def.id + '"' +
+          ' title="' + (def.module ? '去「功能模块」页开关' : (on ? '停用' : '启用')) + '"></button></td>' +
+        cells + '</tr>';
+    }).join('');
+
+    const q = (V.notifyRoute && V.notifyRoute.quiet) || { on: false, start: '23:00', end: '07:00' };
+    const rep = (V.notifyRoute && V.notifyRoute.report) || { morning: '08:20', noon: '12:30', evening: '20:00' };
+    return notifyRoutePanel('板块总控 · 模块启用 + 通知通道矩阵', '模块类板块的启用跟随「功能模块」，这里只配渠道',
+      '<p class="nr-note">停用 = 导航入口隐藏 + 提醒停止 + 数据保留；渠道留空 = 功能照常用、只是不推送。' +
+        '标「同一份设置」的板块，在模块页和这里改渠道都生效（v216 起）。</p>' +
+      '<table class="nr-table"><thead><tr><th>板块</th><th>启用</th>' +
+        NOTIFY_CHANNELS.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="nr-global">' +
+        '<span class="nr-gl">免打扰时间段</span>' +
+        '<button type="button" class="nr-sw' + (q.on ? ' on' : '') + '" data-act="notify-quiet-toggle"></button>' +
+        '<label>从 <input type="time" id="nr-quiet-start" value="' + esc(q.start) + '"></label>' +
+        '<label>到 <input type="time" id="nr-quiet-end" value="' + esc(q.end) + '"></label>' +
+        '<span class="nr-note-inline">命中时段跳过、不补发；开始晚于结束即跨夜</span>' +
+        '<span class="nr-master-wrap">' +
+          '<span class="nr-gl">渠道一键开关</span>' +
+          NOTIFY_CHANNELS.map(function (c) {
+            const allOn = notifyChannelAllOn(c[0]);
+            return '<span class="nr-master-ch"><b>' + c[1] + '</b>' +
+              '<button type="button" class="nr-sw' + (allOn ? ' on' : '') +
+                '" data-act="notify-channel-master" data-ch="' + c[0] + '"' +
+                ' title="一键' + (allOn ? '关闭' : '打开') + '所有板块的' + c[1] + '渠道"></button></span>';
+          }).join('') +
+        '</span>' +
+      '</div>' +
+      '<div class="nr-global">' +
+        '<span class="nr-gl">每日小结时刻</span>' +
+        '<label>早报 <input type="time" id="nr-rep-morning" value="' + esc(rep.morning) + '"></label>' +
+        '<label>午报 <input type="time" id="nr-rep-noon" value="' + esc(rep.noon) + '"></label>' +
+        '<label>小结 <input type="time" id="nr-rep-evening" value="' + esc(rep.evening) + '"></label>' +
+        '<span class="nr-note-inline">留空即不发那一条</span>' +
+      '</div>' +
+      '<p class="nr-note">所有改动（板块开关 / 渠道勾选 / 免打扰 / 小结时刻）都会<b>自动保存</b>，无需手动点保存。</p>');
+  }
+
+  /* index.html:9300–9389 */
+  function notifyRouteTplUserBodyHtml() {
+
+    const t = V.notifyRoute && V.notifyRoute.templates;
+    if (!t || !t.scenes) {
+      return notifyRoutePanel('文案模板', '', '<p class="muted-sm">正在加载…</p>');
+    }
+    const row = t.scenes[V.notifyTplScene] || { title: '', body: '', browser: '' };
+    const mail = t.mail || { color: 'blue', footer: '', mode: 'html' };
+    const chips = NOTIFY_TPL_SCENES.map(function (s) {
+      return '<button type="button" class="nr-chip' + (s[0] === V.notifyTplScene ? ' on' : '') +
+        '" data-act="notify-tpl-scene" data-s="' + s[0] + '">' + s[1] + '</button>';
+    }).join('');
+    /* v291：{药品名称} / {服药方式} 是用药专属变量，只在「用药」场景露出。
+       v295：同一张表扩成「按场景白名单」——只过滤变量条与对照表两处，
+       渲染层（notifyTplVars + 后端变量表）始终是全量键，历史模板里的
+       跨场景占位符照旧能换成空串，不会被当未知变量原样露出。 */
+    const VARS_BY_SCENE = {
+      '{药品名称}': ['med'],
+      '{服药方式}': ['med'],
+      '{任务截止}': ['task'],
+      '{任务优先级}': ['task'],
+      '{标签}': ['task'],
+      '{子任务进度}': ['task'],
+      '{习惯进度}': ['habit', 'water', 'breathe'],
+      '{习惯剩余}': ['habit', 'water', 'breathe'],
+      '{习惯截止}': ['habit'],
+      '{运动目标}': ['move'],
+      '{运动模式}': ['move'],
+      '{上次运动}': ['move'],
+    /* v313：倒数日专属 —— 只在「倒数日」场景露出。
+       v314：后端 api/push.php 的 $vars 已上线并跑过单测，变量放开。
+       （v313 曾用 CD_TPL_VARS_READY=false 挡住：那时后端不认，露出会发出字面量） */
+      '{倒数日名称}': ['countdown'],
+      '{剩余天数}': ['countdown'],
+      '{目标日期}': ['countdown'],
+      '{每年第几次}': ['countdown'],
+      '{倒数日分类}': ['countdown']
+    };
+    const CD_TPL_VARS_READY = true;
+    const CD_TPL_VARS = ['{倒数日名称}', '{剩余天数}', '{目标日期}', '{每年第几次}', '{倒数日分类}'];
+    const vars = ['{标题}', '{正文}', '{时间}', '{类目}', '{场景}', '{来源}', '{功能}', '{优先级}', '{浏览器文案}',
+      '{日期}', '{星期}',
+      '{任务截止}', '{任务优先级}', '{标签}', '{子任务进度}',
+      '{习惯进度}', '{习惯剩余}', '{习惯截止}',
+      '{运动目标}', '{运动模式}', '{上次运动}',
+      '{倒数日名称}', '{剩余天数}', '{目标日期}', '{每年第几次}', '{倒数日分类}',
+      '{药品名称}', '{服药方式}']
+      .filter(function (v) {
+        const only = VARS_BY_SCENE[v];
+        return !only || only.indexOf(V.notifyTplScene) >= 0;
+      })
+      .filter(function (v) {
+        return CD_TPL_VARS_READY || CD_TPL_VARS.indexOf(v) < 0;
+      });
+    const vv = notifyTplVars();
+    const varRows = vars.map(function (v) {
+      return '<div class="nr-varrow"><code>' + v + '</code><span>' +
+        esc(String(vv[v] === undefined ? '' : vv[v])) + '</span></div>';
+    }).join('');
+    return       '<div class="nr-chips">' + chips + '</div>' +
+      '<div class="nr-tpl-grid">' +
+        '<div class="nr-tpl-form">' +
+          '<label>标题<textarea id="nr-tpl-title" rows="2">' + esc(row.title) + '</textarea></label>' +
+          '<label>正文<textarea id="nr-tpl-body" rows="4">' + esc(row.body) + '</textarea></label>' +
+          '<label>浏览器文案<textarea id="nr-tpl-browser" rows="2">' + esc(row.browser) + '</textarea></label>' +
+          '<div class="nr-varlabel">点变量插入光标处</div>' +
+          '<div class="nr-vars">' + vars.map(function (v) {
+            return '<button type="button" class="nr-var" data-act="notify-tpl-insert" data-v="' + v + '">' + v + '</button>';
+          }).join('') + '</div>' +
+          '<div class="nr-vartable">' + varRows + '</div>' +
+          '<div class="nr-mailrow">' +
+            '<span class="nr-gl">邮件样式</span>' +
+            '<button type="button" class="nr-chip' + (mail.mode !== 'plain' ? ' on' : '') +
+              '" data-act="notify-tpl-mailmode" data-m="html">HTML 卡片</button>' +
+            '<button type="button" class="nr-chip' + (mail.mode === 'plain' ? ' on' : '') +
+              '" data-act="notify-tpl-mailmode" data-m="plain">纯文本</button>' +
+            '<label class="nr-colorpick">主题色 <input type="color" id="nr-tpl-color" value="' +
+              notifyColorHex(mail.color) + '"></label>' +
+            '<label class="nr-foot">页脚 <input type="text" id="nr-tpl-footer" maxlength="60" value="' +
+              esc(mail.footer || '') + '"></label>' +
+          '</div>' +
+          '<div class="nr-actions">' +
+            '<button type="button" class="btn primary" data-act="notify-tpl-save">保存模板</button>' +
+            '<button type="button" class="btn ghost" data-act="notify-tpl-reset">恢复本场景</button>' +
+            '<button type="button" class="btn ghost" data-act="notify-tpl-reset-all">恢复全部</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="nr-tpl-preview" id="nr-tpl-preview"></div>' +
+      '</div>';
+  }
+
+  /* index.html:9391–9417 */
+  function notifyRouteTplHtml() {
+    /* v268：管理员多一个「站点邮件」分类（注册验证码 / 找回密码链接）。
+       普通用户整个分类都不渲染——这两封邮件是全站一份的。 */
+    const isAdmin = !!(V.cloud.user && V.cloud.user.is_admin);
+    if (!isAdmin) {
+      const t = V.notifyRoute && V.notifyRoute.templates;
+      if (!t || !t.scenes) {
+        return notifyRoutePanel('文案模板', '', '<p class="muted-sm">正在加载…</p>');
+      }
+      return notifyRoutePanel('文案模板', '改完点保存；变量只读，值由真实数据填充',
+        notifyRouteTplUserBodyHtml());
+    }
+    const tabBar = '<div class="nr-chips">' +
+      '<button type="button" class="nr-chip' + (V.siteMailTplTab === 'user' ? ' on' : '') +
+      '" data-act="notify-tpl-tab" data-t="user">提醒文案</button>' +
+      '<button type="button" class="nr-chip' + (V.siteMailTplTab === 'site' ? ' on' : '') +
+      '" data-act="notify-tpl-tab" data-t="site">站点邮件（管理员）</button></div>';
+    if (V.siteMailTplTab === 'site') {
+      return notifyRoutePanel('文案模板', '站点邮件 · 全站一份', tabBar + notifySiteTplHtml());
+    }
+    const t = V.notifyRoute && V.notifyRoute.templates;
+    if (!t || !t.scenes) {
+      return notifyRoutePanel('文案模板', '', tabBar + '<p class="muted-sm">正在加载…</p>');
+    }
+    return notifyRoutePanel('文案模板', '改完点保存；变量只读，值由真实数据填充',
+      tabBar + notifyRouteTplUserBodyHtml());
+  }
+
+  /* index.html:9420–9494 */
+  function notifyTplVars() {
+    /* v214：优先用「数据列表」里点中的那一条，让模板预览能对照真实内容 */
+    let sample = null;
+    if (V.nrActiveItem) {
+      sample = notifyPlanRows().filter(function (r) { return r.id === V.nrActiveItem; })[0] || null;
+    }
+    if (!sample) {
+      sample = (V.notifyPlan || []).filter(function (it) {
+        return (it.source || it.kind) === V.notifyTplScene;
+      })[0] || null;
+    }
+    const kind = sample ? String(sample.kind || '') : V.notifyTplScene;
+    const src = sample ? String(sample.source || sample.kind || '') : V.notifyTplScene;
+    /* v295：新增变量的预览值 —— 口径必须与 api/push.php 的渲染函数逐字一致，
+       否则「预览所见」与「实发」又会分叉（同一个坑 v291 刚踩过）。 */
+    const sTarget = sample ? Number(sample.target || 0) : 0;
+    const sCount = sample ? Number(sample.count || 0) : 0;
+    const sUnit = sample ? String(sample.unit || '') : '';
+    const sTotal = sample ? Number(sample.subtaskTotal || 0) : 0;
+    const sDone = sample ? Number(sample.subtaskDone || 0) : 0;
+    const sDate = sample && sample.date ? String(sample.date) : todayStr();
+    const sDueTime = sample ? String(sample.dueTime || '') : '';
+    const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const dObj = new Date(sDate + 'T00:00:00');
+    /* v313：倒数日场景的预览样本 —— 取「离今天最近」的那条 */
+    const cdS = (V.notifyTplScene === 'countdown')
+      ? ((LB.state.countdowns || []).map(function (c) { return { c: c, cy: cdCycle(c) }; })
+          .sort(function (a, b) { return Math.abs(a.cy.days) - Math.abs(b.cy.days); })[0] || null)
+      : null;
+    return {
+      '{标题}': sample ? String(sample.title || '') : '标题示例',
+      '{正文}': sample ? String(sample.body || '') : '正文示例',
+      /* v258：用药场景的纯药名（后端 medName）；别的场景没有这个字段，留空 */
+      '{药品名称}': sample ? String(sample.medName || '') : '',
+      '{时间}': sample && sample.time ? String(sample.time) : '08:00',
+      '{类目}': NOTIFY_KIND_CN[kind] || ((V.notifyRoute && V.notifyRoute.kinds && V.notifyRoute.kinds[kind]) || '类目'),
+      '{场景}': NOTIFY_KIND_CN[kind] || notifyBoardName(V.notifyTplScene),
+      '{来源}': NOTIFY_SRC_CN[src] || notifyBoardName(V.notifyTplScene),
+      '{功能}': NOTIFY_SRC_CN[src] || notifyBoardName(V.notifyTplScene),
+      '{优先级}': sample ? String(sample.priority || '日常') : '日常',
+      '{浏览器文案}': '浏览器文案示例',
+      /* v295：待办 —— due 必然等于当天，所以只拼截止时刻（方案 A） */
+      '{任务截止}': (sample && kind === 'task') ? (/^([01]\d|2[0-3]):[0-5]\d$/.test(sDueTime) ? '今天 ' + sDueTime : '今天') : '',
+      '{任务优先级}': sample ? String(sample.taskPriority || '') : '',
+      '{标签}': sample ? String(sample.tag || '') : '',
+      '{子任务进度}': sTotal > 0 ? ((sTotal - sDone) > 0 ? '还剩 ' + (sTotal - sDone) + ' 项' : '已全部完成') : '',
+      /* v295：习惯 / 喝水 / 478 —— 多次型才给数字，单次型留空 */
+      '{习惯进度}': sTarget > 1 ? (sCount + '/' + sTarget + (sUnit || '次')) : '',
+      '{习惯剩余}': sTarget > 1
+        ? (Math.max(0, sTarget - sCount) > 0 ? '还差 ' + Math.max(0, sTarget - sCount) + (sUnit || '次') : '已达标')
+        : '',
+      '{习惯截止}': sample ? String(sample.deadline || '') : '',
+      /* v296：运动三项 —— 目标与上次记录都带单位，空值给空串 */
+      '{运动目标}': (sample && Number(sample.moveTarget || 0) > 0)
+        ? (Number(sample.moveTarget) + (sample.moveUnit ? ' ' + sample.moveUnit : ''))
+        : '',
+      '{运动模式}': sample ? String(sample.moveName || '') : '',
+      '{上次运动}': (sample && String(sample.moveLast || '') !== '')
+        ? (String(sample.moveLast) + (sample.moveUnit ? ' ' + sample.moveUnit : ''))
+        : '',
+      '{日期}': sDate,
+      '{星期}': isNaN(dObj.getTime()) ? '' : wk[dObj.getDay()],
+      /* v313：倒数日五项 —— 排程样本里带了就用样本，没带就取「最近的一条」现算，
+         保证在文案编辑器里选到倒数日场景时，对照表不是一片空白 */
+      '{倒数日名称}': sample && sample.cdName ? String(sample.cdName) : (cdS ? String(cdS.c.title || '') : ''),
+      '{剩余天数}': (sample && sample.cdLeft !== undefined && sample.cdLeft !== null && sample.cdLeft !== '')
+        ? String(sample.cdLeft) : (cdS ? String(cdS.cy.days) : ''),
+      '{目标日期}': sample && sample.cdDate ? String(sample.cdDate) : (cdS ? String(cdS.cy.target) : ''),
+      '{每年第几次}': (sample && Number(sample.cdNth) > 0) ? String(sample.cdNth)
+        : (cdS && cdS.c.repeat === 'yearly' ? String(cdS.cy.nth) : ''),
+      '{倒数日分类}': sample && sample.cdCat ? cdCatName(sample.cdCat) : (cdS ? cdCatName(cdS.c.cat) : ''),
+      /* v295：补上此前缺失的 {服药方式} 示例值（缺口 05） */
+      '{服药方式}': sample ? String(sample.mealText || '') : ''
+    };
+  }
+
+  /* index.html:9496–9500 */
+  function notifyTplApply(s, vars) {
+    return String(s || '').replace(/\{[^{}]+\}/g, function (m) {
+      return vars[m] !== undefined ? vars[m] : m;
+    });
+  }
+
+  /* index.html:9503–9507 */
+  function notifyColorHex(color) {
+    if (/^#[0-9a-fA-F]{6}$/.test(color || '')) return String(color).toLowerCase();
+    const palette = { blue: '#2C68FF', green: '#0c6e42', amber: '#8a5808', red: '#b3261e' };
+    return palette[color] || palette.blue;
+  }
+
+  /* index.html:9511–9523 */
+  function notifyLogoHtml(size) {
+    size = size || 30;
+    const id = 'nlsg' + (++notifyLogoSvgSeq);
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 1024 1024" style="display:block;border-radius:7px">'
+      + '<defs><linearGradient id="' + id + '" x1="0" y1="283" x2="0" y2="737" gradientUnits="userSpaceOnUse">'
+      + '<stop offset="0" stop-color="#4daaf0"/><stop offset="0.5" stop-color="#2863c8"/><stop offset="1" stop-color="#0b2e9b"/></linearGradient></defs>'
+      + '<path fill="url(#' + id + ')" d="M370 283H654C707 283 747 325 747 378V640C747 693 707 737 654 737H370C317 737 277 693 277 640V378C277 325 317 283 370 283Z"/>'
+      + '<g fill="#fff">'
+      + '<path d="M371 504 399 425C404 411 414 404 426 404 435 404 441 408 448 416L515 490C523 499 533 501 542 491L620 412C627 405 635 403 643 404 657 405 667 415 667 429V584C667 599 657 609 643 609 628 609 617 599 617 584V496C617 488 614 485 608 490L544 558C533 569 520 568 510 557L444 484C439 479 435 479 432 485L427 500C426 504 425 505 421 505Z"/>'
+      + '<path d="M357 527H425C432 527 437 532 437 538 437 545 432 550 425 550H357C350 550 345 545 345 538 345 532 350 527 357 527Z"/>'
+      + '<path d="M356 584H438C445 584 450 589 450 595 450 602 445 607 438 607H356C349 607 344 602 344 595 344 589 349 584 356 584Z"/>'
+      + '</g></svg>';
+  }
+
+  /* index.html:9526–9546 */
+  function notifyMailCardHtml(title, body, footer, color, bodyIsHtml) {
+    const c = notifyColorHex(color);
+    const t = esc(title);
+    const b = bodyIsHtml ? body : esc(body).replace(/\n/g, '<br>');
+    const f = esc(footer || '');
+    const foot = f !== ''
+      ? '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e6e9ef;font-size:12px;color:#7a8494">' + f + '</div>'
+      : '';
+    /* v286：logo + 标题同行（标题即文案编辑部的 title），logo 常驻内联 SVG */
+    const head = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>' +
+      '<td style="vertical-align:middle;width:30px">' + notifyLogoHtml(30) + '</td>' +
+      '<td style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;color:#1c2430">' + t + '</td>' +
+      '</tr></table>';
+    return '<div style="padding:14px;background:#f4f6fa;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">' +
+      '<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ef">' +
+      '<div style="height:4px;background:' + c + '"></div>' +
+      '<div style="padding:20px 22px">' +
+      head +
+      '<div style="font-size:14px;line-height:1.7;color:#333b48">' + b + '</div>' + foot +
+      '</div></div></div>';
+  }
+
+  /* index.html:9548–9582 */
+  function notifyTplPreview() {
+    const box = document.getElementById('nr-tpl-preview');
+    if (!box) return;
+    const t = V.notifyRoute && V.notifyRoute.templates;
+    const scene = (t && t.scenes && t.scenes[V.notifyTplScene]) || {};
+    const mail = (t && t.mail) || { color: 'blue', footer: '', mode: 'html' };
+    const elTitle = document.getElementById('nr-tpl-title');
+    const elBody = document.getElementById('nr-tpl-body');
+    const elFoot = document.getElementById('nr-tpl-footer');
+    const vars = notifyTplVars();
+    const title = notifyTplApply(elTitle ? elTitle.value : (scene.title || ''), vars);
+    const body = notifyTplApply(elBody ? elBody.value : (scene.body || ''), vars);
+    const browserText = notifyTplApply(scene.browser || '{浏览器文案}', vars) || body;
+    const footer = elFoot ? elFoot.value : (mail.footer || '');
+
+    let mailHtml = '';
+    if (mail.mode !== 'plain') {
+      const cardHtml = notifyMailCardHtml(title, body, footer, mail.color);
+      mailHtml = '<div class="nr-prev-label">邮件卡片</div>' +
+        '<div class="nr-mailprev">' + cardHtml + '</div>' +
+        '<details class="nr-src"><summary>查看 HTML 源码</summary><pre>' + esc(cardHtml) + '</pre></details>';
+    } else {
+      mailHtml = '<div class="nr-prev-label">邮件（纯文本）</div>' +
+        '<div class="nr-prev-b">' + esc(title + '\n' + body).replace(/\n/g, '<br>') + '</div>';
+    }
+
+    box.innerHTML =
+      '<div class="nr-prev-label">服务端通知</div>' +
+      '<div class="nr-prev-t">' + esc(title) + '</div>' +
+      '<div class="nr-prev-b">' + esc(body).replace(/\n/g, '<br>') + '</div>' +
+      '<div class="nr-prev-label">浏览器本地通知</div>' +
+      '<div class="nr-prev-t">明序</div>' +
+      '<div class="nr-prev-b">' + esc(browserText).replace(/\n/g, '<br>') + '</div>' +
+      mailHtml;
+  }
+
+  /* index.html:9584–9592 */
+  function notifyInQuietNow(q) {
+    if (!q || !q.on) return false;
+    const d = new Date();
+    const hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    const s = q.start || '23:00';
+    const e = q.end || '07:00';
+    if (s === e) return false;
+    return s < e ? (hm >= s && hm < e) : (hm >= s || hm < e);
+  }
+
+  /* index.html:9599–9611 */
+  function notifyRowChannels(r) {
+    if (r.board === 'move' && r.sport) {
+      const inst = notifyMoveInstance(r.sport);
+      if (inst && inst.channels) return { ch: inst.channels, scope: 'instance', item: null };
+    }
+    const board = notifyBoardChannels(r.board).ch;
+    if (!r.channels) return { ch: board, scope: 'board', item: null };
+    const eff = {};
+    ['wecom', 'mail', 'browser'].forEach(function (c) {
+      eff[c] = !!board[c] && r.channels.indexOf(c) >= 0;
+    });
+    return { ch: eff, scope: 'item', item: r.channels };
+  }
+
+  /* index.html:9613–9637 */
+  function notifyRowState(r) {
+    if (V.notifyRoute && V.notifyRoute.global === false) return '总开关关闭';
+    const row = (V.notifyRoute && V.notifyRoute.boards) ? V.notifyRoute.boards[r.board] : null;
+    if (r.local) {
+      const bch = (row && row.channels) || null;
+      if (bch && bch.browser === false) return '渠道停用';
+      return '本地';
+    }
+    /* v216：move 条目优先看实例开关（运动弹窗存的那个） */
+    if (r.board === 'move' && r.sport) {
+      const inst = notifyMoveInstance(r.sport);
+      if (inst && inst.on === false) return '已关闭';
+    }
+    if (row && row.on === false) return '板块停用';
+    /* v261：按「实际会走的渠道」判，而不是只看板块 */
+    const eff = notifyRowChannels(r);
+    const anyOn = !!(eff.ch.wecom || eff.ch.mail || eff.ch.browser);
+    if (!anyOn) {
+      if (eff.scope === 'item' && eff.item && eff.item.length === 0) return '条目未选渠道';
+      if (eff.scope === 'item') return '渠道被板块拦下';
+      return '渠道留空';
+    }
+    if (notifyInQuietNow(V.notifyRoute && V.notifyRoute.quiet)) return '免打扰';
+    return '会发送';
+  }
+
+  /* index.html:9662–9672 */
+  function notifyLocalKind(it) {
+    const k = String((it && it.key) || '');
+    const t = String((it && it.text) || '');
+    if (k.indexOf('med') === 0) return 'med';
+    if (k.indexOf('task') === 0) return 'task';
+    if (k.indexOf('notice') === 0) return 'notice';
+    if (t.indexOf('喝水') >= 0) return 'water';
+    if (t.indexOf('478') >= 0) return 'breathe';
+    if (t.indexOf('运动') >= 0) return 'move';
+    return 'habit';
+  }
+
+  /* index.html:9674–9726 */
+  function notifyPlanRows() {
+    const rows = [];
+    (V.notifyPlan || []).forEach(function (it) {
+      const src = String(it.source || it.kind || '');
+      /* v297：**先整条铺开再覆盖归一化字段**。原来是白名单拼行，v295/v296 新增的
+         模板变量（标签 / 截止时刻 / 子任务 / 习惯进度 / 运动目标…）全被丢掉，
+         表现就是「点一张卡片，变量对照表里这些行突然变空」。以后 push_preview
+         再加字段，这里不用跟着改。 */
+      rows.push(Object.assign({}, it, {
+        id: String(it.id || '') || (String(it.kind || '') + '-' + String(it.time || '')),
+        time: String(it.time || ''),
+        kind: String(it.kind || ''),
+        source: src,
+        board: src,
+        sport: String(it.sport || ''),
+        priority: String(it.priority || '日常'),
+        title: String(it.title || ''),
+        body: String(it.body || ''),
+        /* v261：条目级渠道原样带上来。null = 没设置（走板块）；[] = 一个都不走 */
+        channels: Array.isArray(it.channels) ? it.channels : null,
+        local: false
+      }));
+    });
+    if (typeof remindItems === 'function') {
+      let local = [];
+      try { local = remindItems() || []; } catch (e) { local = []; }
+      local.forEach(function (it) {
+        const b = notifyLocalKind(it);
+        /* 类目跟服务端口径一致：喝水/运动/478 都属于「习惯提醒」，细分放 source；
+           自定义提醒（notice）单独成类 */
+        const kind = b === 'notice' ? 'notice' : ((b === 'med' || b === 'task') ? b : 'habit');
+        rows.push({
+          id: 'local-' + String(it.key || ''),
+          time: String(it.time || ''),
+          kind: kind,
+          source: b,
+          board: b,
+          priority: b === 'med' ? '紧急' : '日常',
+          title: '浏览器本地提醒',
+          body: String(it.text || ''),
+          local: true
+        });
+      });
+    }
+    /* 有时刻的按时间升序；本地条目没有时刻，固定排最后 */
+    rows.sort(function (a, b) {
+      if (a.time === b.time) return 0;
+      if (!a.time) return 1;
+      if (!b.time) return -1;
+      return a.time.localeCompare(b.time);
+    });
+    return rows;
+  }
+
+  /* index.html:9728–9749 */
+  function notifyPlanFiltered(rows) {
+    const out = rows.filter(function (r) {
+      if (V.nrFilter.cat && r.kind !== V.nrFilter.cat) return false;
+      if (V.nrFilter.pri && r.priority !== V.nrFilter.pri) return false;
+      if (V.nrFilter.st && notifyRowState(r) !== V.nrFilter.st) return false;
+      return true;
+    });
+    const rank = function (p) {
+      return NOTIFY_PRI_RANK[p] === undefined ? 9 : NOTIFY_PRI_RANK[p];
+    };
+    out.sort(function (a, b) {
+      const ta = a.time || '99:99';
+      const tb = b.time || '99:99';
+      if (V.nrFilter.sort === 'time') return ta.localeCompare(tb) || rank(a.priority) - rank(b.priority);
+      if (V.nrFilter.sort === 'category') {
+        return String(a.kind).localeCompare(String(b.kind)) ||
+          rank(a.priority) - rank(b.priority) || ta.localeCompare(tb);
+      }
+      return rank(a.priority) - rank(b.priority) || ta.localeCompare(tb);
+    });
+    return out;
+  }
+
+  /* index.html:9751–9753 */
+  function notifyPriClass(p) {
+    return p === '紧急' ? 'p1' : (p === '当日' ? 'p2' : (p === '日常' ? 'p3' : ''));
+  }
+
+  /* index.html:9756–9775 */
+  function notifyCardChanRow(r) {
+    const closed = notifyRowState(r) === '已关闭';
+    if (closed) {
+      return '<span class="nr-cchan"><span class="nr-chiplabel">渠道</span>' +
+        '<span class="nr-chipnote">这个运动的通知已关闭，不会走任何渠道</span></span>';
+    }
+    /* v261：画「实际会走的渠道」（条目 ∩ 板块），不是只画板块那三格 */
+    const eff = notifyRowChannels(r);
+    const ch = eff.ch;
+    const mk = function (name, on) {
+      return '<span class="nr-chip' + (on ? ' on' : ' off') + '">' + name + ' ' + (on ? '●' : '○') + '</span>';
+    };
+    const note = eff.scope === 'item'
+      ? (eff.item && eff.item.length === 0
+        ? '<span class="nr-chipnote">这条没选任何渠道，不会推送</span>'
+        : '<span class="nr-chipnote">已按条目选的渠道取交集</span>')
+      : '';
+    return '<span class="nr-cchan"><span class="nr-chiplabel">渠道</span>' +
+      mk('企微', !!ch.wecom) + mk('邮件', !!ch.mail) + mk('浏览器', !!ch.browser) + note + '</span>';
+  }
+
+  /* index.html:9777–9812 */
+  function notifyPlanCardsHtml(list) {
+    if (!list.length) {
+      return '<p class="nr-empty">没有符合条件的数据项，请调整筛选条件。</p>';
+    }
+    let html = '';
+    let lastGroup = null;
+    list.forEach(function (r) {
+      let group = null;
+      if (V.nrFilter.sort === 'priority') group = r.priority || '其他';
+      else if (V.nrFilter.sort === 'category') group = NOTIFY_KIND_CN[r.kind] || r.kind || '其他';
+      if (group && group !== lastGroup) {
+        html += '<div class="nr-group">' + esc(group) + '</div>';
+        lastGroup = group;
+      }
+      const st = notifyRowState(r);
+      const off = (st === '板块停用' || st === '免打扰' || st === '总开关关闭' ||
+        st === '渠道留空' || st === '渠道停用' || st === '条目未选渠道' || st === '渠道被板块拦下');
+      html += '<button type="button" class="nr-card' + (off ? ' off' : '') +
+          (V.nrActiveItem && V.nrActiveItem === r.id ? ' on' : '') +
+          '" data-act="notify-plan-item" data-id="' + esc(r.id) + '">' +
+        '<span class="nr-ctop">' +
+          '<span class="nr-badge ' + notifyPriClass(r.priority) + '">' + esc(r.priority || '日常') + '</span>' +
+          '<span class="nr-badge quiet">' + esc(NOTIFY_KIND_CN[r.kind] || r.kind || '提醒') + '</span>' +
+          '<span class="nr-ctime">' + esc(r.local ? (r.time || '手动') : (r.time || '—')) + '</span>' +
+          '<span class="nr-badge' + (off ? ' warn' : ' quiet') + '">' + esc(st) + '</span>' +
+        '</span>' +
+        '<span class="nr-ctitle">' + esc(r.title || NOTIFY_SRC_CN[r.source] || '提醒') + '</span>' +
+        '<span class="nr-cbody">' + esc(String(r.body || '').replace(/\n/g, ' · ')) + '</span>' +
+        '<span class="nr-cmeta">功能：' + esc(NOTIFY_SRC_CN[r.source] || '—') +
+          ' · 来源：' + esc(r.local ? '浏览器本地' : '服务端排程') +
+          ' · ' + esc(r.id || '—') + '</span>' +
+        notifyCardChanRow(r) +
+      '</button>';
+    });
+    return html;
+  }
+
+  /* index.html:9815–9828 */
+  function renderNotifyPlanList() {
+    const box = document.getElementById('nr-grid');
+    if (!box) return;
+    const all = notifyPlanRows();
+    const list = notifyPlanFiltered(all);
+    box.innerHTML = notifyPlanCardsHtml(list);
+    const stat = document.getElementById('nr-plan-stat');
+    if (stat) {
+      const cats = {};
+      all.forEach(function (r) { cats[r.kind] = true; });
+      stat.textContent = all.length + ' 条 · ' + Object.keys(cats).length +
+        ' 个类目 · 当前显示 ' + list.length + ' 条';
+    }
+  }
+
+  /* index.html:9873–9921 */
+  function notifySiteTplHtml() {
+    if (!V.siteMailTpl) {
+      return '<p class="muted-sm">正在加载…</p>';
+    }
+    const scenes = V.siteMailTplScenes.length
+      ? V.siteMailTplScenes
+      : [['register_code', '注册验证码'], ['password_reset', '找回密码链接']];
+    const row = (V.siteMailTpl.scenes && V.siteMailTpl.scenes[V.siteMailTplScene]) || { title: '', body: '' };
+    const mail = V.siteMailTpl.mail || { color: 'blue', footer: '', mode: 'html' };
+    const chips = scenes.map(function (sc) {
+      const name = Array.isArray(sc) ? sc[1] : sc;
+      const id = Array.isArray(sc) ? sc[0] : sc;
+      return '<button type="button" class="nr-chip' + (id === V.siteMailTplScene ? ' on' : '') +
+        '" data-act="notify-site-scene" data-s="' + id + '">' + esc(name) + '</button>';
+    }).join('');
+    const vars = V.siteMailTplVars.length ? V.siteMailTplVars : Object.keys(SITE_TPL_FAKE);
+    return '<div class="nr-chips">' + chips + '</div>' +
+      '<p class="nr-note">这两封邮件<b>全站一份</b>，普通用户看不到也改不了。' +
+      '验证码正文必须含 <code>{验证码}</code>，重置链接正文必须含 <code>{重置链接}</code>，否则保存会被拦下。</p>' +
+      '<div class="nr-tpl-grid">' +
+        '<div class="nr-tpl-form">' +
+          '<label>邮件主题<input type="text" id="nr-st-title" maxlength="120" value="' + esc(row.title || '') + '"></label>' +
+          '<label>正文<textarea id="nr-st-body" rows="7">' + esc(row.body || '') + '</textarea></label>' +
+          '<div class="nr-varlabel">点变量插入光标处</div>' +
+          '<div class="nr-vars">' + vars.map(function (x) {
+            return '<button type="button" class="nr-var" data-act="notify-site-var" data-v="' + x + '">' + x + '</button>';
+          }).join('') + '</div>' +
+          '<div class="nr-mailrow">' +
+            '<span class="nr-gl">邮件样式</span>' +
+            '<button type="button" class="nr-chip' + (mail.mode !== 'plain' ? ' on' : '') +
+              '" data-act="notify-site-mailmode" data-m="html">HTML 卡片</button>' +
+            '<button type="button" class="nr-chip' + (mail.mode === 'plain' ? ' on' : '') +
+              '" data-act="notify-site-mailmode" data-m="plain">纯文本</button>' +
+            '<label class="nr-colorpick">主题色 <input type="color" id="nr-st-color" value="' +
+              notifyColorHex(mail.color) + '"></label>' +
+            '<label class="nr-foot">页脚 <input type="text" id="nr-st-footer" maxlength="60" value="' +
+              esc(mail.footer || '') + '"></label>' +
+          '</div>' +
+          '<div class="nr-actions">' +
+            '<button type="button" class="btn primary" data-act="notify-site-save">保存站点邮件模板</button>' +
+            '<button type="button" class="btn ghost" data-act="notify-site-test">试发一封到我的邮箱</button>' +
+            '<button type="button" class="btn ghost" data-act="notify-site-reset">恢复默认</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="nr-tpl-preview" id="nr-st-preview">' +
+          notifySiteTplPreviewHtml(row.title, row.body) +
+        '</div>' +
+      '</div>';
+  }
+
+  /* index.html:9924–9936 */
+  function notifySiteTplPreviewHtml(titleVal, bodyVal) {
+    const v = siteTplVarsFor(V.siteMailTplScene);
+    const mail = (V.siteMailTpl && V.siteMailTpl.mail) || { color: 'blue', footer: '', mode: 'html' };
+    const title = String(titleVal || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
+    const body = String(bodyVal || '').replace(/\{[^}]+\}/g, function (m) { return v[m] || m; });
+    const card = mail.mode !== 'plain'
+      ? notifyMailCardHtml(title, siteTplHtmlBody(bodyVal || '', v), mail.footer || '', mail.color || 'blue', true)
+      : '';
+    return '<div class="nr-prev-label">主题</div><div class="nr-prev-t">' + esc(title) + '</div>' +
+      '<div class="nr-prev-label">正文（预览用假值）</div>' +
+      '<div class="nr-prev-b">' + esc(body).replace(/\n/g, '<br>') + '</div>' +
+      (card ? '<div class="nr-prev-label">HTML 卡片</div><div class="nr-mailprev">' + card + '</div>' : '');
+  }
+
+  /* index.html:9939–9954 */
+  function notifySiteTplSync() {
+    const t = document.getElementById('nr-st-title');
+    const b = document.getElementById('nr-st-body');
+    if (!t && !b) return;
+    if (V.siteMailTpl) {
+      V.siteMailTpl.scenes = V.siteMailTpl.scenes || {};
+      const row = V.siteMailTpl.scenes[V.siteMailTplScene] || {};
+      if (t) row.title = t.value;
+      if (b) row.body = b.value;
+      V.siteMailTpl.scenes[V.siteMailTplScene] = row;
+    }
+    const box = document.getElementById('nr-st-preview');
+    if (box) {
+      box.innerHTML = notifySiteTplPreviewHtml(t ? t.value : '', b ? b.value : '');
+    }
+  }
+
+  /* index.html:9956–9975 */
+  async function notifySiteTplSave() {
+    if (!V.siteMailTpl) return;
+    const title = (document.getElementById('nr-st-title') || {}).value || '';
+    const body = (document.getElementById('nr-st-body') || {}).value || '';
+    const footer = (document.getElementById('nr-st-footer') || {}).value || '';
+    const color = (document.getElementById('nr-st-color') || {}).value || '';
+    V.siteMailTpl.scenes = V.siteMailTpl.scenes || {};
+    V.siteMailTpl.scenes[V.siteMailTplScene] = { title: title, body: body };
+    V.siteMailTpl.mail = V.siteMailTpl.mail || {};
+    V.siteMailTpl.mail.footer = footer;
+    if (color) V.siteMailTpl.mail.color = color;
+    try {
+      const r = await cloudApi('site_mail_tpl_save', { scenes: V.siteMailTpl.scenes, mail: V.siteMailTpl.mail });
+      if (r && r.tpl) V.siteMailTpl = r.tpl;
+      notify('ok', '站点邮件模板已保存（全站生效）');
+      render();
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '保存失败');
+    }
+  }
+
+  /* index.html:9977–9986 */
+  async function notifySiteTplReset() {
+    try {
+      const r = await cloudApi('site_mail_tpl_reset', {});
+      if (r && r.tpl) V.siteMailTpl = r.tpl;
+      notify('ok', '已恢复默认文案');
+      render();
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '恢复失败');
+    }
+  }
+
+  /* index.html:9988–9999 */
+  async function notifySiteTplTest() {
+    try {
+      /* v268：试发要按**当前场景**渲染（原来固定发验证码，切到重置链接也发验证码） */
+      const r = await cloudApi('site_mail_tpl_test', { scene: V.siteMailTplScene });
+      const sceneName = (V.siteMailTplScenes.filter(function (sc) {
+        return (Array.isArray(sc) ? sc[0] : sc) === V.siteMailTplScene;
+      })[0] || [])[1] || V.siteMailTplScene;
+      notify('ok', '已把「' + sceneName + '」试发到 ' + ((r && r.to) || '你的邮箱'));
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '试发失败');
+    }
+  }
+
+  /* index.html:10001–10041 */
+  function notifyRoutePlanHtml() {
+    const all = notifyPlanRows();
+    const cats = {};
+    all.forEach(function (r) { cats[r.kind] = true; });
+    const catOpt = '<option value="">全部</option>' + Object.keys(cats).map(function (k) {
+      return '<option value="' + esc(k) + '"' + (V.nrFilter.cat === k ? ' selected' : '') + '>' +
+        esc(NOTIFY_KIND_CN[k] || k) + '</option>';
+    }).join('');
+    const priOpt = ['', '紧急', '当日', '日常'].map(function (v) {
+      return '<option value="' + v + '"' + (V.nrFilter.pri === v ? ' selected' : '') + '>' +
+        (v || '全部') + '</option>';
+    }).join('');
+    const stOpt = ['', '会发送', '本地', '板块停用', '渠道留空', '条目未选渠道', '渠道被板块拦下',
+      '免打扰', '总开关关闭', '渠道停用']
+      .map(function (v) {
+        return '<option value="' + v + '"' + (V.nrFilter.st === v ? ' selected' : '') + '>' +
+          (v || '全部') + '</option>';
+      }).join('');
+    const sortOpt = [['priority', '按优先级'], ['time', '按触发时间'], ['category', '按通知类目']]
+      .map(function (o) {
+        return '<option value="' + o[0] + '"' + (V.nrFilter.sort === o[0] ? ' selected' : '') + '>' +
+          o[1] + '</option>';
+      }).join('');
+    const list = notifyPlanFiltered(all);
+
+    return notifyRoutePanel('用户通知数据列表', '今天真实排程 + 浏览器本地提醒',
+      '<p class="nr-note">服务端排程与浏览器本地提醒合并展示；标「板块停用」「免打扰」的条目实际不会发。' +
+        '点一张卡片，可以把它的真实内容套进上面的模板预览。</p>' +
+      '<div class="nr-toolbar">' +
+        '<label>通知类目<select id="nr-f-cat">' + catOpt + '</select></label>' +
+        '<label>优先级<select id="nr-f-pri">' + priOpt + '</select></label>' +
+        '<label>状态<select id="nr-f-st">' + stOpt + '</select></label>' +
+        '<label>排序<select id="nr-f-sort">' + sortOpt + '</select></label>' +
+        '<span class="nr-spacer"></span>' +
+        '<span class="nr-stat" id="nr-plan-stat">' + all.length + ' 条 · ' +
+          Object.keys(cats).length + ' 个类目 · 当前显示 ' + list.length + ' 条</span>' +
+        '<button type="button" class="btn ghost" data-act="notify-plan-clear">清除数据项选择</button>' +
+        '<button type="button" class="btn ghost" data-act="notify-plan-refresh">刷新</button>' +
+      '</div>' +
+      '<div class="nr-grid" id="nr-grid">' + notifyPlanCardsHtml(list) + '</div>');
+  }
+
+  /* index.html:10043–10069 */
+  function viewNotifyRoute() {
+    if (V.mode === 'landing' || !V.cloud.user) return '';
+    if (V.pushCfg === undefined) pushLoad();
+    if (V.mailCfg === undefined) mailLoad();
+    notifyRouteLoad();
+    /* v261：保存过（改了任务/用药/习惯的通知）就自动重拉一次今日排程，
+       列表立刻反映新渠道，不用再手点「刷新」 */
+    if (V.notifyPlanStale && V.notifyRoute !== undefined) notifyRouteRefreshPlan();
+    if (V.notifyRoute === undefined) {
+      return '<div class="config-wrap"><header class="page-head"><h2>通知路由</h2>' +
+        '<p class="sub">板块开关、渠道矩阵、免打扰与文案模板。</p></header>' +
+        '<div class="panel"><p class="muted-sm">正在加载…</p></div></div>';
+    }
+    if (V.notifyRoute === null) {
+      return '<div class="config-wrap"><header class="page-head"><h2>通知路由</h2></header>' +
+        '<div class="panel"><p class="muted-sm">读取失败，请稍后重试。</p></div></div>';
+    }
+    return '<div class="config-wrap">' +
+      '<header class="page-head"><h2>通知路由</h2>' +
+        '<p class="sub">板块开关、渠道矩阵、免打扰与文案模板；下方是今天真实会发 / 被拦的通知。</p></header>' +
+      notifyRouteGlobalHtml() +
+      notifyRouteBoardsHtml() +
+      notifyRouteTplHtml() +
+      notifyRoutePlanHtml() +
+      notifyHistoryHtml() +
+      '</div>';
+  }
+
+  /* index.html:10072–10100 */
+  async function notifyRouteSaveCore(silent) {
+    if (!V.notifyRoute || !V.notifyRoute.boards) return;
+    const val = function (id) { const el = document.getElementById(id); return el ? el.value : ''; };
+    V.notifyRoute.quiet = {
+      on: !!(V.notifyRoute.quiet && V.notifyRoute.quiet.on),
+      start: val('nr-quiet-start') || '23:00',
+      end: val('nr-quiet-end') || '07:00'
+    };
+    V.notifyRoute.report = {
+      morning: val('nr-rep-morning'),
+      noon: val('nr-rep-noon'),
+      evening: val('nr-rep-evening')
+    };
+    try {
+      const r = await cloudApi('notify_prefs_save', {
+        boards: V.notifyRoute.boards,
+        quiet: V.notifyRoute.quiet,
+        report: V.notifyRoute.report,
+        global: V.notifyRoute.global !== false
+      });
+      if (r && r.boards) V.notifyRoute.boards = r.boards;
+      if (r && r.quietCfg) V.notifyRoute.quiet = r.quietCfg;
+      if (r && r.report) V.notifyRoute.report = r.report;
+      if (r && typeof r.global === 'boolean') V.notifyRoute.global = r.global;
+      if (!silent) notify('ok', '通知设置已保存');
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '保存失败');
+    }
+  }
+
+  /* index.html:10102–10105 */
+  async function notifyRouteSave() {
+    await notifyRouteSaveCore(false);
+    render();
+  }
+
+  /* index.html:10107–10130 */
+  async function notifyTplSave() {
+    const t = V.notifyRoute && V.notifyRoute.templates;
+    if (!t || !t.scenes) return;
+    const val = function (id) { const el = document.getElementById(id); return el ? el.value : ''; };
+    t.scenes[V.notifyTplScene] = {
+      title: val('nr-tpl-title'),
+      body: val('nr-tpl-body'),
+      browser: val('nr-tpl-browser')
+    };
+    const colorEl = document.getElementById('nr-tpl-color');
+    t.mail = {
+      color: (colorEl && colorEl.value) || (t.mail && t.mail.color) || 'blue',
+      footer: val('nr-tpl-footer'),
+      mode: (t.mail && t.mail.mode) === 'plain' ? 'plain' : 'html'
+    };
+    try {
+      const r = await cloudApi('notify_templates_save', { templates: t });
+      if (r && r.templates) V.notifyRoute.templates = r.templates;
+      notify('ok', '模板已保存');
+      render();
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '保存失败');
+    }
+  }
+
+  /* index.html:10132–10144 */
+  async function notifyTplReset() {
+    const t = V.notifyRoute && V.notifyRoute.templates;
+    if (!t || !t.scenes) return;
+    t.scenes[V.notifyTplScene] = { title: '{标题}', body: '{正文}', browser: '{浏览器文案}' };
+    try {
+      const r = await cloudApi('notify_templates_save', { templates: t });
+      if (r && r.templates) V.notifyRoute.templates = r.templates;
+      notify('ok', '已恢复默认');
+      render();
+    } catch (e) {
+      notify('err', e && e.message ? e.message : '恢复失败');
+    }
+  }
+
+  /* index.html:10146–10174 */
+  async function notifyTplResetAll(anchor) {
+    const t = V.notifyRoute && V.notifyRoute.templates;
+    if (!t || !t.scenes) return;
+    const doReset = async function () {
+      const prevScenes = JSON.parse(JSON.stringify(t.scenes));
+      const scenes = {};
+      NOTIFY_TPL_SCENES.forEach(function (s) {
+        scenes[s[0]] = { title: '{标题}', body: '{正文}', browser: '{浏览器文案}' };
+      });
+      scenes.med.title = '该吃药了';
+      scenes.task.title = '该做这件事了';
+      t.scenes = scenes;
+      try {
+        const r = await cloudApi('notify_templates_save', { templates: t });
+        if (r && r.templates) V.notifyRoute.templates = r.templates;
+        render();
+        /* 撤销 = 把旧文案原样写回（内存副本就是全部自定义内容） */
+        notifyUndoable('已恢复全部默认', '全部自定义文案已被覆盖', async function () {
+          t.scenes = prevScenes;
+          await cloudApi('notify_templates_save', { templates: t });
+          render();
+        }, '自定义文案已找回');
+      } catch (e) {
+        notify('err', e && e.message ? e.message : '恢复失败');
+      }
+    };
+    openConfirmPop(anchor, function () { doReset(); },
+      { title: '把所有场景的文案恢复默认？', desc: '全部自定义文案会被覆盖，5 秒内可撤销。', yes: '恢复默认' });
+  }
+
+  /* index.html:10176–10186 */
+  async function notifyRouteRefreshPlan() {
+    V.notifyPlanStale = false;
+    try {
+      const p = await cloudApi('push_preview');
+      V.notifyPlan = (p && Array.isArray(p.items)) ? p.items : [];
+    } catch (e) {
+      V.notifyPlan = [];
+    }
+    render();
+    notify('info', '已刷新');
+  }
+
+  /* index.html:9841–9846 */
+  function siteTplVarsFor(scene) {
+    const v = {};
+    Object.keys(SITE_TPL_FAKE).forEach(function (k) { v[k] = SITE_TPL_FAKE[k]; });
+    if (scene === 'password_reset') v['{有效期}'] = '30 分钟';
+    return v;
+  }
+
+  /* index.html:9849–9871 */
+  function siteTplHtmlBody(bodyTpl, vars) {
+    const parts = String(bodyTpl || '').split(/(\{[^{}]+\})/);
+    let out = '';
+    parts.forEach(function (p) {
+      if (!p) return;
+      if (p.charAt(0) === '{' && p.charAt(p.length - 1) === '}') {
+        if (p === '{重置链接}') {
+          const url = String(vars[p] || '');
+          if (/^https?:\/\//i.test(url)) {
+            const e = esc(url);
+            out += '<a href="' + e + '" style="color:#2C68FF;text-decoration:underline;">' + e + '</a>';
+          } else {
+            out += esc(url);
+          }
+          return;
+        }
+        out += esc(String(vars[p] || '')).replace(/\n/g, '<br>');
+        return;
+      }
+      out += esc(p).replace(/\n/g, '<br>');
+    });
+    return out;
+  }
+
   w.LB.ui = w.LB.ui || {};
   w.LB.ui.notify = {
     init: init,
@@ -834,6 +2049,51 @@
     notifyChanWarnNote: notifyChanWarnNote,
     notifyGuardChannelsIn: notifyGuardChannelsIn,
     notifyWatchChannelGuards: notifyWatchChannelGuards,
-    notifyItemsUsingChannel: notifyItemsUsingChannel
+    notifyItemsUsingChannel: notifyItemsUsingChannel,
+    notifyBoardName: notifyBoardName,
+    notifyRouteLoad: notifyRouteLoad,
+    notifyHistoryLoad: notifyHistoryLoad,
+    renderNotifyHistory: renderNotifyHistory,
+    notifyHistoryRowsHtml: notifyHistoryRowsHtml,
+    notifyHistoryHtml: notifyHistoryHtml,
+    notifyRoutePanel: notifyRoutePanel,
+    notifyRouteGlobalHtml: notifyRouteGlobalHtml,
+    notifyBoardOn: notifyBoardOn,
+    notifyChannelAllOn: notifyChannelAllOn,
+    notifyRouteBoardsHtml: notifyRouteBoardsHtml,
+    notifyRouteTplUserBodyHtml: notifyRouteTplUserBodyHtml,
+    notifyRouteTplHtml: notifyRouteTplHtml,
+    notifyTplVars: notifyTplVars,
+    notifyTplApply: notifyTplApply,
+    notifyColorHex: notifyColorHex,
+    notifyLogoHtml: notifyLogoHtml,
+    notifyMailCardHtml: notifyMailCardHtml,
+    notifyTplPreview: notifyTplPreview,
+    notifyInQuietNow: notifyInQuietNow,
+    notifyRowChannels: notifyRowChannels,
+    notifyRowState: notifyRowState,
+    notifyLocalKind: notifyLocalKind,
+    notifyPlanRows: notifyPlanRows,
+    notifyPlanFiltered: notifyPlanFiltered,
+    notifyPriClass: notifyPriClass,
+    notifyCardChanRow: notifyCardChanRow,
+    notifyPlanCardsHtml: notifyPlanCardsHtml,
+    renderNotifyPlanList: renderNotifyPlanList,
+    notifySiteTplHtml: notifySiteTplHtml,
+    notifySiteTplPreviewHtml: notifySiteTplPreviewHtml,
+    notifySiteTplSync: notifySiteTplSync,
+    notifySiteTplSave: notifySiteTplSave,
+    notifySiteTplReset: notifySiteTplReset,
+    notifySiteTplTest: notifySiteTplTest,
+    notifyRoutePlanHtml: notifyRoutePlanHtml,
+    viewNotifyRoute: viewNotifyRoute,
+    notifyRouteSaveCore: notifyRouteSaveCore,
+    notifyRouteSave: notifyRouteSave,
+    notifyTplSave: notifyTplSave,
+    notifyTplReset: notifyTplReset,
+    notifyTplResetAll: notifyTplResetAll,
+    notifyRouteRefreshPlan: notifyRouteRefreshPlan,
+    siteTplVarsFor: siteTplVarsFor,
+    siteTplHtmlBody: siteTplHtmlBody
   };
 })(window);
