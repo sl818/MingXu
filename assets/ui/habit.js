@@ -228,9 +228,12 @@
       /* 只放大「刚点的那颗」和「今天那一格」：撤销不给动效，
          否则点了撤销也像一次奖励。 */
       const pairs = [];
-      const ctrl = card.querySelector('.habit-done, .quit-add, .habit-pips-row .pip.on, .pips .pip.on');
+      /* 习惯卡 2.0（v2）的按钮是 .hc-btn.yes.on、「今天」那格是 .hw-cell.is-today；
+         v1 的选择器保留在后，老卡与常驻窄卡仍走它们。
+         （坑：卡片改版时这类「靠选择器找元素」的辅助逻辑最容易漏，改版后要回搜一次。编号待台账定稿后再补。） */
+      const ctrl = card.querySelector('.hc-btn.yes.on, .habit-done, .quit-add, .habit-pips-row .pip.on, .pips .pip.on');
       if (ctrl) pairs.push([ctrl, 1.06]);
-      const dot = card.querySelector('.hd-dot.today');
+      const dot = card.querySelector('.hw-cell.is-today, .hd-dot.today');
       if (dot) pairs.push([dot, 1.5]);
       pairs.forEach(function (t) {
         try {

@@ -42,8 +42,13 @@
 # 纪律提醒：修好任一条立刻从本文件删掉该行；清红时优先处理上面「该删而非该修」的条目。
 #
 # ============================================================================
-# 【当前生效状态 · 2026-12-09 11:43】只剩 2 条，都是**已查明的产品缺陷**，
-# 且**都已裁定「暂缓，不急着修」**（数据风险零，不影响日常使用）：
+# 【当前生效状态 · 2026-12-12 22:2x（v332）】**已清零：0 条**。
+# 下面两条于 v332 修好并从本文件删除（改的都是产品代码，均 bump 版本）：
+#   verify-habit-feedback.py —— habitPulse 选择器补 `.hc-btn.yes.on` / `.hw-cell.is-today`
+#   verify-site-mail.py     —— siteMailLoad 末尾补 render()（与 pushLoad/icsLoad/mailLoad 同款）
+# 保留下面这段历史说明以免后来者重复踩；**若再次转红，说明改动回退了，不是「已知腐化」**。
+#
+# 以下为 2026-12-09 的原始记录（当时只剩 2 条，均为产品缺陷、裁定暂缓）：
 #
 #   verify-habit-feedback.py   P2  打卡少一个 260ms 放大动效（反馈信息本身齐全，震动也在）
 #   verify-site-mail.py        P3  管理员的「站点邮件」面板停在「正在读取…」（切走再回来就好）
@@ -72,7 +77,6 @@
 # verify-habit-month.py —— 本月概览的过滤条件多了 !optional && !isModuleAnchor && !isPeriodic，
 #   四个常驻模块（含水/运动/478呼吸/戒烟）不再计入：应打卡 104→79、达标 47→42、
 #   平均 45%→53%、最低项 478呼吸法→隔天习惯。按新口径重算并改断言，39/39 全绿。
-verify-habit-feedback.py
 # ↑ 2026-12-09 确认是**产品缺陷，未修**（阶段 0 不改产品代码，只报告）：
 #   habitPulse() 的选择器没跟上习惯卡 2.0：
 #     ctrl = card.querySelector('.habit-done, .quit-add, .habit-pips-row .pip.on, .pips .pip.on')
@@ -161,7 +165,6 @@ verify-habit-feedback.py
 # verify-budget-actions.py 已于 2026-12-09 修好并移除登记：脚本要求三个动作同色，实际是「蓝+蓝+红」。
 # **这不是缺陷，正是陛下定的配色约定**（新建类 --action #2C68FF、保存/记账/删除 .btn.primary 红 #DC2626）。
 # 改断言为按该约定校验三色，25/25 全绿。
-verify-site-mail.py
 # ↑ 2026-12-09 确认是**产品缺陷，未修**（阶段 0 不改产品代码，只报告）：
 #   siteMailLoad() 拉完 site_mail_status 后没 render()，而 pushLoad / icsLoad / mailLoad 三个同类
 #   函数末尾都有 `if (view === 'config' || ...) render();`（代码注释还明确写着「v71 搬到配置页后忘了改这里」

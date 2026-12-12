@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=331">
+<link rel="stylesheet" href="assets/app.css?v=332">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=331">
+<link rel="stylesheet" href="assets/theme-v2.css?v=332">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -112,21 +112,21 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
-<script src="assets/tools.js?v=331"></script>
-<script src="assets/domain/domain.js?v=331"></script>
-<script src="assets/core.js?v=331"></script>
-<script src="assets/ui/essay.js?v=331"></script>
-<script src="assets/ui/breathe.js?v=331"></script>
-<script src="assets/ui/water.js?v=331"></script>
-<script src="assets/ui/calendar.js?v=331"></script>
-<script src="assets/ui/money.js?v=331"></script>
-<script src="assets/ui/health.js?v=331"></script>
-<script src="assets/ui/stats.js?v=331"></script>
-<script src="assets/ui/quit.js?v=331"></script>
-<script src="assets/ui/task.js?v=331"></script>
-<script src="assets/ui/habit.js?v=331"></script>
-<script src="assets/ui/move.js?v=331"></script>
-<script src="assets/ui/notify.js?v=331"></script>
+<script src="assets/tools.js?v=332"></script>
+<script src="assets/domain/domain.js?v=332"></script>
+<script src="assets/core.js?v=332"></script>
+<script src="assets/ui/essay.js?v=332"></script>
+<script src="assets/ui/breathe.js?v=332"></script>
+<script src="assets/ui/water.js?v=332"></script>
+<script src="assets/ui/calendar.js?v=332"></script>
+<script src="assets/ui/money.js?v=332"></script>
+<script src="assets/ui/health.js?v=332"></script>
+<script src="assets/ui/stats.js?v=332"></script>
+<script src="assets/ui/quit.js?v=332"></script>
+<script src="assets/ui/task.js?v=332"></script>
+<script src="assets/ui/habit.js?v=332"></script>
+<script src="assets/ui/move.js?v=332"></script>
+<script src="assets/ui/notify.js?v=332"></script>
 
 <script>
 (function () {
@@ -361,7 +361,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v331';
+  const APP_VERSION = 'v332';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -8597,6 +8597,9 @@
       siteMailCfg = null;
     }
     siteMailLoading = false;
+    /* 与 pushLoad / icsLoad / mailLoad 同款收尾：拉完配置要重绘，否则面板停在「正在读取…」
+       （v71 搬配置页时漏过三处、这里是第四处，2026-12-12 补）。 */
+    if (view === 'config' || view === 'settings' || view === 'notifyroute') render();
   }
 
   function siteMailPanelHtml() {
@@ -14280,7 +14283,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=331', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=332', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 
