@@ -24,6 +24,7 @@
 """
 import fnmatch
 import glob
+import hashlib
 import io
 import os
 import re
@@ -40,6 +41,23 @@ FIXED = [
     'service-worker.js',
     'assets/app.css',
     'assets/theme-v2.css',
+    # 阶段 3（v320–v331）把函数拆进模块后，这些 js 是页面运行的必要文件；
+    # 旧清单只列了两个 css，按它出包 = 线上 404 → 白屏（v331 部署前查出的缺陷）。
+    'assets/tools.js',
+    'assets/core.js',
+    'assets/domain/domain.js',
+    'assets/ui/essay.js',
+    'assets/ui/breathe.js',
+    'assets/ui/water.js',
+    'assets/ui/calendar.js',
+    'assets/ui/money.js',
+    'assets/ui/health.js',
+    'assets/ui/stats.js',
+    'assets/ui/quit.js',
+    'assets/ui/task.js',
+    'assets/ui/habit.js',
+    'assets/ui/move.js',
+    'assets/ui/notify.js',
     'manifest.json',
     'themes/README.md',
     'icons/logo.svg',
@@ -75,6 +93,31 @@ def read_source(rel_path, from_head):
             return fh.read()
     except OSError:
         return None
+
+
+def html_asset_refs(html):
+    """index.html 里所有本地 <script src> 与 css <link href>。
+
+    剥掉 ?v= 查询串与 ./ 前缀，跳过 http(s)/协议相对/data: 外链。
+    用途：出包后拿「页面真正会请求的路径」反查包内文件——清单手写会漏（v331 前只列了两个 css）。
+    """
+    urls = re.findall(r'<script[^>]*\ssrc="([^"]+)"', html)
+    urls += re.findall(r'<link[^>]*\shref="([^"]+\.css[^"]*)"', html)
+    out = []
+    for u in urls:
+        if u.startswith(('http://', 'https://', '//', 'data:')):
+            continue
+        p = u.split('?', 1)[0]
+        if p.startswith('./'):
+            p = p[2:]
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def zip_entries(zpath):
+    with zipfile.ZipFile(zpath) as z:
+        return [(i.filename, z.read(i.filename)) for i in z.infolist()]
 
 
 def worktree_dirty():
@@ -125,16 +168,24 @@ def main():
     # 这三处不同步的话，样式会在某些浏览器上「发版了但没生效」——v127 踩过一次。
     html = read_source('index.html', from_head).decode('utf-8')
     sw = read_source('service-worker.js', from_head).decode('utf-8')
-    m_cache = re.search(r"CACHE = 'lifeboard-shell-(v\d+)'", sw)
-    m_ver = re.search(r"VER = '(v\d+)'", sw)
+    # v323 起 SW 的 VER 改成纯数字（'331'），CACHE 由 VER 派生（'lifeboard-shell-v' + VER）。
+    # 旧正则只认 'v331' 字面量，v323–v331 期间一直无法出包（本次部署前才发现）。
+    m_ver = re.search(r"VER = '(v?\d+)'", sw)
+    m_cache_lit = re.search(r"CACHE = 'lifeboard-shell-(v\d+)'", sw)
+    m_cache_derived = re.search(r"CACHE = 'lifeboard-shell-v' \+ VER", sw)
     html_vers = set(re.findall(r'\?v=(\d+)', html))
-    if not m_cache or not m_ver:
-        print('service-worker.js 里找不到 CACHE / VER，拒绝打包')
+    if not m_ver:
+        print('service-worker.js 里找不到 VER，拒绝打包')
         return 1
-    if m_cache.group(1) != m_ver.group(1):
-        print('版本不一致：CACHE = %s，VER = %s' % (m_cache.group(1), m_ver.group(1)))
+    ver_digits = m_ver.group(1).lstrip('v')
+    if m_cache_lit:
+        if m_cache_lit.group(1).lstrip('v') != ver_digits:
+            print('版本不一致：CACHE = %s，VER = %s' % (m_cache_lit.group(1), m_ver.group(1)))
+            return 1
+    elif not m_cache_derived:
+        print('service-worker.js 里 CACHE 既不是字面量也不是 VER 派生，拒绝打包')
         return 1
-    want = m_cache.group(1).lstrip('v')
+    want = ver_digits
     if html_vers != {want}:
         print('index.html 的样式版本串与 SW 不一致：HTML 是 %s，SW 是 v%s'
               % (sorted(html_vers) or '（没有）', want))
@@ -180,6 +231,19 @@ def main():
             print('  -', b)
         return 1
 
+    # 出包自校验（v331 部署前新增）：index.html 引用的每个本地 js/css 必须在包内。
+    # 清单是手写的，漏一个的表现是线上白屏且归因成本极高；这里用「页面引用」反查包兜底。
+    refs = html_asset_refs(html)
+    with zipfile.ZipFile(tmp) as zc:
+        names = set(zc.namelist())
+    missing_ref = [r for r in refs if r not in names]
+    if missing_ref:
+        os.remove(tmp)
+        print('自检失败：index.html 引用的资源不在包内，拒绝出包：')
+        for r in missing_ref:
+            print('  -', r)
+        return 1
+
     os.replace(tmp, out)
 
     php = [f for f in files if f.endswith('.php')]
@@ -189,6 +253,13 @@ def main():
     print('  依赖核对：api.php 要求 %d 个文件，全部在包内' % len(required))
     print('  权限自检：回读全部 %d 个文件，权限位均为 644' % len(files))
     print('  权限位：全部 644（Linux 解压后仍建议 chown -R www:www 站点目录）')
+    entries = zip_entries(out)
+    total = sum(len(b) for _, b in entries)
+    print('  前端资源自检：index.html 引用 %d 个本地 js/css，全部在包内' % len(refs))
+    print('  文件清单（%d 个，未压缩共 %s 字节）：' % (len(entries), format(total, ',')))
+    for name, data in entries:
+        print('    %-34s %9s  %s' % (name, format(len(data), ','),
+                                     hashlib.sha256(data).hexdigest()[:16]))
     print('  出包后请跑冒烟：python tools/smoke_test.py')
     return 0
 
