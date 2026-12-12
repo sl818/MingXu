@@ -2,8 +2,8 @@
   "attrs": {
     "[data-b=\"med\"]": {
       "found_in": [
-        "index.html:9720",
-        "index.html:9732"
+        "index.html:9247",
+        "index.html:9259"
       ],
       "kind": "attr",
       "refs": 2,
@@ -14,8 +14,8 @@
     },
     "[data-b=\"task\"]": {
       "found_in": [
-        "index.html:9720",
-        "index.html:9732"
+        "index.html:9247",
+        "index.html:9259"
       ],
       "kind": "attr",
       "refs": 6,
@@ -26,8 +26,8 @@
     },
     "[data-b=\"water\"]": {
       "found_in": [
-        "index.html:9720",
-        "index.html:9732"
+        "index.html:9247",
+        "index.html:9259"
       ],
       "kind": "attr",
       "refs": 1,
@@ -38,8 +38,8 @@
     },
     "[data-ch=\"mail\"]": {
       "found_in": [
-        "index.html:9720",
-        "index.html:9757"
+        "index.html:9247",
+        "index.html:9284"
       ],
       "kind": "attr",
       "refs": 4,
@@ -50,8 +50,8 @@
     },
     "[data-ch=\"wecom\"]": {
       "found_in": [
-        "index.html:9720",
-        "index.html:9757"
+        "index.html:9247",
+        "index.html:9284"
       ],
       "kind": "attr",
       "refs": 1,
@@ -62,11 +62,9 @@
     },
     "[data-channel=\"mail\"]": {
       "found_in": [
-        "index.html:8869",
-        "index.html:8911",
-        "index.html:8949",
-        "index.html:8957",
-        "index.html:8960"
+        "index.html:8446",
+        "index.html:8470",
+        "index.html:12015"
       ],
       "kind": "attr",
       "refs": 1,
@@ -77,11 +75,9 @@
     },
     "[data-channel=\"wecom\"]": {
       "found_in": [
-        "index.html:8869",
-        "index.html:8911",
-        "index.html:8949",
-        "index.html:8957",
-        "index.html:8960"
+        "index.html:8446",
+        "index.html:8470",
+        "index.html:12015"
       ],
       "kind": "attr",
       "refs": 2,
@@ -92,11 +88,9 @@
     },
     "[data-channel]": {
       "found_in": [
-        "index.html:8869",
-        "index.html:8911",
-        "index.html:8949",
-        "index.html:8957",
-        "index.html:8960"
+        "index.html:8446",
+        "index.html:8470",
+        "index.html:12015"
       ],
       "kind": "attr",
       "refs": 6,
@@ -157,8 +151,8 @@
     },
     "[data-date=\"2026-10-20\"]": {
       "found_in": [
-        "index.html:6465",
-        "index.html:14289"
+        "index.html:6120",
+        "index.html:13816"
       ],
       "kind": "attr",
       "refs": 1,
@@ -169,8 +163,8 @@
     },
     "[data-date=\"2026-10-30\"]": {
       "found_in": [
-        "index.html:6465",
-        "index.html:14289"
+        "index.html:6120",
+        "index.html:13816"
       ],
       "kind": "attr",
       "refs": 1,
@@ -181,8 +175,8 @@
     },
     "[data-date=\"2026-11-20\"]": {
       "found_in": [
-        "index.html:6465",
-        "index.html:14289"
+        "index.html:6120",
+        "index.html:13816"
       ],
       "kind": "attr",
       "refs": 1,
@@ -193,7 +187,7 @@
     },
     "[data-day=\"0\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 2,
@@ -205,7 +199,7 @@
     },
     "[data-day=\"1\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 1,
@@ -216,7 +210,7 @@
     },
     "[data-day=\"2\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 1,
@@ -227,7 +221,7 @@
     },
     "[data-day=\"2026-10-18\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 2,
@@ -238,7 +232,7 @@
     },
     "[data-day=\"2026-10-24\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 4,
@@ -249,7 +243,7 @@
     },
     "[data-day=\"2026-10-26\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 1,
@@ -260,7 +254,7 @@
     },
     "[data-day=\"3\"]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 1,
@@ -271,7 +265,7 @@
     },
     "[data-day]": {
       "found_in": [
-        "index.html:12430"
+        "index.html:11957"
       ],
       "kind": "attr",
       "refs": 5,
@@ -283,8 +277,8 @@
     },
     "[data-delta=\"-1\"]": {
       "found_in": [
-        "index.html:6727",
-        "index.html:6729"
+        "index.html:6382",
+        "index.html:6384"
       ],
       "kind": "attr",
       "refs": 8,
@@ -300,8 +294,8 @@
     },
     "[data-delta=\"1\"]": {
       "found_in": [
-        "index.html:6727",
-        "index.html:6729"
+        "index.html:6382",
+        "index.html:6384"
       ],
       "kind": "attr",
       "refs": 2,
@@ -313,8 +307,8 @@
     },
     "[data-dir=\"-1\"]": {
       "found_in": [
-        "index.html:6652",
-        "index.html:6654"
+        "index.html:6307",
+        "index.html:6309"
       ],
       "kind": "attr",
       "refs": 3,
@@ -326,8 +320,8 @@
     },
     "[data-dir=\"1\"]": {
       "found_in": [
-        "index.html:6652",
-        "index.html:6654"
+        "index.html:6307",
+        "index.html:6309"
       ],
       "kind": "attr",
       "refs": 3,
@@ -435,7 +429,7 @@
     },
     "[data-follow-all]": {
       "found_in": [
-        "index.html:12381"
+        "index.html:11908"
       ],
       "kind": "attr",
       "refs": 3,
@@ -446,7 +440,7 @@
     },
     "[data-follow=\"0\"]": {
       "found_in": [
-        "index.html:12398"
+        "index.html:11925"
       ],
       "kind": "attr",
       "refs": 1,
@@ -475,11 +469,11 @@
     },
     "[data-id=\"h_breathe\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 2,
@@ -490,11 +484,11 @@
     },
     "[data-id=\"h_early\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -505,11 +499,11 @@
     },
     "[data-id=\"h_old\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 2,
@@ -520,11 +514,11 @@
     },
     "[data-id=\"h_plan\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -535,11 +529,11 @@
     },
     "[data-id=\"h_q_multi\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 2,
@@ -550,11 +544,11 @@
     },
     "[data-id=\"h_read\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -565,11 +559,11 @@
     },
     "[data-id=\"h_smk\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -580,11 +574,11 @@
     },
     "[data-id=\"h_water\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 13,
@@ -600,11 +594,11 @@
     },
     "[data-id=\"local-notice-nt1\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 3,
@@ -615,11 +609,11 @@
     },
     "[data-id=\"m1\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -630,11 +624,11 @@
     },
     "[data-id=\"m2\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -645,11 +639,11 @@
     },
     "[data-id=\"m_legacy\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -660,11 +654,11 @@
     },
     "[data-id=\"m_long1\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 3,
@@ -675,11 +669,11 @@
     },
     "[data-id=\"m_prn1\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 2,
@@ -690,11 +684,11 @@
     },
     "[data-id=\"o1\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -705,11 +699,11 @@
     },
     "[data-id=\"o2\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -720,11 +714,11 @@
     },
     "[data-id=\"s-run\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -735,11 +729,11 @@
     },
     "[data-id=\"sp-run\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 4,
@@ -750,11 +744,11 @@
     },
     "[data-id=\"sp-steps\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 3,
@@ -765,11 +759,11 @@
     },
     "[data-id=\"sp-steps2\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -780,11 +774,11 @@
     },
     "[data-id=\"sp-steps3\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -795,11 +789,11 @@
     },
     "[data-id=\"t1\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 15,
@@ -814,11 +808,11 @@
     },
     "[data-id=\"t2\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 5,
@@ -831,11 +825,11 @@
     },
     "[data-id=\"t3\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 2,
@@ -847,11 +841,11 @@
     },
     "[data-id=\"t4\"]": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2888",
-        "index.html:3170",
+        "index.html:2831",
+        "index.html:2889",
         "index.html:3171",
-        "index.html:3206"
+        "index.html:3172",
+        "index.html:3207"
       ],
       "kind": "attr",
       "refs": 1,
@@ -943,8 +937,8 @@
     },
     "[data-key=\"avalanche\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 1,
@@ -955,8 +949,8 @@
     },
     "[data-key=\"breathe\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 1,
@@ -967,8 +961,8 @@
     },
     "[data-key=\"countdown\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 4,
@@ -980,8 +974,8 @@
     },
     "[data-key=\"custom\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 1,
@@ -992,8 +986,8 @@
     },
     "[data-key=\"money\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1004,8 +998,8 @@
     },
     "[data-key=\"snowball\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1016,8 +1010,8 @@
     },
     "[data-key=\"water\"]": {
       "found_in": [
-        "index.html:9440",
-        "index.html:12805"
+        "index.html:8932",
+        "index.html:12332"
       ],
       "kind": "attr",
       "refs": 3,
@@ -1029,10 +1023,10 @@
     "[data-layout=\"flat\"]": {
       "found_in": [
         "index.html:25",
-        "index.html:10847",
-        "index.html:10852",
-        "index.html:10858",
-        "index.html:15096"
+        "index.html:10374",
+        "index.html:10379",
+        "index.html:10385",
+        "index.html:14623"
       ],
       "kind": "attr",
       "refs": 4,
@@ -1045,10 +1039,10 @@
     "[data-layout=\"framed\"]": {
       "found_in": [
         "index.html:25",
-        "index.html:10847",
-        "index.html:10852",
-        "index.html:10858",
-        "index.html:15096"
+        "index.html:10374",
+        "index.html:10379",
+        "index.html:10385",
+        "index.html:14623"
       ],
       "kind": "attr",
       "refs": 3,
@@ -1061,10 +1055,10 @@
     },
     "[data-m=\"html\"]": {
       "found_in": [
-        "index.html:9846",
-        "index.html:9848",
-        "index.html:10376",
-        "index.html:10378"
+        "index.html:9373",
+        "index.html:9375",
+        "index.html:9903",
+        "index.html:9905"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1075,10 +1069,10 @@
     },
     "[data-m=\"plain\"]": {
       "found_in": [
-        "index.html:9846",
-        "index.html:9848",
-        "index.html:10376",
-        "index.html:10378"
+        "index.html:9373",
+        "index.html:9375",
+        "index.html:9903",
+        "index.html:9905"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1089,10 +1083,10 @@
     },
     "[data-mode=\"month\"]": {
       "found_in": [
-        "index.html:2458",
-        "index.html:2590",
-        "index.html:10875",
-        "index.html:10876"
+        "index.html:2459",
+        "index.html:2591",
+        "index.html:10402",
+        "index.html:10403"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1103,10 +1097,10 @@
     },
     "[data-mode=\"week\"]": {
       "found_in": [
-        "index.html:2458",
-        "index.html:2590",
-        "index.html:10875",
-        "index.html:10876"
+        "index.html:2459",
+        "index.html:2591",
+        "index.html:10402",
+        "index.html:10403"
       ],
       "kind": "attr",
       "refs": 6,
@@ -1119,7 +1113,7 @@
     },
     "[data-mood=\"happy\"]": {
       "found_in": [
-        "index.html:6706"
+        "index.html:6361"
       ],
       "kind": "attr",
       "refs": 4,
@@ -1131,11 +1125,11 @@
     },
     "[data-nav=\"board\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 20,
@@ -1159,11 +1153,11 @@
     },
     "[data-nav=\"breathe\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 17,
@@ -1175,11 +1169,11 @@
     },
     "[data-nav=\"calendar\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 8,
@@ -1195,11 +1189,11 @@
     },
     "[data-nav=\"config\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 12,
@@ -1219,11 +1213,11 @@
     },
     "[data-nav=\"countdown\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 7,
@@ -1236,11 +1230,11 @@
     },
     "[data-nav=\"essays\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1252,11 +1246,11 @@
     },
     "[data-nav=\"habits\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 8,
@@ -1271,11 +1265,11 @@
     },
     "[data-nav=\"meds\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 14,
@@ -1295,11 +1289,11 @@
     },
     "[data-nav=\"modules\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 6,
@@ -1312,11 +1306,11 @@
     },
     "[data-nav=\"money\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 16,
@@ -1336,11 +1330,11 @@
     },
     "[data-nav=\"move\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 6,
@@ -1355,11 +1349,11 @@
     },
     "[data-nav=\"notifyroute\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 7,
@@ -1371,11 +1365,11 @@
     },
     "[data-nav=\"quit\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 7,
@@ -1390,11 +1384,11 @@
     },
     "[data-nav=\"settings\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 19,
@@ -1418,11 +1412,11 @@
     },
     "[data-nav=\"stats\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 13,
@@ -1442,11 +1436,11 @@
     },
     "[data-nav=\"today\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 21,
@@ -1472,11 +1466,11 @@
     },
     "[data-nav=\"water\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1487,11 +1481,11 @@
     },
     "[data-nav=\"weight\"]": {
       "found_in": [
-        "index.html:8446",
-        "index.html:11563",
-        "index.html:11594",
-        "index.html:11616",
-        "index.html:15463"
+        "index.html:8101",
+        "index.html:11090",
+        "index.html:11121",
+        "index.html:11143",
+        "index.html:14990"
       ],
       "kind": "attr",
       "refs": 6,
@@ -1535,7 +1529,7 @@
     },
     "[data-page=\"money\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 25,
@@ -1559,8 +1553,8 @@
     },
     "[data-pop-no]": {
       "found_in": [
-        "index.html:12094",
-        "index.html:12098"
+        "index.html:11621",
+        "index.html:11625"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1572,10 +1566,10 @@
     },
     "[data-pop-yes]": {
       "found_in": [
-        "index.html:12095",
-        "index.html:12099",
-        "index.html:12120",
-        "index.html:12139"
+        "index.html:11622",
+        "index.html:11626",
+        "index.html:11647",
+        "index.html:11666"
       ],
       "kind": "attr",
       "refs": 28,
@@ -1719,11 +1713,11 @@
     },
     "[data-role=\"debt-notify-switch\"]": {
       "found_in": [
-        "index.html:149",
-        "index.html:152",
-        "index.html:12439",
-        "index.html:12443",
-        "index.html:12448"
+        "index.html:150",
+        "index.html:153",
+        "index.html:11966",
+        "index.html:11970",
+        "index.html:11975"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1734,11 +1728,11 @@
     },
     "[data-role=\"notify-switch\"]": {
       "found_in": [
-        "index.html:149",
-        "index.html:152",
-        "index.html:12439",
-        "index.html:12443",
-        "index.html:12448"
+        "index.html:150",
+        "index.html:153",
+        "index.html:11966",
+        "index.html:11970",
+        "index.html:11975"
       ],
       "kind": "attr",
       "refs": 8,
@@ -1749,11 +1743,11 @@
     },
     "[data-role=\"pin-switch\"]": {
       "found_in": [
-        "index.html:149",
-        "index.html:152",
-        "index.html:12439",
-        "index.html:12443",
-        "index.html:12448"
+        "index.html:150",
+        "index.html:153",
+        "index.html:11966",
+        "index.html:11970",
+        "index.html:11975"
       ],
       "kind": "attr",
       "refs": 5,
@@ -1782,8 +1776,8 @@
     },
     "[data-s=\"countdown\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1794,8 +1788,8 @@
     },
     "[data-s=\"habit\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1806,8 +1800,8 @@
     },
     "[data-s=\"med\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 3,
@@ -1818,8 +1812,8 @@
     },
     "[data-s=\"move\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1830,8 +1824,8 @@
     },
     "[data-s=\"password_reset\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1842,8 +1836,8 @@
     },
     "[data-s=\"register_code\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1854,8 +1848,8 @@
     },
     "[data-s=\"task\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1866,8 +1860,8 @@
     },
     "[data-s=\"water\"]": {
       "found_in": [
-        "index.html:9783",
-        "index.html:10359"
+        "index.html:9310",
+        "index.html:9886"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1878,7 +1872,7 @@
     },
     "[data-sched=\"daily\"]": {
       "found_in": [
-        "index.html:12411"
+        "index.html:11938"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1889,7 +1883,7 @@
     },
     "[data-sched=\"weekdays\"]": {
       "found_in": [
-        "index.html:12411"
+        "index.html:11938"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1900,7 +1894,7 @@
     },
     "[data-sched=\"weekly\"]": {
       "found_in": [
-        "index.html:12411"
+        "index.html:11938"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1911,7 +1905,7 @@
     },
     "[data-sched]": {
       "found_in": [
-        "index.html:12411"
+        "index.html:11938"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2051,7 +2045,7 @@
     },
     "[data-sw=\"intervalDays\"]": {
       "found_in": [
-        "index.html:12477"
+        "index.html:12004"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2062,7 +2056,7 @@
     },
     "[data-sw=\"perWeek\"]": {
       "found_in": [
-        "index.html:12477"
+        "index.html:12004"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2073,8 +2067,8 @@
     },
     "[data-t=\"site\"]": {
       "found_in": [
-        "index.html:9878",
-        "index.html:9880"
+        "index.html:9405",
+        "index.html:9407"
       ],
       "kind": "attr",
       "refs": 5,
@@ -2085,8 +2079,8 @@
     },
     "[data-t=\"user\"]": {
       "found_in": [
-        "index.html:9878",
-        "index.html:9880"
+        "index.html:9405",
+        "index.html:9407"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2097,7 +2091,7 @@
     },
     "[data-tab=\"budget\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2111,7 +2105,7 @@
     },
     "[data-tab=\"debts\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 6,
@@ -2125,7 +2119,7 @@
     },
     "[data-tab=\"log\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 8,
@@ -2140,7 +2134,7 @@
     },
     "[data-tab=\"month\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 2,
@@ -2152,7 +2146,7 @@
     },
     "[data-tab=\"overview\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2163,7 +2157,7 @@
     },
     "[data-tab=\"plan\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2174,7 +2168,7 @@
     },
     "[data-tab=\"range\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2185,7 +2179,7 @@
     },
     "[data-tab=\"tools\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2197,7 +2191,7 @@
     },
     "[data-tab=\"trend\"]": {
       "found_in": [
-        "index.html:7773"
+        "index.html:7428"
       ],
       "kind": "attr",
       "refs": 3,
@@ -2218,8 +2212,8 @@
     },
     "[data-v=\"0\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2230,8 +2224,8 @@
     },
     "[data-v=\"30d\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2242,8 +2236,8 @@
     },
     "[data-v=\"7\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2254,8 +2248,8 @@
     },
     "[data-v=\"all\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2266,8 +2260,8 @@
     },
     "[data-v=\"run\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2278,8 +2272,8 @@
     },
     "[data-v=\"steps\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 2,
@@ -2290,8 +2284,8 @@
     },
     "[data-v=\"today\"]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 2,
@@ -2302,8 +2296,8 @@
     },
     "[data-v]": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371"
+        "index.html:9367",
+        "index.html:9898"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2323,8 +2317,8 @@
     },
     "[data-view=\"config\"]": {
       "found_in": [
-        "index.html:5564",
-        "index.html:8409",
+        "index.html:5329",
+        "index.html:8064",
         "assets/app.css:2412",
         "assets/app.css:2424",
         "assets/app.css:2425"
@@ -2338,8 +2332,8 @@
     },
     "[data-view=\"money\"]": {
       "found_in": [
-        "index.html:5564",
-        "index.html:8409",
+        "index.html:5329",
+        "index.html:8064",
         "assets/app.css:2412",
         "assets/app.css:2424",
         "assets/app.css:2425"
@@ -2353,8 +2347,8 @@
     },
     "[data-view=\"settings\"]": {
       "found_in": [
-        "index.html:5564",
-        "index.html:8409",
+        "index.html:5329",
+        "index.html:8064",
         "assets/app.css:2412",
         "assets/app.css:2424",
         "assets/app.css:2425"
@@ -2405,8 +2399,8 @@
     },
     "[data-wd=\"0\"]": {
       "found_in": [
-        "index.html:12487",
-        "index.html:12524"
+        "index.html:12014",
+        "index.html:12051"
       ],
       "kind": "attr",
       "refs": 5,
@@ -2417,8 +2411,8 @@
     },
     "[data-wd=\"1\"]": {
       "found_in": [
-        "index.html:12487",
-        "index.html:12524"
+        "index.html:12014",
+        "index.html:12051"
       ],
       "kind": "attr",
       "refs": 3,
@@ -2429,8 +2423,8 @@
     },
     "[data-wd=\"2\"]": {
       "found_in": [
-        "index.html:12487",
-        "index.html:12524"
+        "index.html:12014",
+        "index.html:12051"
       ],
       "kind": "attr",
       "refs": 2,
@@ -2441,8 +2435,8 @@
     },
     "[data-wd=\"3\"]": {
       "found_in": [
-        "index.html:12487",
-        "index.html:12524"
+        "index.html:12014",
+        "index.html:12051"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2453,8 +2447,8 @@
     },
     "[data-wd]": {
       "found_in": [
-        "index.html:12487",
-        "index.html:12524"
+        "index.html:12014",
+        "index.html:12051"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2465,7 +2459,7 @@
     },
     "[data-wktime]": {
       "found_in": [
-        "index.html:12488"
+        "index.html:12015"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2476,10 +2470,10 @@
     },
     "[data-wtime=\"0\"]": {
       "found_in": [
-        "index.html:12485",
-        "index.html:12487",
-        "index.html:12488",
-        "index.html:12524"
+        "index.html:12012",
+        "index.html:12014",
+        "index.html:12015",
+        "index.html:12051"
       ],
       "kind": "attr",
       "refs": 9,
@@ -2492,8 +2486,8 @@
   "data_acts": {
     "admin-manage": {
       "found_in": [
-        "index.html:2830",
-        "index.html:15425"
+        "index.html:2831",
+        "index.html:14952"
       ],
       "refs": 4,
       "state": "valid",
@@ -2504,8 +2498,8 @@
     },
     "admin-panel": {
       "found_in": [
-        "index.html:1917",
-        "index.html:15424"
+        "index.html:1918",
+        "index.html:14951"
       ],
       "refs": 3,
       "state": "valid",
@@ -2533,9 +2527,9 @@
     },
     "admin-user-close": {
       "found_in": [
-        "index.html:2891",
-        "index.html:2935",
-        "index.html:15426"
+        "index.html:2892",
+        "index.html:2936",
+        "index.html:14953"
       ],
       "refs": 1,
       "state": "valid",
@@ -2545,8 +2539,8 @@
     },
     "admin-user-email": {
       "found_in": [
-        "index.html:2930",
-        "index.html:15430"
+        "index.html:2931",
+        "index.html:14957"
       ],
       "refs": 3,
       "state": "valid",
@@ -2556,8 +2550,8 @@
     },
     "admin-user-name-save": {
       "found_in": [
-        "index.html:2917",
-        "index.html:15428"
+        "index.html:2918",
+        "index.html:14955"
       ],
       "refs": 2,
       "state": "valid",
@@ -2567,8 +2561,8 @@
     },
     "admin-user-password": {
       "found_in": [
-        "index.html:2924",
-        "index.html:15429"
+        "index.html:2925",
+        "index.html:14956"
       ],
       "refs": 3,
       "state": "valid",
@@ -2578,7 +2572,7 @@
     },
     "algo-open": {
       "found_in": [
-        "index.html:13585"
+        "index.html:13112"
       ],
       "refs": 3,
       "state": "valid",
@@ -2588,7 +2582,7 @@
     },
     "archive-clear": {
       "found_in": [
-        "index.html:14449"
+        "index.html:13976"
       ],
       "refs": 1,
       "state": "valid",
@@ -2598,7 +2592,7 @@
     },
     "archive-open": {
       "found_in": [
-        "index.html:14427"
+        "index.html:13954"
       ],
       "refs": 7,
       "state": "valid",
@@ -2611,7 +2605,7 @@
     },
     "board-filter-day": {
       "found_in": [
-        "index.html:14360"
+        "index.html:13887"
       ],
       "refs": 3,
       "state": "valid",
@@ -2621,7 +2615,7 @@
     },
     "board-quick": {
       "found_in": [
-        "index.html:14349"
+        "index.html:13876"
       ],
       "refs": 2,
       "state": "valid",
@@ -2631,7 +2625,7 @@
     },
     "board-tag": {
       "found_in": [
-        "index.html:14355"
+        "index.html:13882"
       ],
       "refs": 1,
       "state": "valid",
@@ -2641,7 +2635,7 @@
     },
     "breathe-goto": {
       "found_in": [
-        "index.html:14485"
+        "index.html:14012"
       ],
       "refs": 2,
       "state": "valid",
@@ -2651,9 +2645,9 @@
     },
     "breathing-start": {
       "found_in": [
-        "index.html:6317",
-        "index.html:11737",
-        "index.html:14551"
+        "index.html:5972",
+        "index.html:11264",
+        "index.html:14078"
       ],
       "refs": 3,
       "state": "valid",
@@ -2664,7 +2658,7 @@
     },
     "cal-mode": {
       "found_in": [
-        "index.html:13636"
+        "index.html:13163"
       ],
       "refs": 7,
       "state": "valid",
@@ -2676,9 +2670,9 @@
     },
     "card-move": {
       "found_in": [
-        "index.html:6651",
-        "index.html:6653",
-        "index.html:14000"
+        "index.html:6306",
+        "index.html:6308",
+        "index.html:13527"
       ],
       "refs": 1,
       "state": "valid",
@@ -2688,9 +2682,9 @@
     },
     "card-sort": {
       "found_in": [
-        "index.html:6755",
-        "index.html:6756",
-        "index.html:13995"
+        "index.html:6410",
+        "index.html:6411",
+        "index.html:13522"
       ],
       "refs": 6,
       "state": "valid",
@@ -2701,8 +2695,8 @@
     },
     "card-sort-reset": {
       "found_in": [
-        "index.html:6754",
-        "index.html:14018"
+        "index.html:6409",
+        "index.html:13545"
       ],
       "refs": 2,
       "state": "valid",
@@ -2712,7 +2706,7 @@
     },
     "cd-del": {
       "found_in": [
-        "index.html:13927"
+        "index.html:13454"
       ],
       "refs": 4,
       "state": "valid",
@@ -2723,7 +2717,7 @@
     },
     "cd-edit": {
       "found_in": [
-        "index.html:13921"
+        "index.html:13448"
       ],
       "refs": 5,
       "state": "valid",
@@ -2734,7 +2728,7 @@
     },
     "cd-pin": {
       "found_in": [
-        "index.html:13954"
+        "index.html:13481"
       ],
       "refs": 1,
       "state": "valid",
@@ -2744,7 +2738,7 @@
     },
     "cd-toggle": {
       "found_in": [
-        "index.html:13944"
+        "index.html:13471"
       ],
       "refs": 1,
       "state": "valid",
@@ -2754,11 +2748,11 @@
     },
     "close-modal": {
       "found_in": [
-        "index.html:2333",
-        "index.html:2350",
-        "index.html:2375",
-        "index.html:2396",
-        "index.html:2486"
+        "index.html:2334",
+        "index.html:2351",
+        "index.html:2376",
+        "index.html:2397",
+        "index.html:2487"
       ],
       "refs": 74,
       "state": "valid",
@@ -2814,9 +2808,9 @@
     "cloud-account": {
       "found_in": [
         "index.html:63",
-        "index.html:1919",
-        "index.html:11590",
-        "index.html:15418"
+        "index.html:1920",
+        "index.html:11117",
+        "index.html:14945"
       ],
       "refs": 3,
       "state": "valid",
@@ -2826,9 +2820,9 @@
     },
     "cloud-change-password": {
       "found_in": [
-        "index.html:2743",
-        "index.html:2778",
-        "index.html:15420"
+        "index.html:2744",
+        "index.html:2779",
+        "index.html:14947"
       ],
       "refs": 3,
       "state": "valid",
@@ -2838,11 +2832,11 @@
     },
     "cloud-login": {
       "found_in": [
-        "index.html:1641",
-        "index.html:1929",
-        "index.html:2489",
-        "index.html:11055",
-        "index.html:11065"
+        "index.html:1642",
+        "index.html:1930",
+        "index.html:2490",
+        "index.html:10582",
+        "index.html:10592"
       ],
       "refs": 247,
       "state": "valid",
@@ -3016,10 +3010,10 @@
     },
     "cloud-logout": {
       "found_in": [
-        "index.html:1918",
-        "index.html:2740",
-        "index.html:11596",
-        "index.html:15421"
+        "index.html:1919",
+        "index.html:2741",
+        "index.html:11123",
+        "index.html:14948"
       ],
       "refs": 2,
       "state": "valid",
@@ -3029,11 +3023,11 @@
     },
     "cloud-register": {
       "found_in": [
-        "index.html:1930",
-        "index.html:2318",
-        "index.html:11038",
-        "index.html:11041",
-        "index.html:15413"
+        "index.html:1931",
+        "index.html:2319",
+        "index.html:10565",
+        "index.html:10568",
+        "index.html:14940"
       ],
       "refs": 4,
       "state": "valid",
@@ -3043,8 +3037,8 @@
     },
     "crave-backfill": {
       "found_in": [
-        "index.html:6051",
-        "index.html:13745"
+        "index.html:5706",
+        "index.html:13272"
       ],
       "refs": 2,
       "state": "valid",
@@ -3054,7 +3048,7 @@
     },
     "crave-clear": {
       "found_in": [
-        "index.html:13744"
+        "index.html:13271"
       ],
       "refs": 1,
       "state": "valid",
@@ -3064,7 +3058,7 @@
     },
     "crave-clear-day": {
       "found_in": [
-        "index.html:13746"
+        "index.html:13273"
       ],
       "refs": 1,
       "state": "valid",
@@ -3074,8 +3068,8 @@
     },
     "crave-resist": {
       "found_in": [
-        "index.html:6091",
-        "index.html:13841"
+        "index.html:5746",
+        "index.html:13368"
       ],
       "refs": 1,
       "state": "valid",
@@ -3085,8 +3079,8 @@
     },
     "crave-smoke": {
       "found_in": [
-        "index.html:6088",
-        "index.html:13840"
+        "index.html:5743",
+        "index.html:13367"
       ],
       "refs": 5,
       "state": "valid",
@@ -3097,9 +3091,9 @@
     },
     "date-shift": {
       "found_in": [
-        "index.html:6727",
-        "index.html:6729",
-        "index.html:13546"
+        "index.html:6382",
+        "index.html:6384",
+        "index.html:13073"
       ],
       "refs": 8,
       "state": "valid",
@@ -3113,9 +3107,9 @@
     },
     "date-today": {
       "found_in": [
-        "index.html:6720",
-        "index.html:6730",
-        "index.html:13551"
+        "index.html:6375",
+        "index.html:6385",
+        "index.html:13078"
       ],
       "refs": 3,
       "state": "valid",
@@ -3127,10 +3121,10 @@
     },
     "essay-del": {
       "found_in": [
-        "index.html:8372",
-        "index.html:12574",
-        "index.html:12599",
-        "index.html:14715"
+        "index.html:8027",
+        "index.html:12101",
+        "index.html:12126",
+        "index.html:14242"
       ],
       "refs": 2,
       "state": "valid",
@@ -3141,9 +3135,9 @@
     },
     "essay-edit": {
       "found_in": [
-        "index.html:8371",
-        "index.html:12577",
-        "index.html:14668"
+        "index.html:8026",
+        "index.html:12104",
+        "index.html:14195"
       ],
       "refs": 2,
       "state": "valid",
@@ -3154,8 +3148,8 @@
     },
     "essay-md-toggle": {
       "found_in": [
-        "index.html:12601",
-        "index.html:14696"
+        "index.html:12128",
+        "index.html:14223"
       ],
       "refs": 8,
       "state": "valid",
@@ -3166,9 +3160,9 @@
     },
     "essay-view": {
       "found_in": [
-        "index.html:8364",
-        "index.html:8370",
-        "index.html:14660"
+        "index.html:8019",
+        "index.html:8025",
+        "index.html:14187"
       ],
       "refs": 1,
       "state": "valid",
@@ -3178,8 +3172,8 @@
     },
     "export-csv": {
       "found_in": [
-        "index.html:9346",
-        "index.html:15022"
+        "index.html:8838",
+        "index.html:14549"
       ],
       "refs": 1,
       "state": "valid",
@@ -3189,8 +3183,8 @@
     },
     "export-json": {
       "found_in": [
-        "index.html:9344",
-        "index.html:14731"
+        "index.html:8836",
+        "index.html:14258"
       ],
       "refs": 3,
       "state": "valid",
@@ -3202,8 +3196,8 @@
     },
     "forgot-password": {
       "found_in": [
-        "index.html:2331",
-        "index.html:15414"
+        "index.html:2332",
+        "index.html:14941"
       ],
       "refs": 2,
       "state": "valid",
@@ -3213,11 +3207,11 @@
     },
     "habit-dec": {
       "found_in": [
-        "index.html:6316",
-        "index.html:6318",
-        "index.html:6373",
-        "index.html:6375",
-        "index.html:6406"
+        "index.html:5971",
+        "index.html:5973",
+        "index.html:6028",
+        "index.html:6030",
+        "index.html:6061"
       ],
       "refs": 6,
       "state": "valid",
@@ -3231,7 +3225,7 @@
     },
     "habit-edit": {
       "found_in": [
-        "index.html:14555"
+        "index.html:14082"
       ],
       "refs": 11,
       "state": "valid",
@@ -3243,10 +3237,10 @@
     },
     "habit-inc": {
       "found_in": [
-        "index.html:6374",
-        "index.html:6407",
-        "index.html:6415",
-        "index.html:13894"
+        "index.html:6029",
+        "index.html:6062",
+        "index.html:6070",
+        "index.html:13421"
       ],
       "refs": 14,
       "state": "valid",
@@ -3264,7 +3258,7 @@
     },
     "habit-ok": {
       "found_in": [
-        "index.html:14031"
+        "index.html:13558"
       ],
       "refs": 2,
       "state": "valid",
@@ -3275,7 +3269,7 @@
     },
     "habit-set": {
       "found_in": [
-        "index.html:14135"
+        "index.html:13662"
       ],
       "refs": 1,
       "state": "valid",
@@ -3285,7 +3279,7 @@
     },
     "habit-sort": {
       "found_in": [
-        "index.html:14574"
+        "index.html:14101"
       ],
       "refs": 3,
       "state": "valid",
@@ -3295,8 +3289,8 @@
     },
     "ics-copy": {
       "found_in": [
-        "index.html:9318",
-        "index.html:14745"
+        "index.html:8810",
+        "index.html:14272"
       ],
       "refs": 2,
       "state": "valid",
@@ -3306,9 +3300,9 @@
     },
     "ics-export": {
       "found_in": [
-        "index.html:9320",
-        "index.html:9324",
-        "index.html:15002"
+        "index.html:8812",
+        "index.html:8816",
+        "index.html:14529"
       ],
       "refs": 9,
       "state": "valid",
@@ -3323,9 +3317,9 @@
     },
     "ics-reset": {
       "found_in": [
-        "index.html:9319",
-        "index.html:9323",
-        "index.html:14746"
+        "index.html:8811",
+        "index.html:8815",
+        "index.html:14273"
       ],
       "refs": 4,
       "state": "valid",
@@ -3335,8 +3329,8 @@
     },
     "install-skip": {
       "found_in": [
-        "index.html:8468",
-        "index.html:15014"
+        "index.html:8123",
+        "index.html:14541"
       ],
       "refs": 1,
       "state": "valid",
@@ -3346,8 +3340,8 @@
     },
     "mail-save": {
       "found_in": [
-        "index.html:9254",
-        "index.html:14824"
+        "index.html:8746",
+        "index.html:14351"
       ],
       "refs": 1,
       "state": "valid",
@@ -3357,10 +3351,10 @@
     },
     "mail-test": {
       "found_in": [
-        "index.html:9071",
-        "index.html:9091",
-        "index.html:9253",
-        "index.html:14823"
+        "index.html:8563",
+        "index.html:8583",
+        "index.html:8745",
+        "index.html:14350"
       ],
       "refs": 1,
       "state": "valid",
@@ -3370,7 +3364,7 @@
     },
     "med-card-next": {
       "found_in": [
-        "index.html:14262"
+        "index.html:13789"
       ],
       "refs": 2,
       "state": "valid",
@@ -3380,7 +3374,7 @@
     },
     "med-card-prev": {
       "found_in": [
-        "index.html:14261"
+        "index.html:13788"
       ],
       "refs": 2,
       "state": "valid",
@@ -3390,7 +3384,7 @@
     },
     "med-edit": {
       "found_in": [
-        "index.html:14219"
+        "index.html:13746"
       ],
       "refs": 7,
       "state": "valid",
@@ -3404,7 +3398,7 @@
     },
     "med-open": {
       "found_in": [
-        "index.html:14260"
+        "index.html:13787"
       ],
       "refs": 1,
       "state": "valid",
@@ -3414,7 +3408,7 @@
     },
     "med-prn": {
       "found_in": [
-        "index.html:14301"
+        "index.html:13828"
       ],
       "refs": 4,
       "state": "valid",
@@ -3424,7 +3418,7 @@
     },
     "med-prn-undo": {
       "found_in": [
-        "index.html:14307"
+        "index.html:13834"
       ],
       "refs": 3,
       "state": "valid",
@@ -3434,7 +3428,7 @@
     },
     "med-take": {
       "found_in": [
-        "index.html:14288"
+        "index.html:13815"
       ],
       "refs": 4,
       "state": "valid",
@@ -3445,7 +3439,7 @@
     },
     "med-undo": {
       "found_in": [
-        "index.html:14295"
+        "index.html:13822"
       ],
       "refs": 1,
       "state": "valid",
@@ -3455,7 +3449,7 @@
     },
     "module-edit": {
       "found_in": [
-        "index.html:14481"
+        "index.html:14008"
       ],
       "refs": 2,
       "state": "valid",
@@ -3466,8 +3460,8 @@
     },
     "module-toggle": {
       "found_in": [
-        "index.html:9440",
-        "index.html:14511"
+        "index.html:8932",
+        "index.html:14038"
       ],
       "refs": 9,
       "state": "valid",
@@ -3479,7 +3473,7 @@
     },
     "money-cat-del": {
       "found_in": [
-        "index.html:15267"
+        "index.html:14794"
       ],
       "refs": 1,
       "state": "valid",
@@ -3489,7 +3483,7 @@
     },
     "money-debt-del": {
       "found_in": [
-        "index.html:15379"
+        "index.html:14906"
       ],
       "refs": 1,
       "state": "valid",
@@ -3499,7 +3493,7 @@
     },
     "money-debt-edit": {
       "found_in": [
-        "index.html:15375"
+        "index.html:14902"
       ],
       "refs": 4,
       "state": "valid",
@@ -3520,7 +3514,7 @@
     },
     "money-extra-save": {
       "found_in": [
-        "index.html:15176"
+        "index.html:14703"
       ],
       "refs": 2,
       "state": "valid",
@@ -3539,7 +3533,7 @@
     },
     "money-intro": {
       "found_in": [
-        "index.html:15164"
+        "index.html:14691"
       ],
       "refs": 3,
       "state": "valid",
@@ -3550,7 +3544,7 @@
     },
     "money-loan-calc": {
       "found_in": [
-        "index.html:15325"
+        "index.html:14852"
       ],
       "refs": 1,
       "state": "valid",
@@ -3560,7 +3554,7 @@
     },
     "money-log-undo": {
       "found_in": [
-        "index.html:15214"
+        "index.html:14741"
       ],
       "refs": 1,
       "state": "valid",
@@ -3570,7 +3564,7 @@
     },
     "money-notify-day": {
       "found_in": [
-        "index.html:15346"
+        "index.html:14873"
       ],
       "refs": 6,
       "state": "valid",
@@ -3580,7 +3574,7 @@
     },
     "money-notify-save": {
       "found_in": [
-        "index.html:15363"
+        "index.html:14890"
       ],
       "refs": 1,
       "state": "valid",
@@ -3590,7 +3584,7 @@
     },
     "money-notify-toggle": {
       "found_in": [
-        "index.html:15338"
+        "index.html:14865"
       ],
       "refs": 7,
       "state": "valid",
@@ -3600,7 +3594,7 @@
     },
     "money-order-move": {
       "found_in": [
-        "index.html:15186"
+        "index.html:14713"
       ],
       "refs": 1,
       "state": "valid",
@@ -3610,7 +3604,7 @@
     },
     "money-plan-toggle": {
       "found_in": [
-        "index.html:15209"
+        "index.html:14736"
       ],
       "refs": 4,
       "state": "valid",
@@ -3620,7 +3614,7 @@
     },
     "money-rate-calc": {
       "found_in": [
-        "index.html:15317"
+        "index.html:14844"
       ],
       "refs": 1,
       "state": "valid",
@@ -3630,7 +3624,7 @@
     },
     "money-spend-del": {
       "found_in": [
-        "index.html:15288"
+        "index.html:14815"
       ],
       "refs": 5,
       "state": "valid",
@@ -3640,7 +3634,7 @@
     },
     "money-spend-ym": {
       "found_in": [
-        "index.html:15308"
+        "index.html:14835"
       ],
       "refs": 1,
       "state": "valid",
@@ -3650,7 +3644,7 @@
     },
     "money-strategy": {
       "found_in": [
-        "index.html:15166"
+        "index.html:14693"
       ],
       "refs": 4,
       "state": "valid",
@@ -3660,7 +3654,7 @@
     },
     "month-summary": {
       "found_in": [
-        "index.html:14210"
+        "index.html:13737"
       ],
       "refs": 3,
       "state": "valid",
@@ -3672,8 +3666,8 @@
     },
     "more-go": {
       "found_in": [
-        "index.html:8409",
-        "index.html:14265"
+        "index.html:8064",
+        "index.html:13792"
       ],
       "refs": 5,
       "state": "valid",
@@ -3686,8 +3680,8 @@
     },
     "more-open": {
       "found_in": [
-        "index.html:11612",
-        "index.html:14264"
+        "index.html:11139",
+        "index.html:13791"
       ],
       "refs": 9,
       "state": "valid",
@@ -3701,7 +3695,7 @@
     },
     "move-add-rec": {
       "found_in": [
-        "index.html:14526"
+        "index.html:14053"
       ],
       "refs": 5,
       "state": "valid",
@@ -3714,7 +3708,7 @@
     },
     "move-do": {
       "found_in": [
-        "index.html:14492"
+        "index.html:14019"
       ],
       "refs": 20,
       "state": "valid",
@@ -3733,7 +3727,7 @@
     },
     "move-edit": {
       "found_in": [
-        "index.html:14536"
+        "index.html:14063"
       ],
       "refs": 10,
       "state": "valid",
@@ -3750,7 +3744,7 @@
     },
     "move-fill": {
       "found_in": [
-        "index.html:14493"
+        "index.html:14020"
       ],
       "refs": 5,
       "state": "valid",
@@ -3763,7 +3757,7 @@
     },
     "move-goto": {
       "found_in": [
-        "index.html:14483"
+        "index.html:14010"
       ],
       "refs": 1,
       "state": "valid",
@@ -3773,7 +3767,7 @@
     },
     "move-log": {
       "found_in": [
-        "index.html:14503"
+        "index.html:14030"
       ],
       "refs": 10,
       "state": "valid",
@@ -3791,7 +3785,7 @@
     },
     "move-rec": {
       "found_in": [
-        "index.html:14498"
+        "index.html:14025"
       ],
       "refs": 13,
       "state": "valid",
@@ -3805,7 +3799,7 @@
     },
     "move-skip": {
       "found_in": [
-        "index.html:14494"
+        "index.html:14021"
       ],
       "refs": 12,
       "state": "valid",
@@ -3819,7 +3813,7 @@
     },
     "move-skip-ok": {
       "found_in": [
-        "index.html:14495"
+        "index.html:14022"
       ],
       "refs": 8,
       "state": "valid",
@@ -3833,7 +3827,7 @@
     },
     "move-stat-mode": {
       "found_in": [
-        "index.html:14542"
+        "index.html:14069"
       ],
       "refs": 5,
       "state": "valid",
@@ -3845,7 +3839,7 @@
     },
     "move-stat-range": {
       "found_in": [
-        "index.html:14538"
+        "index.html:14065"
       ],
       "refs": 4,
       "state": "valid",
@@ -3856,8 +3850,8 @@
     },
     "nav-reset": {
       "found_in": [
-        "index.html:10812",
-        "index.html:15401"
+        "index.html:10339",
+        "index.html:14928"
       ],
       "refs": 2,
       "state": "valid",
@@ -3867,8 +3861,8 @@
     },
     "notice-del": {
       "found_in": [
-        "index.html:9400",
-        "index.html:14753"
+        "index.html:8892",
+        "index.html:14280"
       ],
       "refs": 7,
       "state": "valid",
@@ -3879,8 +3873,8 @@
     },
     "notice-send": {
       "found_in": [
-        "index.html:9396",
-        "index.html:14777"
+        "index.html:8888",
+        "index.html:14304"
       ],
       "refs": 1,
       "state": "valid",
@@ -3890,8 +3884,8 @@
     },
     "notice-toggle": {
       "found_in": [
-        "index.html:9397",
-        "index.html:14768"
+        "index.html:8889",
+        "index.html:14295"
       ],
       "refs": 1,
       "state": "valid",
@@ -3901,8 +3895,8 @@
     },
     "notify-board-ch": {
       "found_in": [
-        "index.html:9720",
-        "index.html:14909"
+        "index.html:9247",
+        "index.html:14436"
       ],
       "refs": 4,
       "state": "valid",
@@ -3912,8 +3906,8 @@
     },
     "notify-board-toggle": {
       "found_in": [
-        "index.html:9732",
-        "index.html:14894"
+        "index.html:9259",
+        "index.html:14421"
       ],
       "refs": 5,
       "state": "valid",
@@ -3923,8 +3917,8 @@
     },
     "notify-channel-master": {
       "found_in": [
-        "index.html:9757",
-        "index.html:14867"
+        "index.html:9284",
+        "index.html:14394"
       ],
       "refs": 3,
       "state": "valid",
@@ -3934,8 +3928,8 @@
     },
     "notify-global-toggle": {
       "found_in": [
-        "index.html:9680",
-        "index.html:14827"
+        "index.html:9207",
+        "index.html:14354"
       ],
       "refs": 3,
       "state": "valid",
@@ -3945,8 +3939,8 @@
     },
     "notify-off": {
       "found_in": [
-        "index.html:9305",
-        "index.html:14744"
+        "index.html:8797",
+        "index.html:14271"
       ],
       "refs": 2,
       "state": "valid",
@@ -3956,8 +3950,8 @@
     },
     "notify-on": {
       "found_in": [
-        "index.html:9306",
-        "index.html:14743"
+        "index.html:8798",
+        "index.html:14270"
       ],
       "refs": 1,
       "state": "valid",
@@ -3967,8 +3961,8 @@
     },
     "notify-plan-clear": {
       "found_in": [
-        "index.html:10510",
-        "index.html:14854"
+        "index.html:10037",
+        "index.html:14381"
       ],
       "refs": 2,
       "state": "valid",
@@ -3978,8 +3972,8 @@
     },
     "notify-plan-item": {
       "found_in": [
-        "index.html:10269",
-        "index.html:14843"
+        "index.html:9796",
+        "index.html:14370"
       ],
       "refs": 4,
       "state": "valid",
@@ -3989,8 +3983,8 @@
     },
     "notify-quiet-toggle": {
       "found_in": [
-        "index.html:9747",
-        "index.html:14859"
+        "index.html:9274",
+        "index.html:14386"
       ],
       "refs": 2,
       "state": "valid",
@@ -4000,8 +3994,7 @@
     },
     "notify-readall": {
       "found_in": [
-        "index.html:5523",
-        "index.html:15129"
+        "index.html:14656"
       ],
       "refs": 3,
       "state": "valid",
@@ -4011,7 +4004,7 @@
     },
     "notify-route-save": {
       "found_in": [
-        "index.html:14826"
+        "index.html:14353"
       ],
       "refs": 1,
       "state": "valid",
@@ -4021,8 +4014,8 @@
     },
     "notify-site-reset": {
       "found_in": [
-        "index.html:10387",
-        "index.html:14960"
+        "index.html:9914",
+        "index.html:14487"
       ],
       "refs": 1,
       "state": "valid",
@@ -4032,8 +4025,8 @@
     },
     "notify-site-save": {
       "found_in": [
-        "index.html:10385",
-        "index.html:14959"
+        "index.html:9912",
+        "index.html:14486"
       ],
       "refs": 1,
       "state": "valid",
@@ -4043,8 +4036,8 @@
     },
     "notify-site-scene": {
       "found_in": [
-        "index.html:10359",
-        "index.html:14938"
+        "index.html:9886",
+        "index.html:14465"
       ],
       "refs": 3,
       "state": "valid",
@@ -4054,8 +4047,8 @@
     },
     "notify-site-test": {
       "found_in": [
-        "index.html:10386",
-        "index.html:14961"
+        "index.html:9913",
+        "index.html:14488"
       ],
       "refs": 2,
       "state": "valid",
@@ -4065,8 +4058,8 @@
     },
     "notify-tpl-insert": {
       "found_in": [
-        "index.html:9840",
-        "index.html:14965"
+        "index.html:9367",
+        "index.html:14492"
       ],
       "refs": 4,
       "state": "valid",
@@ -4076,10 +4069,10 @@
     },
     "notify-tpl-mailmode": {
       "found_in": [
-        "index.html:9846",
-        "index.html:9848",
-        "index.html:14979",
-        "index.html:14984"
+        "index.html:9373",
+        "index.html:9375",
+        "index.html:14506",
+        "index.html:14511"
       ],
       "refs": 2,
       "state": "valid",
@@ -4089,8 +4082,8 @@
     },
     "notify-tpl-save": {
       "found_in": [
-        "index.html:9855",
-        "index.html:14962"
+        "index.html:9382",
+        "index.html:14489"
       ],
       "refs": 2,
       "state": "valid",
@@ -4100,8 +4093,8 @@
     },
     "notify-tpl-scene": {
       "found_in": [
-        "index.html:9783",
-        "index.html:14935"
+        "index.html:9310",
+        "index.html:14462"
       ],
       "refs": 10,
       "state": "valid",
@@ -4111,9 +4104,9 @@
     },
     "notify-tpl-tab": {
       "found_in": [
-        "index.html:9878",
-        "index.html:9880",
-        "index.html:14937"
+        "index.html:9405",
+        "index.html:9407",
+        "index.html:14464"
       ],
       "refs": 6,
       "state": "valid",
@@ -4123,8 +4116,8 @@
     },
     "pack-cf-ok": {
       "found_in": [
-        "index.html:6059",
-        "index.html:13724",
+        "index.html:5714",
+        "index.html:13251",
         "assets/app.css:3709"
       ],
       "refs": 1,
@@ -4135,7 +4128,7 @@
     },
     "pack-del": {
       "found_in": [
-        "index.html:13706"
+        "index.html:13233"
       ],
       "refs": 2,
       "state": "valid",
@@ -4145,7 +4138,7 @@
     },
     "pack-stat-dim": {
       "found_in": [
-        "index.html:13620"
+        "index.html:13147"
       ],
       "refs": 3,
       "state": "valid",
@@ -4155,7 +4148,7 @@
     },
     "pick-day": {
       "found_in": [
-        "index.html:13592"
+        "index.html:13119"
       ],
       "refs": 2,
       "state": "valid",
@@ -4165,7 +4158,7 @@
     },
     "print-summary": {
       "found_in": [
-        "index.html:14211"
+        "index.html:13738"
       ],
       "refs": 1,
       "state": "valid",
@@ -4175,7 +4168,7 @@
     },
     "profile-edit": {
       "found_in": [
-        "index.html:14634"
+        "index.html:14161"
       ],
       "refs": 5,
       "state": "valid",
@@ -4187,9 +4180,9 @@
     },
     "profile-save": {
       "found_in": [
-        "index.html:2729",
-        "index.html:2752",
-        "index.html:15419"
+        "index.html:2730",
+        "index.html:2753",
+        "index.html:14946"
       ],
       "refs": 4,
       "state": "valid",
@@ -4199,8 +4192,8 @@
     },
     "push-cancel": {
       "found_in": [
-        "index.html:8669",
-        "index.html:14789"
+        "index.html:8324",
+        "index.html:14316"
       ],
       "refs": 1,
       "state": "valid",
@@ -4210,8 +4203,8 @@
     },
     "push-edit": {
       "found_in": [
-        "index.html:8670",
-        "index.html:14783"
+        "index.html:8325",
+        "index.html:14310"
       ],
       "refs": 4,
       "state": "valid",
@@ -4222,8 +4215,8 @@
     },
     "push-off": {
       "found_in": [
-        "index.html:8672",
-        "index.html:14782"
+        "index.html:8327",
+        "index.html:14309"
       ],
       "refs": 5,
       "state": "valid",
@@ -4234,8 +4227,8 @@
     },
     "push-save": {
       "found_in": [
-        "index.html:8668",
-        "index.html:14795"
+        "index.html:8323",
+        "index.html:14322"
       ],
       "refs": 8,
       "state": "valid",
@@ -4246,8 +4239,8 @@
     },
     "push-test": {
       "found_in": [
-        "index.html:8671",
-        "index.html:14780"
+        "index.html:8326",
+        "index.html:14307"
       ],
       "refs": 4,
       "state": "valid",
@@ -4257,7 +4250,7 @@
     },
     "quit-compare-dim": {
       "found_in": [
-        "index.html:13615"
+        "index.html:13142"
       ],
       "refs": 2,
       "state": "valid",
@@ -4267,7 +4260,7 @@
     },
     "quit-month-shift": {
       "found_in": [
-        "index.html:13602"
+        "index.html:13129"
       ],
       "refs": 2,
       "state": "valid",
@@ -4277,9 +4270,9 @@
     },
     "reg-send-code": {
       "found_in": [
-        "index.html:2474",
-        "index.html:14989",
-        "index.html:14990"
+        "index.html:2475",
+        "index.html:14516",
+        "index.html:14517"
       ],
       "refs": 4,
       "state": "valid",
@@ -4289,8 +4282,8 @@
     },
     "remind-dismiss": {
       "found_in": [
-        "index.html:5565",
-        "index.html:14559"
+        "index.html:5330",
+        "index.html:14086"
       ],
       "refs": 2,
       "state": "valid",
@@ -4301,8 +4294,8 @@
     },
     "remind-go": {
       "found_in": [
-        "index.html:5564",
-        "index.html:14563"
+        "index.html:5329",
+        "index.html:14090"
       ],
       "refs": 2,
       "state": "valid",
@@ -4313,10 +4306,10 @@
     },
     "set-layout": {
       "found_in": [
-        "index.html:10847",
-        "index.html:10852",
-        "index.html:10858",
-        "index.html:15093"
+        "index.html:10374",
+        "index.html:10379",
+        "index.html:10385",
+        "index.html:14620"
       ],
       "refs": 4,
       "state": "valid",
@@ -4328,8 +4321,8 @@
     },
     "set-mood": {
       "found_in": [
-        "index.html:6706",
-        "index.html:13557"
+        "index.html:6361",
+        "index.html:13084"
       ],
       "refs": 4,
       "state": "valid",
@@ -4349,7 +4342,7 @@
     },
     "set-stats-range": {
       "found_in": [
-        "index.html:13571"
+        "index.html:13098"
       ],
       "refs": 7,
       "state": "valid",
@@ -4362,8 +4355,7 @@
     "shell-remind": {
       "found_in": [
         "index.html:61",
-        "index.html:5431",
-        "index.html:15115"
+        "index.html:14642"
       ],
       "refs": 1,
       "state": "valid",
@@ -4374,7 +4366,7 @@
     "shell-side": {
       "found_in": [
         "index.html:53",
-        "index.html:15103"
+        "index.html:14630"
       ],
       "refs": 2,
       "state": "valid",
@@ -4384,8 +4376,8 @@
     },
     "site-mail-test": {
       "found_in": [
-        "index.html:9156",
-        "index.html:14994"
+        "index.html:8648",
+        "index.html:14521"
       ],
       "refs": 2,
       "state": "valid",
@@ -4395,7 +4387,7 @@
     },
     "stats-habit-tab": {
       "found_in": [
-        "index.html:15416"
+        "index.html:14943"
       ],
       "refs": 8,
       "state": "valid",
@@ -4408,7 +4400,7 @@
     },
     "stats-log-toggle": {
       "found_in": [
-        "index.html:14323"
+        "index.html:13850"
       ],
       "refs": 2,
       "state": "valid",
@@ -4418,7 +4410,7 @@
     },
     "stats-med-tab": {
       "found_in": [
-        "index.html:15417"
+        "index.html:14944"
       ],
       "refs": 6,
       "state": "valid",
@@ -4429,7 +4421,7 @@
     },
     "stats-quit-fold": {
       "found_in": [
-        "index.html:14327"
+        "index.html:13854"
       ],
       "refs": 9,
       "state": "valid",
@@ -4441,7 +4433,7 @@
     },
     "stock-check": {
       "found_in": [
-        "index.html:14209"
+        "index.html:13736"
       ],
       "refs": 5,
       "state": "valid",
@@ -4452,7 +4444,7 @@
     },
     "stock-check-save": {
       "found_in": [
-        "index.html:14218"
+        "index.html:13745"
       ],
       "refs": 4,
       "state": "valid",
@@ -4462,8 +4454,8 @@
     },
     "subtab": {
       "found_in": [
-        "index.html:7773",
-        "index.html:15160"
+        "index.html:7428",
+        "index.html:14687"
       ],
       "refs": 25,
       "state": "valid",
@@ -4494,7 +4486,7 @@
     },
     "task-arch-view": {
       "found_in": [
-        "index.html:14429"
+        "index.html:13956"
       ],
       "refs": 3,
       "state": "valid",
@@ -4505,7 +4497,7 @@
     },
     "task-archive": {
       "found_in": [
-        "index.html:14428"
+        "index.html:13955"
       ],
       "refs": 4,
       "state": "valid",
@@ -4516,7 +4508,7 @@
     },
     "task-archive-del": {
       "found_in": [
-        "index.html:14431"
+        "index.html:13958"
       ],
       "refs": 2,
       "state": "valid",
@@ -4526,7 +4518,7 @@
     },
     "task-cancel": {
       "found_in": [
-        "index.html:15437"
+        "index.html:14964"
       ],
       "refs": 4,
       "state": "valid",
@@ -4539,7 +4531,7 @@
     },
     "task-del": {
       "found_in": [
-        "index.html:14421"
+        "index.html:13948"
       ],
       "refs": 2,
       "state": "valid",
@@ -4550,7 +4542,7 @@
     },
     "task-done-toggle": {
       "found_in": [
-        "index.html:14392"
+        "index.html:13919"
       ],
       "refs": 1,
       "state": "valid",
@@ -4560,7 +4552,7 @@
     },
     "task-edit": {
       "found_in": [
-        "index.html:14386"
+        "index.html:13913"
       ],
       "refs": 13,
       "state": "valid",
@@ -4575,7 +4567,7 @@
     },
     "task-md-toggle": {
       "found_in": [
-        "index.html:14678"
+        "index.html:14205"
       ],
       "refs": 2,
       "state": "valid",
@@ -4585,7 +4577,7 @@
     },
     "task-toggle": {
       "found_in": [
-        "index.html:14145"
+        "index.html:13672"
       ],
       "refs": 2,
       "state": "valid",
@@ -4595,7 +4587,7 @@
     },
     "task-unarchive": {
       "found_in": [
-        "index.html:14430"
+        "index.html:13957"
       ],
       "refs": 2,
       "state": "valid",
@@ -4607,9 +4599,9 @@
       "found_in": [
         "index.html:62",
         "index.html:79",
-        "index.html:8453",
-        "index.html:11506",
-        "index.html:11595"
+        "index.html:8108",
+        "index.html:11033",
+        "index.html:11122"
       ],
       "refs": 2,
       "state": "valid",
@@ -4619,8 +4611,8 @@
     },
     "today-collapse": {
       "found_in": [
-        "index.html:6686",
-        "index.html:14335"
+        "index.html:6341",
+        "index.html:13862"
       ],
       "refs": 1,
       "state": "valid",
@@ -4630,8 +4622,8 @@
     },
     "today-expand": {
       "found_in": [
-        "index.html:6687",
-        "index.html:14331"
+        "index.html:6342",
+        "index.html:13858"
       ],
       "refs": 2,
       "state": "valid",
@@ -4641,7 +4633,7 @@
     },
     "week-shift": {
       "found_in": [
-        "index.html:13650"
+        "index.html:13177"
       ],
       "refs": 1,
       "state": "valid",
@@ -4651,7 +4643,7 @@
     },
     "week-today": {
       "found_in": [
-        "index.html:13656"
+        "index.html:13183"
       ],
       "refs": 1,
       "state": "valid",
@@ -4661,7 +4653,7 @@
     },
     "weight-del": {
       "found_in": [
-        "index.html:14639"
+        "index.html:14166"
       ],
       "refs": 5,
       "state": "valid",
@@ -4671,7 +4663,7 @@
     },
     "weight-edit": {
       "found_in": [
-        "index.html:14635"
+        "index.html:14162"
       ],
       "refs": 1,
       "state": "valid",
@@ -4680,13 +4672,13 @@
       ]
     }
   },
-  "generated_at": "2026-12-12T15:21:49+08:00",
-  "head": "abd3fc1",
+  "generated_at": "2026-12-12T17:24:50+08:00",
+  "head": "7b46930",
   "selectors": {
     "#admin-panel": {
       "found_in": [
-        "index.html:2834",
-        "index.html:2861"
+        "index.html:2835",
+        "index.html:2862"
       ],
       "kind": "id",
       "refs": 8,
@@ -4698,11 +4690,11 @@
     },
     "#admin-user-card": {
       "found_in": [
-        "index.html:2888",
-        "index.html:15427",
-        "index.html:15428",
-        "index.html:15429",
-        "index.html:15430"
+        "index.html:2889",
+        "index.html:14954",
+        "index.html:14955",
+        "index.html:14956",
+        "index.html:14957"
       ],
       "kind": "id",
       "refs": 3,
@@ -4714,7 +4706,7 @@
     },
     "#admin-user-email-view": {
       "found_in": [
-        "index.html:2896"
+        "index.html:2897"
       ],
       "kind": "id",
       "refs": 3,
@@ -4725,7 +4717,7 @@
     },
     "#admin-user-mail": {
       "found_in": [
-        "index.html:2929"
+        "index.html:2930"
       ],
       "kind": "id",
       "refs": 4,
@@ -4736,7 +4728,7 @@
     },
     "#admin-user-mail-err": {
       "found_in": [
-        "index.html:2932"
+        "index.html:2933"
       ],
       "kind": "id",
       "refs": 3,
@@ -4747,7 +4739,7 @@
     },
     "#admin-user-name": {
       "found_in": [
-        "index.html:2916"
+        "index.html:2917"
       ],
       "kind": "id",
       "refs": 2,
@@ -4758,7 +4750,7 @@
     },
     "#admin-user-name-err": {
       "found_in": [
-        "index.html:2919"
+        "index.html:2920"
       ],
       "kind": "id",
       "refs": 1,
@@ -4769,7 +4761,7 @@
     },
     "#admin-user-pw": {
       "found_in": [
-        "index.html:2922"
+        "index.html:2923"
       ],
       "kind": "id",
       "refs": 3,
@@ -4780,7 +4772,7 @@
     },
     "#admin-user-pw-err": {
       "found_in": [
-        "index.html:2926"
+        "index.html:2927"
       ],
       "kind": "id",
       "refs": 2,
@@ -4791,7 +4783,7 @@
     },
     "#admin-user-pw2": {
       "found_in": [
-        "index.html:2923"
+        "index.html:2924"
       ],
       "kind": "id",
       "refs": 2,
@@ -4802,7 +4794,7 @@
     },
     "#admin-user-role": {
       "found_in": [
-        "index.html:2898"
+        "index.html:2899"
       ],
       "kind": "id",
       "refs": 5,
@@ -4813,7 +4805,7 @@
     },
     "#admin-user-status-btn": {
       "found_in": [
-        "index.html:2910"
+        "index.html:2911"
       ],
       "kind": "id",
       "refs": 4,
@@ -4824,7 +4816,7 @@
     },
     "#admin-user-status-pill": {
       "found_in": [
-        "index.html:2908"
+        "index.html:2909"
       ],
       "kind": "id",
       "refs": 2,
@@ -4835,7 +4827,7 @@
     },
     "#admin-user-title": {
       "found_in": [
-        "index.html:2889"
+        "index.html:2890"
       ],
       "kind": "id",
       "refs": 2,
@@ -4873,12 +4865,10 @@
       ]
     },
     "#breathe-notify-form": {
-      "found_in": [
-        "index.html:8840"
-      ],
+      "found_in": [],
       "kind": "id",
       "refs": 4,
-      "state": "valid",
+      "state": "missing",
       "tests": [
         "verify-breathe-page.py"
       ]
@@ -4904,8 +4894,8 @@
     },
     "#breathing-phase": {
       "found_in": [
-        "index.html:11731",
-        "index.html:11749"
+        "index.html:11258",
+        "index.html:11276"
       ],
       "kind": "id",
       "refs": 1,
@@ -4916,8 +4906,8 @@
     },
     "#breathing-start-btn": {
       "found_in": [
-        "index.html:11737",
-        "index.html:11751"
+        "index.html:11264",
+        "index.html:11278"
       ],
       "kind": "id",
       "refs": 2,
@@ -4928,8 +4918,8 @@
     },
     "#breathing-timer": {
       "found_in": [
-        "index.html:11732",
-        "index.html:11750"
+        "index.html:11259",
+        "index.html:11277"
       ],
       "kind": "id",
       "refs": 2,
@@ -4940,11 +4930,11 @@
     },
     "#cd-form": {
       "found_in": [
-        "index.html:8839",
-        "index.html:13969",
-        "index.html:13986",
-        "index.html:15506",
-        "assets/app.css:4741"
+        "index.html:13496",
+        "index.html:13513",
+        "index.html:15033",
+        "assets/app.css:4741",
+        "assets/app.css:4745"
       ],
       "kind": "id",
       "refs": 61,
@@ -4958,7 +4948,7 @@
     },
     "#cloud-account-form": {
       "found_in": [
-        "index.html:2718"
+        "index.html:2719"
       ],
       "kind": "id",
       "refs": 16,
@@ -4970,7 +4960,7 @@
     },
     "#cloud-login-form": {
       "found_in": [
-        "index.html:2321"
+        "index.html:2322"
       ],
       "kind": "id",
       "refs": 4,
@@ -4982,7 +4972,7 @@
     },
     "#cloud-register-form": {
       "found_in": [
-        "index.html:2458"
+        "index.html:2459"
       ],
       "kind": "id",
       "refs": 15,
@@ -4993,7 +4983,7 @@
     },
     "#essay-form": {
       "found_in": [
-        "index.html:12586"
+        "index.html:12113"
       ],
       "kind": "id",
       "refs": 22,
@@ -5007,8 +4997,8 @@
     },
     "#essay-md-preview": {
       "found_in": [
-        "index.html:12595",
-        "index.html:14700"
+        "index.html:12122",
+        "index.html:14227"
       ],
       "kind": "id",
       "refs": 2,
@@ -5019,7 +5009,7 @@
     },
     "#forgot-form": {
       "found_in": [
-        "index.html:2342"
+        "index.html:2343"
       ],
       "kind": "id",
       "refs": 6,
@@ -5030,11 +5020,11 @@
     },
     "#habit-form": {
       "found_in": [
-        "index.html:8839",
-        "index.html:12415",
-        "index.html:12457",
-        "index.html:12907",
-        "assets/app.css:4741"
+        "index.html:11942",
+        "index.html:11984",
+        "index.html:12434",
+        "assets/app.css:4741",
+        "assets/app.css:4745"
       ],
       "kind": "id",
       "refs": 28,
@@ -5051,7 +5041,7 @@
     },
     "#ics-url": {
       "found_in": [
-        "index.html:9316"
+        "index.html:8808"
       ],
       "kind": "id",
       "refs": 6,
@@ -5073,7 +5063,7 @@
     },
     "#mail-from": {
       "found_in": [
-        "index.html:9237"
+        "index.html:8729"
       ],
       "kind": "id",
       "refs": 2,
@@ -5084,7 +5074,7 @@
     },
     "#mail-secret": {
       "found_in": [
-        "index.html:9243"
+        "index.html:8735"
       ],
       "kind": "id",
       "refs": 1,
@@ -5096,9 +5086,9 @@
     "#main": {
       "found_in": [
         "index.html:84",
-        "index.html:11548",
-        "index.html:11556",
-        "index.html:11622",
+        "index.html:11075",
+        "index.html:11083",
+        "index.html:11149",
         "assets/app.css:1023"
       ],
       "kind": "id",
@@ -5128,11 +5118,11 @@
     },
     "#med-form": {
       "found_in": [
-        "index.html:8839",
         "assets/app.css:4741",
         "assets/app.css:4745",
         "assets/app.css:4746",
-        "assets/app.css:4747"
+        "assets/app.css:4747",
+        "assets/app.css:4748"
       ],
       "kind": "id",
       "refs": 16,
@@ -5161,10 +5151,10 @@
     "#mobile-nav": {
       "found_in": [
         "index.html:106",
-        "index.html:8425",
-        "index.html:11546",
-        "index.html:11554",
-        "index.html:11604"
+        "index.html:8080",
+        "index.html:11073",
+        "index.html:11081",
+        "index.html:11131"
       ],
       "kind": "id",
       "refs": 5,
@@ -5176,10 +5166,10 @@
     "#modal-root": {
       "found_in": [
         "index.html:105",
-        "index.html:5534",
-        "index.html:5545",
-        "index.html:11849",
-        "index.html:11883"
+        "index.html:11376",
+        "index.html:11410",
+        "index.html:11424",
+        "index.html:15163"
       ],
       "kind": "id",
       "refs": 112,
@@ -5225,7 +5215,7 @@
     },
     "#money-extra": {
       "found_in": [
-        "index.html:15177"
+        "index.html:14704"
       ],
       "kind": "id",
       "refs": 5,
@@ -5237,11 +5227,11 @@
     },
     "#money-form": {
       "found_in": [
-        "index.html:8839",
-        "index.html:12462",
-        "index.html:12463",
+        "index.html:11989",
+        "index.html:11990",
         "assets/app.css:4741",
-        "assets/app.css:4745"
+        "assets/app.css:4745",
+        "assets/app.css:4746"
       ],
       "kind": "id",
       "refs": 27,
@@ -5332,9 +5322,9 @@
     },
     "#more-sheet": {
       "found_in": [
-        "index.html:8415",
-        "index.html:8423",
-        "index.html:15453"
+        "index.html:8070",
+        "index.html:8078",
+        "index.html:14980"
       ],
       "kind": "id",
       "refs": 4,
@@ -5384,12 +5374,10 @@
       ]
     },
     "#move-sport-body": {
-      "found_in": [
-        "index.html:8840"
-      ],
+      "found_in": [],
       "kind": "id",
       "refs": 69,
-      "state": "valid",
+      "state": "missing",
       "tests": [
         "shot-compare-v181.py",
         "shot-compare-v184.py",
@@ -5436,10 +5424,10 @@
     "#nav": {
       "found_in": [
         "index.html:76",
-        "index.html:11545",
-        "index.html:11553",
-        "index.html:11581",
-        "index.html:11583"
+        "index.html:11072",
+        "index.html:11080",
+        "index.html:11108",
+        "index.html:11110"
       ],
       "kind": "id",
       "refs": 2,
@@ -5451,7 +5439,7 @@
     },
     "#nf-date": {
       "found_in": [
-        "index.html:10687"
+        "index.html:10214"
       ],
       "kind": "id",
       "refs": 2,
@@ -5462,7 +5450,7 @@
     },
     "#nf-weeks": {
       "found_in": [
-        "index.html:10691"
+        "index.html:10218"
       ],
       "kind": "id",
       "refs": 3,
@@ -5473,7 +5461,7 @@
     },
     "#notice-form": {
       "found_in": [
-        "index.html:10674"
+        "index.html:10201"
       ],
       "kind": "id",
       "refs": 27,
@@ -5485,7 +5473,7 @@
     },
     "#notice-mode": {
       "found_in": [
-        "index.html:10682"
+        "index.html:10209"
       ],
       "kind": "id",
       "refs": 5,
@@ -5496,10 +5484,10 @@
     },
     "#notifyExtra": {
       "found_in": [
-        "index.html:12381",
-        "index.html:12398",
-        "index.html:12488",
-        "index.html:12524"
+        "index.html:11908",
+        "index.html:11925",
+        "index.html:12015",
+        "index.html:12051"
       ],
       "kind": "id",
       "refs": 29,
@@ -5510,7 +5498,7 @@
     },
     "#nr-f-cat": {
       "found_in": [
-        "index.html:10503"
+        "index.html:10030"
       ],
       "kind": "id",
       "refs": 2,
@@ -5521,7 +5509,7 @@
     },
     "#nr-f-pri": {
       "found_in": [
-        "index.html:10504"
+        "index.html:10031"
       ],
       "kind": "id",
       "refs": 2,
@@ -5532,7 +5520,7 @@
     },
     "#nr-f-sort": {
       "found_in": [
-        "index.html:10506"
+        "index.html:10033"
       ],
       "kind": "id",
       "refs": 3,
@@ -5543,7 +5531,7 @@
     },
     "#nr-f-st": {
       "found_in": [
-        "index.html:10505"
+        "index.html:10032"
       ],
       "kind": "id",
       "refs": 2,
@@ -5554,7 +5542,7 @@
     },
     "#nr-grid": {
       "found_in": [
-        "index.html:10513"
+        "index.html:10040"
       ],
       "kind": "id",
       "refs": 19,
@@ -5565,7 +5553,7 @@
     },
     "#nr-h-st": {
       "found_in": [
-        "index.html:9651"
+        "index.html:9178"
       ],
       "kind": "id",
       "refs": 2,
@@ -5576,7 +5564,7 @@
     },
     "#nr-hist-list": {
       "found_in": [
-        "index.html:9658"
+        "index.html:9185"
       ],
       "kind": "id",
       "refs": 5,
@@ -5587,7 +5575,7 @@
     },
     "#nr-plan-stat": {
       "found_in": [
-        "index.html:10508"
+        "index.html:10035"
       ],
       "kind": "id",
       "refs": 1,
@@ -5598,7 +5586,7 @@
     },
     "#nr-quiet-end": {
       "found_in": [
-        "index.html:9749"
+        "index.html:9276"
       ],
       "kind": "id",
       "refs": 1,
@@ -5609,7 +5597,7 @@
     },
     "#nr-quiet-start": {
       "found_in": [
-        "index.html:9748"
+        "index.html:9275"
       ],
       "kind": "id",
       "refs": 1,
@@ -5620,7 +5608,7 @@
     },
     "#nr-st-body": {
       "found_in": [
-        "index.html:10368"
+        "index.html:9895"
       ],
       "kind": "id",
       "refs": 4,
@@ -5631,7 +5619,7 @@
     },
     "#nr-st-color": {
       "found_in": [
-        "index.html:10379"
+        "index.html:9906"
       ],
       "kind": "id",
       "refs": 2,
@@ -5642,7 +5630,7 @@
     },
     "#nr-st-preview": {
       "found_in": [
-        "index.html:10390"
+        "index.html:9917"
       ],
       "kind": "id",
       "refs": 9,
@@ -5653,7 +5641,7 @@
     },
     "#nr-tpl-body": {
       "found_in": [
-        "index.html:9836"
+        "index.html:9363"
       ],
       "kind": "id",
       "refs": 5,
@@ -5664,7 +5652,7 @@
     },
     "#nr-tpl-footer": {
       "found_in": [
-        "index.html:9851"
+        "index.html:9378"
       ],
       "kind": "id",
       "refs": 1,
@@ -5675,7 +5663,7 @@
     },
     "#nr-tpl-preview": {
       "found_in": [
-        "index.html:9860"
+        "index.html:9387"
       ],
       "kind": "id",
       "refs": 6,
@@ -5686,7 +5674,7 @@
     },
     "#nr-tpl-title": {
       "found_in": [
-        "index.html:9835"
+        "index.html:9362"
       ],
       "kind": "id",
       "refs": 2,
@@ -5697,7 +5685,7 @@
     },
     "#nt-count": {
       "found_in": [
-        "index.html:10679"
+        "index.html:10206"
       ],
       "kind": "id",
       "refs": 1,
@@ -5726,7 +5714,7 @@
     },
     "#push-hook": {
       "found_in": [
-        "index.html:8661"
+        "index.html:8316"
       ],
       "kind": "id",
       "refs": 11,
@@ -5738,7 +5726,7 @@
     },
     "#quick-add": {
       "found_in": [
-        "index.html:13523"
+        "index.html:13050"
       ],
       "kind": "id",
       "refs": 3,
@@ -5749,8 +5737,8 @@
     },
     "#quick-form": {
       "found_in": [
-        "index.html:6765",
-        "index.html:15625"
+        "index.html:6420",
+        "index.html:15152"
       ],
       "kind": "id",
       "refs": 3,
@@ -5761,7 +5749,7 @@
     },
     "#reset-form": {
       "found_in": [
-        "index.html:2387"
+        "index.html:2388"
       ],
       "kind": "id",
       "refs": 13,
@@ -5772,8 +5760,8 @@
     },
     "#schedExtra": {
       "found_in": [
-        "index.html:12430",
-        "index.html:12477"
+        "index.html:11957",
+        "index.html:12004"
       ],
       "kind": "id",
       "refs": 13,
@@ -5785,7 +5773,7 @@
     },
     "#schedKind": {
       "found_in": [
-        "index.html:12411"
+        "index.html:11938"
       ],
       "kind": "id",
       "refs": 9,
@@ -5797,8 +5785,8 @@
     },
     "#se-hint": {
       "found_in": [
-        "index.html:4622",
-        "index.html:4635"
+        "index.html:4623",
+        "index.html:4636"
       ],
       "kind": "id",
       "refs": 2,
@@ -5809,9 +5797,9 @@
     },
     "#search-body": {
       "found_in": [
-        "index.html:4621",
-        "index.html:4650",
-        "index.html:15684"
+        "index.html:4622",
+        "index.html:4651",
+        "index.html:15211"
       ],
       "kind": "id",
       "refs": 1,
@@ -5822,9 +5810,9 @@
     },
     "#search-input": {
       "found_in": [
-        "index.html:4345",
-        "index.html:4617",
-        "index.html:4625"
+        "index.html:4346",
+        "index.html:4618",
+        "index.html:4626"
       ],
       "kind": "id",
       "refs": 11,
@@ -5838,7 +5826,7 @@
     },
     "#sm-from": {
       "found_in": [
-        "index.html:9144"
+        "index.html:8636"
       ],
       "kind": "id",
       "refs": 1,
@@ -5849,7 +5837,7 @@
     },
     "#sm-result": {
       "found_in": [
-        "index.html:9153"
+        "index.html:8645"
       ],
       "kind": "id",
       "refs": 2,
@@ -5860,7 +5848,7 @@
     },
     "#sm-secret": {
       "found_in": [
-        "index.html:9148"
+        "index.html:8640"
       ],
       "kind": "id",
       "refs": 3,
@@ -6003,8 +5991,8 @@
     },
     "#task-drawer": {
       "found_in": [
-        "index.html:4695",
-        "index.html:14419"
+        "index.html:4696",
+        "index.html:13946"
       ],
       "kind": "id",
       "refs": 10,
@@ -6018,11 +6006,11 @@
     },
     "#task-form": {
       "found_in": [
-        "index.html:8839",
-        "index.html:11865",
-        "index.html:11927",
-        "index.html:14419",
-        "index.html:15434"
+        "index.html:11392",
+        "index.html:11454",
+        "index.html:13946",
+        "index.html:14961",
+        "index.html:14999"
       ],
       "kind": "id",
       "refs": 63,
@@ -6054,7 +6042,7 @@
     "#theme-btn": {
       "found_in": [
         "index.html:79",
-        "index.html:11620"
+        "index.html:11147"
       ],
       "kind": "id",
       "refs": 8,
@@ -6081,9 +6069,9 @@
       "found_in": [
         "index.html:110",
         "index.html:112",
-        "index.html:5775",
-        "index.html:5794",
-        "index.html:5817"
+        "index.html:5430",
+        "index.html:5449",
+        "index.html:5472"
       ],
       "kind": "id",
       "refs": 21,
@@ -6107,8 +6095,8 @@
     "#toasts": {
       "found_in": [
         "index.html:111",
-        "index.html:5775",
-        "index.html:5814",
+        "index.html:5430",
+        "index.html:5469",
         "assets/app.css:2035"
       ],
       "kind": "id",
@@ -6155,8 +6143,8 @@
     },
     "#wk-pick": {
       "found_in": [
-        "index.html:10692",
-        "index.html:10736"
+        "index.html:10219",
+        "index.html:10263"
       ],
       "kind": "id",
       "refs": 4,
@@ -6167,11 +6155,11 @@
     },
     ".act": {
       "found_in": [
-        "index.html:5844",
-        "index.html:5847",
-        "index.html:5848",
-        "index.html:5852",
-        "index.html:13528"
+        "index.html:5499",
+        "index.html:5502",
+        "index.html:5503",
+        "index.html:5507",
+        "index.html:13055"
       ],
       "kind": "class",
       "refs": 9,
@@ -6353,7 +6341,7 @@
     ".app": {
       "found_in": [
         "index.html:66",
-        "index.html:11538",
+        "index.html:11065",
         "assets/app.css:580",
         "assets/app.css:1838",
         "assets/app.css:2406"
@@ -6500,7 +6488,7 @@
     },
     ".backfill-bar": {
       "found_in": [
-        "index.html:6717",
+        "index.html:6372",
         "assets/app.css:2643",
         "assets/app.css:2650"
       ],
@@ -6513,7 +6501,7 @@
     },
     ".backfill-today": {
       "found_in": [
-        "index.html:6720",
+        "index.html:6375",
         "assets/app.css:70",
         "assets/app.css:74",
         "assets/app.css:2651",
@@ -6529,9 +6517,9 @@
     },
     ".bad": {
       "found_in": [
-        "index.html:1906",
         "index.html:1907",
-        "index.html:2820",
+        "index.html:1908",
+        "index.html:2821",
         "assets/app.css:132",
         "assets/app.css:711"
       ],
@@ -6635,11 +6623,11 @@
     },
     ".board": {
       "found_in": [
-        "index.html:9594",
-        "index.html:10073",
-        "index.html:10077",
-        "index.html:10088",
-        "index.html:10095"
+        "index.html:9121",
+        "index.html:9600",
+        "index.html:9604",
+        "index.html:9615",
+        "index.html:9622"
       ],
       "kind": "class",
       "refs": 27,
@@ -6709,7 +6697,7 @@
     ".boot-skel": {
       "found_in": [
         "index.html:86",
-        "index.html:11142",
+        "index.html:10669",
         "assets/app.css:2708",
         "assets/app.css:2730"
       ],
@@ -6789,7 +6777,7 @@
     },
     ".breath-count": {
       "found_in": [
-        "index.html:6302",
+        "index.html:5957",
         "assets/app.css:3031",
         "assets/app.css:3035",
         "assets/app.css:3036"
@@ -6803,7 +6791,7 @@
     },
     ".breath-foot": {
       "found_in": [
-        "index.html:6312",
+        "index.html:5967",
         "assets/app.css:3060",
         "assets/app.css:3061"
       ],
@@ -6817,7 +6805,7 @@
     },
     ".breath-status": {
       "found_in": [
-        "index.html:6301",
+        "index.html:5956",
         "assets/app.css:3030",
         "assets/app.css:3037",
         "assets/app.css:3041"
@@ -6834,7 +6822,7 @@
     },
     ".breath-streak": {
       "found_in": [
-        "index.html:6297",
+        "index.html:5952",
         "assets/app.css:3042"
       ],
       "kind": "class",
@@ -6846,7 +6834,7 @@
     },
     ".breath-wave": {
       "found_in": [
-        "index.html:6306",
+        "index.html:5961",
         "assets/app.css:3048",
         "assets/app.css:3049",
         "assets/app.css:3054",
@@ -6861,7 +6849,7 @@
     },
     ".breath-wave-cap": {
       "found_in": [
-        "index.html:6309",
+        "index.html:5964",
         "assets/app.css:3056",
         "assets/app.css:3057",
         "assets/app.css:3058",
@@ -6892,7 +6880,7 @@
     },
     ".breathing-card": {
       "found_in": [
-        "index.html:6291",
+        "index.html:5946",
         "assets/app.css:3036",
         "assets/app.css:3054",
         "assets/app.css:3055"
@@ -6908,7 +6896,7 @@
     },
     ".breathing-note": {
       "found_in": [
-        "index.html:11733",
+        "index.html:11260",
         "assets/app.css:3076"
       ],
       "kind": "class",
@@ -6951,11 +6939,11 @@
     },
     ".btn": {
       "found_in": [
-        "index.html:1916",
         "index.html:1917",
         "index.html:1918",
         "index.html:1919",
-        "index.html:1929"
+        "index.html:1920",
+        "index.html:1930"
       ],
       "kind": "class",
       "refs": 13,
@@ -6971,11 +6959,11 @@
     },
     ".btn-row": {
       "found_in": [
-        "index.html:1915",
-        "index.html:1928",
-        "index.html:2846",
-        "index.html:2909",
-        "index.html:2915"
+        "index.html:1916",
+        "index.html:1929",
+        "index.html:2847",
+        "index.html:2910",
+        "index.html:2916"
       ],
       "kind": "class",
       "refs": 3,
@@ -7102,10 +7090,10 @@
     },
     ".cal-hint": {
       "found_in": [
-        "index.html:6944",
-        "index.html:6949",
-        "index.html:6961",
-        "index.html:6973",
+        "index.html:6599",
+        "index.html:6604",
+        "index.html:6616",
+        "index.html:6628",
         "assets/app.css:1741"
       ],
       "kind": "class",
@@ -7190,10 +7178,10 @@
     },
     ".cal-side-panel": {
       "found_in": [
-        "index.html:6938",
-        "index.html:6946",
-        "index.html:6958",
-        "index.html:6969",
+        "index.html:6593",
+        "index.html:6601",
+        "index.html:6613",
+        "index.html:6624",
         "assets/app.css:1739"
       ],
       "kind": "class",
@@ -7322,7 +7310,7 @@
     },
     ".card-sortbar": {
       "found_in": [
-        "index.html:6650",
+        "index.html:6305",
         "assets/app.css:1215",
         "assets/app.css:1216",
         "assets/app.css:1222",
@@ -7608,7 +7596,7 @@
     },
     ".cf-piece": {
       "found_in": [
-        "index.html:5301",
+        "index.html:5159",
         "assets/theme-v2.css:2106"
       ],
       "kind": "class",
@@ -7620,7 +7608,6 @@
     },
     ".chan-row": {
       "found_in": [
-        "index.html:8891",
         "assets/app.css:4756",
         "assets/app.css:4757"
       ],
@@ -7633,7 +7620,6 @@
     },
     ".chan-warn": {
       "found_in": [
-        "index.html:8893",
         "assets/theme-v2.css:1794"
       ],
       "kind": "class",
@@ -7660,11 +7646,11 @@
     },
     ".cloud-error": {
       "found_in": [
-        "index.html:2327",
-        "index.html:2348",
-        "index.html:2358",
-        "index.html:2394",
-        "index.html:2406"
+        "index.html:2328",
+        "index.html:2349",
+        "index.html:2359",
+        "index.html:2395",
+        "index.html:2407"
       ],
       "kind": "class",
       "refs": 8,
@@ -7780,11 +7766,11 @@
     },
     ".config-wrap": {
       "found_in": [
-        "index.html:9445",
-        "index.html:9464",
-        "index.html:10525",
-        "index.html:10530",
-        "index.html:10533"
+        "index.html:8937",
+        "index.html:8956",
+        "index.html:10052",
+        "index.html:10057",
+        "index.html:10060"
       ],
       "kind": "class",
       "refs": 2,
@@ -7796,8 +7782,8 @@
     },
     ".csb": {
       "found_in": [
-        "index.html:6651",
-        "index.html:6653",
+        "index.html:6306",
+        "index.html:6308",
         "assets/app.css:1216",
         "assets/app.css:1222",
         "assets/app.css:1223"
@@ -7811,9 +7797,9 @@
     },
     ".danger": {
       "found_in": [
-        "index.html:9347",
-        "index.html:12574",
-        "index.html:12599",
+        "index.html:8839",
+        "index.html:12101",
+        "index.html:12126",
         "assets/app.css:605",
         "assets/app.css:606"
       ],
@@ -7827,7 +7813,7 @@
     },
     ".danger-red": {
       "found_in": [
-        "index.html:12095",
+        "index.html:11622",
         "assets/app.css:89",
         "assets/app.css:91",
         "assets/app.css:92",
@@ -7893,11 +7879,11 @@
     },
     ".done": {
       "found_in": [
-        "index.html:3458",
         "index.html:3459",
-        "index.html:3461",
-        "index.html:3470",
-        "index.html:3487"
+        "index.html:3460",
+        "index.html:3462",
+        "index.html:3471",
+        "index.html:3488"
       ],
       "generic": true,
       "kind": "class",
@@ -7917,7 +7903,7 @@
     },
     ".done-sep": {
       "found_in": [
-        "index.html:6692",
+        "index.html:6347",
         "assets/app.css:732"
       ],
       "kind": "class",
@@ -7941,10 +7927,10 @@
     },
     ".dr-list": {
       "found_in": [
-        "index.html:10807",
-        "index.html:10817",
-        "index.html:10820",
-        "index.html:11164",
+        "index.html:10334",
+        "index.html:10344",
+        "index.html:10347",
+        "index.html:10691",
         "assets/theme-v2.css:1519"
       ],
       "kind": "class",
@@ -7956,11 +7942,11 @@
     },
     ".drag-handle": {
       "found_in": [
-        "index.html:10802",
-        "index.html:11164",
-        "index.html:11184",
-        "index.html:11187",
-        "index.html:11346"
+        "index.html:10329",
+        "index.html:10691",
+        "index.html:10711",
+        "index.html:10714",
+        "index.html:10873"
       ],
       "kind": "class",
       "refs": 2,
@@ -7971,7 +7957,7 @@
     },
     ".dt": {
       "found_in": [
-        "index.html:12253",
+        "index.html:11780",
         "assets/theme-v2.css:584",
         "assets/theme-v2.css:590",
         "assets/theme-v2.css:591",
@@ -7987,8 +7973,8 @@
     },
     ".dt-go": {
       "found_in": [
-        "index.html:12247",
-        "index.html:12248",
+        "index.html:11774",
+        "index.html:11775",
         "assets/theme-v2.css:615",
         "assets/theme-v2.css:618",
         "assets/theme-v2.css:619"
@@ -8047,11 +8033,11 @@
     },
     ".due": {
       "found_in": [
-        "index.html:4244",
         "index.html:4245",
-        "index.html:4250",
-        "index.html:4254",
-        "index.html:4255"
+        "index.html:4246",
+        "index.html:4251",
+        "index.html:4255",
+        "index.html:4256"
       ],
       "kind": "class",
       "refs": 2,
@@ -8073,9 +8059,9 @@
     },
     ".dw": {
       "found_in": [
-        "index.html:11851",
-        "index.html:11853",
-        "index.html:12082",
+        "index.html:11378",
+        "index.html:11380",
+        "index.html:11609",
         "assets/app.css:2101",
         "assets/app.css:2109"
       ],
@@ -8101,7 +8087,7 @@
     },
     ".dw-hd": {
       "found_in": [
-        "index.html:14397",
+        "index.html:13924",
         "assets/app.css:2110",
         "assets/app.css:2111",
         "assets/app.css:2112",
@@ -8128,11 +8114,11 @@
     },
     ".empty-box": {
       "found_in": [
-        "index.html:2850",
-        "index.html:3146",
-        "index.html:3157",
-        "index.html:3162",
-        "index.html:3176"
+        "index.html:2851",
+        "index.html:3147",
+        "index.html:3158",
+        "index.html:3163",
+        "index.html:3177"
       ],
       "kind": "class",
       "refs": 2,
@@ -8144,7 +8130,7 @@
     },
     ".essay-actions": {
       "found_in": [
-        "index.html:8369",
+        "index.html:8024",
         "assets/app.css:2801"
       ],
       "kind": "class",
@@ -8156,9 +8142,9 @@
     },
     ".essay-body": {
       "found_in": [
-        "index.html:12572",
-        "index.html:12595",
-        "index.html:14704",
+        "index.html:12099",
+        "index.html:12122",
+        "index.html:14231",
         "assets/app.css:2816",
         "assets/app.css:2817"
       ],
@@ -8173,8 +8159,8 @@
     },
     ".essay-card": {
       "found_in": [
-        "index.html:4668",
-        "index.html:8364",
+        "index.html:4669",
+        "index.html:8019",
         "assets/app.css:2797",
         "assets/app.css:2810",
         "assets/app.css:2811"
@@ -8201,8 +8187,8 @@
     },
     ".essay-meta": {
       "found_in": [
-        "index.html:8365",
-        "index.html:12570",
+        "index.html:8020",
+        "index.html:12097",
         "assets/app.css:2798",
         "assets/theme-v2.css:1477"
       ],
@@ -8224,8 +8210,8 @@
     },
     ".essay-tag": {
       "found_in": [
-        "index.html:8362",
-        "index.html:12566",
+        "index.html:8017",
+        "index.html:12093",
         "assets/app.css:68",
         "assets/app.css:72",
         "assets/app.css:2804"
@@ -8239,7 +8225,7 @@
     },
     ".essay-tag-filter": {
       "found_in": [
-        "index.html:8378",
+        "index.html:8033",
         "assets/app.css:2803"
       ],
       "kind": "class",
@@ -8251,8 +8237,8 @@
     },
     ".essay-text": {
       "found_in": [
-        "index.html:8343",
-        "index.html:8367",
+        "index.html:7998",
+        "index.html:8022",
         "assets/app.css:2800",
         "assets/app.css:2830",
         "assets/app.css:2831"
@@ -8268,7 +8254,7 @@
     },
     ".essay-title": {
       "found_in": [
-        "index.html:8366",
+        "index.html:8021",
         "assets/app.css:2799",
         "assets/app.css:3100",
         "assets/theme-v2.css:1475"
@@ -8282,7 +8268,7 @@
     },
     ".essay-view": {
       "found_in": [
-        "index.html:12568",
+        "index.html:12095",
         "assets/app.css:2812",
         "assets/app.css:2813",
         "assets/app.css:2815",
@@ -8311,11 +8297,11 @@
     },
     ".field": {
       "found_in": [
-        "index.html:155",
-        "index.html:157",
-        "index.html:2324",
-        "index.html:2346",
-        "index.html:2471"
+        "index.html:156",
+        "index.html:158",
+        "index.html:2325",
+        "index.html:2347",
+        "index.html:2472"
       ],
       "kind": "class",
       "refs": 10,
@@ -8331,8 +8317,8 @@
     },
     ".form-error": {
       "found_in": [
-        "index.html:12597",
-        "index.html:12613"
+        "index.html:12124",
+        "index.html:12140"
       ],
       "kind": "class",
       "refs": 1,
@@ -8354,11 +8340,11 @@
     },
     ".ghost": {
       "found_in": [
-        "index.html:1917",
         "index.html:1918",
         "index.html:1919",
-        "index.html:1931",
-        "index.html:2333"
+        "index.html:1920",
+        "index.html:1932",
+        "index.html:2334"
       ],
       "kind": "class",
       "refs": 2,
@@ -8369,7 +8355,7 @@
     },
     ".habit-card": {
       "found_in": [
-        "index.html:4666",
+        "index.html:4667",
         "assets/app.css:622",
         "assets/app.css:632",
         "assets/app.css:633",
@@ -8428,7 +8414,7 @@
     },
     ".habit-grid": {
       "found_in": [
-        "index.html:6658",
+        "index.html:6313",
         "assets/app.css:621",
         "assets/app.css:1851",
         "assets/theme-v2.css:377",
@@ -8452,8 +8438,8 @@
     },
     ".habit-row": {
       "found_in": [
-        "index.html:2822",
-        "index.html:4666",
+        "index.html:2823",
+        "index.html:4667",
         "assets/app.css:489",
         "assets/app.css:507",
         "assets/app.css:1159"
@@ -8470,7 +8456,7 @@
     },
     ".habit-row-info": {
       "found_in": [
-        "index.html:2823",
+        "index.html:2824",
         "assets/app.css:490",
         "assets/app.css:508",
         "assets/app.css:1160",
@@ -8574,7 +8560,7 @@
     },
     ".happy": {
       "found_in": [
-        "index.html:6928",
+        "index.html:6583",
         "assets/app.css:1378",
         "assets/app.css:1818",
         "assets/app.css:1831",
@@ -8589,11 +8575,11 @@
     },
     ".has": {
       "found_in": [
-        "index.html:6542",
-        "index.html:8914",
-        "index.html:11228",
+        "index.html:6197",
+        "index.html:10755",
         "assets/app.css:911",
-        "assets/app.css:912"
+        "assets/app.css:912",
+        "assets/app.css:1291"
       ],
       "kind": "class",
       "refs": 1,
@@ -8731,7 +8717,7 @@
     },
     ".hcard-v2": {
       "found_in": [
-        "index.html:12146",
+        "index.html:11673",
         "assets/theme-v2.css:472",
         "assets/theme-v2.css:476",
         "assets/theme-v2.css:480",
@@ -8783,7 +8769,7 @@
     },
     ".hero": {
       "found_in": [
-        "index.html:6724",
+        "index.html:6379",
         "assets/app.css:107",
         "assets/app.css:1844",
         "assets/app.css:1845",
@@ -8806,7 +8792,7 @@
     },
     ".hero-chips": {
       "found_in": [
-        "index.html:6734",
+        "index.html:6389",
         "assets/app.css:538",
         "assets/app.css:616",
         "assets/app.css:2015",
@@ -8824,7 +8810,7 @@
     },
     ".hero-date": {
       "found_in": [
-        "index.html:6726",
+        "index.html:6381",
         "assets/app.css:2007",
         "assets/app.css:3223",
         "assets/app.css:3245",
@@ -8842,8 +8828,8 @@
     },
     ".hero-main": {
       "found_in": [
-        "index.html:5424",
-        "index.html:6725",
+        "index.html:5282",
+        "index.html:6380",
         "assets/app.css:108",
         "assets/app.css:1850",
         "assets/app.css:1873"
@@ -8857,8 +8843,7 @@
     },
     ".hero-nc-badge": {
       "found_in": [
-        "index.html:5434",
-        "index.html:5449",
+        "index.html:5296",
         "assets/theme-v2.css:2061"
       ],
       "kind": "class",
@@ -8870,11 +8855,11 @@
     },
     ".hero-nc-btn": {
       "found_in": [
-        "index.html:5431",
-        "index.html:5444",
+        "index.html:5291",
         "assets/theme-v2.css:2053",
         "assets/theme-v2.css:2056",
-        "assets/theme-v2.css:2057"
+        "assets/theme-v2.css:2057",
+        "assets/theme-v2.css:2058"
       ],
       "kind": "class",
       "refs": 2,
@@ -8885,11 +8870,11 @@
     },
     ".hero-nc-slot": {
       "found_in": [
-        "index.html:5430",
-        "index.html:5442",
+        "index.html:5289",
         "assets/app.css:3226",
         "assets/theme-v2.css:2049",
-        "assets/theme-v2.css:2051"
+        "assets/theme-v2.css:2051",
+        "assets/theme-v2.css:2068"
       ],
       "kind": "class",
       "refs": 1,
@@ -8900,7 +8885,7 @@
     },
     ".hero-pct": {
       "found_in": [
-        "index.html:6741",
+        "index.html:6396",
         "assets/app.css:110",
         "assets/app.css:537",
         "assets/app.css:1849",
@@ -8920,7 +8905,7 @@
     },
     ".hero-ring": {
       "found_in": [
-        "index.html:6740",
+        "index.html:6395",
         "assets/app.css:536",
         "assets/app.css:617",
         "assets/app.css:618",
@@ -8948,7 +8933,7 @@
     },
     ".hero-week": {
       "found_in": [
-        "index.html:6512",
+        "index.html:6167",
         "assets/app.css:3168",
         "assets/app.css:3188",
         "assets/app.css:3309",
@@ -8966,11 +8951,11 @@
     },
     ".hint": {
       "found_in": [
-        "index.html:1898",
-        "index.html:1902",
-        "index.html:1913",
-        "index.html:1925",
-        "index.html:1926"
+        "index.html:1899",
+        "index.html:1903",
+        "index.html:1914",
+        "index.html:1926",
+        "index.html:1927"
       ],
       "kind": "class",
       "refs": 3,
@@ -8995,7 +8980,7 @@
     },
     ".history-modal": {
       "found_in": [
-        "index.html:3143"
+        "index.html:3144"
       ],
       "kind": "class",
       "refs": 2,
@@ -9006,7 +8991,7 @@
     },
     ".history-row": {
       "found_in": [
-        "index.html:3166",
+        "index.html:3167",
         "assets/app.css:2865"
       ],
       "kind": "class",
@@ -9162,10 +9147,10 @@
     },
     ".html": {
       "found_in": [
-        "index.html:1638",
-        "index.html:1640",
-        "index.html:1652",
-        "index.html:11162",
+        "index.html:1639",
+        "index.html:1641",
+        "index.html:1653",
+        "index.html:10689",
         "assets/theme-v2.css:2100"
       ],
       "kind": "class",
@@ -9177,10 +9162,10 @@
     },
     ".hw-cell": {
       "found_in": [
-        "index.html:12046",
-        "index.html:12326",
-        "index.html:12335",
-        "index.html:15646",
+        "index.html:11573",
+        "index.html:11853",
+        "index.html:11862",
+        "index.html:15173",
         "assets/theme-v2.css:532"
       ],
       "kind": "class",
@@ -9195,7 +9180,7 @@
     },
     ".hw-day": {
       "found_in": [
-        "index.html:6506",
+        "index.html:6161",
         "assets/app.css:3181",
         "assets/app.css:3184",
         "assets/app.css:3187",
@@ -9211,7 +9196,7 @@
     },
     ".hw-meta": {
       "found_in": [
-        "index.html:6515",
+        "index.html:6170",
         "assets/app.css:3177",
         "assets/app.css:3312",
         "assets/theme-v2.css:385"
@@ -9239,7 +9224,7 @@
       "found_in": [
         "index.html:54",
         "index.html:55",
-        "index.html:5841",
+        "index.html:5496",
         "assets/app.css:2053",
         "assets/app.css:2055"
       ],
@@ -9252,11 +9237,11 @@
     },
     ".icon-btn": {
       "found_in": [
-        "index.html:2837",
-        "index.html:2891",
-        "index.html:4619",
-        "index.html:9397",
-        "index.html:9399"
+        "index.html:2838",
+        "index.html:2892",
+        "index.html:4620",
+        "index.html:8889",
+        "index.html:8891"
       ],
       "kind": "class",
       "refs": 4,
@@ -9269,10 +9254,10 @@
     },
     ".ics-hint": {
       "found_in": [
-        "index.html:8675",
-        "index.html:9158",
-        "index.html:9258",
-        "index.html:9326",
+        "index.html:8330",
+        "index.html:8650",
+        "index.html:8750",
+        "index.html:8818",
         "assets/app.css:3489"
       ],
       "kind": "class",
@@ -9287,9 +9272,9 @@
     },
     ".ics-warn": {
       "found_in": [
-        "index.html:8681",
-        "index.html:9261",
-        "index.html:9328",
+        "index.html:8336",
+        "index.html:8753",
+        "index.html:8820",
         "assets/app.css:1560",
         "assets/app.css:3489"
       ],
@@ -9304,7 +9289,7 @@
     },
     ".idx": {
       "found_in": [
-        "index.html:14263",
+        "index.html:13790",
         "assets/app.css:4073"
       ],
       "kind": "class",
@@ -9316,7 +9301,7 @@
     },
     ".install-tip": {
       "found_in": [
-        "index.html:8462",
+        "index.html:8117",
         "assets/app.css:3505",
         "assets/app.css:3633",
         "assets/theme-v2.css:338"
@@ -9384,7 +9369,7 @@
     },
     ".is-empty": {
       "found_in": [
-        "index.html:3574",
+        "index.html:3575",
         "assets/app.css:3693",
         "assets/app.css:4053"
       ],
@@ -9397,11 +9382,11 @@
     },
     ".is-focus": {
       "found_in": [
-        "index.html:4698",
         "index.html:4699",
-        "index.html:4713",
+        "index.html:4700",
         "index.html:4714",
-        "index.html:14382"
+        "index.html:4715",
+        "index.html:13909"
       ],
       "kind": "class",
       "refs": 3,
@@ -9525,7 +9510,7 @@
     },
     ".it-body": {
       "found_in": [
-        "index.html:8464",
+        "index.html:8119",
         "assets/app.css:3508",
         "assets/app.css:3509",
         "assets/app.css:3510",
@@ -9540,7 +9525,7 @@
     },
     ".it-go": {
       "found_in": [
-        "index.html:8467",
+        "index.html:8122",
         "assets/app.css:3514",
         "assets/app.css:3516",
         "assets/app.css:3521",
@@ -9555,11 +9540,11 @@
     },
     ".k": {
       "found_in": [
-        "index.html:869",
-        "index.html:1228",
-        "index.html:1429",
-        "index.html:1433",
-        "index.html:3344"
+        "index.html:870",
+        "index.html:1229",
+        "index.html:1430",
+        "index.html:1434",
+        "index.html:3345"
       ],
       "kind": "class",
       "refs": 1,
@@ -9604,7 +9589,7 @@
     },
     ".landing-note": {
       "found_in": [
-        "index.html:11072",
+        "index.html:10599",
         "assets/app.css:2515",
         "assets/app.css:2517"
       ],
@@ -9617,9 +9602,9 @@
     },
     ".layout-card": {
       "found_in": [
-        "index.html:10847",
-        "index.html:10852",
-        "index.html:10858",
+        "index.html:10374",
+        "index.html:10379",
+        "index.html:10385",
         "assets/app.css:3143",
         "assets/app.css:3148"
       ],
@@ -9633,9 +9618,9 @@
     },
     ".layout-desc": {
       "found_in": [
-        "index.html:10850",
-        "index.html:10855",
-        "index.html:10861",
+        "index.html:10377",
+        "index.html:10382",
+        "index.html:10388",
         "assets/app.css:3165"
       ],
       "kind": "class",
@@ -9647,9 +9632,9 @@
     },
     ".layout-name": {
       "found_in": [
-        "index.html:10849",
-        "index.html:10854",
-        "index.html:10860",
+        "index.html:10376",
+        "index.html:10381",
+        "index.html:10387",
         "assets/app.css:3164"
       ],
       "kind": "class",
@@ -9812,7 +9797,7 @@
     },
     ".mail-center": {
       "found_in": [
-        "index.html:9219"
+        "index.html:8711"
       ],
       "kind": "class",
       "refs": 3,
@@ -9823,8 +9808,8 @@
     },
     ".mail-saved-hint": {
       "found_in": [
-        "index.html:9150",
-        "index.html:9246",
+        "index.html:8642",
+        "index.html:8738",
         "assets/app.css:4429"
       ],
       "kind": "class",
@@ -10162,7 +10147,7 @@
     },
     ".mdl-row": {
       "found_in": [
-        "index.html:9436",
+        "index.html:8928",
         "assets/app.css:4606",
         "assets/app.css:4607",
         "assets/app.css:4608",
@@ -10191,7 +10176,7 @@
     },
     ".med-card": {
       "found_in": [
-        "index.html:4667"
+        "index.html:4668"
       ],
       "kind": "class",
       "refs": 42,
@@ -10284,7 +10269,7 @@
     },
     ".med-item": {
       "found_in": [
-        "index.html:4667",
+        "index.html:4668",
         "assets/app.css:1464",
         "assets/app.css:1465"
       ],
@@ -10487,7 +10472,7 @@
     },
     ".med-row": {
       "found_in": [
-        "index.html:4667",
+        "index.html:4668",
         "assets/app.css:1597",
         "assets/app.css:1604",
         "assets/app.css:1654",
@@ -10758,7 +10743,7 @@
     },
     ".mh": {
       "found_in": [
-        "index.html:4667",
+        "index.html:4668",
         "assets/app.css:1804",
         "assets/app.css:1805",
         "assets/app.css:1806",
@@ -10897,11 +10882,11 @@
     },
     ".mini-btn": {
       "found_in": [
-        "index.html:3170",
         "index.html:3171",
-        "index.html:8370",
-        "index.html:8371",
-        "index.html:8372"
+        "index.html:3172",
+        "index.html:8025",
+        "index.html:8026",
+        "index.html:8027"
       ],
       "kind": "class",
       "refs": 1,
@@ -10973,7 +10958,7 @@
     },
     ".mobile-add": {
       "found_in": [
-        "index.html:11608",
+        "index.html:11135",
         "assets/app.css:3008",
         "assets/app.css:3015",
         "assets/app.css:3016",
@@ -11000,8 +10985,8 @@
     },
     ".mobile-tab": {
       "found_in": [
-        "index.html:11612",
-        "index.html:11616",
+        "index.html:11139",
+        "index.html:11143",
         "assets/app.css:3004",
         "assets/app.css:3005",
         "assets/app.css:3006"
@@ -11055,11 +11040,11 @@
     },
     ".modal-actions": {
       "found_in": [
-        "index.html:2332",
-        "index.html:2349",
-        "index.html:2374",
-        "index.html:2395",
-        "index.html:2485"
+        "index.html:2333",
+        "index.html:2350",
+        "index.html:2375",
+        "index.html:2396",
+        "index.html:2486"
       ],
       "kind": "class",
       "refs": 2,
@@ -11071,11 +11056,11 @@
     },
     ".modal-backdrop": {
       "found_in": [
-        "index.html:5545",
-        "index.html:11852",
-        "index.html:11856",
+        "index.html:11379",
+        "index.html:11383",
         "assets/app.css:1167",
-        "assets/app.css:1536"
+        "assets/app.css:1536",
+        "assets/app.css:2704"
       ],
       "kind": "class",
       "refs": 1,
@@ -11086,11 +11071,11 @@
     },
     ".modal-card": {
       "found_in": [
-        "index.html:2321",
-        "index.html:2342",
-        "index.html:2370",
-        "index.html:2387",
-        "index.html:2458"
+        "index.html:2322",
+        "index.html:2343",
+        "index.html:2371",
+        "index.html:2388",
+        "index.html:2459"
       ],
       "kind": "class",
       "refs": 232,
@@ -11324,8 +11309,8 @@
     },
     ".mood": {
       "found_in": [
-        "index.html:6706",
-        "index.html:13559",
+        "index.html:6361",
+        "index.html:13086",
         "assets/app.css:1370",
         "assets/app.css:1376",
         "assets/app.css:1377"
@@ -11340,7 +11325,7 @@
     },
     ".more-card": {
       "found_in": [
-        "index.html:8446",
+        "index.html:8101",
         "assets/app.css:2969",
         "assets/app.css:2970",
         "assets/app.css:2971",
@@ -11365,7 +11350,7 @@
     },
     ".move-foot": {
       "found_in": [
-        "index.html:6085",
+        "index.html:5740",
         "assets/app.css:1337"
       ],
       "kind": "class",
@@ -11378,7 +11363,7 @@
     },
     ".move-lines": {
       "found_in": [
-        "index.html:6084",
+        "index.html:5739",
         "assets/app.css:1322",
         "assets/app.css:1323",
         "assets/app.css:1324",
@@ -11765,11 +11750,11 @@
     },
     ".muted-sm": {
       "found_in": [
-        "index.html:1911",
         "index.html:1912",
-        "index.html:1922",
-        "index.html:1924",
-        "index.html:1936"
+        "index.html:1913",
+        "index.html:1923",
+        "index.html:1925",
+        "index.html:1937"
       ],
       "kind": "class",
       "refs": 3,
@@ -11896,9 +11881,9 @@
     },
     ".mv-status": {
       "found_in": [
-        "index.html:5980",
-        "index.html:5983",
-        "index.html:5986",
+        "index.html:5635",
+        "index.html:5638",
+        "index.html:5641",
         "assets/app.css:1320",
         "assets/app.css:1321"
       ],
@@ -11988,7 +11973,7 @@
     ".nav": {
       "found_in": [
         "index.html:76",
-        "index.html:15466",
+        "index.html:14993",
         "assets/app.css:533",
         "assets/app.css:582",
         "assets/app.css:1840"
@@ -12004,7 +11989,7 @@
     },
     ".nav-group": {
       "found_in": [
-        "index.html:11576",
+        "index.html:11103",
         "assets/app.css:3323",
         "assets/app.css:3324",
         "assets/app.css:3462"
@@ -12018,7 +12003,7 @@
     },
     ".nav-item": {
       "found_in": [
-        "index.html:11563",
+        "index.html:11090",
         "assets/app.css:182",
         "assets/app.css:534",
         "assets/app.css:583",
@@ -12110,11 +12095,10 @@
     },
     ".nc-card": {
       "found_in": [
-        "index.html:5534",
-        "index.html:5543",
         "assets/theme-v2.css:1970",
         "assets/theme-v2.css:2035",
-        "assets/theme-v2.css:2039"
+        "assets/theme-v2.css:2039",
+        "assets/theme-v2.css:2092"
       ],
       "kind": "class",
       "refs": 5,
@@ -12125,8 +12109,6 @@
     },
     ".nc-group": {
       "found_in": [
-        "index.html:5500",
-        "index.html:5509",
         "assets/theme-v2.css:1985",
         "assets/theme-v2.css:1987"
       ],
@@ -12139,7 +12121,6 @@
     },
     ".nc-head": {
       "found_in": [
-        "index.html:5519",
         "assets/theme-v2.css:1972",
         "assets/theme-v2.css:1973"
       ],
@@ -12167,11 +12148,9 @@
     },
     ".nc-tag": {
       "found_in": [
-        "index.html:5463",
-        "index.html:5464",
-        "index.html:5465",
         "assets/theme-v2.css:2004",
-        "assets/theme-v2.css:2006"
+        "assets/theme-v2.css:2006",
+        "assets/theme-v2.css:2007"
       ],
       "kind": "class",
       "refs": 1,
@@ -12226,8 +12205,8 @@
     },
     ".no-head": {
       "found_in": [
-        "index.html:10789",
-        "index.html:10806",
+        "index.html:10316",
+        "index.html:10333",
         "assets/app.css:176",
         "assets/app.css:178"
       ],
@@ -12251,8 +12230,8 @@
     },
     ".no-row": {
       "found_in": [
-        "index.html:10790",
-        "index.html:10799",
+        "index.html:10317",
+        "index.html:10326",
         "assets/app.css:179",
         "assets/app.css:186",
         "assets/theme-v2.css:1513"
@@ -12267,7 +12246,7 @@
     },
     ".notice-list": {
       "found_in": [
-        "index.html:9412",
+        "index.html:8904",
         "assets/app.css:3738"
       ],
       "kind": "class",
@@ -12279,7 +12258,7 @@
     },
     ".notice-row": {
       "found_in": [
-        "index.html:9390",
+        "index.html:8882",
         "assets/app.css:3739",
         "assets/app.css:3745",
         "assets/app.css:3746",
@@ -12296,7 +12275,7 @@
     },
     ".notice-text": {
       "found_in": [
-        "index.html:9393",
+        "index.html:8885",
         "assets/app.css:3747",
         "assets/app.css:3748",
         "assets/app.css:3749",
@@ -12312,8 +12291,8 @@
     },
     ".notice-warn": {
       "found_in": [
-        "index.html:9407",
-        "index.html:10694",
+        "index.html:8899",
+        "index.html:10221",
         "assets/app.css:3733",
         "assets/app.css:3737"
       ],
@@ -12327,7 +12306,7 @@
     },
     ".notice-when": {
       "found_in": [
-        "index.html:9392",
+        "index.html:8884",
         "assets/app.css:3746",
         "assets/app.css:3751"
       ],
@@ -12341,8 +12320,8 @@
     },
     ".nr-card": {
       "found_in": [
-        "index.html:9620",
-        "index.html:10267",
+        "index.html:9147",
+        "index.html:9794",
         "assets/app.css:4673",
         "assets/app.css:4674",
         "assets/app.css:4675"
@@ -12357,7 +12336,7 @@
     },
     ".nr-group": {
       "found_in": [
-        "index.html:10261",
+        "index.html:9788",
         "assets/app.css:4672"
       ],
       "kind": "class",
@@ -12369,8 +12348,8 @@
     },
     ".nr-mailprev": {
       "found_in": [
-        "index.html:10040",
-        "index.html:10408",
+        "index.html:9567",
+        "index.html:9935",
         "assets/app.css:4712"
       ],
       "kind": "class",
@@ -12382,7 +12361,7 @@
     },
     ".nr-panel": {
       "found_in": [
-        "index.html:9662",
+        "index.html:9189",
         "assets/app.css:4617"
       ],
       "kind": "class",
@@ -12394,7 +12373,7 @@
     },
     ".nr-table": {
       "found_in": [
-        "index.html:9742",
+        "index.html:9269",
         "assets/app.css:4628",
         "assets/app.css:4629",
         "assets/app.css:4630",
@@ -12409,8 +12388,8 @@
     },
     ".nr-var": {
       "found_in": [
-        "index.html:9840",
-        "index.html:10371",
+        "index.html:9367",
+        "index.html:9898",
         "assets/app.css:4660",
         "assets/app.css:4695",
         "assets/app.css:4696"
@@ -12424,7 +12403,7 @@
     },
     ".nr-varrow": {
       "found_in": [
-        "index.html:9829",
+        "index.html:9356",
         "assets/app.css:4698",
         "assets/app.css:4699",
         "assets/app.css:4700"
@@ -12438,8 +12417,8 @@
     },
     ".nr-vars": {
       "found_in": [
-        "index.html:9839",
-        "index.html:10370",
+        "index.html:9366",
+        "index.html:9897",
         "assets/app.css:4659",
         "assets/app.css:4694"
       ],
@@ -12452,7 +12431,7 @@
     },
     ".nr-vartable": {
       "found_in": [
-        "index.html:9842",
+        "index.html:9369",
         "assets/app.css:4697"
       ],
       "kind": "class",
@@ -12464,11 +12443,11 @@
     },
     ".ntf-box": {
       "found_in": [
-        "index.html:8655",
-        "index.html:9219",
-        "index.html:9278",
-        "index.html:9286",
-        "index.html:9300"
+        "index.html:8310",
+        "index.html:8711",
+        "index.html:8770",
+        "index.html:8778",
+        "index.html:8792"
       ],
       "kind": "class",
       "refs": 8,
@@ -12482,11 +12461,11 @@
     },
     ".ntf-dot": {
       "found_in": [
-        "index.html:8656",
-        "index.html:9220",
-        "index.html:9278",
-        "index.html:9286",
-        "index.html:9301"
+        "index.html:8311",
+        "index.html:8712",
+        "index.html:8770",
+        "index.html:8778",
+        "index.html:8793"
       ],
       "kind": "class",
       "refs": 2,
@@ -12498,11 +12477,11 @@
     },
     ".ntf-head": {
       "found_in": [
-        "index.html:8656",
-        "index.html:9220",
-        "index.html:9278",
-        "index.html:9286",
-        "index.html:9301"
+        "index.html:8311",
+        "index.html:8712",
+        "index.html:8770",
+        "index.html:8778",
+        "index.html:8793"
       ],
       "kind": "class",
       "refs": 4,
@@ -12515,11 +12494,11 @@
     },
     ".ntf-state": {
       "found_in": [
-        "index.html:8657",
-        "index.html:9221",
-        "index.html:9279",
-        "index.html:9287",
-        "index.html:9302"
+        "index.html:8312",
+        "index.html:8713",
+        "index.html:8771",
+        "index.html:8779",
+        "index.html:8794"
       ],
       "kind": "class",
       "refs": 6,
@@ -12533,7 +12512,7 @@
     },
     ".off": {
       "found_in": [
-        "index.html:9608",
+        "index.html:9135",
         "assets/app.css:1778",
         "assets/app.css:2314",
         "assets/app.css:2351",
@@ -12548,11 +12527,11 @@
     },
     ".ok": {
       "found_in": [
-        "index.html:1854",
-        "index.html:1904",
-        "index.html:2821",
-        "index.html:5983",
-        "index.html:6928"
+        "index.html:1855",
+        "index.html:1905",
+        "index.html:2822",
+        "index.html:5638",
+        "index.html:6583"
       ],
       "generic": true,
       "kind": "class",
@@ -12578,11 +12557,11 @@
     },
     ".on": {
       "found_in": [
-        "index.html:190",
-        "index.html:196",
-        "index.html:200",
-        "index.html:203",
-        "index.html:210"
+        "index.html:191",
+        "index.html:197",
+        "index.html:201",
+        "index.html:204",
+        "index.html:211"
       ],
       "generic": true,
       "kind": "class",
@@ -12625,8 +12604,8 @@
     },
     ".out": {
       "found_in": [
-        "index.html:5889",
-        "index.html:5901",
+        "index.html:5544",
+        "index.html:5556",
         "assets/app.css:2073",
         "assets/app.css:2091",
         "assets/app.css:2202"
@@ -12641,8 +12620,6 @@
     },
     ".over": {
       "found_in": [
-        "index.html:5464",
-        "index.html:5465",
         "assets/theme-v2.css:1107",
         "assets/theme-v2.css:2006"
       ],
@@ -12655,8 +12632,8 @@
     },
     ".pack-cf": {
       "found_in": [
-        "index.html:6049",
-        "index.html:6055",
+        "index.html:5704",
+        "index.html:5710",
         "assets/app.css:3702",
         "assets/app.css:3705",
         "assets/app.css:3706"
@@ -12671,8 +12648,8 @@
     },
     ".pack-grid": {
       "found_in": [
-        "index.html:3574",
-        "index.html:3583",
+        "index.html:3575",
+        "index.html:3584",
         "assets/app.css:3686",
         "assets/app.css:3693",
         "assets/app.css:4279"
@@ -12702,11 +12679,11 @@
     },
     ".page-head": {
       "found_in": [
-        "index.html:8385",
-        "index.html:8444",
-        "index.html:9446",
-        "index.html:9463",
-        "index.html:10525"
+        "index.html:8040",
+        "index.html:8099",
+        "index.html:8938",
+        "index.html:8955",
+        "index.html:10052"
       ],
       "kind": "class",
       "refs": 18,
@@ -12736,11 +12713,11 @@
     },
     ".panel": {
       "found_in": [
-        "index.html:1935",
-        "index.html:2838",
-        "index.html:2849",
-        "index.html:6472",
-        "index.html:6702"
+        "index.html:1936",
+        "index.html:2839",
+        "index.html:2850",
+        "index.html:6127",
+        "index.html:6357"
       ],
       "kind": "class",
       "refs": 41,
@@ -12771,9 +12748,9 @@
     },
     ".panel-head": {
       "found_in": [
-        "index.html:1936",
-        "index.html:6473",
-        "index.html:6703",
+        "index.html:1937",
+        "index.html:6128",
+        "index.html:6358",
         "assets/app.css:485",
         "assets/app.css:1694"
       ],
@@ -12802,7 +12779,7 @@
     },
     ".pc-count": {
       "found_in": [
-        "index.html:8685",
+        "index.html:8340",
         "assets/app.css:3496"
       ],
       "kind": "class",
@@ -12814,7 +12791,7 @@
     },
     ".pc-sec-head": {
       "found_in": [
-        "index.html:8684",
+        "index.html:8339",
         "assets/app.css:3495"
       ],
       "kind": "class",
@@ -12826,8 +12803,8 @@
     },
     ".pd": {
       "found_in": [
-        "index.html:12093",
-        "index.html:12119",
+        "index.html:11620",
+        "index.html:11646",
         "assets/app.css:2289"
       ],
       "kind": "class",
@@ -12851,11 +12828,11 @@
     },
     ".pin-tag": {
       "found_in": [
-        "index.html:1910",
-        "index.html:2818",
-        "index.html:6075",
-        "index.html:6298",
-        "index.html:6428"
+        "index.html:1911",
+        "index.html:2819",
+        "index.html:5730",
+        "index.html:5953",
+        "index.html:6083"
       ],
       "kind": "class",
       "refs": 1,
@@ -12899,7 +12876,7 @@
     },
     ".pk": {
       "found_in": [
-        "index.html:3581",
+        "index.html:3582",
         "assets/app.css:3687",
         "assets/app.css:3692",
         "assets/app.css:4161"
@@ -12914,9 +12891,9 @@
     },
     ".pop": {
       "found_in": [
-        "index.html:3601",
-        "index.html:4843",
-        "index.html:6266",
+        "index.html:3602",
+        "index.html:4844",
+        "index.html:5921",
         "assets/app.css:2277",
         "assets/app.css:2282"
       ],
@@ -12943,11 +12920,11 @@
     },
     ".primary": {
       "found_in": [
-        "index.html:1929",
-        "index.html:2334",
-        "index.html:2351",
-        "index.html:2375",
-        "index.html:2397"
+        "index.html:1930",
+        "index.html:2335",
+        "index.html:2352",
+        "index.html:2376",
+        "index.html:2398"
       ],
       "kind": "class",
       "refs": 1,
@@ -12958,7 +12935,7 @@
     },
     ".prio": {
       "found_in": [
-        "index.html:164",
+        "index.html:165",
         "assets/app.css:150",
         "assets/app.css:1826",
         "assets/app.css:2318",
@@ -12974,7 +12951,7 @@
     },
     ".privacy-note": {
       "found_in": [
-        "index.html:9341",
+        "index.html:8833",
         "assets/app.css:2692",
         "assets/app.css:2698"
       ],
@@ -12987,8 +12964,8 @@
     },
     ".profile-error": {
       "found_in": [
-        "index.html:2727",
-        "index.html:2751"
+        "index.html:2728",
+        "index.html:2752"
       ],
       "kind": "class",
       "refs": 3,
@@ -13014,7 +12991,7 @@
     },
     ".ps-cell": {
       "found_in": [
-        "index.html:8408",
+        "index.html:8063",
         "assets/app.css:2889",
         "assets/app.css:2895",
         "assets/app.css:2896"
@@ -13029,7 +13006,7 @@
     },
     ".ps-grid": {
       "found_in": [
-        "index.html:8418",
+        "index.html:8073",
         "assets/app.css:2888"
       ],
       "kind": "class",
@@ -13041,7 +13018,7 @@
     },
     ".ps-label": {
       "found_in": [
-        "index.html:8411",
+        "index.html:8066",
         "assets/app.css:2898"
       ],
       "kind": "class",
@@ -13054,8 +13031,8 @@
     },
     ".pt": {
       "found_in": [
-        "index.html:12092",
-        "index.html:12118",
+        "index.html:11619",
+        "index.html:11645",
         "assets/app.css:2288"
       ],
       "kind": "class",
@@ -13070,7 +13047,7 @@
     },
     ".push-center": {
       "found_in": [
-        "index.html:8655"
+        "index.html:8310"
       ],
       "kind": "class",
       "refs": 5,
@@ -13095,7 +13072,7 @@
     },
     ".qa-item": {
       "found_in": [
-        "index.html:13528",
+        "index.html:13055",
         "assets/app.css:2980",
         "assets/app.css:2986",
         "assets/app.css:2992",
@@ -13402,10 +13379,10 @@
     },
     ".quit-btn": {
       "found_in": [
-        "index.html:6088",
-        "index.html:6091",
-        "index.html:6092",
-        "index.html:6095",
+        "index.html:5743",
+        "index.html:5746",
+        "index.html:5747",
+        "index.html:5750",
         "assets/app.css:4281"
       ],
       "kind": "class",
@@ -13417,7 +13394,7 @@
     },
     ".quit-card": {
       "found_in": [
-        "index.html:6070",
+        "index.html:5725",
         "assets/app.css:4129"
       ],
       "kind": "class",
@@ -13471,7 +13448,7 @@
     },
     ".rail": {
       "found_in": [
-        "index.html:6776",
+        "index.html:6431",
         "assets/app.css:3360",
         "assets/app.css:3365",
         "assets/app.css:3449",
@@ -13488,10 +13465,10 @@
     },
     ".rail-card": {
       "found_in": [
-        "index.html:6550",
-        "index.html:6562",
-        "index.html:6576",
-        "index.html:6584",
+        "index.html:6205",
+        "index.html:6217",
+        "index.html:6231",
+        "index.html:6239",
         "assets/app.css:3372"
       ],
       "kind": "class",
@@ -13535,7 +13512,7 @@
     },
     ".remind-bar": {
       "found_in": [
-        "index.html:5558",
+        "index.html:5323",
         "assets/app.css:2658",
         "assets/app.css:3628",
         "assets/theme-v2.css:335",
@@ -13552,7 +13529,7 @@
     },
     ".remind-go": {
       "found_in": [
-        "index.html:5564",
+        "index.html:5329",
         "assets/app.css:70",
         "assets/app.css:74",
         "assets/app.css:2669",
@@ -13568,8 +13545,8 @@
     },
     ".remind-item": {
       "found_in": [
-        "index.html:5561",
-        "index.html:5562",
+        "index.html:5326",
+        "index.html:5327",
         "assets/app.css:2667",
         "assets/app.css:2668",
         "assets/app.css:3471"
@@ -13584,7 +13561,7 @@
     },
     ".remind-more": {
       "found_in": [
-        "index.html:5562",
+        "index.html:5327",
         "assets/app.css:3471"
       ],
       "kind": "class",
@@ -13596,7 +13573,7 @@
     },
     ".remind-x": {
       "found_in": [
-        "index.html:5565",
+        "index.html:5330",
         "assets/app.css:70",
         "assets/app.css:74",
         "assets/app.css:2674",
@@ -13612,7 +13589,7 @@
     },
     ".rest": {
       "found_in": [
-        "index.html:966",
+        "index.html:967",
         "assets/app.css:4106"
       ],
       "kind": "class",
@@ -13633,7 +13610,7 @@
     },
     ".ring": {
       "found_in": [
-        "index.html:4325",
+        "index.html:4326",
         "assets/app.css:536",
         "assets/app.css:544",
         "assets/app.css:618",
@@ -13802,7 +13779,7 @@
     },
     ".se-card": {
       "found_in": [
-        "index.html:4614",
+        "index.html:4615",
         "assets/app.css:853"
       ],
       "kind": "class",
@@ -13815,7 +13792,7 @@
     },
     ".se-cmd": {
       "found_in": [
-        "index.html:4574",
+        "index.html:4575",
         "assets/app.css:1508",
         "assets/app.css:1510",
         "assets/app.css:1513",
@@ -13831,7 +13808,7 @@
     },
     ".se-foot": {
       "found_in": [
-        "index.html:4622",
+        "index.html:4623",
         "assets/app.css:875"
       ],
       "kind": "class",
@@ -13843,8 +13820,8 @@
     },
     ".se-group": {
       "found_in": [
-        "index.html:4584",
-        "index.html:4599",
+        "index.html:4585",
+        "index.html:4600",
         "assets/app.css:863"
       ],
       "kind": "class",
@@ -13857,9 +13834,9 @@
     },
     ".se-hint": {
       "found_in": [
-        "index.html:4582",
-        "index.html:4585",
-        "index.html:4591",
+        "index.html:4583",
+        "index.html:4586",
+        "index.html:4592",
         "assets/app.css:862"
       ],
       "kind": "class",
@@ -13872,9 +13849,9 @@
     },
     ".se-item": {
       "found_in": [
-        "index.html:4574",
-        "index.html:4602",
-        "index.html:15689",
+        "index.html:4575",
+        "index.html:4603",
+        "index.html:15216",
         "assets/app.css:864",
         "assets/app.css:869"
       ],
@@ -13888,8 +13865,8 @@
     },
     ".se-meta": {
       "found_in": [
-        "index.html:4577",
-        "index.html:4605",
+        "index.html:4578",
+        "index.html:4606",
         "assets/app.css:874",
         "assets/app.css:1513"
       ],
@@ -13904,8 +13881,8 @@
     },
     ".se-title": {
       "found_in": [
-        "index.html:4576",
-        "index.html:4604",
+        "index.html:4577",
+        "index.html:4605",
         "assets/app.css:871",
         "assets/app.css:872",
         "assets/app.css:1510"
@@ -13937,7 +13914,7 @@
     },
     ".sec-acts": {
       "found_in": [
-        "index.html:6752",
+        "index.html:6407",
         "assets/app.css:1233",
         "assets/app.css:1238"
       ],
@@ -13950,7 +13927,7 @@
     },
     ".sec-meta": {
       "found_in": [
-        "index.html:6750",
+        "index.html:6405",
         "assets/app.css:1232",
         "assets/app.css:1233",
         "assets/app.css:1235",
@@ -13965,7 +13942,7 @@
     },
     ".settings-wrap": {
       "found_in": [
-        "index.html:10843",
+        "index.html:10370",
         "assets/app.css:171",
         "assets/app.css:425",
         "assets/app.css:433",
@@ -14014,7 +13991,7 @@
     ".shell-top": {
       "found_in": [
         "index.html:52",
-        "index.html:15106",
+        "index.html:14633",
         "assets/theme-v2.css:1860",
         "assets/theme-v2.css:1863",
         "assets/theme-v2.css:1864"
@@ -14029,10 +14006,10 @@
     },
     ".show": {
       "found_in": [
-        "index.html:5797",
-        "index.html:5799",
-        "index.html:5821",
-        "index.html:5823",
+        "index.html:5452",
+        "index.html:5454",
+        "index.html:5476",
+        "index.html:5478",
         "assets/app.css:528"
       ],
       "kind": "class",
@@ -14083,7 +14060,7 @@
     },
     ".site-footer": {
       "found_in": [
-        "index.html:10992",
+        "index.html:10519",
         "assets/app.css:3193",
         "assets/theme-v2.css:442",
         "assets/theme-v2.css:1203"
@@ -14097,11 +14074,11 @@
     },
     ".sm": {
       "found_in": [
-        "index.html:2830",
-        "index.html:2846",
-        "index.html:2910",
-        "index.html:2917",
-        "index.html:2924"
+        "index.html:2831",
+        "index.html:2847",
+        "index.html:2911",
+        "index.html:2918",
+        "index.html:2925"
       ],
       "kind": "class",
       "refs": 1,
@@ -14112,7 +14089,7 @@
     },
     ".sort-btn": {
       "found_in": [
-        "index.html:6756"
+        "index.html:6411"
       ],
       "kind": "class",
       "refs": 1,
@@ -14442,8 +14419,8 @@
     },
     ".st": {
       "found_in": [
-        "index.html:10205",
-        "index.html:10489",
+        "index.html:9732",
+        "index.html:10016",
         "assets/app.css:4074",
         "assets/app.css:4075"
       ],
@@ -14456,7 +14433,7 @@
     },
     ".stab": {
       "found_in": [
-        "index.html:7771",
+        "index.html:7426",
         "assets/app.css:4224",
         "assets/app.css:4228",
         "assets/app.css:4230",
@@ -14847,7 +14824,7 @@
     },
     ".su-card": {
       "found_in": [
-        "index.html:11590",
+        "index.html:11117",
         "assets/app.css:3332",
         "assets/app.css:3337",
         "assets/app.css:3338"
@@ -14861,9 +14838,9 @@
     },
     ".sub": {
       "found_in": [
-        "index.html:9447",
-        "index.html:10526",
-        "index.html:10535",
+        "index.html:8939",
+        "index.html:10053",
+        "index.html:10062",
         "assets/app.css:2113",
         "assets/app.css:3786"
       ],
@@ -14876,7 +14853,7 @@
     },
     ".subtab": {
       "found_in": [
-        "index.html:7771",
+        "index.html:7426",
         "assets/app.css:192",
         "assets/app.css:193",
         "assets/app.css:196",
@@ -14973,10 +14950,10 @@
     },
     ".sw": {
       "found_in": [
-        "index.html:152",
-        "index.html:12446",
-        "index.html:12480",
-        "index.html:12481",
+        "index.html:153",
+        "index.html:11973",
+        "index.html:12007",
+        "index.html:12008",
         "assets/app.css:4752"
       ],
       "kind": "class",
@@ -15013,7 +14990,7 @@
     },
     ".t1": {
       "found_in": [
-        "index.html:5842",
+        "index.html:5497",
         "assets/app.css:2058"
       ],
       "kind": "class",
@@ -15027,7 +15004,7 @@
     },
     ".t2": {
       "found_in": [
-        "index.html:5843",
+        "index.html:5498",
         "assets/app.css:2059",
         "assets/app.css:2061"
       ],
@@ -15040,11 +15017,11 @@
     },
     ".tag": {
       "found_in": [
-        "index.html:4352",
-        "index.html:9937",
-        "index.html:13847",
-        "index.html:14356",
-        "index.html:14657"
+        "index.html:4353",
+        "index.html:9464",
+        "index.html:13374",
+        "index.html:13883",
+        "index.html:14184"
       ],
       "kind": "class",
       "refs": 1,
@@ -15055,8 +15032,8 @@
     },
     ".tag-chip": {
       "found_in": [
-        "index.html:8379",
-        "index.html:8380",
+        "index.html:8034",
+        "index.html:8035",
         "assets/app.css:68",
         "assets/app.css:72",
         "assets/app.css:845"
@@ -15072,11 +15049,11 @@
     },
     ".task": {
       "found_in": [
-        "index.html:4665",
-        "index.html:5418",
-        "index.html:5420",
-        "index.html:6441",
-        "index.html:6805"
+        "index.html:4666",
+        "index.html:5276",
+        "index.html:5278",
+        "index.html:6096",
+        "index.html:6460"
       ],
       "kind": "class",
       "refs": 69,
@@ -15156,7 +15133,7 @@
     },
     ".task-row": {
       "found_in": [
-        "index.html:4665",
+        "index.html:4666",
         "assets/app.css:134",
         "assets/app.css:136",
         "assets/app.css:724",
@@ -15434,7 +15411,7 @@
     },
     ".tk-tl-cm": {
       "found_in": [
-        "index.html:4695",
+        "index.html:4696",
         "assets/app.css:4884",
         "assets/app.css:4891"
       ],
@@ -15447,7 +15424,7 @@
     },
     ".tm": {
       "found_in": [
-        "index.html:5845",
+        "index.html:5500",
         "assets/app.css:2066",
         "assets/app.css:2068",
         "assets/app.css:4081"
@@ -15511,7 +15488,7 @@
     },
     ".today-grid": {
       "found_in": [
-        "index.html:6722",
+        "index.html:6377",
         "assets/app.css:3358",
         "assets/app.css:3361",
         "assets/app.css:3442",
@@ -15526,8 +15503,8 @@
     },
     ".today-group": {
       "found_in": [
-        "index.html:6674",
-        "index.html:6680",
+        "index.html:6329",
+        "index.html:6335",
         "assets/app.css:733",
         "assets/app.css:734",
         "assets/app.css:735"
@@ -15550,8 +15527,8 @@
     },
     ".today-more": {
       "found_in": [
-        "index.html:6686",
-        "index.html:6687",
+        "index.html:6341",
+        "index.html:6342",
         "assets/app.css:737",
         "assets/app.css:743"
       ],
@@ -15666,7 +15643,7 @@
     },
     ".undo": {
       "found_in": [
-        "index.html:6092",
+        "index.html:5747",
         "assets/app.css:3661",
         "assets/app.css:4291",
         "assets/app.css:4293"
@@ -15692,11 +15669,11 @@
     },
     ".v": {
       "found_in": [
-        "index.html:11841",
-        "index.html:13580",
-        "index.html:13587",
-        "index.html:14539",
-        "index.html:14543"
+        "index.html:11368",
+        "index.html:13107",
+        "index.html:13114",
+        "index.html:14066",
+        "index.html:14070"
       ],
       "kind": "class",
       "refs": 4,
@@ -15709,8 +15686,8 @@
     },
     ".vital-actions": {
       "found_in": [
-        "index.html:6314",
-        "index.html:6433",
+        "index.html:5969",
+        "index.html:6088",
         "assets/app.css:1349"
       ],
       "kind": "class",
@@ -15730,11 +15707,11 @@
     },
     ".vital-btn": {
       "found_in": [
-        "index.html:6316",
-        "index.html:6317",
-        "index.html:6318",
-        "index.html:6373",
-        "index.html:6374"
+        "index.html:5971",
+        "index.html:5972",
+        "index.html:5973",
+        "index.html:6028",
+        "index.html:6029"
       ],
       "kind": "class",
       "refs": 5,
@@ -15748,10 +15725,10 @@
     },
     ".vital-card": {
       "found_in": [
-        "index.html:4666",
-        "index.html:6070",
-        "index.html:6291",
-        "index.html:6419",
+        "index.html:4667",
+        "index.html:5725",
+        "index.html:5946",
+        "index.html:6074",
         "assets/app.css:1196"
       ],
       "kind": "class",
@@ -15783,7 +15760,7 @@
     },
     ".vital-grid": {
       "found_in": [
-        "index.html:6640",
+        "index.html:6295",
         "assets/app.css:1191",
         "assets/app.css:1194",
         "assets/app.css:1224",
@@ -15809,7 +15786,7 @@
     },
     ".vital-status": {
       "found_in": [
-        "index.html:6430",
+        "index.html:6085",
         "assets/app.css:1240",
         "assets/app.css:1245",
         "assets/app.css:1246",
@@ -15824,9 +15801,9 @@
     },
     ".vital-sub": {
       "found_in": [
-        "index.html:6079",
-        "index.html:6304",
-        "index.html:6431",
+        "index.html:5734",
+        "index.html:5959",
+        "index.html:6086",
         "assets/app.css:1247"
       ],
       "kind": "class",
@@ -15844,9 +15821,9 @@
     },
     ".vital-title": {
       "found_in": [
-        "index.html:6074",
-        "index.html:6295",
-        "index.html:6422",
+        "index.html:5729",
+        "index.html:5950",
+        "index.html:6077",
         "assets/app.css:1206",
         "assets/app.css:1207"
       ],
@@ -15880,7 +15857,7 @@
     },
     ".vnum": {
       "found_in": [
-        "index.html:6383",
+        "index.html:6038",
         "assets/app.css:1245",
         "assets/theme-v2.css:319"
       ],
@@ -15896,7 +15873,7 @@
     },
     ".vunit": {
       "found_in": [
-        "index.html:6383",
+        "index.html:6038",
         "assets/app.css:1246"
       ],
       "kind": "class",
@@ -15974,7 +15951,7 @@
     },
     ".w-freq-note": {
       "found_in": [
-        "index.html:9452",
+        "index.html:8944",
         "assets/app.css:3859",
         "assets/app.css:3860"
       ],
@@ -16065,8 +16042,8 @@
     },
     ".w-switch": {
       "found_in": [
-        "index.html:9440",
-        "index.html:14513",
+        "index.html:8932",
+        "index.html:14040",
         "assets/app.css:3838",
         "assets/app.css:3839",
         "assets/app.css:3842"
@@ -16080,11 +16057,11 @@
     },
     ".wait": {
       "found_in": [
-        "index.html:12187",
-        "index.html:12190",
-        "index.html:12214",
-        "index.html:12230",
-        "index.html:12235"
+        "index.html:11714",
+        "index.html:11717",
+        "index.html:11741",
+        "index.html:11757",
+        "index.html:11762"
       ],
       "kind": "class",
       "refs": 1,
@@ -16095,7 +16072,7 @@
     },
     ".warn": {
       "found_in": [
-        "index.html:9439",
+        "index.html:8931",
         "assets/app.css:398",
         "assets/app.css:1582",
         "assets/app.css:2079",
@@ -16112,7 +16089,7 @@
     },
     ".water-gap": {
       "found_in": [
-        "index.html:6401",
+        "index.html:6056",
         "assets/app.css:1277",
         "assets/app.css:1278"
       ],
@@ -16126,7 +16103,7 @@
     },
     ".water-pace": {
       "found_in": [
-        "index.html:6403",
+        "index.html:6058",
         "assets/app.css:1311",
         "assets/app.css:1347"
       ],
@@ -16155,7 +16132,7 @@
     },
     ".water-steps": {
       "found_in": [
-        "index.html:6400",
+        "index.html:6055",
         "assets/app.css:1266",
         "assets/app.css:1267",
         "assets/app.css:1272",
@@ -16424,7 +16401,7 @@
     },
     ".wk-detail-list": {
       "found_in": [
-        "index.html:13682",
+        "index.html:13209",
         "assets/app.css:3600"
       ],
       "kind": "class",
@@ -16492,7 +16469,7 @@
     },
     ".wk-num": {
       "found_in": [
-        "index.html:6469",
+        "index.html:6124",
         "assets/app.css:3545",
         "assets/app.css:3546",
         "assets/app.css:3548",
@@ -16519,7 +16496,7 @@
     },
     ".wk-wd": {
       "found_in": [
-        "index.html:6467",
+        "index.html:6122",
         "assets/app.css:3544",
         "assets/theme-v2.css:1744"
       ],
@@ -16692,7 +16669,7 @@
     },
     ".yes": {
       "found_in": [
-        "index.html:12120",
+        "index.html:11647",
         "assets/theme-v2.css:682",
         "assets/theme-v2.css:683",
         "assets/theme-v2.css:684",
@@ -16738,9 +16715,9 @@
       },
       "id": {
         "dead": 0,
-        "missing": 37,
+        "missing": 39,
         "total": 119,
-        "valid": 82
+        "valid": 80
       }
     },
     "data_acts": {
@@ -16750,9 +16727,9 @@
       "scope": {
         "index_side": {
           "note": "262 是原始 grep 去重（含 4 条拼串残片）；258 是去掉残片后的去重数；427 是 data-act=\" 出现次数。测试侧只覆盖被引用的动作，与源码侧总数不等属正常。",
-          "open_quotes": 205,
-          "unique": 119,
-          "valid_names": 203
+          "open_quotes": 200,
+          "unique": 116,
+          "valid_names": 198
         },
         "test_side": {
           "occurrences": 942,
@@ -16841,22 +16818,22 @@
       "expected": 13,
       "not_missing": []
     },
-    "missing": 72,
+    "missing": 74,
     "reconcile": {
       "both": 687,
       "class_scope_note": "本口径 class 计数 722 为令牌级（复合选择器拆段 + 计入 JS 引号内片段）；看板 392 为选择器条目级（一个字符串一条）。差异来源即这两项，不是同一把尺子，勿直接对齐。",
       "data_act_in_index": {
-        "open_quotes": 205,
-        "unique": 119,
-        "valid_names": 203,
-        "with_value": 205
+        "open_quotes": 200,
+        "unique": 116,
+        "valid_names": 198,
+        "with_value": 200
       },
       "rough_quote_scan": {
         "distinct": 575,
         "found": 557
       },
-      "source_classes": 2549,
-      "source_only": 1862,
+      "source_classes": 2580,
+      "source_only": 1893,
       "test_classes": 722,
       "test_only": 35,
       "whole_string_only": {
@@ -16866,6 +16843,6 @@
     },
     "rule": "选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值、「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image），以及方法调用（标识符.名( —— pg.on( / Object.assign(）；valid 以 index.html + assets/*.css 源码命中为据。data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），不计入本组 total。输入范围：e2e/ 下 178 个 .py 去掉 2 个下划线开头的辅助模块（_boot.py / _fixture.py）共 176 个 —— 辅助模块不是可执行脚本，不扫。",
     "total": 841,
-    "valid": 769
+    "valid": 767
   }
 }
