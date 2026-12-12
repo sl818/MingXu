@@ -42,11 +42,11 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=329">
+<link rel="stylesheet" href="assets/app.css?v=330">
 
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=329">
+<link rel="stylesheet" href="assets/theme-v2.css?v=330">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -112,20 +112,21 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
-<script src="assets/tools.js?v=329"></script>
-<script src="assets/domain/domain.js?v=329"></script>
-<script src="assets/core.js?v=329"></script>
-<script src="assets/ui/essay.js?v=329"></script>
-<script src="assets/ui/breathe.js?v=329"></script>
-<script src="assets/ui/water.js?v=329"></script>
-<script src="assets/ui/calendar.js?v=329"></script>
-<script src="assets/ui/money.js?v=329"></script>
-<script src="assets/ui/health.js?v=329"></script>
-<script src="assets/ui/stats.js?v=329"></script>
-<script src="assets/ui/quit.js?v=329"></script>
-<script src="assets/ui/task.js?v=329"></script>
-<script src="assets/ui/habit.js?v=329"></script>
-<script src="assets/ui/move.js?v=329"></script>
+<script src="assets/tools.js?v=330"></script>
+<script src="assets/domain/domain.js?v=330"></script>
+<script src="assets/core.js?v=330"></script>
+<script src="assets/ui/essay.js?v=330"></script>
+<script src="assets/ui/breathe.js?v=330"></script>
+<script src="assets/ui/water.js?v=330"></script>
+<script src="assets/ui/calendar.js?v=330"></script>
+<script src="assets/ui/money.js?v=330"></script>
+<script src="assets/ui/health.js?v=330"></script>
+<script src="assets/ui/stats.js?v=330"></script>
+<script src="assets/ui/quit.js?v=330"></script>
+<script src="assets/ui/task.js?v=330"></script>
+<script src="assets/ui/habit.js?v=330"></script>
+<script src="assets/ui/move.js?v=330"></script>
+<script src="assets/ui/notify.js?v=330"></script>
 
 <script>
 (function () {
@@ -360,7 +361,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v329';
+  const APP_VERSION = 'v330';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -5076,10 +5077,7 @@
      完成态推断必须放过它们，否则会被误记成「做完了」（Q10-A 的保护条件之一） */
   const NOTIFY_MODULE_OF_VIEW = { meds: 'meds', water: 'water', breathe: 'breathe', money: 'money', countdown: 'countdown' };
 
-  function notifyLogNow() {
-    const d = new Date();
-    return fmt(d) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  }
+  function notifyLogNow() { return LB.ui.notify.notifyLogNow(); }
   function notifyLogLater(a, b) {
     const x = String(a || ''), y = String(b || '');
     return x > y ? x : y;
@@ -5132,168 +5130,28 @@
     return { items: items, updatedAt: notifyLogLater(r.updatedAt, l.updatedAt) };
   }
 
-  function notifyLog() {
-    if (!state.notifyLog || !Array.isArray(state.notifyLog.items)) {
-      state.notifyLog = { items: [], updatedAt: '' };
-    }
-    return state.notifyLog;
-  }
-  function notifyLogUnreadCount() {
-    try {
-      return notifyLog().items.filter(function (x) { return !x.readAt; }).length;
-    } catch (e) { return 0; }
-  }
+  function notifyLog() { return LB.ui.notify.notifyLog(); }
+  function notifyLogUnreadCount() { return LB.ui.notify.notifyLogUnreadCount(); }
 
   /* 条目进入流水的时刻：事项自带时刻且已过点就用它，否则用「发现时刻」。
      绝不用未来时刻——否则相对时间会显示成负数。 */
-  function notifyLogAtFor(d, time) {
-    const now = new Date();
-    const hm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
-    const t = String(time || '');
-    return (/^\d{2}:\d{2}$/.test(t) && t <= hm) ? (d + 'T' + t) : notifyLogNow();
-  }
+  function notifyLogAtFor(d, time) { return LB.ui.notify.notifyLogAtFor(d, time); }
 
   /* 裁剪（Q4）：保留最近 30 天 + 最多 200 条，超出从最旧的开始丢。
      纯函数（不碰 state），e2e 通过 window.__lbNotifyLog.prune 直接单测。 */
-  function notifyLogPrune(items) {
-    const list = Array.isArray(items) ? items.slice() : [];
-    const cutoff = fmt(new Date(Date.now() - (NOTIFY_LOG_KEEP_DAYS - 1) * 86400000));
-    const kept = list.filter(function (x) {
-      const day = String((x && x.at) || '').slice(0, 10);
-      return !day || day >= cutoff;       /* 没有 at 的条目不裁（老数据兜底） */
-    });
-    kept.sort(function (a, b) {
-      return String((b && b.at) || '').localeCompare(String((a && a.at) || ''));
-    });
-    return kept.length > NOTIFY_LOG_KEEP_MAX ? kept.slice(0, NOTIFY_LOG_KEEP_MAX) : kept;
-  }
+  function notifyLogPrune(items) { return LB.ui.notify.notifyLogPrune(items); }
 
   /* 巡检（Q3-A）：写入新出现的事项 + 推断完成（Q10-A）+ 裁剪（Q4）。
      幂等：稳态下什么都不写，不会因为每分钟跑一次而反复触发云同步。 */
-  function notifyLogSync() {
-    if (mode === 'landing' || !cloud.user || !cloud.ready) return;
-    let live = [];
-    try { live = todayTodoItems(); } catch (e) { return; }
-    const log = notifyLog();
-    const d = todayStr();
-    const suffix = '|' + d;
-    let changed = false;
+  function notifyLogSync() { return LB.ui.notify.notifyLogSync(); }
 
-    const liveByKey = {};
-    live.forEach(function (x) { liveByKey[x.key] = x; });
-    const have = {};
-    log.items.forEach(function (x) {
-      if (String(x.id || '').slice(-suffix.length) === suffix) have[x.key] = x;
-    });
-
-    /* 1) 新出现的事项 → 追加；已有的只同步标题（口径会变：「已过点」→「待服」），不动 at / readAt / doneAt */
-    live.forEach(function (x) {
-      const cur = have[x.key];
-      if (cur) {
-        const title = String(x.text || '');
-        if (cur.title !== title) { cur.title = title; changed = true; }
-        if (cur.view !== x.view) { cur.view = x.view; changed = true; }
-        return;
-      }
-      const kind = NOTIFY_KIND_BY_VIEW[x.view] || 'habit';
-      log.items.push({
-        id: x.key + suffix,
-        key: x.key,
-        kind: kind,
-        view: x.view,
-        title: String(x.text || ''),
-        body: NOTIFY_VIEW_LABEL[x.view] || '',
-        at: notifyLogAtFor(d, x.time),
-        readAt: '',
-        doneAt: ''
-      });
-      changed = true;
-    });
-
-    /* 2) 完成推断（Q10-A）：**只推断当天**（跨天消失是换天不是完成），
-       且模块关闭（整块断源）不算完成 */
-    log.items.forEach(function (it) {
-      if (String(it.id || '').slice(-suffix.length) !== suffix) return;
-      if (it.doneAt) return;
-      if (liveByKey[it.key]) return;
-      const mod = NOTIFY_MODULE_OF_VIEW[it.view];
-      if (mod && !isModuleOn(mod)) return;
-      it.doneAt = notifyLogNow();
-      changed = true;
-    });
-
-    /* 3) 裁剪（Q4）：最近 30 天 + 最多 200 条 */
-    const before = log.items.length;
-    log.items = notifyLogPrune(log.items);
-    if (log.items.length !== before) changed = true;
-
-    if (!changed) return;
-    log.updatedAt = notifyLogNow();
-    save();
-    updateShell();
-    heroNotifyEntryRefresh();
-  }
-
-  function notifyLogMarkRead(id) {
-    const log = notifyLog();
-    let hit = null;
-    log.items.forEach(function (x) {
-      if (x.id === id && !x.readAt) { x.readAt = notifyLogNow(); hit = x; }
-    });
-    if (hit) {
-      log.updatedAt = notifyLogNow();
-      save();
-      updateShell();
-      heroNotifyEntryRefresh();
-    }
-    return hit;
-  }
+  function notifyLogMarkRead(id) { return LB.ui.notify.notifyLogMarkRead(id); }
 
   /* Q5-A：一次把**全部未读**（含更早日期）标为已读 */
-  function notifyLogReadAll() {
-    const log = notifyLog();
-    const now = notifyLogNow();
-    let n = 0;
-    log.items.forEach(function (x) { if (!x.readAt) { x.readAt = now; n++; } });
-    if (n) {
-      log.updatedAt = now;
-      save();
-      updateShell();
-      heroNotifyEntryRefresh();
-    }
-    return n;
-  }
+  function notifyLogReadAll() { return LB.ui.notify.notifyLogReadAll(); }
 
-  function notifyLogRelTime(iso) {
-    const s = String(iso || '');
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return '';
-    const t = parseD(s.slice(0, 10));
-    if (!t || isNaN(t.getTime())) return '';
-    t.setHours(Number(s.slice(11, 13)), Number(s.slice(14, 16)), 0, 0);
-    const now = new Date();
-    const diff = Math.round((now - t) / 60000);
-    if (diff < 1) return '刚刚';
-    if (diff < 60) return diff + ' 分钟前';
-    if (diff < 1440) return Math.round(diff / 60) + ' 小时前';
-    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const dd = new Date(t.getFullYear(), t.getMonth(), t.getDate());
-    const days = Math.round((d0 - dd) / 86400000);
-    if (days === 1) return '昨天 ' + s.slice(11, 16);
-    if (days > 1 && days < 7) return days + ' 天前';
-    return (t.getMonth() + 1) + '月' + t.getDate() + '日';
-  }
-  function notifyLogDayLabel(iso) {
-    const day = String(iso || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return '更早';
-    const t = parseD(day);
-    const now = new Date();
-    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const dd = new Date(t.getFullYear(), t.getMonth(), t.getDate());
-    const days = Math.round((d0 - dd) / 86400000);
-    if (days === 0) return '今天';
-    if (days === 1) return '昨天';
-    return (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][t.getDay()];
-  }
+  function notifyLogRelTime(iso) { return LB.ui.notify.notifyLogRelTime(iso); }
+  function notifyLogDayLabel(iso) { return LB.ui.notify.notifyLogDayLabel(iso); }
 
   /* ============================================================
      彩纸礼花爆开（Confetti burst）· v307（陛下给的实现，内联进主脚本）
@@ -5423,18 +5281,7 @@
      陛下定：铃铛与日期行对齐、贴右边缘；「待办 N 条」胶囊保留；环形进度位置不动。
      必须放在 .hero-main 之外——窄屏它是 display:contents，放里面会被当成网格项参与布局。
      复用已有动作 shell-remind（不新增 data-act），未读数与顶栏角标同一口径。 */
-  function heroNotifyEntryHtml() {
-    if (mode === 'landing' || !cloud.user) return '';
-    const n = notifyLogUnreadCount();
-    const num = n > 99 ? '99+' : String(n);
-    return '<div class="hero-nc-slot">' +
-      '<button type="button" class="hero-nc-btn" data-act="shell-remind"' +
-        (n ? ' aria-label="通知中心，' + num + ' 条未读"' : ' aria-label="通知中心"') + '>' +
-        '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>' +
-        (n ? '<span class="hero-nc-badge">' + num + '</span>' : '') +
-      '</button>' +
-    '</div>';
-  }
+  function heroNotifyEntryHtml() { return LB.ui.notify.heroNotifyEntryHtml(); }
 
   /* Hero 入口的角标就地刷新：巡检写入 / 已读 / 全部已读之后都要跟着变。
      （render 时流水可能还是空的——巡检在 render 尾部才跑——所以不能只靠渲染） */
@@ -5455,96 +5302,14 @@
     btn.appendChild(el);
   }
 
-  function notifyCenterItemHtml(x) {
-    const cls = ['nc-item'];
-    if (!x.readAt) cls.push('is-unread');
-    if (x.doneAt) cls.push('is-done');
-    if (!x.doneAt && /已过点|已逾期/.test(String(x.title || ''))) cls.push('is-over');
-    const tag = x.doneAt ? '<em class="nc-tag done">已完成</em>'
-      : (/已过点/.test(String(x.title || '')) ? '<em class="nc-tag over">已过点</em>'
-        : (/已逾期/.test(String(x.title || '')) ? '<em class="nc-tag over">已逾期</em>' : ''));
-    return '<button type="button" class="' + cls.join(' ') + '" data-act="notify-item" data-id="' + esc(x.id) + '">' +
-      '<span class="nc-ico">' + icon(NOTIFY_KIND_ICON[x.kind] || 'today') + '</span>' +
-      '<span class="nc-main">' +
-        '<span class="nc-title"><span>' + esc(x.title) + '</span>' + tag + '</span>' +
-        '<span class="nc-body">' + esc(x.body || NOTIFY_VIEW_LABEL[x.view] || '') + '</span>' +
-      '</span>' +
-      '<span class="nc-side"><time class="nc-time">' + esc(notifyLogRelTime(x.at)) + '</time><i class="nc-dot"></i></span>' +
-    '</button>';
-  }
+  function notifyCenterItemHtml(x) { return LB.ui.notify.notifyCenterItemHtml(x); }
 
-  function notifyCenterHtml() {
-    const log = notifyLog();
-    const d = todayStr();
-    const suffix = '|' + d;
-    let live = [];
-    try { live = todayTodoItems(); } catch (e) { live = []; }
-    const liveOrder = {};
-    live.forEach(function (x, i) { liveOrder[x.key] = i; });
-
-    const all = log.items.slice();
-    const today = all.filter(function (x) { return String(x.id || '').slice(-suffix.length) === suffix; })
-      .sort(function (a, b) {
-        const da = !!a.doneAt, db = !!b.doneAt;
-        if (da !== db) return da ? 1 : -1;                 /* 未完成在前，已完成留档在后 */
-        const ia = liveOrder[a.key], ib = liveOrder[b.key];
-        if (ia !== undefined && ib !== undefined) return ia - ib;   /* 都未完成：按 todayTodoItems 的优先级 */
-        return String(b.at || '').localeCompare(String(a.at || ''));
-      });
-    const olderAll = all.filter(function (x) { return String(x.id || '').slice(-suffix.length) !== suffix; })
-      .sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
-    const olderShown = olderAll.slice(0, notifyCenterShown);
-    const rest = olderAll.length - olderShown.length;
-
-    let body = '';
-    if (today.length) body += '<div class="nc-group">今天</div>' + today.map(notifyCenterItemHtml).join('');
-    const buckets = [];
-    olderShown.forEach(function (x) {
-      const day = String(x.at || '').slice(0, 10);
-      let b = buckets[buckets.length - 1];
-      if (!b || b.day !== day) { b = { day: day, list: [] }; buckets.push(b); }
-      b.list.push(x);
-    });
-    buckets.forEach(function (b) {
-      body += '<div class="nc-group">' + esc(notifyLogDayLabel(b.list[0].at)) + '</div>' +
-        b.list.map(notifyCenterItemHtml).join('');
-    });
-    if (!body) {
-      body = '<div class="nc-empty"><b>还没有通知</b>今天该做的都做完了，有新的待处理事项会出现在这里。</div>';
-    } else {
-      body += '<div class="nc-note">流水保留最近 ' + NOTIFY_LOG_KEEP_DAYS + ' 天 · 最多 ' + NOTIFY_LOG_KEEP_MAX + ' 条</div>';
-    }
-
-    const unread = notifyLogUnreadCount();
-    return '<div class="nc-head">' +
-        '<h3>通知中心</h3>' +
-        '<span class="nc-count">' + live.length + ' 项未完成 · ' + unread + ' 条未读</span>' +
-        '<span class="nc-sp"></span>' +
-        '<button type="button" class="nc-readall" data-act="notify-readall"' + (unread ? '' : ' disabled') + '>全部已读</button>' +
-        '<button type="button" class="nc-x" data-act="close-modal" aria-label="关闭">' +
-          '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
-      '</div>' +
-      '<div class="nc-list">' + body + '</div>' +
-      '<div class="nc-foot"><button type="button" class="nc-more" data-act="notify-more"' + (rest ? '' : ' disabled') + '>' +
-        (rest ? '加载更早（还有 ' + rest + ' 条）' : '没有更早的了') + '</button></div>';
-  }
+  function notifyCenterHtml() { return LB.ui.notify.notifyCenterHtml(); }
 
   /* 面板开着时只重绘面板内容，不动整页（否则会打断滚动位置） */
-  function notifyCenterRefresh() {
-    const card = document.querySelector('#modal-root .nc-card');
-    if (!card) return;
-    card.innerHTML = notifyCenterHtml();
-  }
+  function notifyCenterRefresh() { return LB.ui.notify.notifyCenterRefresh(); }
 
-  function notifyCenterModal() {
-    if (mode === 'landing' || !cloud.user) { notify('info', '登录后可用'); return; }
-    notifyLogSync();                        /* 先补一次，保证面板是最新的 */
-    notifyCenterShown = NOTIFY_CENTER_PAGE;
-    openModal('<div class="modal-card nc-card" role="dialog" aria-label="通知中心">' + notifyCenterHtml() + '</div>');
-    /* 窄屏贴底成 bottom sheet 要改遮罩的摆放方式（CSS 无 :has 依赖，直接打类） */
-    const bd = document.querySelector('#modal-root .modal-backdrop');
-    if (bd) bd.classList.add('nc-backdrop');
-  }
+  function notifyCenterModal() { return LB.ui.notify.notifyCenterModal(); }
 
   /* 最多铺 3 条，剩下的折成「还有 N 条」——
      提醒来源从 3 类扩到 6 类之后，全铺开会把首屏整块顶下去 */
@@ -5593,66 +5358,20 @@
   const NOTIFY_SENT_KEY = 'lifeboard.notify.sent';
   const INSTALL_TIP_KEY = 'lifeboard.install.dismissed';
 
-  function notifySupported() {
-    return typeof Notification !== 'undefined'
-      && 'serviceWorker' in navigator
-      && typeof ServiceWorkerRegistration !== 'undefined'
-      && 'showNotification' in ServiceWorkerRegistration.prototype;
-  }
+  function notifySupported() { return LB.ui.notify.notifySupported(); }
 
-  function notifyWanted() {
-    try { return localStorage.getItem(NOTIFY_ON_KEY) === '1'; } catch (e) { return false; }
-  }
+  function notifyWanted() { return LB.ui.notify.notifyWanted(); }
 
   /* off / granted / denied / default / unsupported —— 设置页按这个改文案 */
-  function notifyState() {
-    if (!notifySupported()) return 'unsupported';
-    if (!notifyWanted()) return 'off';
-    return Notification.permission;
-  }
+  function notifyState() { return LB.ui.notify.notifyState(); }
 
-  function notifySentKeys() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(NOTIFY_SENT_KEY) || '{}');
-      return (raw && raw.d === todayStr() && Array.isArray(raw.keys)) ? raw.keys : [];
-    } catch (e) { return []; }
-  }
+  function notifySentKeys() { return LB.ui.notify.notifySentKeys(); }
 
-  function notifyMarkSent(keys) {
-    const all = notifySentKeys().concat(keys)
-      .filter((k, i, arr) => arr.indexOf(k) === i).slice(-40);
-    try {
-      localStorage.setItem(NOTIFY_SENT_KEY, JSON.stringify({ d: todayStr(), keys: all }));
-    } catch (e) {}
-  }
+  function notifyMarkSent(keys) { return LB.ui.notify.notifyMarkSent(keys); }
 
-  async function notifyEnable() {
-    if (!notifySupported()) { notify('warn', '这个浏览器不支持系统通知'); return; }
-    if (location.protocol !== 'https:' && !/^localhost$|^127\.0\.0\.1$/.test(location.hostname)) {
-      notify('warn', '系统通知需要 HTTPS 才能开启');
-      return;
-    }
-    let perm = Notification.permission;
-    if (perm === 'default') {
-      try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; }
-    }
-    if (perm !== 'granted') {
-      try { localStorage.removeItem(NOTIFY_ON_KEY); } catch (e) {}
-      render();
-      notify('warn', perm === 'denied' ? '浏览器拦下了通知，去站点设置里允许后再试' : '没有开启通知');
-      return;
-    }
-    try { localStorage.setItem(NOTIFY_ON_KEY, '1'); } catch (e) {}
-    render();
-    if (remindItems().length) await notifyPing(true);
-    notify('ok', '已开启 · 切到别的应用也会提醒');
-  }
+  async function notifyEnable() { return LB.ui.notify.notifyEnable(); }
 
-  function notifyDisable() {
-    try { localStorage.removeItem(NOTIFY_ON_KEY); } catch (e) {}
-    render();
-    notify('ok', '已关闭系统通知');
-  }
+  function notifyDisable() { return LB.ui.notify.notifyDisable(); }
 
   /* force=true 时忽略「今天已经发过」，用于刚给权限时立刻验证一次 */
   /* v211：浏览器通知也套同一份文案模板。remindItems 的条目只有 key/text/view，
@@ -5669,75 +5388,11 @@
   }
 
   /* 板块的浏览器渠道：关掉就不弹本地通知（服务端不发送，这一列只由前端消费） */
-  function notifyBrowserChannelOn(kind) {
-    const b = (notifyRoute && notifyRoute.boards) ? notifyRoute.boards[kind] : null;
-    if (!b || !b.channels) return true;
-    return b.channels.browser !== false;
-  }
+  function notifyBrowserChannelOn(kind) { return LB.ui.notify.notifyBrowserChannelOn(kind); }
 
-  function notifyBrowserTpl(it) {
-    const kind = remindKind(it);
-    const t = notifyRoute && notifyRoute.templates;
-    const scene = (t && t.scenes) ? t.scenes[kind] : null;
-    if (!scene) return { title: '明序', body: String(it.text || '') };
-    const vars = {
-      '{标题}': '明序',
-      '{正文}': String(it.text || ''),
-      '{时间}': '',
-      '{类目}': (notifyRoute.kinds && notifyRoute.kinds[kind]) || '',
-      '{场景}': notifyBoardName(kind),
-      '{来源}': kind,
-      '{功能}': notifyBoardName(kind),
-      '{优先级}': '',
-      '{浏览器文案}': String(it.text || ''),
-      '{服药方式}': String(it.mealText || ''),
-      /* v258：浏览器本地通知是按类目聚合的（「N 次用药待服」），拿不到单味药名，留空 */
-      '{药品名称}': ''
-    };
-    const apply = function (s) {
-      return String(s || '').replace(/\{[^{}]+\}/g, function (m) {
-        return vars[m] !== undefined ? vars[m] : m;
-      });
-    };
-    return {
-      title: apply(scene.title) || '明序',
-      body: apply(scene.browser || scene.body || '') || String(it.text || '')
-    };
-  }
+  function notifyBrowserTpl(it) { return LB.ui.notify.notifyBrowserTpl(it); }
 
-  async function notifyPing(force) {
-    if (!notifySupported() || !notifyWanted() || Notification.permission !== 'granted') return;
-    if (mode === 'landing' || !cloud.user || remindDismissedOn()) return;
-    if (notifyRoute === undefined) {
-      await notifyRouteLoad();   /* 通知可能先于打开通知路由页，先静默取一次板块配置 */
-    }
-    const sent = notifySentKeys();
-    const items = remindItems().filter(function (i) {
-      if (!force && sent.indexOf(i.key) >= 0) return false;
-      /* force = 授权后的验证推送，不受渠道开关限制；日常通知按板块浏览器渠道过滤 */
-      return force || notifyBrowserChannelOn(remindKind(i));
-    });
-    if (!items.length) return;
-    let reg = null;
-    try { reg = await navigator.serviceWorker.ready; } catch (e) { return; }
-    if (!reg || typeof reg.showNotification !== 'function') return;
-    items.slice(0, 3).forEach(it => {
-      try {
-        const nt = notifyBrowserTpl(it);
-        const p = reg.showNotification(nt.title, {
-          body: nt.body,
-          tag: it.key,
-          icon: './icons/icon-192.png',
-          badge: './icons/icon-192.png',
-          data: { view: it.view }
-        });
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch (e) { /* 被系统限制时静默跳过，不影响页面本身 */ }
-    });
-    /* 标记全部而不是只标记发出去的 3 条：否则 60 秒后的下一次检查
-       会把剩下几条当成新的补发一遍，连着弹两轮 */
-    notifyMarkSent(items.map(i => i.key));
-  }
+  async function notifyPing(force) { return LB.ui.notify.notifyPing(force); }
 
   /* ---------- 装到主屏 ---------- */
   let deferredInstall = null;
@@ -8724,30 +8379,14 @@
     report: { wecom: true, mail: false, browser: true }
   };
 
-  function notifyBoardChannels(bid) {
-    const b = (notifyRoute && notifyRoute.boards && notifyRoute.boards[bid]) || null;
-    const def = NOTIFY_BOARD_FALLBACK[bid] || { wecom: true, mail: false, browser: true };
-    if (!b || !b.channels) return { ch: def, synced: false };
-    return { ch: b.channels, synced: true };
-  }
+  function notifyBoardChannels(bid) { return LB.ui.notify.notifyBoardChannels(bid); }
 
   /* 模块页只提交自己那一个板块；后端按已存值合并，其他板块不受影响。
      notifyRoute 没加载过要先拉（否则保存成功也无法回填，弹窗会读不到刚存的值）。 */
-  async function saveModuleNotifyChannels(bid, ch) {
-    if (notifyRoute === undefined) await notifyRouteLoad();
-    const payload = { boards: {} };
-    payload.boards[bid] = { channels: ch };
-    const r = await cloudApi('notify_prefs_save', payload);
-    if (r && r.boards && notifyRoute) notifyRoute.boards = r.boards;
-    return true;
-  }
+  async function saveModuleNotifyChannels(bid, ch) { return LB.ui.notify.saveModuleNotifyChannels(bid, ch); }
 
   /* 运动实例的通知设置（真源：boards.move.instances）。没存过返回 null，调用方用默认值 */
-  function notifyMoveInstance(sportId) {
-    const inst = (notifyRoute && notifyRoute.boards && notifyRoute.boards.move &&
-      notifyRoute.boards.move.instances && notifyRoute.boards.move.instances[sportId]) || null;
-    return inst && typeof inst === 'object' ? inst : null;
-  }
+  function notifyMoveInstance(sportId) { return LB.ui.notify.notifyMoveInstance(sportId); }
 
   /* 运动弹窗保存实例设置：只提交这一个运动，其他实例不受影响 */
   async function saveMoveInstance(sportId, on, chOn) {
@@ -8774,85 +8413,23 @@
   const NOTIFY_CHAN_CN = { wecom: '企业微信', mail: '邮件', browser: '浏览器' };
 
   /* ① 渠道配置检测（同步版：只看已经加载好的配置） */
-  function notifyChannelState(ch) {
-    if (ch === 'browser') {
-      if (typeof Notification === 'undefined') {
-        return { ok: false, reason: '这个浏览器不支持系统通知，换 Chrome / Edge 试试' };
-      }
-      const p = Notification.permission;
-      if (p === 'granted') return { ok: true };
-      if (p === 'denied') {
-        return { ok: false, denied: true, reason: '浏览器通知已被系统拦截，请到浏览器设置里允许本站通知' };
-      }
-      return { ok: false, reason: '还没开启浏览器通知，请到「配置」页的通知设置里开启' };
-    }
-    if (ch === 'wecom') {
-      if (!pushCfg) return { ok: false, pending: true, reason: '企业微信配置还没读出来，请稍后再试' };
-      if (pushCfg.enabled && pushCfg.webhook) return { ok: true };
-      return { ok: false, reason: '还没配置企业微信机器人地址，请到「配置」页的通知设置里填写' };
-    }
-    if (ch === 'mail') {
-      if (!mailCfg) return { ok: false, pending: true, reason: '邮箱配置还没读出来，请稍后再试' };
-      if (mailCfg.enabled && mailCfg.host && mailCfg.user && mailCfg.hasSecret) return { ok: true };
-      return { ok: false, reason: '还没配置邮箱与授权码，请到「配置」页的通知设置里填写' };
-    }
-    return { ok: true };
-  }
+  function notifyChannelState(ch) { return LB.ui.notify.notifyChannelState(ch); }
 
   /* ① 异步版：先把配置拉下来再判（第一次用时） */
-  async function notifyChannelReady(ch) {
-    if (ch === 'wecom' && pushCfg === undefined) await pushLoad();
-    if (ch === 'mail' && mailCfg === undefined) await mailLoad();
-    return notifyChannelState(ch);
-  }
+  async function notifyChannelReady(ch) { return LB.ui.notify.notifyChannelReady(ch); }
 
   /* ②③ 板块层：板块启用 + 该渠道在板块里开着 */
-  function notifyBoardGate(bid, ch) {
-    const def = NOTIFY_BOARDS.filter(function (b) { return b.id === bid; })[0];
-    const name = def ? def.name : '该功能';
-    const row = (notifyRoute && notifyRoute.boards && notifyRoute.boards[bid]) || null;
-    /* 模块类板块（用药/喝水/运动/478/戒烟）的「启用」派生自功能模块开关 */
-    if (def && def.module) {
-      if (!isModuleOn(def.module)) {
-        return { ok: false, target: 'notifyroute', reason: name + '功能未开启通知，请前往通知路由开启通知' };
-      }
-    } else if (row && row.on === false) {
-      return { ok: false, target: 'notifyroute', reason: name + '功能未开启通知，请前往通知路由开启通知' };
-    }
-    const bch = (row && row.channels) || null;
-    if (bch && bch[ch] === false) {
-      return { ok: false, target: 'notifyroute',
-        reason: '该通知渠道（' + (NOTIFY_CHAN_CN[ch] || ch) + '）未启用，请前往通知路由开启此通知渠道' };
-    }
-    return { ok: true };
-  }
+  function notifyBoardGate(bid, ch) { return LB.ui.notify.notifyBoardGate(bid, ch); }
 
   /* 拦下时的提示：带「去开启」按钮（target 为空 = 站内没法解决，不给按钮） */
-  function notifyGateToast(reason, target) {
-    if (!target) { notify('warn', reason, '', { life: 6500 }); return; }
-    notify('warn', reason, '', { life: 6500, act: { label: '去开启', fn: function () { goView(target); } } });
-  }
+  function notifyGateToast(reason, target) { return LB.ui.notify.notifyGateToast(reason, target); }
 
   /* 这枚勾选属于哪个板块（五个条目弹窗 + 三个模块页共用） */
-  function notifyChannelBoardOf(el) {
-    if (!el || !el.closest) return '';
-    const host = el.closest('#med-form,#task-form,#habit-form,#cd-form,#money-form,' +
-      '#water-notify-form,#breathe-notify-form,#move-sport-body');
-    const id = host ? (host.id || '') : '';
-    const map = {
-      'med-form': 'med', 'task-form': 'task', 'habit-form': 'habit',
-      'cd-form': 'countdown', 'money-form': 'debt',
-      'water-notify-form': 'water', 'breathe-notify-form': 'breathe', 'move-sport-body': 'move'
-    };
-    return map[id] || '';
-  }
+  function notifyChannelBoardOf(el) { return LB.ui.notify.notifyChannelBoardOf(el); }
 
   /* 取消勾选：派发一次 change，让习惯弹窗的 schedDraft 跟着更新
      （习惯弹窗的渠道存草稿，不派发的话勾选被取消但草稿还留着旧值） */
-  function notifyUncheck(el) {
-    el.checked = false;
-    try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
-  }
+  function notifyUncheck(el) { return LB.ui.notify.notifyUncheck(el); }
 
   /* 勾选渠道 → 过三道门；不过就取消勾选并提示（文档级委托，五处弹窗一起生效） */
   /* v268：站点邮件模板的标题/正文一改就刷新预览（只重画预览区，不整页 render） */
@@ -8886,100 +8463,15 @@
   });
 
   /* 历史态修正：条目里存着的渠道，现在被板块拦下或渠道没配置 → 取消勾选 + 标黄说明 */
-  const notifyGuardedEls = new WeakSet();
-  function notifyChanWarnNote(el, item) {
-    const box = el.closest ? (el.closest('.chan-row') || el.parentElement) : null;
-    if (!box || !box.parentElement) return;
-    let note = box.parentElement.querySelector('.chan-warn');
-    if (!note) {
-      note = document.createElement('div');
-      note.className = 'chan-warn';
-      box.parentElement.appendChild(note);
-    }
-    let items = [];
-    try { items = JSON.parse(note.dataset.items || '[]'); } catch (e) { items = []; }
-    const key = item.ch;
-    if (!items.some(function (x) { return x.ch === key; })) items.push(item);
-    note.dataset.items = JSON.stringify(items);
-    note.textContent = '⚠ ' + items.map(function (x) {
-      return (NOTIFY_CHAN_CN[x.ch] || x.ch) + '：' + x.reason;
-    }).join('；') + '（已取消勾选）';
-  }
+  function notifyChanWarnNote(el, item) { return LB.ui.notify.notifyChanWarnNote(el, item); }
 
-  function notifyGuardChannelsIn(root) {
-    if (!root || !root.querySelectorAll) return;
-    const all = root.querySelectorAll('input[type="checkbox"][data-channel]');
-    const fresh = [];
-    all.forEach(function (el) {
-      if (notifyGuardedEls.has(el)) return;
-      notifyGuardedEls.add(el);
-      fresh.push(el);
-    });
-    if (!fresh.length) return;
-    /* 先做同步的两道（板块 + 已加载的配置），不等网络 */
-    fresh.forEach(function (el) {
-      const ch = String(el.dataset.channel || '');
-      const bid = notifyChannelBoardOf(el);
-      const g = notifyBoardGate(bid, ch);
-      if (!g.ok) {
-        notifyUncheck(el);
-        notifyChanWarnNote(el, { ch: ch, reason: g.reason });
-        return;
-      }
-      const st = notifyChannelState(ch);
-      if (!st.ok && !st.pending) {
-        notifyUncheck(el);
-        notifyChanWarnNote(el, { ch: ch, reason: st.reason });
-      }
-    });
-    /* 配置检测可能要拉接口，异步补一次（用户自己点过的不动，避免和点击打架） */
-    fresh.forEach(function (el) {
-      const ch = String(el.dataset.channel || '');
-      if (!el.checked) return;
-      notifyChannelReady(ch).then(function (st) {
-        if (st.ok) return;
-        if (el.dataset.notifyTouched === '1') return;
-        if (!el.isConnected) return;
-        notifyUncheck(el);
-        notifyChanWarnNote(el, { ch: ch, reason: st.reason });
-      });
-    });
-  }
+  function notifyGuardChannelsIn(root) { return LB.ui.notify.notifyGuardChannelsIn(root); }
 
   /* 任何带 [data-channel] 的区块一挂到页面上就自动过一遍门（弹窗、模块页都覆盖） */
-  let notifyGuardObserver = null;
-  function notifyWatchChannelGuards() {
-    if (notifyGuardObserver || !document.documentElement) return;
-    notifyGuardObserver = new MutationObserver(function (list) {
-      list.forEach(function (m) {
-        (m.addedNodes || []).forEach(function (n) {
-          if (!n || n.nodeType !== 1) return;
-          if (n.matches && n.matches('[data-channel]')) {
-            notifyGuardChannelsIn(n.parentElement || n);
-          } else if (n.querySelectorAll) {
-            if (n.querySelectorAll('[data-channel]').length) notifyGuardChannelsIn(n);
-          }
-        });
-      });
-    });
-    notifyGuardObserver.observe(document.documentElement, { childList: true, subtree: true });
-  }
-  notifyWatchChannelGuards();
+  function notifyWatchChannelGuards() { return LB.ui.notify.notifyWatchChannelGuards(); }
 
   /* 今日排程里有多少条会走这个渠道（关渠道前的提示用） */
-  function notifyItemsUsingChannel(ch) {
-    let n = 0;
-    (notifyPlan || []).forEach(function (it) {
-      const r = {
-        board: String(it.source || it.kind || ''),
-        sport: String(it.sport || ''),
-        channels: Array.isArray(it.channels) ? it.channels : null
-      };
-      const eff = notifyRowChannels(r);
-      if (eff.ch && eff.ch[ch]) n++;
-    });
-    return n;
-  }
+  function notifyItemsUsingChannel(ch) { return LB.ui.notify.notifyItemsUsingChannel(ch); }
   /* v125 站点邮件：管理员配一次，全站用于注册确认与找回密码 */
   let siteMailCfg;
   let siteMailReady = false;
@@ -9496,6 +8988,41 @@
     ['debt', '还款'], ['test', '测试消息']
   ];
 
+  /* 阶段 3 批 11a（v330）：通知域宿主依赖注入。
+     函数走 init 赋值；8 个 let 走 getter，notifyCenterShown 另给 setter（ACTIONS 15,135 也写）。
+     位置必须在本文件下方的 NOTIFY_BOARDS 之后——常量按值注入，提前读会命中 TDZ；
+     门禁观察器必须晚于本 init，否则起来时 NOTIFY_BOARDS 还没注入。 */
+  (function () {
+    const host = {
+      cloudApi: cloudApi, goView: goView, heroNotifyEntryRefresh: heroNotifyEntryRefresh,
+      icon: icon, isModuleOn: isModuleOn,
+      mailLoad: mailLoad, notify: notify, notifyBoardName: notifyBoardName,
+      notifyRouteLoad: notifyRouteLoad, notifyRowChannels: notifyRowChannels,
+      openModal: openModal, pushLoad: pushLoad, remindDismissedOn: remindDismissedOn,
+      remindItems: remindItems, remindKind: remindKind, render: render, save: save,
+      todayTodoItems: todayTodoItems, updateShell: updateShell,
+      NOTIFY_LOG_KEEP_DAYS: NOTIFY_LOG_KEEP_DAYS, NOTIFY_LOG_KEEP_MAX: NOTIFY_LOG_KEEP_MAX,
+      NOTIFY_CENTER_PAGE: NOTIFY_CENTER_PAGE,
+      NOTIFY_KIND_BY_VIEW: NOTIFY_KIND_BY_VIEW, NOTIFY_KIND_ICON: NOTIFY_KIND_ICON,
+      NOTIFY_VIEW_LABEL: NOTIFY_VIEW_LABEL, NOTIFY_MODULE_OF_VIEW: NOTIFY_MODULE_OF_VIEW,
+      NOTIFY_ON_KEY: NOTIFY_ON_KEY, NOTIFY_SENT_KEY: NOTIFY_SENT_KEY,
+      NOTIFY_BOARD_FALLBACK: NOTIFY_BOARD_FALLBACK, NOTIFY_CHAN_CN: NOTIFY_CHAN_CN,
+      NOTIFY_BOARDS: NOTIFY_BOARDS,
+      get notifyRoute() { return notifyRoute; },
+      get notifyPlan() { return notifyPlan; },
+      get pushCfg() { return pushCfg; },
+      get mailCfg() { return mailCfg; },
+      get notifyCenterShown() { return notifyCenterShown; },
+      set notifyCenterShown(v) { notifyCenterShown = v; },
+      get mode() { return mode; },
+      get view() { return view; },
+      get cloud() { return cloud; }
+    };
+    LB.ui.notify.init(host);
+  })();
+  /* 批 11a：原 8,967 的顶层裸调用移到这里——注入已完成，仍早于首次 render()；
+     行为等价，只装一个挂在 documentElement 的 MutationObserver。 */
+  notifyWatchChannelGuards();
   function notifyBoardName(id) {
     if (id === 'browser') return '浏览器';
     const hit = NOTIFY_BOARDS.filter(function (b) { return b.id === id; })[0];
@@ -15781,7 +15308,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=329', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=330', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

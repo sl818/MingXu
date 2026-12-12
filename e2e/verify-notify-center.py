@@ -176,6 +176,12 @@ try:
     src += '\n' + open(DOC + '/assets/core.js', encoding='utf-8').read()
 except OSError:
     pass
+# 阶段 3 批 11a（v330）：通知日志 / 中心 / 渠道 / 门禁搬入 assets/ui/notify.js。
+# 同上一条，只改取源——「Hero 入口刷新挂三处」的调用点已随 notifyLogSync / MarkRead / ReadAll 一起搬走。
+try:
+    src += '\n' + open(DOC + '/assets/ui/notify.js', encoding='utf-8').read()
+except OSError:
+    pass
 if run('static'):
     rec('normalizeState 里有 notifyLog', 'data.notifyLog = notifyLogNorm(data.notifyLog);' in src)
     rec('repairBackup 的 out 里有 notifyLog', 'notifyLog: notifyLogNorm(data.notifyLog),' in src)

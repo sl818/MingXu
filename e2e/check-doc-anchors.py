@@ -145,11 +145,12 @@ def main():
     # 阶段 3 批 8（v327）：任务看板域搬入 assets/ui/task.js。同上，只改取源。
     # 阶段 3 批 9（v328）：习惯域搬入 assets/ui/habit.js。同上，只改取源。
     # 阶段 3 批 10（v329）：运动域搬入 assets/ui/move.js。同上，只改取源。
+    # 阶段 3 批 11a（v330）：通知域（中心/日志/渠道/门禁）搬入 assets/ui/notify.js。同上，只改取源。
     for rel in ('assets/tools.js', 'assets/domain/domain.js', 'assets/ui/essay.js',
                 'assets/ui/breathe.js', 'assets/ui/water.js', 'assets/ui/calendar.js',
                 'assets/ui/money.js', 'assets/ui/health.js', 'assets/ui/stats.js',
                 'assets/ui/quit.js', 'assets/ui/task.js', 'assets/ui/habit.js',
-                'assets/ui/move.js'):
+                'assets/ui/move.js', 'assets/ui/notify.js'):
         p = os.path.join(ROOT, *rel.split('/'))
         if os.path.exists(p):
             all_code += load(p)
