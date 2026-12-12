@@ -1,7 +1,7 @@
 /* 明序 PWA Service Worker
    只缓存页面外壳和图标；api.php 永远走网络，避免缓存账号数据。 */
 /* 带 ?v= 的资源：HTML 的 ?v= 与本文的 VER 必须是同一个数字串，发版时一起改 */
-const VER = '328';
+const VER = '329';
 const CACHE = 'lifeboard-shell-v' + VER;   /* 派生，不手写；必须在 VER 之后，const 无提升 */
 const ASSETS = [
   './',
@@ -23,6 +23,7 @@ const ASSETS = [
   './assets/ui/quit.js?v=' + VER,
   './assets/ui/task.js?v=' + VER,
   './assets/ui/habit.js?v=' + VER,
+  './assets/ui/move.js?v=' + VER,
   './icons/logo.svg',
   './icons/logo-compact.svg',
   './icons/favicon-32.png',
