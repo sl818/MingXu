@@ -12,7 +12,9 @@
 |---|---|
 | `index.html` | **15,337 行** · `?v=330` **18 处** · `APP_VERSION` **v330** |
 | `notify.js` | **839 行** · **38 函数** · **39 导出键** |
-| **11b 候选** | **43 函数 / 1,018 行**（`viewNotifyRoute` 是 **146 行**的视图入口，**不是巨型函数**） |
+| **11b 候选** | **43 函数 / 1,018 行**（`viewNotifyRoute` **10,043–10,188 / 146 行**视图入口，**不是巨型函数**）
+
+> **⚠ 行号是 11a 落地后实测**（比 11a 前整体前移 473 行）。执行前必须 `grep -n` 复测，别用批 11 提示词里的旧值。 |
 | **11b 双向 `let`** | **4 个**：`notifyRoute` / `siteMailTpl` / `nrActiveItem` / `notifyHistory` |
 
 **版本**：`v331`，**21 点不变**（`?v=331` 18 处 + `APP_VERSION` + SW `VER='331'` + `CACHE` 派生）。
@@ -47,10 +49,10 @@ function notifyBoardName(...) { ... }  // 11b 的真身
 
 | let | 写点 |
 |---|---|
-| `notifyRoute` | `notifyRouteLoad`(9,511/9,537) |
-| `siteMailTpl` | `notifyRouteLoad`(9,529/9,533) + `notifySiteTplSave`/`Reset`(10,442/10,453) |
-| `nrActiveItem` | 宿主 ACTIONS(14,845/14,855) |
-| `notifyHistory` | `notifyHistoryLoad`(9,551/9,553) + 宿主 ACTIONS(14,850) |
+| `notifyRoute` | 9,038 / 9,064（`notifyRouteLoad` 内） |
+| `siteMailTpl` | 9,056 / 9,060（`notifyRouteLoad` 内） |
+| `nrActiveItem` | 14,372（宿主 ACTIONS） |
+| `notifyHistory` | 9,078 / 9,080（`notifyHistoryLoad` 内）+ 14,377（宿主 ACTIONS） |
 
 **`init` 只校验「setter 存在」，不校验语义**——所以 4 个都必须端到端验证「操作后立即生效」：
 
