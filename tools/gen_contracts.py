@@ -40,8 +40,8 @@ _boot.py / _fixture.py 两个下划线开头的辅助模块；.mjs 与 php 单�
     `pg.on(` / `page.once(` / `pg.wait_for_function(` / `Object.assign(` 里的 `.name`
     是方法名，不是类名；判据是「点号前是标识符或 `)`，点号后紧跟 `(`」，
     因此 `.pip.on` / `.hc-btn.yes.on` / `:not(.on)` 这些真实类名一律保留。
-  - 源码检索范围：index.html、assets/app.css、assets/theme-v2.css
-    （assets/ 下只有这两个 css，无其他样式文件）
+  - 源码检索范围：index.html、assets/app.css、assets/theme-v2.css、assets/ui/*.js
+    （v331 起纳入 ui 模块；此前只扫前三个，搬迁后 valid 会假性下跌）
   - 通用状态类（`generic` 字段，见 generic_keys）：`.on` / `.done` / `.ok` / `.is-today`
     这类「跨组件开关标记」在测试里从不当独立选择器用，只做复合体后缀。
     它们**照旧入表、tests 照旧记全**，只打一个 generic 标记 —— 是否忽略由
@@ -78,6 +78,19 @@ E2E = os.path.join(ROOT, 'e2e')
 OUT = os.path.join(E2E, 'contracts.json')
 KNOWN_RED = os.path.join(ROOT, 'tools', 'e2e-known-red.txt')
 SOURCES = ['index.html', os.path.join('assets', 'app.css'), os.path.join('assets', 'theme-v2.css')]
+# 阶段 3（v330 起）界面函数搬进 assets/ui/*.js，选择器与 class 也随之出走；
+# 只扫 index.html + css 会把它们全判成 missing（v331 实测 valid 132 → 107）。这里动态补齐。
+UI_DIR = os.path.join('assets', 'ui')
+
+
+def source_files():
+    files = list(SOURCES)
+    ui_abs = os.path.join(ROOT, UI_DIR)
+    if os.path.isdir(ui_abs):
+        for fn in sorted(os.listdir(ui_abs)):
+            if fn.endswith('.js'):
+                files.append(os.path.join(UI_DIR, fn))
+    return files
 
 # 文档 §4.1 点名的 13 个已知 missing。它们的存在本身就是结论（JS 拼串），
 # 既不是错误也不许手工删；生成后逐一核对是否真的落在 missing 里。
@@ -401,9 +414,9 @@ def string_literals(path):
 # ---------------------------------------------------------------- 2. 源码侧索引
 
 def build_source_index():
-    """扫 index.html + 两个 css，建「名字 → 命中位置」索引。一遍过，不按令牌重扫。"""
+    """扫 index.html + 两个 css + assets/ui/*.js，建「名字 → 命中位置」索引。一遍过，不按令牌重扫。"""
     idx = {'class': {}, 'id': {}, 'act': {}, 'attr': {}, 'all_class': set()}
-    for rel in SOURCES:
+    for rel in source_files():
         path = os.path.join(ROOT, rel)
         if not os.path.isfile(path):
             continue

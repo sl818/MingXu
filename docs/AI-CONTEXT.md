@@ -27,9 +27,9 @@
 | 项目 | 实测值 |
 | --- | --- |
 | 代码版本 | **v331**（`APP_VERSION`） |
-| `index.html` 行数 | 14,310 |
+| `index.html` 行数 | 14,309 |
 | 模块级函数 | 854（有注释 311，覆盖率 36%） |
-| `data-act` 键 | 95（在 ACTIONS 表找到 handler 95，100%） |
+| `data-act` 键 | 258（在 ACTIONS 表找到 handler 258，100%） |
 | `state` 顶层字段 | 27 |
 | 主 IIFE 起点 | 第 131 行 |
 | `render()` | 第 10023 行 |
@@ -147,8 +147,8 @@
 @@AUTO:DATAACTS@@
 | 项目 | 值 |
 | --- | --- |
-| data-act 键总数 | 95 |
-| 在 ACTIONS 表找到 handler | 95 |
+| data-act 键总数 | 258 |
+| 在 ACTIONS 表找到 handler | 258 |
 | 无 handler（可疑死键） | 0 |
 
 全部键都有 handler，没有可疑死键。

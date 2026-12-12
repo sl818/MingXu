@@ -213,14 +213,40 @@ def scan_actions(lines):
     return keys
 
 
+def _act_key(line):
+    """从一行里取 data-act 字面量键；拼串（以 + 开头 / 含单引号）不算。"""
+    out = []
+    for m in RE_DATA_ACT.finditer(line):
+        key = m.group(1)
+        if key and not key.startswith('+') and "'" not in key:
+            out.append(key)
+    return out
+
+
 def scan_data_acts(lines):
-    """扫描全文出现的 data-act 值。"""
+    """扫描全文出现的 data-act 值。
+
+    阶段 3（v330 起）函数搬进 assets/ui/*.js 后，模板串里的 data-act 字面量也随函数出走了，
+    只扫 index.html 会让计数持续虚降（v331 实测 95）。这里一并扫 ui 目录，
+    位置记成 `assets/ui/x.js:NNN`，与 index.html 的纯行号并列（同一列「位置」）。
+    """
     found = {}
     for i, line in enumerate(lines):
-        for m in RE_DATA_ACT.finditer(line):
-            key = m.group(1)
-            if key and not key.startswith('+') and "'" not in key:
-                found.setdefault(key, i + 1)
+        for key in _act_key(line):
+            found.setdefault(key, str(i + 1))
+    ui_dir = os.path.join(ROOT, 'assets', 'ui')
+    if os.path.isdir(ui_dir):
+        for fn in sorted(os.listdir(ui_dir)):
+            if not fn.endswith('.js'):
+                continue
+            rel = 'assets/ui/' + fn
+            try:
+                sub = read_lines(os.path.join(ui_dir, fn))
+            except OSError:
+                continue
+            for i, line in enumerate(sub):
+                for key in _act_key(line):
+                    found.setdefault(key, '`%s`:%d' % (rel, i + 1))
     return found
 
 
@@ -282,8 +308,15 @@ def scan_map_tests():
 
 # ---------------------------------------------------------------- 渲染
 
+def count_lines(lines):
+    """read_lines 按 \\n 切分，文件以换行结尾时会多出一个空元素；行数以 wc -l 为准。"""
+    n = len(lines)
+    if n and lines[-1] == '':
+        n -= 1
+    return n
+
+
 def render_facts(lines, funcs, actions, data_acts, fields):
-    n_lines = len(lines)
     total_act = len(data_acts)
     mapped = sum(1 for k in data_acts if k in actions)
     comment_cov = sum(1 for _, _, _, d in funcs if d)
@@ -303,7 +336,7 @@ def render_facts(lines, funcs, actions, data_acts, fields):
     out.append('| 项目 | 实测值 |')
     out.append('| --- | --- |')
     out.append('| 代码版本 | **%s**（`APP_VERSION`） |' % (ver or '?'))
-    out.append('| `index.html` 行数 | %s |' % format(n_lines, ','))
+    out.append('| `index.html` 行数 | %s |' % format(count_lines(lines), ','))
     out.append('| 模块级函数 | %d（有注释 %d，覆盖率 %d%%） |'
                % (len(funcs), comment_cov, round(comment_cov * 100 / max(len(funcs), 1))))
     out.append('| `data-act` 键 | %d（在 ACTIONS 表找到 handler %d，%d%%） |'
@@ -369,9 +402,9 @@ def render_funcs(funcs):
 
 
 def render_data_acts(data_acts, actions):
-    out = ['| data-act | 行号 | ACTIONS 有 handler |', '| --- | --- | --- |']
+    out = ['| data-act | 位置 | ACTIONS 有 handler |', '| --- | --- | --- |']
     for key in sorted(data_acts):
-        out.append('| `%s` | %d | %s |' % (key, data_acts[key], '是' if key in actions else '**否**'))
+        out.append('| `%s` | %s | %s |' % (key, data_acts[key], '是' if key in actions else '**否**'))
     return '\n'.join(out)
 
 

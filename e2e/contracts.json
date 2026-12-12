@@ -1,46 +1,61 @@
 {
   "attrs": {
     "[data-b=\"med\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1088",
+        "assets/ui/notify.js:1100"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-b=\"task\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1088",
+        "assets/ui/notify.js:1100"
+      ],
       "kind": "attr",
       "refs": 6,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-b=\"water\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1088",
+        "assets/ui/notify.js:1100"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-ch=\"mail\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1088",
+        "assets/ui/notify.js:1125"
+      ],
       "kind": "attr",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-ch=\"wecom\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1088",
+        "assets/ui/notify.js:1125"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
@@ -49,7 +64,9 @@
       "found_in": [
         "index.html:8446",
         "index.html:8470",
-        "index.html:10987"
+        "index.html:10987",
+        "assets/ui/calendar.js:402",
+        "assets/ui/calendar.js:496"
       ],
       "kind": "attr",
       "refs": 1,
@@ -62,7 +79,9 @@
       "found_in": [
         "index.html:8446",
         "index.html:8470",
-        "index.html:10987"
+        "index.html:10987",
+        "assets/ui/calendar.js:402",
+        "assets/ui/calendar.js:496"
       ],
       "kind": "attr",
       "refs": 2,
@@ -75,7 +94,9 @@
       "found_in": [
         "index.html:8446",
         "index.html:8470",
-        "index.html:10987"
+        "index.html:10987",
+        "assets/ui/calendar.js:402",
+        "assets/ui/calendar.js:496"
       ],
       "kind": "attr",
       "refs": 6,
@@ -87,7 +108,9 @@
     },
     "[data-cm-del]": {
       "found_in": [
-        "assets/app.css:4895"
+        "assets/app.css:4895",
+        "assets/ui/task.js:883",
+        "assets/ui/task.js:948"
       ],
       "kind": "attr",
       "refs": 1,
@@ -97,37 +120,49 @@
       ]
     },
     "[data-cm-edit]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:882",
+        "assets/ui/task.js:957"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
     },
     "[data-cm-save]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:972",
+        "assets/ui/task.js:975"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
     },
     "[data-color=\"#a78bd0\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:395",
+        "assets/ui/calendar.js:528"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-countdown.py"
       ]
     },
     "[data-d=\"6\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:378",
+        "assets/ui/move.js:1465"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "verify-move-flow-v181.py",
@@ -137,7 +172,10 @@
     "[data-date=\"2026-10-20\"]": {
       "found_in": [
         "index.html:6120",
-        "index.html:12788"
+        "index.html:12788",
+        "assets/ui/calendar.js:587",
+        "assets/ui/calendar.js:609",
+        "assets/ui/calendar.js:742"
       ],
       "kind": "attr",
       "refs": 1,
@@ -149,7 +187,10 @@
     "[data-date=\"2026-10-30\"]": {
       "found_in": [
         "index.html:6120",
-        "index.html:12788"
+        "index.html:12788",
+        "assets/ui/calendar.js:587",
+        "assets/ui/calendar.js:609",
+        "assets/ui/calendar.js:742"
       ],
       "kind": "attr",
       "refs": 1,
@@ -161,7 +202,10 @@
     "[data-date=\"2026-11-20\"]": {
       "found_in": [
         "index.html:6120",
-        "index.html:12788"
+        "index.html:12788",
+        "assets/ui/calendar.js:587",
+        "assets/ui/calendar.js:609",
+        "assets/ui/calendar.js:742"
       ],
       "kind": "attr",
       "refs": 1,
@@ -172,7 +216,11 @@
     },
     "[data-day=\"0\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 2,
@@ -184,7 +232,11 @@
     },
     "[data-day=\"1\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 1,
@@ -195,7 +247,11 @@
     },
     "[data-day=\"2\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 1,
@@ -206,7 +262,11 @@
     },
     "[data-day=\"2026-10-18\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 2,
@@ -217,7 +277,11 @@
     },
     "[data-day=\"2026-10-24\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 4,
@@ -228,7 +292,11 @@
     },
     "[data-day=\"2026-10-26\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 1,
@@ -239,7 +307,11 @@
     },
     "[data-day=\"3\"]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 1,
@@ -250,7 +322,11 @@
     },
     "[data-day]": {
       "found_in": [
-        "index.html:10929"
+        "index.html:10929",
+        "assets/ui/habit.js:955",
+        "assets/ui/money.js:991",
+        "assets/ui/task.js:168",
+        "assets/ui/task.js:1434"
       ],
       "kind": "attr",
       "refs": 5,
@@ -263,7 +339,10 @@
     "[data-delta=\"-1\"]": {
       "found_in": [
         "index.html:6382",
-        "index.html:6384"
+        "index.html:6384",
+        "assets/ui/calendar.js:632",
+        "assets/ui/calendar.js:634",
+        "assets/ui/calendar.js:778"
       ],
       "kind": "attr",
       "refs": 8,
@@ -280,7 +359,10 @@
     "[data-delta=\"1\"]": {
       "found_in": [
         "index.html:6382",
-        "index.html:6384"
+        "index.html:6384",
+        "assets/ui/calendar.js:632",
+        "assets/ui/calendar.js:634",
+        "assets/ui/calendar.js:778"
       ],
       "kind": "attr",
       "refs": 2,
@@ -293,7 +375,10 @@
     "[data-dir=\"-1\"]": {
       "found_in": [
         "index.html:6307",
-        "index.html:6309"
+        "index.html:6309",
+        "assets/ui/money.js:327",
+        "assets/ui/money.js:563",
+        "assets/ui/money.js:565"
       ],
       "kind": "attr",
       "refs": 3,
@@ -306,7 +391,10 @@
     "[data-dir=\"1\"]": {
       "found_in": [
         "index.html:6307",
-        "index.html:6309"
+        "index.html:6309",
+        "assets/ui/money.js:327",
+        "assets/ui/money.js:563",
+        "assets/ui/money.js:565"
       ],
       "kind": "attr",
       "refs": 3,
@@ -318,64 +406,88 @@
       ]
     },
     "[data-dtp-clear]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1414",
+        "assets/ui/task.js:1452"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-drawer.py"
       ]
     },
     "[data-dtp-mode]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1413",
+        "assets/ui/task.js:1441",
+        "assets/ui/task.js:1605"
+      ],
       "kind": "attr",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-drawer.py"
       ]
     },
     "[data-dtp-ok]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1415",
+        "assets/ui/task.js:1451"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-drawer.py"
       ]
     },
     "[data-dtp-time]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1405",
+        "assets/ui/task.js:1424",
+        "assets/ui/task.js:1532",
+        "assets/ui/task.js:1572",
+        "assets/ui/task.js:1607"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-drawer.py"
       ]
     },
     "[data-dtp=\"range\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1194",
+        "assets/ui/task.js:1202",
+        "assets/ui/task.js:1315"
+      ],
       "kind": "attr",
       "refs": 6,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-drawer.py"
       ]
     },
     "[data-fk2=\"daily\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1455"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
     },
     "[data-fk2=\"weekly\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1455"
+      ],
       "kind": "attr",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "verify-move-compat-v176.py",
@@ -385,28 +497,37 @@
       ]
     },
     "[data-fld=\"heart\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1519",
+        "assets/ui/move.js:1642"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
     },
     "[data-fld=\"pace\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1519",
+        "assets/ui/move.js:1642"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
     },
     "[data-fld]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1519",
+        "assets/ui/move.js:1642"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-full-v185.py",
         "verify-move-modes-v179.py"
@@ -414,7 +535,8 @@
     },
     "[data-follow-all]": {
       "found_in": [
-        "index.html:10880"
+        "index.html:10880",
+        "assets/ui/habit.js:706"
       ],
       "kind": "attr",
       "refs": 3,
@@ -425,7 +547,9 @@
     },
     "[data-follow=\"0\"]": {
       "found_in": [
-        "index.html:10897"
+        "index.html:10897",
+        "assets/ui/habit.js:692",
+        "assets/ui/habit.js:1007"
       ],
       "kind": "attr",
       "refs": 1,
@@ -435,19 +559,29 @@
       ]
     },
     "[data-hid=\"h_qm\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:122",
+        "assets/ui/habit.js:226",
+        "assets/ui/habit.js:390",
+        "assets/ui/habit.js:556"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-habit-daytip.py"
       ]
     },
     "[data-hid]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:122",
+        "assets/ui/habit.js:226",
+        "assets/ui/habit.js:390",
+        "assets/ui/habit.js:556"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-habit-sched.py"
       ]
@@ -840,28 +974,43 @@
       ]
     },
     "[data-k=\"fest\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-countdown.py"
       ]
     },
     "[data-k=\"rope\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-lock-v183.py"
       ]
     },
     "[data-k=\"run\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 9,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "shot-compare-v184.py",
@@ -874,19 +1023,29 @@
       ]
     },
     "[data-k=\"steps\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
     },
     "[data-k=\"strength\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-lock-v183.py",
         "verify-move-modes-v179.py",
@@ -894,28 +1053,43 @@
       ]
     },
     "[data-k=\"swim\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
     },
     "[data-k=\"walk\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
     },
     "[data-k=\"yoga\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:386",
+        "assets/ui/move.js:1368",
+        "assets/ui/move.js:1541",
+        "assets/ui/move.js:2102"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-v170.py"
       ]
@@ -923,7 +1097,9 @@
     "[data-key=\"avalanche\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 1,
@@ -935,7 +1111,9 @@
     "[data-key=\"breathe\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 1,
@@ -947,7 +1125,9 @@
     "[data-key=\"countdown\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 4,
@@ -960,7 +1140,9 @@
     "[data-key=\"custom\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 1,
@@ -972,7 +1154,9 @@
     "[data-key=\"money\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 2,
@@ -984,7 +1168,9 @@
     "[data-key=\"snowball\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 2,
@@ -996,7 +1182,9 @@
     "[data-key=\"water\"]": {
       "found_in": [
         "index.html:8932",
-        "index.html:11304"
+        "index.html:11304",
+        "assets/ui/money.js:282",
+        "assets/ui/quit.js:341"
       ],
       "kind": "attr",
       "refs": 3,
@@ -1039,19 +1227,29 @@
       ]
     },
     "[data-m=\"html\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1214",
+        "assets/ui/notify.js:1216",
+        "assets/ui/notify.js:1684",
+        "assets/ui/notify.js:1686"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-m=\"plain\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1214",
+        "assets/ui/notify.js:1216",
+        "assets/ui/notify.js:1684",
+        "assets/ui/notify.js:1686"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
@@ -1061,7 +1259,8 @@
         "index.html:2459",
         "index.html:2591",
         "index.html:9374",
-        "index.html:9375"
+        "index.html:9375",
+        "assets/ui/calendar.js:236"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1075,7 +1274,8 @@
         "index.html:2459",
         "index.html:2591",
         "index.html:9374",
-        "index.html:9375"
+        "index.html:9375",
+        "assets/ui/calendar.js:236"
       ],
       "kind": "attr",
       "refs": 6,
@@ -1475,19 +1675,26 @@
       ]
     },
     "[data-off-custom]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:744",
+        "assets/ui/health.js:829",
+        "assets/ui/health.js:842"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-med-card.py"
       ]
     },
     "[data-off]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:742",
+        "assets/ui/health.js:828"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-med-card.py"
       ]
@@ -1570,38 +1777,52 @@
       ]
     },
     "[data-qf-start]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:1109"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-quit-multi.py"
       ]
     },
     "[data-quick=\"overdue\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:397"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch2.py"
       ]
     },
     "[data-range=\"0\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:294",
+        "assets/ui/health.js:1111",
+        "assets/ui/quit.js:447",
+        "assets/ui/stats.js:1053"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-breathe-page.py",
         "verify-weight-chart.py"
       ]
     },
     "[data-range=\"30\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:294",
+        "assets/ui/health.js:1111",
+        "assets/ui/quit.js:447",
+        "assets/ui/stats.js:1053"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch3.py",
         "verify-breathe-page.py",
@@ -1609,10 +1830,15 @@
       ]
     },
     "[data-range=\"7\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:294",
+        "assets/ui/health.js:1111",
+        "assets/ui/quit.js:447",
+        "assets/ui/stats.js:1053"
+      ],
       "kind": "attr",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch3.py",
         "verify-stats-controls.py",
@@ -1620,19 +1846,29 @@
       ]
     },
     "[data-range=\"90\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:294",
+        "assets/ui/health.js:1111",
+        "assets/ui/quit.js:447",
+        "assets/ui/stats.js:1053"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stats-controls.py"
       ]
     },
     "[data-rec-del]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1873",
+        "assets/ui/move.js:1938",
+        "assets/ui/move.js:2055",
+        "assets/ui/move.js:2169"
+      ],
       "kind": "attr",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-fixes-v197.py",
         "verify-move-full-v185.py",
@@ -1640,48 +1876,63 @@
       ]
     },
     "[data-rec-edit]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1872",
+        "assets/ui/move.js:1935",
+        "assets/ui/move.js:2054",
+        "assets/ui/move.js:2163"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-full-v185.py",
         "verify-v170.py"
       ]
     },
     "[data-repeat-for=\"monthly\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1261"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
     },
     "[data-repeat-for=\"weekly\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1261"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
     },
     "[data-rm=\"fixed\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1494",
+        "assets/ui/move.js:1496"
+      ],
       "kind": "attr",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-full-v185.py",
         "verify-v170.py"
       ]
     },
     "[data-rm=\"manual\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1494",
+        "assets/ui/move.js:1496"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-full-v185.py"
       ]
@@ -1732,98 +1983,154 @@
       ]
     },
     "[data-row=\"cat\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:413",
+        "assets/ui/calendar.js:415",
+        "assets/ui/calendar.js:429",
+        "assets/ui/calendar.js:468",
+        "assets/ui/calendar.js:470"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-countdown.py"
       ]
     },
     "[data-row=\"rep\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:413",
+        "assets/ui/calendar.js:415",
+        "assets/ui/calendar.js:429",
+        "assets/ui/calendar.js:468",
+        "assets/ui/calendar.js:470"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-countdown.py"
       ]
     },
     "[data-s=\"countdown\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"habit\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"med\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"move\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"password_reset\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"register_code\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"task\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-s=\"water\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1523",
+        "assets/ui/notify.js:1151",
+        "assets/ui/notify.js:1667",
+        "assets/ui/quit.js:244"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-sched=\"daily\"]": {
       "found_in": [
-        "index.html:10910"
+        "index.html:10910",
+        "assets/ui/habit.js:898",
+        "assets/ui/habit.js:904",
+        "assets/ui/habit.js:1124",
+        "assets/ui/habit.js:1125"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1834,7 +2141,11 @@
     },
     "[data-sched=\"weekdays\"]": {
       "found_in": [
-        "index.html:10910"
+        "index.html:10910",
+        "assets/ui/habit.js:898",
+        "assets/ui/habit.js:904",
+        "assets/ui/habit.js:1124",
+        "assets/ui/habit.js:1125"
       ],
       "kind": "attr",
       "refs": 2,
@@ -1845,7 +2156,11 @@
     },
     "[data-sched=\"weekly\"]": {
       "found_in": [
-        "index.html:10910"
+        "index.html:10910",
+        "assets/ui/habit.js:898",
+        "assets/ui/habit.js:904",
+        "assets/ui/habit.js:1124",
+        "assets/ui/habit.js:1125"
       ],
       "kind": "attr",
       "refs": 1,
@@ -1856,7 +2171,11 @@
     },
     "[data-sched]": {
       "found_in": [
-        "index.html:10910"
+        "index.html:10910",
+        "assets/ui/habit.js:898",
+        "assets/ui/habit.js:904",
+        "assets/ui/habit.js:1124",
+        "assets/ui/habit.js:1125"
       ],
       "kind": "attr",
       "refs": 4,
@@ -1866,65 +2185,89 @@
       ]
     },
     "[data-slot=\"08:00\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:168",
+        "assets/ui/health.js:283",
+        "assets/ui/health.js:355"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stock-v31.py"
       ]
     },
     "[data-slot=\"09:00\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:168",
+        "assets/ui/health.js:283",
+        "assets/ui/health.js:355"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-fix-v30.py",
         "verify-stock-v31.py"
       ]
     },
     "[data-slot=\"20:00\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:168",
+        "assets/ui/health.js:283",
+        "assets/ui/health.js:355"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stock-v31.py"
       ]
     },
     "[data-sort=\"created\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:594"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch3.py"
       ]
     },
     "[data-sort=\"progress\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:594"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch3.py"
       ]
     },
     "[data-sort=\"streak\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:594"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch3.py"
       ]
     },
     "[data-status=\"done\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:410",
+        "assets/ui/task.js:415",
+        "assets/ui/task.js:417",
+        "assets/ui/task.js:419",
+        "assets/ui/task.js:434"
+      ],
       "kind": "attr",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-archive.py",
         "verify-task-board-v2.py",
@@ -1932,71 +2275,97 @@
       ]
     },
     "[data-status=\"todo\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:410",
+        "assets/ui/task.js:415",
+        "assets/ui/task.js:417",
+        "assets/ui/task.js:419",
+        "assets/ui/task.js:434"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-board-rail.py"
       ]
     },
     "[data-stock-for=\"m_long1\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:627",
+        "assets/ui/health.js:648"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stockcheck-v40.py"
       ]
     },
     "[data-stock-for=\"m_long2\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:627",
+        "assets/ui/health.js:648"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stockcheck-v40.py"
       ]
     },
     "[data-stock-for=\"m_short1\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:627",
+        "assets/ui/health.js:648"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stockcheck-v40.py"
       ]
     },
     "[data-stock-for]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:627",
+        "assets/ui/health.js:648"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stockcheck-v40.py"
       ]
     },
     "[data-sub-count]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:758",
+        "assets/ui/task.js:1268"
+      ],
       "kind": "attr",
       "refs": 6,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-subtasks.py"
       ]
     },
     "[data-sub-input]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:772",
+        "assets/ui/task.js:1270"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-subtasks.py"
       ]
     },
     "[data-sw=\"intervalDays\"]": {
       "found_in": [
-        "index.html:10976"
+        "index.html:10976",
+        "assets/ui/habit.js:960",
+        "assets/ui/habit.js:963"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2007,7 +2376,9 @@
     },
     "[data-sw=\"perWeek\"]": {
       "found_in": [
-        "index.html:10976"
+        "index.html:10976",
+        "assets/ui/habit.js:960",
+        "assets/ui/habit.js:963"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2017,26 +2388,37 @@
       ]
     },
     "[data-t=\"site\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1247",
+        "assets/ui/notify.js:1249",
+        "assets/ui/task.js:1446",
+        "assets/ui/task.js:1546"
+      ],
       "kind": "attr",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-t=\"user\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1247",
+        "assets/ui/notify.js:1249",
+        "assets/ui/task.js:1446",
+        "assets/ui/task.js:1546"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "[data-tab=\"budget\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2050,7 +2432,8 @@
     },
     "[data-tab=\"debts\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 6,
@@ -2064,7 +2447,8 @@
     },
     "[data-tab=\"log\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 8,
@@ -2079,7 +2463,8 @@
     },
     "[data-tab=\"month\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 2,
@@ -2091,7 +2476,8 @@
     },
     "[data-tab=\"overview\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2102,7 +2488,8 @@
     },
     "[data-tab=\"plan\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2113,7 +2500,8 @@
     },
     "[data-tab=\"range\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2124,7 +2512,8 @@
     },
     "[data-tab=\"tools\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2136,7 +2525,8 @@
     },
     "[data-tab=\"trend\"]": {
       "found_in": [
-        "index.html:7428"
+        "index.html:7428",
+        "assets/ui/stats.js:1123"
       ],
       "kind": "attr",
       "refs": 3,
@@ -2147,91 +2537,150 @@
       ]
     },
     "[data-timing]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:740",
+        "assets/ui/health.js:741",
+        "assets/ui/health.js:742",
+        "assets/ui/health.js:744",
+        "assets/ui/health.js:745"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-med-form.py"
       ]
     },
     "[data-v=\"0\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stats-v80.py"
       ]
     },
     "[data-v=\"30d\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "audit-move.py"
       ]
     },
     "[data-v=\"7\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-stats-v80.py"
       ]
     },
     "[data-v=\"all\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-fixes-v197.py"
       ]
     },
     "[data-v=\"run\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-fixes-v197.py"
       ]
     },
     "[data-v=\"steps\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-fixes-v197.py"
       ]
     },
     "[data-v=\"today\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-fixes-v197.py"
       ]
     },
     "[data-v]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:391",
+        "assets/ui/health.js:1300",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872",
+        "assets/ui/move.js:878"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "audit-move.py"
       ]
     },
     "[data-val=\"1\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:353",
+        "assets/ui/habit.js:498",
+        "assets/ui/habit.js:500",
+        "assets/ui/habit.js:510"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-batch3.py"
       ]
@@ -2283,37 +2732,49 @@
       ]
     },
     "[data-wd-tag=\"0\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:679",
+        "assets/ui/habit.js:1010"
+      ],
       "kind": "attr",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-habit-sched.py"
       ]
     },
     "[data-wd-tag=\"1\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:679",
+        "assets/ui/habit.js:1010"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-habit-sched.py"
       ]
     },
     "[data-wd-tag=\"2\"]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:679",
+        "assets/ui/habit.js:1010"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-habit-sched.py"
       ]
     },
     "[data-wd-tag]": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/habit.js:679",
+        "assets/ui/habit.js:1010"
+      ],
       "kind": "attr",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-habit-sched.py"
       ]
@@ -2321,7 +2782,9 @@
     "[data-wd=\"0\"]": {
       "found_in": [
         "index.html:10986",
-        "index.html:11023"
+        "index.html:11023",
+        "assets/ui/habit.js:920",
+        "assets/ui/habit.js:928"
       ],
       "kind": "attr",
       "refs": 5,
@@ -2333,7 +2796,9 @@
     "[data-wd=\"1\"]": {
       "found_in": [
         "index.html:10986",
-        "index.html:11023"
+        "index.html:11023",
+        "assets/ui/habit.js:920",
+        "assets/ui/habit.js:928"
       ],
       "kind": "attr",
       "refs": 3,
@@ -2345,7 +2810,9 @@
     "[data-wd=\"2\"]": {
       "found_in": [
         "index.html:10986",
-        "index.html:11023"
+        "index.html:11023",
+        "assets/ui/habit.js:920",
+        "assets/ui/habit.js:928"
       ],
       "kind": "attr",
       "refs": 2,
@@ -2357,7 +2824,9 @@
     "[data-wd=\"3\"]": {
       "found_in": [
         "index.html:10986",
-        "index.html:11023"
+        "index.html:11023",
+        "assets/ui/habit.js:920",
+        "assets/ui/habit.js:928"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2369,7 +2838,9 @@
     "[data-wd]": {
       "found_in": [
         "index.html:10986",
-        "index.html:11023"
+        "index.html:11023",
+        "assets/ui/habit.js:920",
+        "assets/ui/habit.js:928"
       ],
       "kind": "attr",
       "refs": 1,
@@ -2380,7 +2851,8 @@
     },
     "[data-wktime]": {
       "found_in": [
-        "index.html:10987"
+        "index.html:10987",
+        "assets/ui/habit.js:1021"
       ],
       "kind": "attr",
       "refs": 4,
@@ -2493,7 +2965,8 @@
     },
     "algo-open": {
       "found_in": [
-        "index.html:12084"
+        "index.html:12084",
+        "assets/ui/stats.js:1049"
       ],
       "refs": 3,
       "state": "valid",
@@ -2503,7 +2976,8 @@
     },
     "archive-clear": {
       "found_in": [
-        "index.html:12948"
+        "index.html:12948",
+        "assets/ui/task.js:530"
       ],
       "refs": 1,
       "state": "valid",
@@ -2513,7 +2987,8 @@
     },
     "archive-open": {
       "found_in": [
-        "index.html:12926"
+        "index.html:12926",
+        "assets/ui/task.js:433"
       ],
       "refs": 7,
       "state": "valid",
@@ -2526,7 +3001,8 @@
     },
     "board-filter-day": {
       "found_in": [
-        "index.html:12859"
+        "index.html:12859",
+        "assets/ui/task.js:168"
       ],
       "refs": 3,
       "state": "valid",
@@ -2536,7 +3012,8 @@
     },
     "board-quick": {
       "found_in": [
-        "index.html:12848"
+        "index.html:12848",
+        "assets/ui/task.js:397"
       ],
       "refs": 2,
       "state": "valid",
@@ -2546,7 +3023,9 @@
     },
     "board-tag": {
       "found_in": [
-        "index.html:12854"
+        "index.html:12854",
+        "assets/ui/task.js:400",
+        "assets/ui/task.js:403"
       ],
       "refs": 1,
       "state": "valid",
@@ -2556,7 +3035,8 @@
     },
     "breathe-goto": {
       "found_in": [
-        "index.html:12984"
+        "index.html:12984",
+        "assets/ui/stats.js:557"
       ],
       "refs": 2,
       "state": "valid",
@@ -2579,7 +3059,9 @@
     },
     "cal-mode": {
       "found_in": [
-        "index.html:12135"
+        "index.html:12135",
+        "assets/ui/calendar.js:236",
+        "assets/ui/calendar.js:237"
       ],
       "refs": 7,
       "state": "valid",
@@ -2627,7 +3109,9 @@
     },
     "cd-del": {
       "found_in": [
-        "index.html:12426"
+        "index.html:12426",
+        "assets/ui/calendar.js:303",
+        "assets/ui/calendar.js:449"
       ],
       "refs": 4,
       "state": "valid",
@@ -2638,7 +3122,8 @@
     },
     "cd-edit": {
       "found_in": [
-        "index.html:12420"
+        "index.html:12420",
+        "assets/ui/calendar.js:301"
       ],
       "refs": 5,
       "state": "valid",
@@ -2649,7 +3134,8 @@
     },
     "cd-pin": {
       "found_in": [
-        "index.html:12453"
+        "index.html:12453",
+        "assets/ui/calendar.js:297"
       ],
       "refs": 1,
       "state": "valid",
@@ -2659,7 +3145,8 @@
     },
     "cd-toggle": {
       "found_in": [
-        "index.html:12443"
+        "index.html:12443",
+        "assets/ui/calendar.js:299"
       ],
       "refs": 1,
       "state": "valid",
@@ -2969,7 +3456,8 @@
     },
     "crave-clear": {
       "found_in": [
-        "index.html:12243"
+        "index.html:12243",
+        "assets/ui/quit.js:342"
       ],
       "refs": 1,
       "state": "valid",
@@ -2979,7 +3467,8 @@
     },
     "crave-clear-day": {
       "found_in": [
-        "index.html:12245"
+        "index.html:12245",
+        "assets/ui/quit.js:1001"
       ],
       "refs": 1,
       "state": "valid",
@@ -2990,7 +3479,8 @@
     "crave-resist": {
       "found_in": [
         "index.html:5746",
-        "index.html:12340"
+        "index.html:12340",
+        "assets/ui/habit.js:439"
       ],
       "refs": 1,
       "state": "valid",
@@ -3001,7 +3491,8 @@
     "crave-smoke": {
       "found_in": [
         "index.html:5743",
-        "index.html:12339"
+        "index.html:12339",
+        "assets/ui/habit.js:437"
       ],
       "refs": 5,
       "state": "valid",
@@ -3146,7 +3637,8 @@
     },
     "habit-edit": {
       "found_in": [
-        "index.html:13054"
+        "index.html:13054",
+        "assets/ui/habit.js:649"
       ],
       "refs": 11,
       "state": "valid",
@@ -3161,7 +3653,8 @@
         "index.html:6029",
         "index.html:6062",
         "index.html:6070",
-        "index.html:12393"
+        "index.html:12393",
+        "assets/ui/habit.js:363"
       ],
       "refs": 14,
       "state": "valid",
@@ -3179,7 +3672,8 @@
     },
     "habit-ok": {
       "found_in": [
-        "index.html:12530"
+        "index.html:12530",
+        "assets/ui/habit.js:382"
       ],
       "refs": 2,
       "state": "valid",
@@ -3190,7 +3684,10 @@
     },
     "habit-set": {
       "found_in": [
-        "index.html:12634"
+        "index.html:12634",
+        "assets/ui/habit.js:353",
+        "assets/ui/habit.js:500",
+        "assets/ui/habit.js:509"
       ],
       "refs": 1,
       "state": "valid",
@@ -3200,7 +3697,8 @@
     },
     "habit-sort": {
       "found_in": [
-        "index.html:13073"
+        "index.html:13073",
+        "assets/ui/habit.js:594"
       ],
       "refs": 3,
       "state": "valid",
@@ -3285,7 +3783,8 @@
     },
     "med-card-next": {
       "found_in": [
-        "index.html:12761"
+        "index.html:12761",
+        "assets/ui/health.js:200"
       ],
       "refs": 2,
       "state": "valid",
@@ -3295,7 +3794,8 @@
     },
     "med-card-prev": {
       "found_in": [
-        "index.html:12760"
+        "index.html:12760",
+        "assets/ui/health.js:192"
       ],
       "refs": 2,
       "state": "valid",
@@ -3305,7 +3805,8 @@
     },
     "med-edit": {
       "found_in": [
-        "index.html:12718"
+        "index.html:12718",
+        "assets/ui/health.js:399"
       ],
       "refs": 7,
       "state": "valid",
@@ -3319,7 +3820,10 @@
     },
     "med-open": {
       "found_in": [
-        "index.html:12759"
+        "index.html:12759",
+        "assets/ui/health.js:128",
+        "assets/ui/health.js:131",
+        "assets/ui/health.js:133"
       ],
       "refs": 1,
       "state": "valid",
@@ -3329,7 +3833,9 @@
     },
     "med-prn": {
       "found_in": [
-        "index.html:12800"
+        "index.html:12800",
+        "assets/ui/health.js:310",
+        "assets/ui/health.js:371"
       ],
       "refs": 4,
       "state": "valid",
@@ -3339,7 +3845,9 @@
     },
     "med-prn-undo": {
       "found_in": [
-        "index.html:12806"
+        "index.html:12806",
+        "assets/ui/health.js:311",
+        "assets/ui/health.js:372"
       ],
       "refs": 3,
       "state": "valid",
@@ -3370,7 +3878,8 @@
     },
     "module-edit": {
       "found_in": [
-        "index.html:12980"
+        "index.html:12980",
+        "assets/ui/quit.js:341"
       ],
       "refs": 2,
       "state": "valid",
@@ -3394,7 +3903,8 @@
     },
     "money-cat-del": {
       "found_in": [
-        "index.html:13766"
+        "index.html:13766",
+        "assets/ui/money.js:542"
       ],
       "refs": 1,
       "state": "valid",
@@ -3404,7 +3914,8 @@
     },
     "money-debt-del": {
       "found_in": [
-        "index.html:13878"
+        "index.html:13878",
+        "assets/ui/money.js:230"
       ],
       "refs": 1,
       "state": "valid",
@@ -3414,7 +3925,8 @@
     },
     "money-debt-edit": {
       "found_in": [
-        "index.html:13874"
+        "index.html:13874",
+        "assets/ui/money.js:229"
       ],
       "refs": 4,
       "state": "valid",
@@ -3435,7 +3947,8 @@
     },
     "money-extra-save": {
       "found_in": [
-        "index.html:13675"
+        "index.html:13675",
+        "assets/ui/money.js:294"
       ],
       "refs": 2,
       "state": "valid",
@@ -3454,7 +3967,9 @@
     },
     "money-intro": {
       "found_in": [
-        "index.html:13663"
+        "index.html:13663",
+        "assets/ui/money.js:1141",
+        "assets/ui/money.js:1145"
       ],
       "refs": 3,
       "state": "valid",
@@ -3465,7 +3980,8 @@
     },
     "money-loan-calc": {
       "found_in": [
-        "index.html:13824"
+        "index.html:13824",
+        "assets/ui/money.js:956"
       ],
       "refs": 1,
       "state": "valid",
@@ -3475,7 +3991,8 @@
     },
     "money-log-undo": {
       "found_in": [
-        "index.html:13713"
+        "index.html:13713",
+        "assets/ui/money.js:738"
       ],
       "refs": 1,
       "state": "valid",
@@ -3485,7 +4002,8 @@
     },
     "money-notify-day": {
       "found_in": [
-        "index.html:13845"
+        "index.html:13845",
+        "assets/ui/money.js:991"
       ],
       "refs": 6,
       "state": "valid",
@@ -3495,7 +4013,8 @@
     },
     "money-notify-save": {
       "found_in": [
-        "index.html:13862"
+        "index.html:13862",
+        "assets/ui/money.js:997"
       ],
       "refs": 1,
       "state": "valid",
@@ -3505,7 +4024,8 @@
     },
     "money-notify-toggle": {
       "found_in": [
-        "index.html:13837"
+        "index.html:13837",
+        "assets/ui/money.js:985"
       ],
       "refs": 7,
       "state": "valid",
@@ -3515,7 +4035,8 @@
     },
     "money-order-move": {
       "found_in": [
-        "index.html:13685"
+        "index.html:13685",
+        "assets/ui/money.js:327"
       ],
       "refs": 1,
       "state": "valid",
@@ -3525,7 +4046,8 @@
     },
     "money-plan-toggle": {
       "found_in": [
-        "index.html:13708"
+        "index.html:13708",
+        "assets/ui/money.js:395"
       ],
       "refs": 4,
       "state": "valid",
@@ -3535,7 +4057,8 @@
     },
     "money-rate-calc": {
       "found_in": [
-        "index.html:13816"
+        "index.html:13816",
+        "assets/ui/money.js:915"
       ],
       "refs": 1,
       "state": "valid",
@@ -3545,7 +4068,8 @@
     },
     "money-spend-del": {
       "found_in": [
-        "index.html:13787"
+        "index.html:13787",
+        "assets/ui/money.js:573"
       ],
       "refs": 5,
       "state": "valid",
@@ -3555,7 +4079,9 @@
     },
     "money-spend-ym": {
       "found_in": [
-        "index.html:13807"
+        "index.html:13807",
+        "assets/ui/money.js:563",
+        "assets/ui/money.js:565"
       ],
       "refs": 1,
       "state": "valid",
@@ -3565,7 +4091,8 @@
     },
     "money-strategy": {
       "found_in": [
-        "index.html:13665"
+        "index.html:13665",
+        "assets/ui/money.js:282"
       ],
       "refs": 4,
       "state": "valid",
@@ -3575,7 +4102,8 @@
     },
     "month-summary": {
       "found_in": [
-        "index.html:12709"
+        "index.html:12709",
+        "assets/ui/stats.js:277"
       ],
       "refs": 3,
       "state": "valid",
@@ -3616,7 +4144,8 @@
     },
     "move-add-rec": {
       "found_in": [
-        "index.html:13025"
+        "index.html:13025",
+        "assets/ui/move.js:328"
       ],
       "refs": 5,
       "state": "valid",
@@ -3629,7 +4158,9 @@
     },
     "move-do": {
       "found_in": [
-        "index.html:12991"
+        "index.html:12991",
+        "assets/ui/move.js:435",
+        "assets/ui/move.js:438"
       ],
       "refs": 20,
       "state": "valid",
@@ -3648,7 +4179,8 @@
     },
     "move-edit": {
       "found_in": [
-        "index.html:13035"
+        "index.html:13035",
+        "assets/ui/move.js:475"
       ],
       "refs": 10,
       "state": "valid",
@@ -3665,7 +4197,10 @@
     },
     "move-fill": {
       "found_in": [
-        "index.html:12992"
+        "index.html:12992",
+        "assets/ui/move.js:429",
+        "assets/ui/move.js:1871",
+        "assets/ui/move.js:1921"
       ],
       "refs": 5,
       "state": "valid",
@@ -3678,7 +4213,9 @@
     },
     "move-goto": {
       "found_in": [
-        "index.html:12982"
+        "index.html:12982",
+        "assets/ui/move.js:229",
+        "assets/ui/stats.js:634"
       ],
       "refs": 1,
       "state": "valid",
@@ -3688,7 +4225,8 @@
     },
     "move-log": {
       "found_in": [
-        "index.html:13002"
+        "index.html:13002",
+        "assets/ui/move.js:474"
       ],
       "refs": 10,
       "state": "valid",
@@ -3706,7 +4244,8 @@
     },
     "move-rec": {
       "found_in": [
-        "index.html:12997"
+        "index.html:12997",
+        "assets/ui/move.js:452"
       ],
       "refs": 13,
       "state": "valid",
@@ -3720,7 +4259,8 @@
     },
     "move-skip": {
       "found_in": [
-        "index.html:12993"
+        "index.html:12993",
+        "assets/ui/move.js:2124"
       ],
       "refs": 12,
       "state": "valid",
@@ -3734,7 +4274,8 @@
     },
     "move-skip-ok": {
       "found_in": [
-        "index.html:12994"
+        "index.html:12994",
+        "assets/ui/move.js:2423"
       ],
       "refs": 8,
       "state": "valid",
@@ -3748,7 +4289,9 @@
     },
     "move-stat-mode": {
       "found_in": [
-        "index.html:13041"
+        "index.html:13041",
+        "assets/ui/move.js:861",
+        "assets/ui/move.js:872"
       ],
       "refs": 5,
       "state": "valid",
@@ -3760,7 +4303,8 @@
     },
     "move-stat-range": {
       "found_in": [
-        "index.html:13037"
+        "index.html:13037",
+        "assets/ui/move.js:878"
       ],
       "refs": 4,
       "state": "valid",
@@ -3816,7 +4360,8 @@
     },
     "notify-board-ch": {
       "found_in": [
-        "index.html:13408"
+        "index.html:13408",
+        "assets/ui/notify.js:1088"
       ],
       "refs": 4,
       "state": "valid",
@@ -3826,7 +4371,8 @@
     },
     "notify-board-toggle": {
       "found_in": [
-        "index.html:13393"
+        "index.html:13393",
+        "assets/ui/notify.js:1100"
       ],
       "refs": 5,
       "state": "valid",
@@ -3836,7 +4382,8 @@
     },
     "notify-channel-master": {
       "found_in": [
-        "index.html:13366"
+        "index.html:13366",
+        "assets/ui/notify.js:1125"
       ],
       "refs": 3,
       "state": "valid",
@@ -3846,7 +4393,8 @@
     },
     "notify-global-toggle": {
       "found_in": [
-        "index.html:13326"
+        "index.html:13326",
+        "assets/ui/notify.js:1046"
       ],
       "refs": 3,
       "state": "valid",
@@ -3878,7 +4426,8 @@
     },
     "notify-plan-clear": {
       "found_in": [
-        "index.html:13353"
+        "index.html:13353",
+        "assets/ui/notify.js:1822"
       ],
       "refs": 2,
       "state": "valid",
@@ -3888,7 +4437,8 @@
     },
     "notify-plan-item": {
       "found_in": [
-        "index.html:13342"
+        "index.html:13342",
+        "assets/ui/notify.js:1619"
       ],
       "refs": 4,
       "state": "valid",
@@ -3898,7 +4448,8 @@
     },
     "notify-quiet-toggle": {
       "found_in": [
-        "index.html:13358"
+        "index.html:13358",
+        "assets/ui/notify.js:1115"
       ],
       "refs": 2,
       "state": "valid",
@@ -3908,7 +4459,8 @@
     },
     "notify-readall": {
       "found_in": [
-        "index.html:13628"
+        "index.html:13628",
+        "assets/ui/notify.js:500"
       ],
       "refs": 3,
       "state": "valid",
@@ -3928,7 +4480,8 @@
     },
     "notify-site-reset": {
       "found_in": [
-        "index.html:13459"
+        "index.html:13459",
+        "assets/ui/notify.js:1695"
       ],
       "refs": 1,
       "state": "valid",
@@ -3938,7 +4491,8 @@
     },
     "notify-site-save": {
       "found_in": [
-        "index.html:13458"
+        "index.html:13458",
+        "assets/ui/notify.js:1693"
       ],
       "refs": 1,
       "state": "valid",
@@ -3948,7 +4502,8 @@
     },
     "notify-site-scene": {
       "found_in": [
-        "index.html:13437"
+        "index.html:13437",
+        "assets/ui/notify.js:1667"
       ],
       "refs": 3,
       "state": "valid",
@@ -3958,7 +4513,8 @@
     },
     "notify-site-test": {
       "found_in": [
-        "index.html:13460"
+        "index.html:13460",
+        "assets/ui/notify.js:1694"
       ],
       "refs": 2,
       "state": "valid",
@@ -3968,7 +4524,8 @@
     },
     "notify-tpl-insert": {
       "found_in": [
-        "index.html:13464"
+        "index.html:13464",
+        "assets/ui/notify.js:1208"
       ],
       "refs": 4,
       "state": "valid",
@@ -3979,7 +4536,9 @@
     "notify-tpl-mailmode": {
       "found_in": [
         "index.html:13478",
-        "index.html:13483"
+        "index.html:13483",
+        "assets/ui/notify.js:1214",
+        "assets/ui/notify.js:1216"
       ],
       "refs": 2,
       "state": "valid",
@@ -3989,7 +4548,8 @@
     },
     "notify-tpl-save": {
       "found_in": [
-        "index.html:13461"
+        "index.html:13461",
+        "assets/ui/notify.js:1223"
       ],
       "refs": 2,
       "state": "valid",
@@ -3999,7 +4559,8 @@
     },
     "notify-tpl-scene": {
       "found_in": [
-        "index.html:13434"
+        "index.html:13434",
+        "assets/ui/notify.js:1151"
       ],
       "refs": 10,
       "state": "valid",
@@ -4009,7 +4570,9 @@
     },
     "notify-tpl-tab": {
       "found_in": [
-        "index.html:13436"
+        "index.html:13436",
+        "assets/ui/notify.js:1247",
+        "assets/ui/notify.js:1249"
       ],
       "refs": 6,
       "state": "valid",
@@ -4031,7 +4594,8 @@
     },
     "pack-del": {
       "found_in": [
-        "index.html:12205"
+        "index.html:12205",
+        "assets/ui/quit.js:1125"
       ],
       "refs": 2,
       "state": "valid",
@@ -4041,7 +4605,8 @@
     },
     "pack-stat-dim": {
       "found_in": [
-        "index.html:12119"
+        "index.html:12119",
+        "assets/ui/quit.js:1061"
       ],
       "refs": 3,
       "state": "valid",
@@ -4051,7 +4616,8 @@
     },
     "pick-day": {
       "found_in": [
-        "index.html:12091"
+        "index.html:12091",
+        "assets/ui/calendar.js:742"
       ],
       "refs": 2,
       "state": "valid",
@@ -4061,7 +4627,8 @@
     },
     "print-summary": {
       "found_in": [
-        "index.html:12710"
+        "index.html:12710",
+        "assets/ui/stats.js:473"
       ],
       "refs": 1,
       "state": "valid",
@@ -4071,7 +4638,8 @@
     },
     "profile-edit": {
       "found_in": [
-        "index.html:13133"
+        "index.html:13133",
+        "assets/ui/health.js:1032"
       ],
       "refs": 5,
       "state": "valid",
@@ -4153,7 +4721,8 @@
     },
     "quit-compare-dim": {
       "found_in": [
-        "index.html:12114"
+        "index.html:12114",
+        "assets/ui/quit.js:838"
       ],
       "refs": 2,
       "state": "valid",
@@ -4163,7 +4732,9 @@
     },
     "quit-month-shift": {
       "found_in": [
-        "index.html:12101"
+        "index.html:12101",
+        "assets/ui/quit.js:395",
+        "assets/ui/quit.js:397"
       ],
       "refs": 2,
       "state": "valid",
@@ -4245,7 +4816,8 @@
     },
     "set-stats-range": {
       "found_in": [
-        "index.html:12070"
+        "index.html:12070",
+        "assets/ui/stats.js:1053"
       ],
       "refs": 7,
       "state": "valid",
@@ -4258,7 +4830,8 @@
     "shell-remind": {
       "found_in": [
         "index.html:61",
-        "index.html:13614"
+        "index.html:13614",
+        "assets/ui/notify.js:425"
       ],
       "refs": 1,
       "state": "valid",
@@ -4303,7 +4876,8 @@
     },
     "stats-log-toggle": {
       "found_in": [
-        "index.html:12822"
+        "index.html:12822",
+        "assets/ui/stats.js:1013"
       ],
       "refs": 2,
       "state": "valid",
@@ -4324,7 +4898,9 @@
     },
     "stats-quit-fold": {
       "found_in": [
-        "index.html:12826"
+        "index.html:12826",
+        "assets/ui/stats.js:1107",
+        "assets/ui/stats.js:1108"
       ],
       "refs": 9,
       "state": "valid",
@@ -4336,7 +4912,8 @@
     },
     "stock-check": {
       "found_in": [
-        "index.html:12708"
+        "index.html:12708",
+        "assets/ui/health.js:474"
       ],
       "refs": 5,
       "state": "valid",
@@ -4347,7 +4924,8 @@
     },
     "stock-check-save": {
       "found_in": [
-        "index.html:12717"
+        "index.html:12717",
+        "assets/ui/health.js:640"
       ],
       "refs": 4,
       "state": "valid",
@@ -4389,7 +4967,8 @@
     },
     "task-arch-view": {
       "found_in": [
-        "index.html:12928"
+        "index.html:12928",
+        "assets/ui/task.js:516"
       ],
       "refs": 3,
       "state": "valid",
@@ -4400,7 +4979,8 @@
     },
     "task-archive": {
       "found_in": [
-        "index.html:12927"
+        "index.html:12927",
+        "assets/ui/task.js:238"
       ],
       "refs": 4,
       "state": "valid",
@@ -4411,7 +4991,8 @@
     },
     "task-archive-del": {
       "found_in": [
-        "index.html:12930"
+        "index.html:12930",
+        "assets/ui/task.js:518"
       ],
       "refs": 2,
       "state": "valid",
@@ -4421,7 +5002,8 @@
     },
     "task-cancel": {
       "found_in": [
-        "index.html:13936"
+        "index.html:13936",
+        "assets/ui/task.js:1295"
       ],
       "refs": 4,
       "state": "valid",
@@ -4434,7 +5016,10 @@
     },
     "task-del": {
       "found_in": [
-        "index.html:12920"
+        "index.html:12920",
+        "assets/ui/task.js:299",
+        "assets/ui/task.js:1081",
+        "assets/ui/task.js:1293"
       ],
       "refs": 2,
       "state": "valid",
@@ -4445,7 +5030,8 @@
     },
     "task-done-toggle": {
       "found_in": [
-        "index.html:12891"
+        "index.html:12891",
+        "assets/ui/task.js:1078"
       ],
       "refs": 1,
       "state": "valid",
@@ -4455,7 +5041,9 @@
     },
     "task-edit": {
       "found_in": [
-        "index.html:12885"
+        "index.html:12885",
+        "assets/ui/task.js:132",
+        "assets/ui/task.js:1077"
       ],
       "refs": 13,
       "state": "valid",
@@ -4470,7 +5058,8 @@
     },
     "task-md-toggle": {
       "found_in": [
-        "index.html:13177"
+        "index.html:13177",
+        "assets/ui/task.js:1237"
       ],
       "refs": 2,
       "state": "valid",
@@ -4480,7 +5069,8 @@
     },
     "task-toggle": {
       "found_in": [
-        "index.html:12644"
+        "index.html:12644",
+        "assets/ui/task.js:123"
       ],
       "refs": 2,
       "state": "valid",
@@ -4490,7 +5080,8 @@
     },
     "task-unarchive": {
       "found_in": [
-        "index.html:12929"
+        "index.html:12929",
+        "assets/ui/task.js:517"
       ],
       "refs": 2,
       "state": "valid",
@@ -4536,7 +5127,9 @@
     },
     "week-shift": {
       "found_in": [
-        "index.html:12149"
+        "index.html:12149",
+        "assets/ui/calendar.js:632",
+        "assets/ui/calendar.js:634"
       ],
       "refs": 1,
       "state": "valid",
@@ -4546,7 +5139,8 @@
     },
     "week-today": {
       "found_in": [
-        "index.html:12155"
+        "index.html:12155",
+        "assets/ui/calendar.js:635"
       ],
       "refs": 1,
       "state": "valid",
@@ -4556,7 +5150,9 @@
     },
     "weight-del": {
       "found_in": [
-        "index.html:13138"
+        "index.html:13138",
+        "assets/ui/health.js:1060",
+        "assets/ui/health.js:1411"
       ],
       "refs": 5,
       "state": "valid",
@@ -4566,7 +5162,8 @@
     },
     "weight-edit": {
       "found_in": [
-        "index.html:13134"
+        "index.html:13134",
+        "assets/ui/health.js:1059"
       ],
       "refs": 1,
       "state": "valid",
@@ -4575,8 +5172,8 @@
       ]
     }
   },
-  "generated_at": "2026-12-12T19:51:43+08:00",
-  "head": "87c733e",
+  "generated_at": "2026-12-12T20:15:16+08:00",
+  "head": "dd7f8ab",
   "selectors": {
     "#admin-panel": {
       "found_in": [
@@ -4740,57 +5337,74 @@
       ]
     },
     "#backfill-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/quit.js:1209"
+      ],
       "kind": "id",
       "refs": 11,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-backfill.py"
       ]
     },
     "#body-profile-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:1332"
+      ],
       "kind": "id",
       "refs": 12,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "live-seed-rest.py",
         "verify-batch3.py"
       ]
     },
     "#breathe-link-hint": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:190",
+        "assets/ui/breathe.js:381"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-breathe-page.py"
       ]
     },
     "#breathe-notify-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:323",
+        "assets/ui/breathe.js:401",
+        "assets/ui/notify.js:756"
+      ],
       "kind": "id",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-breathe-page.py"
       ]
     },
     "#breathe-settings-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:183",
+        "assets/ui/breathe.js:377"
+      ],
       "kind": "id",
       "refs": 16,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-breathe-page.py",
         "verify-v170.py"
       ]
     },
     "#breathe-times": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/breathe.js:336",
+        "assets/ui/breathe.js:362"
+      ],
       "kind": "id",
       "refs": 6,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-breathe-page.py"
       ]
@@ -5042,10 +5656,14 @@
       ]
     },
     "#med-sheet": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:319",
+        "assets/ui/health.js:1007",
+        "assets/ui/health.js:1012"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-med-collapse.py",
         "verify-med-page.py"
@@ -5096,19 +5714,23 @@
       ]
     },
     "#money-apr": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:913"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v91.py"
       ]
     },
     "#money-cat-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:622"
+      ],
       "kind": "id",
       "refs": 16,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-budget-actions.py",
         "verify-delete-undo.py",
@@ -5118,7 +5740,8 @@
     },
     "#money-extra": {
       "found_in": [
-        "index.html:13676"
+        "index.html:13676",
+        "assets/ui/money.js:292"
       ],
       "kind": "id",
       "refs": 5,
@@ -5158,65 +5781,79 @@
       ]
     },
     "#money-income-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:587"
+      ],
       "kind": "id",
       "refs": 7,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v90.py",
         "verify-money-v94.py"
       ]
     },
     "#money-loan-n": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:952"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v91.py"
       ]
     },
     "#money-loan-pay": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:950"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v91.py"
       ]
     },
     "#money-log-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:789"
+      ],
       "kind": "id",
       "refs": 7,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v89.py"
       ]
     },
     "#money-notify-time": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:996"
+      ],
       "kind": "id",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v92.py"
       ]
     },
     "#money-snow-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:750"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-money-v89.py"
       ]
     },
     "#money-spend-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/money.js:670"
+      ],
       "kind": "id",
       "refs": 12,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-delete-undo.py",
         "verify-money-v90.py",
@@ -5237,19 +5874,27 @@
       ]
     },
     "#move-notify-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1256",
+        "assets/ui/move.js:1281"
+      ],
       "kind": "id",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-chan-v177.py"
       ]
     },
     "#move-record-body": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:2120",
+        "assets/ui/move.js:2134",
+        "assets/ui/move.js:2154",
+        "assets/ui/move.js:2159"
+      ],
       "kind": "id",
       "refs": 13,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-freq-notify-v178.py",
         "verify-move-full-v185.py",
@@ -5259,10 +5904,13 @@
       ]
     },
     "#move-record-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:2118",
+        "assets/ui/move.js:2130"
+      ],
       "kind": "id",
       "refs": 113,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "shot-compare-v184.py",
@@ -5277,10 +5925,16 @@
       ]
     },
     "#move-sport-body": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1379",
+        "assets/ui/move.js:1439",
+        "assets/ui/move.js:1567",
+        "assets/ui/move.js:1599",
+        "assets/ui/move.js:1627"
+      ],
       "kind": "id",
       "refs": 69,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "shot-compare-v184.py",
@@ -5390,7 +6044,8 @@
         "index.html:10880",
         "index.html:10897",
         "index.html:10987",
-        "index.html:11023"
+        "index.html:11023",
+        "assets/ui/habit.js:679"
       ],
       "kind": "id",
       "refs": 29,
@@ -5400,154 +6055,188 @@
       ]
     },
     "#nr-f-cat": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1815"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-f-pri": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1816"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-f-sort": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1818"
+      ],
       "kind": "id",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-f-st": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1817"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-grid": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1825"
+      ],
       "kind": "id",
       "refs": 19,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-h-st": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1015"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-hist-list": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1022"
+      ],
       "kind": "id",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-plan-stat": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1820"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-quiet-end": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1117"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-quiet-start": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1116"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-st-body": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1676"
+      ],
       "kind": "id",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-st-color": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1687"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-st-preview": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1698"
+      ],
       "kind": "id",
       "refs": 9,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-tpl-body": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1204"
+      ],
       "kind": "id",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-tpl-footer": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1219"
+      ],
       "kind": "id",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-tpl-preview": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1228"
+      ],
       "kind": "id",
       "refs": 6,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
     },
     "#nr-tpl-title": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/notify.js:1203"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-notify-route.py"
       ]
@@ -5564,10 +6253,12 @@
       ]
     },
     "#pack-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/quit.js:1150"
+      ],
       "kind": "id",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-delete-undo.py"
       ]
@@ -5630,7 +6321,8 @@
     "#schedExtra": {
       "found_in": [
         "index.html:10929",
-        "index.html:10976"
+        "index.html:10976",
+        "assets/ui/habit.js:1130"
       ],
       "kind": "id",
       "refs": 13,
@@ -5642,7 +6334,8 @@
     },
     "#schedKind": {
       "found_in": [
-        "index.html:10910"
+        "index.html:10910",
+        "assets/ui/habit.js:1123"
       ],
       "kind": "id",
       "refs": 9,
@@ -5727,30 +6420,38 @@
       ]
     },
     "#sp-chan-tip": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1544"
+      ],
       "kind": "id",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-chan-v177.py",
         "verify-move-freq-notify-v178.py"
       ]
     },
     "#sp-fixed": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1503",
+        "assets/ui/move.js:1637"
+      ],
       "kind": "id",
       "refs": 4,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-full-v185.py",
         "verify-v170.py"
       ]
     },
     "#sp-freqn": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1461",
+        "assets/ui/move.js:1602"
+      ],
       "kind": "id",
       "refs": 8,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v184.py",
         "verify-move-full-v185.py",
@@ -5759,19 +6460,25 @@
       ]
     },
     "#sp-notify": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1535",
+        "assets/ui/move.js:1615"
+      ],
       "kind": "id",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-freq-notify-v178.py"
       ]
     },
     "#sp-perday": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1468",
+        "assets/ui/move.js:1609"
+      ],
       "kind": "id",
       "refs": 8,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "verify-move-flow-v181.py",
@@ -5780,30 +6487,39 @@
       ]
     },
     "#sp-starttime": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1640"
+      ],
       "kind": "id",
       "refs": 5,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v184.py",
         "verify-move-rules-v184.py"
       ]
     },
     "#sp-target": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1445",
+        "assets/ui/move.js:1591"
+      ],
       "kind": "id",
       "refs": 3,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-modes-v179.py",
         "verify-v170.py"
       ]
     },
     "#sp-tval": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1448",
+        "assets/ui/move.js:1451",
+        "assets/ui/move.js:1597"
+      ],
       "kind": "id",
       "refs": 13,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v184.py",
         "verify-move-compat-v176.py",
@@ -5814,10 +6530,13 @@
       ]
     },
     "#sp-week": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1464",
+        "assets/ui/move.js:1617"
+      ],
       "kind": "id",
       "refs": 13,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "shot-compare-v181.py",
         "verify-move-compat-v176.py",
@@ -5841,19 +6560,23 @@
       ]
     },
     "#task-cm-input": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1067"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
     },
     "#task-cm-send": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1068"
+      ],
       "kind": "id",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
@@ -5861,7 +6584,10 @@
     "#task-drawer": {
       "found_in": [
         "index.html:4696",
-        "index.html:12918"
+        "index.html:12918",
+        "assets/ui/task.js:937",
+        "assets/ui/task.js:1017",
+        "assets/ui/task.js:1089"
       ],
       "kind": "id",
       "refs": 10,
@@ -5900,10 +6626,12 @@
       ]
     },
     "#task-tl": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/task.js:1065"
+      ],
       "kind": "id",
       "refs": 16,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-task-comments.py"
       ]
@@ -5924,10 +6652,14 @@
       ]
     },
     "#time-slots": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:745",
+        "assets/ui/health.js:803",
+        "assets/ui/health.js:875"
+      ],
       "kind": "id",
       "refs": 8,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "live-seed-meds.py",
         "live-seed-meds2.py",
@@ -5990,20 +6722,26 @@
       ]
     },
     "#water-settings-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/water.js:225",
+        "assets/ui/water.js:382"
+      ],
       "kind": "id",
       "refs": 8,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "invariants-water-move.py",
         "verify-v170.py"
       ]
     },
     "#weight-form": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:1398",
+        "assets/ui/health.js:1420"
+      ],
       "kind": "id",
       "refs": 20,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "live-seed-rest.py",
         "verify-delete-undo.py",
@@ -6070,7 +6808,8 @@
         "assets/app.css:1502",
         "assets/app.css:1503",
         "assets/theme-v2.css:772",
-        "assets/theme-v2.css:773"
+        "assets/theme-v2.css:773",
+        "assets/ui/health.js:563"
       ],
       "kind": "class",
       "refs": 3,
@@ -6084,7 +6823,9 @@
     ".adh-delta": {
       "found_in": [
         "assets/app.css:1504",
-        "assets/theme-v2.css:774"
+        "assets/theme-v2.css:774",
+        "assets/ui/health.js:541",
+        "assets/ui/health.js:542"
       ],
       "kind": "class",
       "refs": 1,
@@ -6095,7 +6836,8 @@
     },
     ".adh-head": {
       "found_in": [
-        "assets/app.css:1501"
+        "assets/app.css:1501",
+        "assets/ui/health.js:562"
       ],
       "kind": "class",
       "refs": 1,
@@ -6107,7 +6849,9 @@
     ".algo-card": {
       "found_in": [
         "assets/app.css:2923",
-        "assets/app.css:2948"
+        "assets/app.css:2948",
+        "assets/ui/money.js:1013",
+        "assets/ui/stats.js:697"
       ],
       "kind": "class",
       "refs": 8,
@@ -6120,7 +6864,9 @@
     },
     ".algo-foot": {
       "found_in": [
-        "assets/app.css:2953"
+        "assets/app.css:2953",
+        "assets/ui/money.js:1107",
+        "assets/ui/stats.js:780"
       ],
       "kind": "class",
       "refs": 1,
@@ -6131,7 +6877,10 @@
     },
     ".algo-formula": {
       "found_in": [
-        "assets/app.css:2929"
+        "assets/app.css:2929",
+        "assets/ui/money.js:1041",
+        "assets/ui/money.js:1064",
+        "assets/ui/stats.js:721"
       ],
       "kind": "class",
       "refs": 1,
@@ -6143,7 +6892,10 @@
     ".algo-h": {
       "found_in": [
         "assets/app.css:2926",
-        "assets/app.css:2965"
+        "assets/app.css:2965",
+        "assets/ui/money.js:1019",
+        "assets/ui/money.js:1032",
+        "assets/ui/money.js:1045"
       ],
       "kind": "class",
       "refs": 3,
@@ -6156,7 +6908,9 @@
     },
     ".algo-lead": {
       "found_in": [
-        "assets/app.css:2924"
+        "assets/app.css:2924",
+        "assets/ui/money.js:1015",
+        "assets/ui/stats.js:699"
       ],
       "kind": "class",
       "refs": 1,
@@ -6167,7 +6921,11 @@
     },
     ".algo-p": {
       "found_in": [
-        "assets/app.css:2928"
+        "assets/app.css:2928",
+        "assets/ui/money.js:1033",
+        "assets/ui/money.js:1034",
+        "assets/ui/money.js:1036",
+        "assets/ui/money.js:1038"
       ],
       "kind": "class",
       "refs": 1,
@@ -6242,7 +7000,8 @@
     },
     ".ar-btns": {
       "found_in": [
-        "assets/app.css:1012"
+        "assets/app.css:1012",
+        "assets/ui/task.js:514"
       ],
       "kind": "class",
       "refs": 1,
@@ -6255,7 +7014,8 @@
       "found_in": [
         "assets/app.css:1006",
         "assets/app.css:1007",
-        "assets/app.css:1011"
+        "assets/app.css:1011",
+        "assets/ui/task.js:512"
       ],
       "kind": "class",
       "refs": 4,
@@ -6267,7 +7027,8 @@
     },
     ".arch-modal": {
       "found_in": [
-        "assets/app.css:1000"
+        "assets/app.css:1000",
+        "assets/ui/task.js:523"
       ],
       "kind": "class",
       "refs": 1,
@@ -6321,7 +7082,8 @@
       "found_in": [
         "assets/app.css:2873",
         "assets/app.css:2874",
-        "assets/theme-v2.css:949"
+        "assets/theme-v2.css:949",
+        "assets/ui/habit.js:659"
       ],
       "kind": "class",
       "refs": 1,
@@ -6333,7 +7095,8 @@
     ".az-hot": {
       "found_in": [
         "assets/app.css:962",
-        "assets/app.css:975"
+        "assets/app.css:975",
+        "assets/ui/task.js:454"
       ],
       "kind": "class",
       "refs": 1,
@@ -6346,7 +7109,8 @@
       "found_in": [
         "assets/app.css:956",
         "assets/app.css:968",
-        "assets/app.css:976"
+        "assets/app.css:976",
+        "assets/ui/task.js:451"
       ],
       "kind": "class",
       "refs": 1,
@@ -6451,7 +7215,8 @@
         "assets/app.css:69",
         "assets/app.css:73",
         "assets/app.css:836",
-        "assets/app.css:842"
+        "assets/app.css:842",
+        "assets/ui/task.js:442"
       ],
       "kind": "class",
       "refs": 1,
@@ -6495,7 +7260,8 @@
         "assets/app.css:750",
         "assets/app.css:1835",
         "assets/app.css:1852",
-        "assets/theme-v2.css:1169"
+        "assets/theme-v2.css:1169",
+        "assets/ui/notify.js:957"
       ],
       "kind": "class",
       "refs": 27,
@@ -6512,7 +7278,8 @@
         "assets/app.css:829",
         "assets/app.css:835",
         "assets/app.css:836",
-        "assets/app.css:842"
+        "assets/app.css:842",
+        "assets/ui/task.js:441"
       ],
       "kind": "class",
       "refs": 7,
@@ -6525,7 +7292,8 @@
     ".board-rail": {
       "found_in": [
         "assets/app.css:827",
-        "assets/app.css:1027"
+        "assets/app.css:1027",
+        "assets/ui/task.js:446"
       ],
       "kind": "class",
       "refs": 3,
@@ -6538,7 +7306,8 @@
     ".board-shell": {
       "found_in": [
         "assets/app.css:826",
-        "assets/app.css:1024"
+        "assets/app.css:1024",
+        "assets/ui/task.js:437"
       ],
       "kind": "class",
       "refs": 1,
@@ -6578,7 +7347,8 @@
     },
     ".br-fields": {
       "found_in": [
-        "assets/app.css:3882"
+        "assets/app.css:3882",
+        "assets/ui/breathe.js:184"
       ],
       "kind": "class",
       "refs": 1,
@@ -6606,7 +7376,8 @@
       "found_in": [
         "assets/app.css:3887",
         "assets/app.css:3888",
-        "assets/app.css:3889"
+        "assets/app.css:3889",
+        "assets/ui/breathe.js:274"
       ],
       "kind": "class",
       "refs": 1,
@@ -6736,7 +7507,8 @@
         "assets/app.css:3783",
         "assets/app.css:3784",
         "assets/app.css:3785",
-        "assets/app.css:3786"
+        "assets/app.css:3786",
+        "assets/ui/breathe.js:350"
       ],
       "kind": "class",
       "refs": 6,
@@ -6931,7 +7703,8 @@
       "found_in": [
         "assets/app.css:404",
         "assets/app.css:413",
-        "assets/theme-v2.css:1460"
+        "assets/theme-v2.css:1460",
+        "assets/ui/calendar.js:718"
       ],
       "kind": "class",
       "refs": 2,
@@ -6993,7 +7766,8 @@
     ".cal-mood": {
       "found_in": [
         "assets/app.css:1083",
-        "assets/app.css:1879"
+        "assets/app.css:1879",
+        "assets/ui/calendar.js:757"
       ],
       "kind": "class",
       "refs": 1,
@@ -7021,7 +7795,8 @@
       "found_in": [
         "assets/app.css:1081",
         "assets/app.css:1863",
-        "assets/theme-v2.css:1457"
+        "assets/theme-v2.css:1457",
+        "assets/ui/calendar.js:756"
       ],
       "kind": "class",
       "refs": 2,
@@ -7066,7 +7841,9 @@
       "found_in": [
         "assets/app.css:156",
         "assets/app.css:1046",
-        "assets/app.css:1047"
+        "assets/app.css:1047",
+        "assets/ui/calendar.js:637",
+        "assets/ui/calendar.js:783"
       ],
       "kind": "class",
       "refs": 2,
@@ -7113,7 +7890,8 @@
       "found_in": [
         "assets/app.css:1066",
         "assets/app.css:3621",
-        "assets/theme-v2.css:1459"
+        "assets/theme-v2.css:1459",
+        "assets/ui/calendar.js:736"
       ],
       "kind": "class",
       "refs": 2,
@@ -7127,7 +7905,8 @@
       "found_in": [
         "assets/app.css:1070",
         "assets/app.css:3622",
-        "assets/theme-v2.css:1461"
+        "assets/theme-v2.css:1461",
+        "assets/ui/calendar.js:734"
       ],
       "kind": "class",
       "refs": 3,
@@ -7141,7 +7920,8 @@
       "found_in": [
         "assets/app.css:1050",
         "assets/app.css:1864",
-        "assets/theme-v2.css:1423"
+        "assets/theme-v2.css:1423",
+        "assets/ui/calendar.js:790"
       ],
       "kind": "class",
       "refs": 1,
@@ -7155,7 +7935,8 @@
         "assets/app.css:543",
         "assets/app.css:1049",
         "assets/app.css:1861",
-        "assets/theme-v2.css:1422"
+        "assets/theme-v2.css:1422",
+        "assets/ui/calendar.js:789"
       ],
       "kind": "class",
       "refs": 1,
@@ -7166,7 +7947,9 @@
     },
     ".cal-wrap": {
       "found_in": [
-        "assets/app.css:1041"
+        "assets/app.css:1041",
+        "assets/ui/calendar.js:628",
+        "assets/ui/calendar.js:774"
       ],
       "kind": "class",
       "refs": 2,
@@ -7196,7 +7979,8 @@
       "found_in": [
         "assets/app.css:3723",
         "assets/app.css:3725",
-        "assets/app.css:3728"
+        "assets/app.css:3728",
+        "assets/ui/quit.js:998"
       ],
       "kind": "class",
       "refs": 3,
@@ -7208,7 +7992,8 @@
     ".cd-bar": {
       "found_in": [
         "assets/theme-v2.css:1665",
-        "assets/theme-v2.css:1667"
+        "assets/theme-v2.css:1667",
+        "assets/ui/calendar.js:293"
       ],
       "kind": "class",
       "refs": 1,
@@ -7251,7 +8036,8 @@
     ".cd-cat": {
       "found_in": [
         "assets/theme-v2.css:1644",
-        "assets/theme-v2.css:1646"
+        "assets/theme-v2.css:1646",
+        "assets/ui/calendar.js:286"
       ],
       "kind": "class",
       "refs": 1,
@@ -7262,7 +8048,8 @@
     },
     ".cd-flag": {
       "found_in": [
-        "assets/theme-v2.css:1651"
+        "assets/theme-v2.css:1651",
+        "assets/ui/calendar.js:277"
       ],
       "kind": "class",
       "refs": 1,
@@ -7272,10 +8059,12 @@
       ]
     },
     ".cd-fold": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/calendar.js:434"
+      ],
       "kind": "class",
       "refs": 7,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-countdown-notify.py"
       ]
@@ -7283,7 +8072,8 @@
     ".cd-foot-tag": {
       "found_in": [
         "assets/theme-v2.css:1670",
-        "assets/theme-v2.css:1672"
+        "assets/theme-v2.css:1672",
+        "assets/ui/calendar.js:296"
       ],
       "kind": "class",
       "refs": 1,
@@ -7322,7 +8112,8 @@
     ".cd-lead": {
       "found_in": [
         "assets/theme-v2.css:1647",
-        "assets/theme-v2.css:1649"
+        "assets/theme-v2.css:1649",
+        "assets/ui/calendar.js:287"
       ],
       "kind": "class",
       "refs": 2,
@@ -7348,7 +8139,8 @@
     },
     ".cd-note": {
       "found_in": [
-        "assets/theme-v2.css:1661"
+        "assets/theme-v2.css:1661",
+        "assets/ui/calendar.js:292"
       ],
       "kind": "class",
       "refs": 1,
@@ -7388,7 +8180,10 @@
     ".cd-rd": {
       "found_in": [
         "assets/app.css:1789",
-        "assets/app.css:1791"
+        "assets/app.css:1791",
+        "assets/ui/calendar.js:377",
+        "assets/ui/calendar.js:385",
+        "assets/ui/calendar.js:390"
       ],
       "kind": "class",
       "refs": 3,
@@ -7401,7 +8196,8 @@
       "found_in": [
         "assets/theme-v2.css:1608",
         "assets/theme-v2.css:1609",
-        "assets/theme-v2.css:1703"
+        "assets/theme-v2.css:1703",
+        "assets/ui/calendar.js:312"
       ],
       "kind": "class",
       "refs": 1,
@@ -7414,7 +8210,8 @@
       "found_in": [
         "assets/theme-v2.css:1610",
         "assets/theme-v2.css:1612",
-        "assets/theme-v2.css:1613"
+        "assets/theme-v2.css:1613",
+        "assets/ui/calendar.js:312"
       ],
       "kind": "class",
       "refs": 1,
@@ -7440,7 +8237,8 @@
     },
     ".cd-when": {
       "found_in": [
-        "assets/theme-v2.css:1660"
+        "assets/theme-v2.css:1660",
+        "assets/ui/calendar.js:291"
       ],
       "kind": "class",
       "refs": 1,
@@ -7477,7 +8275,10 @@
     ".chan-row": {
       "found_in": [
         "assets/app.css:4756",
-        "assets/app.css:4757"
+        "assets/app.css:4757",
+        "assets/ui/calendar.js:439",
+        "assets/ui/habit.js:933",
+        "assets/ui/habit.js:939"
       ],
       "kind": "class",
       "refs": 1,
@@ -7488,7 +8289,8 @@
     },
     ".chan-warn": {
       "found_in": [
-        "assets/theme-v2.css:1794"
+        "assets/theme-v2.css:1794",
+        "assets/ui/notify.js:776"
       ],
       "kind": "class",
       "refs": 6,
@@ -7534,7 +8336,8 @@
         "assets/app.css:751",
         "assets/theme-v2.css:1073",
         "assets/theme-v2.css:1170",
-        "assets/theme-v2.css:1187"
+        "assets/theme-v2.css:1187",
+        "assets/ui/task.js:410"
       ],
       "kind": "class",
       "refs": 12,
@@ -7568,7 +8371,8 @@
     },
     ".col-count": {
       "found_in": [
-        "assets/app.css:755"
+        "assets/app.css:755",
+        "assets/ui/task.js:414"
       ],
       "kind": "class",
       "refs": 5,
@@ -7623,7 +8427,9 @@
       "found_in": [
         "assets/app.css:4748",
         "assets/app.css:4758",
-        "assets/app.css:4870"
+        "assets/app.css:4870",
+        "assets/ui/calendar.js:437",
+        "assets/ui/habit.js:1147"
       ],
       "kind": "class",
       "refs": 2,
@@ -7636,7 +8442,9 @@
       "found_in": [
         "index.html:8937",
         "index.html:8956",
-        "assets/app.css:428"
+        "assets/app.css:428",
+        "assets/ui/notify.js:1838",
+        "assets/ui/notify.js:1843"
       ],
       "kind": "class",
       "refs": 2,
@@ -7703,7 +8511,8 @@
     },
     ".dd": {
       "found_in": [
-        "assets/app.css:4557"
+        "assets/app.css:4557",
+        "assets/ui/move.js:1236"
       ],
       "kind": "class",
       "refs": 2,
@@ -7782,7 +8591,8 @@
     ".down": {
       "found_in": [
         "assets/app.css:4466",
-        "assets/theme-v2.css:1808"
+        "assets/theme-v2.css:1808",
+        "assets/ui/quit.js:828"
       ],
       "kind": "class",
       "refs": 1,
@@ -7942,7 +8752,8 @@
     ".dw-ft": {
       "found_in": [
         "assets/app.css:2133",
-        "assets/app.css:2168"
+        "assets/app.css:2168",
+        "assets/ui/task.js:1076"
       ],
       "kind": "class",
       "refs": 1,
@@ -7969,7 +8780,9 @@
     ".dw-x": {
       "found_in": [
         "assets/app.css:2114",
-        "assets/app.css:2116"
+        "assets/app.css:2116",
+        "assets/ui/task.js:1021",
+        "assets/ui/task.js:1233"
       ],
       "kind": "class",
       "refs": 1,
@@ -8152,7 +8965,9 @@
     },
     ".f-ro": {
       "found_in": [
-        "assets/app.css:1174"
+        "assets/app.css:1174",
+        "assets/ui/move.js:1979",
+        "assets/ui/move.js:2011"
       ],
       "kind": "class",
       "refs": 2,
@@ -8184,7 +8999,10 @@
     ".form-error": {
       "found_in": [
         "index.html:11096",
-        "index.html:11112"
+        "index.html:11112",
+        "assets/ui/health.js:1341",
+        "assets/ui/health.js:1356",
+        "assets/ui/health.js:1409"
       ],
       "kind": "class",
       "refs": 1,
@@ -8195,7 +9013,8 @@
     },
     ".fut": {
       "found_in": [
-        "assets/app.css:4178"
+        "assets/app.css:4178",
+        "assets/ui/quit.js:379"
       ],
       "kind": "class",
       "refs": 2,
@@ -8415,7 +9234,8 @@
     ".habits-main": {
       "found_in": [
         "assets/app.css:488",
-        "assets/theme-v2.css:970"
+        "assets/theme-v2.css:970",
+        "assets/ui/habit.js:818"
       ],
       "kind": "class",
       "refs": 1,
@@ -8456,7 +9276,8 @@
     },
     ".hc-acts": {
       "found_in": [
-        "assets/theme-v2.css:663"
+        "assets/theme-v2.css:663",
+        "assets/ui/habit.js:377"
       ],
       "kind": "class",
       "refs": 1,
@@ -8486,7 +9307,8 @@
       "found_in": [
         "assets/theme-v2.css:658",
         "assets/theme-v2.css:659",
-        "assets/theme-v2.css:660"
+        "assets/theme-v2.css:660",
+        "assets/ui/habit.js:343"
       ],
       "kind": "class",
       "refs": 1,
@@ -8497,7 +9319,8 @@
     },
     ".hc-pace": {
       "found_in": [
-        "assets/theme-v2.css:512"
+        "assets/theme-v2.css:512",
+        "assets/ui/habit.js:329"
       ],
       "kind": "class",
       "refs": 5,
@@ -8512,7 +9335,8 @@
     ".hc-pipn": {
       "found_in": [
         "assets/theme-v2.css:647",
-        "assets/theme-v2.css:648"
+        "assets/theme-v2.css:648",
+        "assets/ui/habit.js:357"
       ],
       "kind": "class",
       "refs": 2,
@@ -8541,7 +9365,8 @@
       "found_in": [
         "assets/theme-v2.css:628",
         "assets/theme-v2.css:631",
-        "assets/theme-v2.css:635"
+        "assets/theme-v2.css:635",
+        "assets/ui/habit.js:365"
       ],
       "kind": "class",
       "refs": 2,
@@ -8571,7 +9396,8 @@
     },
     ".hc-weekn": {
       "found_in": [
-        "assets/theme-v2.css:512"
+        "assets/theme-v2.css:512",
+        "assets/ui/habit.js:331"
       ],
       "kind": "class",
       "refs": 3,
@@ -8600,7 +9426,10 @@
     ".head": {
       "found_in": [
         "assets/app.css:286",
-        "assets/app.css:388"
+        "assets/app.css:388",
+        "assets/ui/calendar.js:669",
+        "assets/ui/money.js:369",
+        "assets/ui/money.js:930"
       ],
       "kind": "class",
       "refs": 1,
@@ -8613,7 +9442,9 @@
       "found_in": [
         "assets/app.css:82",
         "assets/app.css:258",
-        "assets/app.css:259"
+        "assets/app.css:259",
+        "assets/ui/money.js:1148",
+        "assets/ui/move.js:327"
       ],
       "kind": "class",
       "refs": 8,
@@ -8710,7 +9541,8 @@
     ".hero-nc-badge": {
       "found_in": [
         "index.html:5296",
-        "assets/theme-v2.css:2061"
+        "assets/theme-v2.css:2061",
+        "assets/ui/notify.js:428"
       ],
       "kind": "class",
       "refs": 1,
@@ -8834,7 +9666,8 @@
     },
     ".hint-warn": {
       "found_in": [
-        "assets/app.css:1181"
+        "assets/app.css:1181",
+        "assets/ui/health.js:724"
       ],
       "kind": "class",
       "refs": 4,
@@ -8912,7 +9745,8 @@
         "assets/app.css:464",
         "assets/app.css:465",
         "assets/app.css:467",
-        "assets/app.css:469"
+        "assets/app.css:469",
+        "assets/ui/habit.js:796"
       ],
       "kind": "class",
       "refs": 7,
@@ -8924,7 +9758,10 @@
     },
     ".hs-long": {
       "found_in": [
-        "assets/app.css:482"
+        "assets/app.css:482",
+        "assets/ui/habit.js:786",
+        "assets/ui/habit.js:789",
+        "assets/ui/habit.js:792"
       ],
       "kind": "class",
       "refs": 3,
@@ -8937,7 +9774,10 @@
     ".hs-short": {
       "found_in": [
         "assets/app.css:462",
-        "assets/app.css:483"
+        "assets/app.css:483",
+        "assets/ui/habit.js:787",
+        "assets/ui/habit.js:790",
+        "assets/ui/habit.js:793"
       ],
       "kind": "class",
       "refs": 1,
@@ -8975,7 +9815,8 @@
       "found_in": [
         "assets/app.css:450",
         "assets/app.css:485",
-        "assets/theme-v2.css:819"
+        "assets/theme-v2.css:819",
+        "assets/ui/habit.js:780"
       ],
       "kind": "class",
       "refs": 10,
@@ -8989,7 +9830,8 @@
       "found_in": [
         "assets/app.css:453",
         "assets/app.css:475",
-        "assets/theme-v2.css:820"
+        "assets/theme-v2.css:820",
+        "assets/ui/habit.js:784"
       ],
       "kind": "class",
       "refs": 1,
@@ -9001,7 +9843,8 @@
     ".hsum-range": {
       "found_in": [
         "assets/app.css:451",
-        "assets/app.css:486"
+        "assets/app.css:486",
+        "assets/ui/habit.js:782"
       ],
       "kind": "class",
       "refs": 3,
@@ -9076,7 +9919,8 @@
     },
     ".hw-n": {
       "found_in": [
-        "assets/theme-v2.css:573"
+        "assets/theme-v2.css:573",
+        "assets/ui/habit.js:110"
       ],
       "kind": "class",
       "refs": 2,
@@ -9156,7 +10000,8 @@
     ".idx": {
       "found_in": [
         "index.html:12762",
-        "assets/app.css:4073"
+        "assets/app.css:4073",
+        "assets/ui/move.js:1864"
       ],
       "kind": "class",
       "refs": 1,
@@ -9182,7 +10027,8 @@
     },
     ".is-blank": {
       "found_in": [
-        "assets/app.css:910"
+        "assets/app.css:910",
+        "assets/ui/task.js:161"
       ],
       "kind": "class",
       "refs": 1,
@@ -9194,7 +10040,8 @@
     ".is-cd": {
       "found_in": [
         "assets/theme-v2.css:1713",
-        "assets/theme-v2.css:1714"
+        "assets/theme-v2.css:1714",
+        "assets/ui/calendar.js:726"
       ],
       "kind": "class",
       "refs": 4,
@@ -9237,7 +10084,9 @@
       "found_in": [
         "index.html:3575",
         "assets/app.css:3693",
-        "assets/app.css:4053"
+        "assets/app.css:4053",
+        "assets/ui/move.js:533",
+        "assets/ui/move.js:544"
       ],
       "kind": "class",
       "refs": 1,
@@ -9312,7 +10161,8 @@
         "assets/app.css:1460",
         "assets/app.css:1649",
         "assets/app.css:1650",
-        "assets/theme-v2.css:1049"
+        "assets/theme-v2.css:1049",
+        "assets/ui/health.js:165"
       ],
       "generic": true,
       "kind": "class",
@@ -9421,7 +10271,8 @@
     },
     ".k-big": {
       "found_in": [
-        "assets/app.css:3819"
+        "assets/app.css:3819",
+        "assets/ui/breathe.js:262"
       ],
       "kind": "class",
       "refs": 1,
@@ -9432,7 +10283,11 @@
     },
     ".k-label": {
       "found_in": [
-        "assets/app.css:3815"
+        "assets/app.css:3815",
+        "assets/ui/breathe.js:257",
+        "assets/ui/breathe.js:260",
+        "assets/ui/breathe.js:263",
+        "assets/ui/water.js:299"
       ],
       "kind": "class",
       "refs": 1,
@@ -9444,7 +10299,10 @@
     ".kv": {
       "found_in": [
         "assets/app.css:4545",
-        "assets/app.css:4546"
+        "assets/app.css:4546",
+        "assets/ui/move.js:1089",
+        "assets/ui/move.js:1090",
+        "assets/ui/move.js:1091"
       ],
       "kind": "class",
       "refs": 2,
@@ -9514,7 +10372,10 @@
     ".leg": {
       "found_in": [
         "assets/app.css:1100",
-        "assets/app.css:3593"
+        "assets/app.css:3593",
+        "assets/ui/calendar.js:653",
+        "assets/ui/calendar.js:654",
+        "assets/ui/calendar.js:655"
       ],
       "kind": "class",
       "refs": 2,
@@ -9528,7 +10389,9 @@
       "found_in": [
         "assets/app.css:1101",
         "assets/app.css:3598",
-        "assets/theme-v2.css:1565"
+        "assets/theme-v2.css:1565",
+        "assets/ui/calendar.js:656",
+        "assets/ui/calendar.js:657"
       ],
       "kind": "class",
       "refs": 1,
@@ -9540,7 +10403,9 @@
     ".lock": {
       "found_in": [
         "assets/app.css:3799",
-        "assets/app.css:3970"
+        "assets/app.css:3970",
+        "assets/ui/breathe.js:180",
+        "assets/ui/water.js:224"
       ],
       "kind": "class",
       "refs": 1,
@@ -9554,7 +10419,8 @@
         "assets/app.css:1153",
         "assets/app.css:1154",
         "assets/app.css:1155",
-        "assets/theme-v2.css:1410"
+        "assets/theme-v2.css:1410",
+        "assets/ui/stats.js:1008"
       ],
       "kind": "class",
       "refs": 2,
@@ -9567,7 +10433,8 @@
     ".log-ico": {
       "found_in": [
         "assets/app.css:1147",
-        "assets/theme-v2.css:1408"
+        "assets/theme-v2.css:1408",
+        "assets/ui/stats.js:1006"
       ],
       "kind": "class",
       "refs": 1,
@@ -9581,7 +10448,8 @@
         "assets/app.css:1134",
         "assets/app.css:1140",
         "assets/theme-v2.css:1412",
-        "assets/theme-v2.css:1416"
+        "assets/theme-v2.css:1416",
+        "assets/ui/stats.js:1013"
       ],
       "kind": "class",
       "refs": 4,
@@ -9593,7 +10461,8 @@
     ".log-name": {
       "found_in": [
         "assets/app.css:1152",
-        "assets/theme-v2.css:1409"
+        "assets/theme-v2.css:1409",
+        "assets/ui/stats.js:1007"
       ],
       "kind": "class",
       "refs": 2,
@@ -9608,7 +10477,8 @@
         "assets/app.css:1128",
         "assets/app.css:1133",
         "assets/app.css:1887",
-        "assets/theme-v2.css:1406"
+        "assets/theme-v2.css:1406",
+        "assets/ui/stats.js:1004"
       ],
       "kind": "class",
       "refs": 4,
@@ -9622,7 +10492,8 @@
     ".log-time": {
       "found_in": [
         "assets/app.css:1146",
-        "assets/theme-v2.css:1407"
+        "assets/theme-v2.css:1407",
+        "assets/ui/stats.js:1005"
       ],
       "kind": "class",
       "refs": 1,
@@ -9712,7 +10583,8 @@
         "assets/app.css:389",
         "assets/app.css:390",
         "assets/app.css:392",
-        "assets/theme-v2.css:1277"
+        "assets/theme-v2.css:1277",
+        "assets/ui/money.js:957"
       ],
       "kind": "class",
       "refs": 4,
@@ -9742,7 +10614,8 @@
         "assets/app.css:329",
         "assets/app.css:331",
         "assets/app.css:332",
-        "assets/app.css:333"
+        "assets/app.css:333",
+        "assets/ui/money.js:485"
       ],
       "kind": "class",
       "refs": 1,
@@ -9755,7 +10628,9 @@
       "found_in": [
         "assets/app.css:328",
         "assets/app.css:334",
-        "assets/app.css:336"
+        "assets/app.css:336",
+        "assets/ui/money.js:485",
+        "assets/ui/money.js:487"
       ],
       "kind": "class",
       "refs": 2,
@@ -9769,7 +10644,8 @@
         "assets/app.css:338",
         "assets/app.css:340",
         "assets/app.css:341",
-        "assets/app.css:343"
+        "assets/app.css:343",
+        "assets/ui/money.js:494"
       ],
       "kind": "class",
       "refs": 8,
@@ -9798,7 +10674,8 @@
     ".mcat-bud": {
       "found_in": [
         "assets/app.css:362",
-        "assets/theme-v2.css:1274"
+        "assets/theme-v2.css:1274",
+        "assets/ui/money.js:541"
       ],
       "kind": "class",
       "refs": 1,
@@ -9810,7 +10687,8 @@
     ".mcat-name": {
       "found_in": [
         "assets/app.css:358",
-        "assets/app.css:364"
+        "assets/app.css:364",
+        "assets/ui/money.js:539"
       ],
       "kind": "class",
       "refs": 3,
@@ -9824,7 +10702,8 @@
       "found_in": [
         "assets/app.css:252",
         "assets/app.css:254",
-        "assets/app.css:255"
+        "assets/app.css:255",
+        "assets/ui/money.js:635"
       ],
       "kind": "class",
       "refs": 4,
@@ -9837,7 +10716,10 @@
     ".mcmp-cell": {
       "found_in": [
         "assets/app.css:290",
-        "assets/app.css:293"
+        "assets/app.css:293",
+        "assets/ui/money.js:362",
+        "assets/ui/money.js:363",
+        "assets/ui/money.js:364"
       ],
       "kind": "class",
       "refs": 1,
@@ -9849,7 +10731,9 @@
     ".mcmp-name": {
       "found_in": [
         "assets/app.css:288",
-        "assets/app.css:289"
+        "assets/app.css:289",
+        "assets/ui/money.js:360",
+        "assets/ui/money.js:369"
       ],
       "kind": "class",
       "refs": 4,
@@ -9879,7 +10763,8 @@
         "assets/app.css:345",
         "assets/app.css:346",
         "assets/app.css:348",
-        "assets/app.css:421"
+        "assets/app.css:421",
+        "assets/ui/money.js:507"
       ],
       "kind": "class",
       "refs": 12,
@@ -9895,7 +10780,8 @@
         "assets/app.css:349",
         "assets/app.css:350",
         "assets/theme-v2.css:1266",
-        "assets/theme-v2.css:1267"
+        "assets/theme-v2.css:1267",
+        "assets/ui/money.js:509"
       ],
       "kind": "class",
       "refs": 1,
@@ -9908,7 +10794,8 @@
       "found_in": [
         "assets/app.css:221",
         "assets/app.css:222",
-        "assets/theme-v2.css:1239"
+        "assets/theme-v2.css:1239",
+        "assets/ui/money.js:214"
       ],
       "kind": "class",
       "refs": 20,
@@ -9924,7 +10811,8 @@
         "assets/app.css:231",
         "assets/app.css:232",
         "assets/theme-v2.css:1240",
-        "assets/theme-v2.css:1241"
+        "assets/theme-v2.css:1241",
+        "assets/ui/money.js:223"
       ],
       "kind": "class",
       "refs": 3,
@@ -9936,7 +10824,8 @@
     ".mdebt-note": {
       "found_in": [
         "assets/app.css:240",
-        "assets/app.css:242"
+        "assets/app.css:242",
+        "assets/ui/money.js:218"
       ],
       "kind": "class",
       "refs": 2,
@@ -9950,7 +10839,8 @@
         "assets/app.css:228",
         "assets/app.css:229",
         "assets/app.css:230",
-        "assets/theme-v2.css:1243"
+        "assets/theme-v2.css:1243",
+        "assets/ui/money.js:219"
       ],
       "kind": "class",
       "refs": 2,
@@ -9961,7 +10851,8 @@
     },
     ".mdebt-paid": {
       "found_in": [
-        "assets/app.css:237"
+        "assets/app.css:237",
+        "assets/ui/money.js:226"
       ],
       "kind": "class",
       "refs": 2,
@@ -9973,7 +10864,8 @@
     },
     ".mdebt-pct": {
       "found_in": [
-        "assets/app.css:235"
+        "assets/app.css:235",
+        "assets/ui/money.js:224"
       ],
       "kind": "class",
       "refs": 2,
@@ -10002,7 +10894,9 @@
     ".mdebt-tag": {
       "found_in": [
         "assets/app.css:226",
-        "assets/theme-v2.css:1242"
+        "assets/theme-v2.css:1242",
+        "assets/ui/money.js:216",
+        "assets/ui/money.js:540"
       ],
       "kind": "class",
       "refs": 1,
@@ -10031,7 +10925,9 @@
       "found_in": [
         "assets/app.css:1586",
         "assets/theme-v2.css:1011",
-        "assets/theme-v2.css:1015"
+        "assets/theme-v2.css:1015",
+        "assets/ui/health.js:435",
+        "assets/ui/health.js:438"
       ],
       "kind": "class",
       "refs": 1,
@@ -10042,7 +10938,8 @@
     },
     ".med-card": {
       "found_in": [
-        "index.html:4668"
+        "index.html:4668",
+        "assets/ui/health.js:223"
       ],
       "kind": "class",
       "refs": 42,
@@ -10059,7 +10956,8 @@
     ".med-carousel": {
       "found_in": [
         "assets/app.css:1428",
-        "assets/app.css:1461"
+        "assets/app.css:1461",
+        "assets/ui/health.js:189"
       ],
       "kind": "class",
       "refs": 4,
@@ -10090,7 +10988,8 @@
       "found_in": [
         "assets/app.css:1490",
         "assets/app.css:1491",
-        "assets/theme-v2.css:1001"
+        "assets/theme-v2.css:1001",
+        "assets/ui/health.js:445"
       ],
       "kind": "class",
       "refs": 6,
@@ -10124,7 +11023,8 @@
     ".med-group-hint": {
       "found_in": [
         "assets/app.css:1585",
-        "assets/theme-v2.css:1005"
+        "assets/theme-v2.css:1005",
+        "assets/ui/health.js:447"
       ],
       "kind": "class",
       "refs": 1,
@@ -10137,7 +11037,9 @@
       "found_in": [
         "index.html:4668",
         "assets/app.css:1464",
-        "assets/app.css:1465"
+        "assets/app.css:1465",
+        "assets/ui/health.js:287",
+        "assets/ui/health.js:301"
       ],
       "kind": "class",
       "refs": 2,
@@ -10149,7 +11051,8 @@
     },
     ".med-line": {
       "found_in": [
-        "assets/app.css:1400"
+        "assets/app.css:1400",
+        "assets/ui/health.js:207"
       ],
       "kind": "class",
       "refs": 9,
@@ -10164,7 +11067,8 @@
     },
     ".med-line-day": {
       "found_in": [
-        "assets/app.css:1404"
+        "assets/app.css:1404",
+        "assets/ui/health.js:211"
       ],
       "kind": "class",
       "refs": 1,
@@ -10177,7 +11081,8 @@
       "found_in": [
         "assets/app.css:1401",
         "assets/app.css:1402",
-        "assets/app.css:1403"
+        "assets/app.css:1403",
+        "assets/ui/health.js:208"
       ],
       "kind": "class",
       "refs": 5,
@@ -10188,10 +11093,12 @@
       ]
     },
     ".med-mh": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/stats.js:159"
+      ],
       "kind": "class",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-trend-v41.py"
       ]
@@ -10236,7 +11143,9 @@
       "found_in": [
         "assets/app.css:1452",
         "assets/app.css:1458",
-        "assets/app.css:1459"
+        "assets/app.css:1459",
+        "assets/ui/health.js:192",
+        "assets/ui/health.js:200"
       ],
       "kind": "class",
       "refs": 5,
@@ -10247,7 +11156,8 @@
     },
     ".med-pane-body": {
       "found_in": [
-        "assets/app.css:1443"
+        "assets/app.css:1443",
+        "assets/ui/health.js:193"
       ],
       "kind": "class",
       "refs": 1,
@@ -10258,7 +11168,8 @@
     },
     ".med-pane-meta": {
       "found_in": [
-        "assets/app.css:1451"
+        "assets/app.css:1451",
+        "assets/ui/health.js:196"
       ],
       "kind": "class",
       "refs": 1,
@@ -10269,7 +11180,8 @@
     },
     ".med-pane-pos": {
       "found_in": [
-        "assets/app.css:1450"
+        "assets/app.css:1450",
+        "assets/ui/health.js:195"
       ],
       "kind": "class",
       "refs": 1,
@@ -10281,7 +11193,8 @@
     ".med-pane-top": {
       "found_in": [
         "assets/app.css:1448",
-        "assets/app.css:1449"
+        "assets/app.css:1449",
+        "assets/ui/health.js:194"
       ],
       "kind": "class",
       "refs": 4,
@@ -10313,7 +11226,9 @@
       "found_in": [
         "assets/app.css:1425",
         "assets/app.css:1461",
-        "assets/app.css:1487"
+        "assets/app.css:1487",
+        "assets/ui/health.js:217",
+        "assets/ui/health.js:307"
       ],
       "kind": "class",
       "refs": 1,
@@ -10327,7 +11242,8 @@
         "assets/app.css:70",
         "assets/app.css:75",
         "assets/app.css:1633",
-        "assets/app.css:1637"
+        "assets/app.css:1637",
+        "assets/ui/health.js:372"
       ],
       "kind": "class",
       "refs": 1,
@@ -10382,7 +11298,8 @@
     ".med-row-note": {
       "found_in": [
         "assets/app.css:1619",
-        "assets/theme-v2.css:1032"
+        "assets/theme-v2.css:1032",
+        "assets/ui/health.js:391"
       ],
       "kind": "class",
       "refs": 2,
@@ -10397,7 +11314,8 @@
         "assets/app.css:1653",
         "assets/app.css:1654",
         "assets/app.css:1664",
-        "assets/theme-v2.css:1034"
+        "assets/theme-v2.css:1034",
+        "assets/ui/health.js:398"
       ],
       "kind": "class",
       "refs": 1,
@@ -10409,7 +11327,8 @@
     ".med-row-prn-cnt": {
       "found_in": [
         "assets/app.css:1624",
-        "assets/app.css:1625"
+        "assets/app.css:1625",
+        "assets/ui/health.js:369"
       ],
       "kind": "class",
       "refs": 1,
@@ -10421,7 +11340,8 @@
     ".med-row-stock": {
       "found_in": [
         "assets/app.css:1652",
-        "assets/theme-v2.css:1033"
+        "assets/theme-v2.css:1033",
+        "assets/ui/health.js:396"
       ],
       "kind": "class",
       "refs": 11,
@@ -10437,7 +11357,8 @@
       "found_in": [
         "assets/app.css:1611",
         "assets/app.css:1658",
-        "assets/theme-v2.css:1030"
+        "assets/theme-v2.css:1030",
+        "assets/ui/health.js:388"
       ],
       "kind": "class",
       "refs": 5,
@@ -10471,7 +11392,9 @@
     ".med-stat": {
       "found_in": [
         "assets/app.css:1669",
-        "assets/app.css:1670"
+        "assets/app.css:1670",
+        "assets/ui/stats.js:939",
+        "assets/ui/stats.js:959"
       ],
       "kind": "class",
       "refs": 1,
@@ -10483,7 +11406,8 @@
     ".med-stat-bar": {
       "found_in": [
         "assets/app.css:1673",
-        "assets/app.css:1674"
+        "assets/app.css:1674",
+        "assets/ui/stats.js:962"
       ],
       "kind": "class",
       "refs": 1,
@@ -10495,7 +11419,9 @@
     ".med-stat-head": {
       "found_in": [
         "assets/app.css:1671",
-        "assets/app.css:1672"
+        "assets/app.css:1672",
+        "assets/ui/stats.js:940",
+        "assets/ui/stats.js:960"
       ],
       "kind": "class",
       "refs": 1,
@@ -10506,7 +11432,9 @@
     },
     ".med-stat-sub": {
       "found_in": [
-        "assets/app.css:1675"
+        "assets/app.css:1675",
+        "assets/ui/stats.js:941",
+        "assets/ui/stats.js:963"
       ],
       "kind": "class",
       "refs": 1,
@@ -10518,7 +11446,8 @@
     ".med-stats": {
       "found_in": [
         "assets/app.css:1496",
-        "assets/theme-v2.css:980"
+        "assets/theme-v2.css:980",
+        "assets/ui/health.js:459"
       ],
       "kind": "class",
       "refs": 3,
@@ -10549,7 +11478,8 @@
       "found_in": [
         "assets/app.css:1431",
         "assets/app.css:1437",
-        "assets/app.css:1438"
+        "assets/app.css:1438",
+        "assets/ui/health.js:186"
       ],
       "kind": "class",
       "refs": 4,
@@ -10563,7 +11493,8 @@
     ".med-tabs": {
       "found_in": [
         "assets/app.css:1429",
-        "assets/app.css:1430"
+        "assets/app.css:1430",
+        "assets/ui/health.js:190"
       ],
       "kind": "class",
       "refs": 1,
@@ -10574,7 +11505,9 @@
     },
     ".med-today": {
       "found_in": [
-        "assets/app.css:1399"
+        "assets/app.css:1399",
+        "assets/ui/health.js:207",
+        "assets/ui/health.js:221"
       ],
       "kind": "class",
       "refs": 1,
@@ -10587,7 +11520,9 @@
       "found_in": [
         "assets/app.css:271",
         "assets/app.css:272",
-        "assets/app.css:273"
+        "assets/app.css:273",
+        "assets/ui/money.js:290",
+        "assets/ui/money.js:911"
       ],
       "kind": "class",
       "refs": 1,
@@ -10598,7 +11533,9 @@
     },
     ".mfield-sub": {
       "found_in": [
-        "assets/app.css:275"
+        "assets/app.css:275",
+        "assets/ui/money.js:293",
+        "assets/ui/money.js:986"
       ],
       "kind": "class",
       "refs": 1,
@@ -10641,7 +11578,8 @@
     ".mh-big": {
       "found_in": [
         "assets/app.css:201",
-        "assets/theme-v2.css:1215"
+        "assets/theme-v2.css:1215",
+        "assets/ui/money.js:157"
       ],
       "kind": "class",
       "refs": 2,
@@ -10656,7 +11594,8 @@
         "assets/theme-v2.css:1296",
         "assets/theme-v2.css:1297",
         "assets/theme-v2.css:1301",
-        "assets/theme-v2.css:1305"
+        "assets/theme-v2.css:1305",
+        "assets/ui/stats.js:161"
       ],
       "kind": "class",
       "refs": 4,
@@ -10668,7 +11607,8 @@
     },
     ".mh-sub": {
       "found_in": [
-        "assets/app.css:203"
+        "assets/app.css:203",
+        "assets/ui/money.js:158"
       ],
       "kind": "class",
       "refs": 3,
@@ -10683,7 +11623,9 @@
       "found_in": [
         "assets/theme-v2.css:1308",
         "assets/theme-v2.css:1312",
-        "assets/theme-v2.css:1338"
+        "assets/theme-v2.css:1338",
+        "assets/ui/stats.js:165",
+        "assets/ui/stats.js:188"
       ],
       "kind": "class",
       "refs": 3,
@@ -10696,7 +11638,9 @@
     ".mhead-row": {
       "found_in": [
         "assets/app.css:381",
-        "assets/app.css:382"
+        "assets/app.css:382",
+        "assets/ui/money.js:257",
+        "assets/ui/money.js:399"
       ],
       "kind": "class",
       "refs": 1,
@@ -10724,7 +11668,8 @@
     ".minc-amt": {
       "found_in": [
         "assets/app.css:360",
-        "assets/theme-v2.css:1274"
+        "assets/theme-v2.css:1274",
+        "assets/ui/money.js:524"
       ],
       "kind": "class",
       "refs": 2,
@@ -10736,7 +11681,8 @@
     },
     ".minc-name": {
       "found_in": [
-        "assets/app.css:358"
+        "assets/app.css:358",
+        "assets/ui/money.js:523"
       ],
       "kind": "class",
       "refs": 3,
@@ -10766,7 +11712,8 @@
         "assets/app.css:305",
         "assets/theme-v2.css:1273",
         "assets/theme-v2.css:2215",
-        "assets/theme-v2.css:2218"
+        "assets/theme-v2.css:2218",
+        "assets/ui/money.js:734"
       ],
       "kind": "class",
       "refs": 3,
@@ -10778,7 +11725,8 @@
     ".mlog-amt": {
       "found_in": [
         "assets/app.css:309",
-        "assets/theme-v2.css:1274"
+        "assets/theme-v2.css:1274",
+        "assets/ui/money.js:737"
       ],
       "kind": "class",
       "refs": 1,
@@ -10790,7 +11738,8 @@
     ".mlog-date": {
       "found_in": [
         "assets/app.css:307",
-        "assets/theme-v2.css:2219"
+        "assets/theme-v2.css:2219",
+        "assets/ui/money.js:735"
       ],
       "kind": "class",
       "refs": 1,
@@ -10801,7 +11750,8 @@
     },
     ".mlog-name": {
       "found_in": [
-        "assets/app.css:308"
+        "assets/app.css:308",
+        "assets/ui/money.js:736"
       ],
       "kind": "class",
       "refs": 1,
@@ -10813,7 +11763,8 @@
     ".mlog-note": {
       "found_in": [
         "assets/app.css:310",
-        "assets/theme-v2.css:2220"
+        "assets/theme-v2.css:2220",
+        "assets/ui/money.js:739"
       ],
       "kind": "class",
       "refs": 1,
@@ -11115,7 +12066,8 @@
     },
     ".money-curve": {
       "found_in": [
-        "assets/app.css:209"
+        "assets/app.css:209",
+        "assets/ui/money.js:140"
       ],
       "kind": "class",
       "refs": 1,
@@ -11206,10 +12158,12 @@
       ]
     },
     ".move-card": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:213"
+      ],
       "kind": "class",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move.py"
       ]
@@ -11217,7 +12171,8 @@
     ".move-foot": {
       "found_in": [
         "index.html:5740",
-        "assets/app.css:1337"
+        "assets/app.css:1337",
+        "assets/ui/move.js:227"
       ],
       "kind": "class",
       "refs": 2,
@@ -11246,7 +12201,8 @@
     ".move-page": {
       "found_in": [
         "assets/app.css:3898",
-        "assets/app.css:3899"
+        "assets/app.css:3899",
+        "assets/ui/move.js:1272"
       ],
       "kind": "class",
       "refs": 13,
@@ -11310,7 +12266,8 @@
       "found_in": [
         "assets/app.css:399",
         "assets/app.css:400",
-        "assets/app.css:401"
+        "assets/app.css:401",
+        "assets/ui/money.js:974"
       ],
       "kind": "class",
       "refs": 3,
@@ -11323,7 +12280,8 @@
     ".mrisk-dot": {
       "found_in": [
         "assets/app.css:396",
-        "assets/app.css:398"
+        "assets/app.css:398",
+        "assets/ui/money.js:973"
       ],
       "kind": "class",
       "refs": 2,
@@ -11336,7 +12294,8 @@
       "found_in": [
         "assets/app.css:213",
         "assets/app.css:215",
-        "assets/theme-v2.css:1230"
+        "assets/theme-v2.css:1230",
+        "assets/ui/money.js:183"
       ],
       "kind": "class",
       "refs": 3,
@@ -11348,7 +12307,8 @@
     },
     ".mrow-at": {
       "found_in": [
-        "assets/app.css:219"
+        "assets/app.css:219",
+        "assets/ui/money.js:186"
       ],
       "kind": "class",
       "refs": 1,
@@ -11360,7 +12320,8 @@
     ".mrow-name": {
       "found_in": [
         "assets/app.css:216",
-        "assets/theme-v2.css:1231"
+        "assets/theme-v2.css:1231",
+        "assets/ui/money.js:184"
       ],
       "kind": "class",
       "refs": 4,
@@ -11374,7 +12335,8 @@
     ".mrow-num": {
       "found_in": [
         "assets/app.css:218",
-        "assets/theme-v2.css:1232"
+        "assets/theme-v2.css:1232",
+        "assets/ui/money.js:185"
       ],
       "kind": "class",
       "refs": 3,
@@ -11389,7 +12351,8 @@
         "assets/app.css:1583",
         "assets/app.css:1584",
         "assets/theme-v2.css:997",
-        "assets/theme-v2.css:998"
+        "assets/theme-v2.css:998",
+        "assets/ui/health.js:466"
       ],
       "kind": "class",
       "refs": 1,
@@ -11421,7 +12384,9 @@
     ".ms-sub": {
       "found_in": [
         "assets/app.css:1581",
-        "assets/theme-v2.css:995"
+        "assets/theme-v2.css:995",
+        "assets/ui/health.js:462",
+        "assets/ui/health.js:468"
       ],
       "kind": "class",
       "refs": 3,
@@ -11435,7 +12400,10 @@
     ".ms-val": {
       "found_in": [
         "assets/app.css:3779",
-        "assets/app.css:3780"
+        "assets/app.css:3780",
+        "assets/ui/stats.js:520",
+        "assets/ui/stats.js:562",
+        "assets/ui/stats.js:638"
       ],
       "kind": "class",
       "refs": 1,
@@ -11448,7 +12416,9 @@
       "found_in": [
         "assets/app.css:277",
         "assets/app.css:279",
-        "assets/app.css:280"
+        "assets/app.css:280",
+        "assets/ui/money.js:310",
+        "assets/ui/money.js:330"
       ],
       "kind": "class",
       "refs": 3,
@@ -11460,7 +12430,9 @@
     },
     ".msnow-list": {
       "found_in": [
-        "assets/app.css:276"
+        "assets/app.css:276",
+        "assets/ui/money.js:305",
+        "assets/ui/money.js:334"
       ],
       "kind": "class",
       "refs": 2,
@@ -11474,7 +12446,8 @@
         "assets/app.css:352",
         "assets/app.css:354",
         "assets/app.css:357",
-        "assets/theme-v2.css:1273"
+        "assets/theme-v2.css:1273",
+        "assets/ui/money.js:569"
       ],
       "kind": "class",
       "refs": 14,
@@ -11487,7 +12460,8 @@
     ".mspend-amt": {
       "found_in": [
         "assets/app.css:360",
-        "assets/theme-v2.css:1274"
+        "assets/theme-v2.css:1274",
+        "assets/ui/money.js:572"
       ],
       "kind": "class",
       "refs": 1,
@@ -11498,7 +12472,8 @@
     },
     ".mspend-cat": {
       "found_in": [
-        "assets/app.css:358"
+        "assets/app.css:358",
+        "assets/ui/money.js:571"
       ],
       "kind": "class",
       "refs": 3,
@@ -11510,7 +12485,8 @@
     },
     ".mspend-date": {
       "found_in": [
-        "assets/app.css:365"
+        "assets/app.css:365",
+        "assets/ui/money.js:570"
       ],
       "kind": "class",
       "refs": 1,
@@ -11539,7 +12515,9 @@
       "found_in": [
         "assets/app.css:370",
         "assets/app.css:372",
-        "assets/app.css:373"
+        "assets/app.css:373",
+        "assets/ui/money.js:510",
+        "assets/ui/money.js:578"
       ],
       "kind": "class",
       "refs": 12,
@@ -11553,7 +12531,8 @@
     ".mtag": {
       "found_in": [
         "assets/app.css:301",
-        "assets/app.css:302"
+        "assets/app.css:302",
+        "assets/ui/money.js:386"
       ],
       "kind": "class",
       "refs": 1,
@@ -11582,7 +12561,8 @@
       "found_in": [
         "assets/app.css:296",
         "assets/app.css:298",
-        "assets/theme-v2.css:1258"
+        "assets/theme-v2.css:1258",
+        "assets/ui/money.js:388"
       ],
       "kind": "class",
       "refs": 7,
@@ -11594,7 +12574,8 @@
     },
     ".mtr-left": {
       "found_in": [
-        "assets/app.css:303"
+        "assets/app.css:303",
+        "assets/ui/money.js:391"
       ],
       "kind": "class",
       "refs": 1,
@@ -11605,7 +12586,8 @@
     },
     ".mtr-ym": {
       "found_in": [
-        "assets/app.css:299"
+        "assets/app.css:299",
+        "assets/ui/money.js:389"
       ],
       "kind": "class",
       "refs": 1,
@@ -11655,7 +12637,8 @@
       "found_in": [
         "assets/app.css:3904",
         "assets/app.css:3905",
-        "assets/app.css:4105"
+        "assets/app.css:4105",
+        "assets/ui/move.js:440"
       ],
       "kind": "class",
       "refs": 53,
@@ -11679,7 +12662,10 @@
     ".mv-ft": {
       "found_in": [
         "assets/app.css:3922",
-        "assets/app.css:3923"
+        "assets/app.css:3923",
+        "assets/ui/move.js:372",
+        "assets/ui/move.js:373",
+        "assets/ui/move.js:375"
       ],
       "kind": "class",
       "refs": 2,
@@ -11690,7 +12676,8 @@
     },
     ".mv-note": {
       "found_in": [
-        "assets/app.css:3920"
+        "assets/app.css:3920",
+        "assets/ui/move.js:460"
       ],
       "kind": "class",
       "refs": 1,
@@ -11703,7 +12690,8 @@
       "found_in": [
         "assets/app.css:3937",
         "assets/app.css:3940",
-        "assets/app.css:3941"
+        "assets/app.css:3941",
+        "assets/ui/move.js:452"
       ],
       "kind": "class",
       "refs": 4,
@@ -11717,7 +12705,8 @@
       "found_in": [
         "assets/app.css:3926",
         "assets/app.css:3927",
-        "assets/app.css:3928"
+        "assets/app.css:3928",
+        "assets/ui/move.js:463"
       ],
       "kind": "class",
       "refs": 3,
@@ -11732,7 +12721,8 @@
         "assets/app.css:3916",
         "assets/app.css:3917",
         "assets/app.css:3919",
-        "assets/app.css:4106"
+        "assets/app.css:4106",
+        "assets/ui/move.js:401"
       ],
       "kind": "class",
       "refs": 11,
@@ -11763,7 +12753,8 @@
     },
     ".mv-tag": {
       "found_in": [
-        "assets/app.css:3912"
+        "assets/app.css:3912",
+        "assets/ui/move.js:455"
       ],
       "kind": "class",
       "refs": 3,
@@ -11777,7 +12768,8 @@
       "found_in": [
         "assets/app.css:3909",
         "assets/app.css:3910",
-        "assets/app.css:3911"
+        "assets/app.css:3911",
+        "assets/ui/move.js:443"
       ],
       "kind": "class",
       "refs": 5,
@@ -11793,7 +12785,9 @@
       "found_in": [
         "assets/app.css:3944",
         "assets/app.css:3945",
-        "assets/app.css:3946"
+        "assets/app.css:3946",
+        "assets/ui/move.js:1257",
+        "assets/ui/move.js:1532"
       ],
       "kind": "class",
       "refs": 1,
@@ -11804,7 +12798,8 @@
     },
     ".mv-top": {
       "found_in": [
-        "assets/app.css:3906"
+        "assets/app.css:3906",
+        "assets/ui/move.js:441"
       ],
       "kind": "class",
       "refs": 2,
@@ -11826,7 +12821,8 @@
       "found_in": [
         "assets/app.css:366",
         "assets/app.css:367",
-        "assets/theme-v2.css:1275"
+        "assets/theme-v2.css:1275",
+        "assets/ui/money.js:562"
       ],
       "kind": "class",
       "refs": 6,
@@ -11964,7 +12960,8 @@
         "assets/theme-v2.css:1970",
         "assets/theme-v2.css:2035",
         "assets/theme-v2.css:2039",
-        "assets/theme-v2.css:2092"
+        "assets/theme-v2.css:2092",
+        "assets/ui/notify.js:511"
       ],
       "kind": "class",
       "refs": 5,
@@ -11976,7 +12973,9 @@
     ".nc-group": {
       "found_in": [
         "assets/theme-v2.css:1985",
-        "assets/theme-v2.css:1987"
+        "assets/theme-v2.css:1987",
+        "assets/ui/notify.js:477",
+        "assets/ui/notify.js:486"
       ],
       "kind": "class",
       "refs": 1,
@@ -11988,7 +12987,8 @@
     ".nc-head": {
       "found_in": [
         "assets/theme-v2.css:1972",
-        "assets/theme-v2.css:1973"
+        "assets/theme-v2.css:1973",
+        "assets/ui/notify.js:496"
       ],
       "kind": "class",
       "refs": 2,
@@ -12016,7 +13016,9 @@
       "found_in": [
         "assets/theme-v2.css:2004",
         "assets/theme-v2.css:2006",
-        "assets/theme-v2.css:2007"
+        "assets/theme-v2.css:2007",
+        "assets/ui/notify.js:439",
+        "assets/ui/notify.js:440"
       ],
       "kind": "class",
       "refs": 1,
@@ -12059,7 +13061,8 @@
         "assets/theme-v2.css:678",
         "assets/theme-v2.css:679",
         "assets/theme-v2.css:680",
-        "assets/theme-v2.css:681"
+        "assets/theme-v2.css:681",
+        "assets/ui/habit.js:378"
       ],
       "kind": "class",
       "refs": 3,
@@ -12085,7 +13088,8 @@
     },
     ".no-print": {
       "found_in": [
-        "assets/app.css:1542"
+        "assets/app.css:1542",
+        "assets/ui/stats.js:472"
       ],
       "kind": "class",
       "refs": 1,
@@ -12189,7 +13193,8 @@
         "assets/app.css:4673",
         "assets/app.css:4674",
         "assets/app.css:4675",
-        "assets/app.css:4676"
+        "assets/app.css:4676",
+        "assets/ui/notify.js:983"
       ],
       "kind": "class",
       "refs": 14,
@@ -12201,7 +13206,8 @@
     },
     ".nr-group": {
       "found_in": [
-        "assets/app.css:4672"
+        "assets/app.css:4672",
+        "assets/ui/notify.js:1611"
       ],
       "kind": "class",
       "refs": 2,
@@ -12212,7 +13218,9 @@
     },
     ".nr-mailprev": {
       "found_in": [
-        "assets/app.css:4712"
+        "assets/app.css:4712",
+        "assets/ui/notify.js:1410",
+        "assets/ui/notify.js:1716"
       ],
       "kind": "class",
       "refs": 7,
@@ -12223,7 +13231,8 @@
     },
     ".nr-panel": {
       "found_in": [
-        "assets/app.css:4617"
+        "assets/app.css:4617",
+        "assets/ui/notify.js:1027"
       ],
       "kind": "class",
       "refs": 4,
@@ -12251,7 +13260,9 @@
       "found_in": [
         "assets/app.css:4660",
         "assets/app.css:4695",
-        "assets/app.css:4696"
+        "assets/app.css:4696",
+        "assets/ui/notify.js:1208",
+        "assets/ui/notify.js:1679"
       ],
       "kind": "class",
       "refs": 12,
@@ -12264,7 +13275,8 @@
       "found_in": [
         "assets/app.css:4698",
         "assets/app.css:4699",
-        "assets/app.css:4700"
+        "assets/app.css:4700",
+        "assets/ui/notify.js:1197"
       ],
       "kind": "class",
       "refs": 6,
@@ -12276,7 +13288,9 @@
     ".nr-vars": {
       "found_in": [
         "assets/app.css:4659",
-        "assets/app.css:4694"
+        "assets/app.css:4694",
+        "assets/ui/notify.js:1207",
+        "assets/ui/notify.js:1678"
       ],
       "kind": "class",
       "refs": 16,
@@ -12287,7 +13301,8 @@
     },
     ".nr-vartable": {
       "found_in": [
-        "assets/app.css:4697"
+        "assets/app.css:4697",
+        "assets/ui/notify.js:1210"
       ],
       "kind": "class",
       "refs": 11,
@@ -12400,7 +13415,8 @@
     },
     ".oktag": {
       "found_in": [
-        "assets/app.css:4077"
+        "assets/app.css:4077",
+        "assets/ui/move.js:1867"
       ],
       "kind": "class",
       "refs": 3,
@@ -12476,7 +13492,9 @@
     ".over": {
       "found_in": [
         "assets/theme-v2.css:1107",
-        "assets/theme-v2.css:2006"
+        "assets/theme-v2.css:2006",
+        "assets/ui/notify.js:440",
+        "assets/ui/notify.js:441"
       ],
       "kind": "class",
       "refs": 1,
@@ -12672,7 +13690,8 @@
     },
     ".pend": {
       "found_in": [
-        "assets/app.css:3919"
+        "assets/app.css:3919",
+        "assets/ui/move.js:421"
       ],
       "kind": "class",
       "refs": 1,
@@ -12718,7 +13737,8 @@
         "assets/app.css:633",
         "assets/app.css:702",
         "assets/app.css:705",
-        "assets/theme-v2.css:639"
+        "assets/theme-v2.css:639",
+        "assets/ui/habit.js:231"
       ],
       "kind": "class",
       "refs": 3,
@@ -12916,7 +13936,9 @@
       "found_in": [
         "assets/app.css:4548",
         "assets/app.css:4550",
-        "assets/app.css:4551"
+        "assets/app.css:4551",
+        "assets/ui/move.js:1216",
+        "assets/ui/move.js:1217"
       ],
       "kind": "class",
       "refs": 2,
@@ -12959,7 +13981,8 @@
     ".qc-grid": {
       "found_in": [
         "assets/app.css:4131",
-        "assets/app.css:4167"
+        "assets/app.css:4167",
+        "assets/ui/quit.js:404"
       ],
       "kind": "class",
       "refs": 4,
@@ -12973,7 +13996,8 @@
         "assets/theme-v2.css:1807",
         "assets/theme-v2.css:1808",
         "assets/theme-v2.css:1809",
-        "assets/theme-v2.css:1810"
+        "assets/theme-v2.css:1810",
+        "assets/ui/quit.js:823"
       ],
       "kind": "class",
       "refs": 1,
@@ -12987,7 +14011,8 @@
         "assets/theme-v2.css:1802",
         "assets/theme-v2.css:1803",
         "assets/theme-v2.css:1804",
-        "assets/theme-v2.css:1843"
+        "assets/theme-v2.css:1843",
+        "assets/ui/quit.js:846"
       ],
       "kind": "class",
       "refs": 2,
@@ -12999,7 +14024,9 @@
     ".qcmp-row": {
       "found_in": [
         "assets/theme-v2.css:1805",
-        "assets/theme-v2.css:1806"
+        "assets/theme-v2.css:1806",
+        "assets/ui/quit.js:849",
+        "assets/ui/quit.js:856"
       ],
       "kind": "class",
       "refs": 1,
@@ -13010,7 +14037,8 @@
     },
     ".qh-axis": {
       "found_in": [
-        "assets/app.css:3674"
+        "assets/app.css:3674",
+        "assets/ui/quit.js:306"
       ],
       "kind": "class",
       "refs": 1,
@@ -13023,7 +14051,9 @@
       "found_in": [
         "assets/app.css:3671",
         "assets/app.css:3672",
-        "assets/app.css:3673"
+        "assets/app.css:3673",
+        "assets/ui/quit.js:273",
+        "assets/ui/quit.js:275"
       ],
       "kind": "class",
       "refs": 5,
@@ -13037,7 +14067,8 @@
         "assets/app.css:4300",
         "assets/app.css:4303",
         "assets/app.css:4304",
-        "assets/app.css:4305"
+        "assets/app.css:4305",
+        "assets/ui/quit.js:291"
       ],
       "kind": "class",
       "refs": 3,
@@ -13052,7 +14083,8 @@
         "assets/app.css:4256",
         "assets/app.css:4257",
         "assets/app.css:4258",
-        "assets/app.css:4260"
+        "assets/app.css:4260",
+        "assets/ui/quit.js:1113"
       ],
       "kind": "class",
       "refs": 2,
@@ -13067,7 +14099,8 @@
         "assets/app.css:4240",
         "assets/app.css:4244",
         "assets/app.css:4245",
-        "assets/app.css:4246"
+        "assets/app.css:4246",
+        "assets/ui/quit.js:1132"
       ],
       "kind": "class",
       "refs": 7,
@@ -13079,7 +14112,8 @@
     },
     ".qpack-list": {
       "found_in": [
-        "assets/app.css:4253"
+        "assets/app.css:4253",
+        "assets/ui/quit.js:1143"
       ],
       "kind": "class",
       "refs": 1,
@@ -13093,7 +14127,8 @@
         "assets/app.css:4261",
         "assets/app.css:4262",
         "assets/app.css:4263",
-        "assets/app.css:4265"
+        "assets/app.css:4265",
+        "assets/ui/quit.js:1114"
       ],
       "kind": "class",
       "refs": 3,
@@ -13106,7 +14141,8 @@
     ".qpack-more": {
       "found_in": [
         "assets/app.css:4247",
-        "assets/app.css:4252"
+        "assets/app.css:4252",
+        "assets/ui/quit.js:1138"
       ],
       "kind": "class",
       "refs": 5,
@@ -13120,7 +14156,8 @@
         "assets/app.css:3713",
         "assets/app.css:3716",
         "assets/app.css:3717",
-        "assets/app.css:3718"
+        "assets/app.css:3718",
+        "assets/ui/quit.js:1118"
       ],
       "kind": "class",
       "refs": 2,
@@ -13132,7 +14169,8 @@
     },
     ".qs-axis": {
       "found_in": [
-        "assets/app.css:4207"
+        "assets/app.css:4207",
+        "assets/ui/quit.js:978"
       ],
       "kind": "class",
       "refs": 1,
@@ -13145,7 +14183,8 @@
       "found_in": [
         "assets/app.css:4203",
         "assets/app.css:4205",
-        "assets/app.css:4206"
+        "assets/app.css:4206",
+        "assets/ui/quit.js:968"
       ],
       "kind": "class",
       "refs": 1,
@@ -13158,7 +14197,8 @@
       "found_in": [
         "assets/app.css:4199",
         "assets/app.css:4200",
-        "assets/app.css:4201"
+        "assets/app.css:4201",
+        "assets/ui/quit.js:976"
       ],
       "kind": "class",
       "refs": 3,
@@ -13263,7 +14303,8 @@
     },
     ".quit-count": {
       "found_in": [
-        "assets/app.css:685"
+        "assets/app.css:685",
+        "assets/ui/habit.js:480"
       ],
       "kind": "class",
       "refs": 1,
@@ -13291,7 +14332,8 @@
     ".quit-undo": {
       "found_in": [
         "assets/app.css:686",
-        "assets/app.css:691"
+        "assets/app.css:691",
+        "assets/ui/habit.js:482"
       ],
       "kind": "class",
       "refs": 2,
@@ -13356,7 +14398,8 @@
       "found_in": [
         "assets/app.css:4537",
         "assets/app.css:4538",
-        "assets/app.css:4539"
+        "assets/app.css:4539",
+        "assets/ui/move.js:806"
       ],
       "kind": "class",
       "refs": 2,
@@ -13445,7 +14488,10 @@
     ".rest": {
       "found_in": [
         "index.html:967",
-        "assets/app.css:4106"
+        "assets/app.css:4106",
+        "assets/ui/money.js:482",
+        "assets/ui/money.js:492",
+        "assets/ui/money.js:495"
       ],
       "kind": "class",
       "refs": 1,
@@ -13520,7 +14566,9 @@
       "found_in": [
         "assets/theme-v2.css:937",
         "assets/theme-v2.css:944",
-        "assets/theme-v2.css:945"
+        "assets/theme-v2.css:945",
+        "assets/ui/habit.js:649",
+        "assets/ui/habit.js:651"
       ],
       "kind": "class",
       "refs": 3,
@@ -13532,7 +14580,8 @@
     ".rr": {
       "found_in": [
         "assets/app.css:4553",
-        "assets/app.css:4555"
+        "assets/app.css:4555",
+        "assets/ui/move.js:1235"
       ],
       "kind": "class",
       "refs": 1,
@@ -13545,7 +14594,9 @@
       "found_in": [
         "assets/app.css:4046",
         "assets/app.css:4590",
-        "assets/app.css:4593"
+        "assets/app.css:4593",
+        "assets/ui/move.js:1919",
+        "assets/ui/move.js:2051"
       ],
       "kind": "class",
       "refs": 1,
@@ -13574,7 +14625,8 @@
       "found_in": [
         "assets/app.css:2686",
         "assets/theme-v2.css:809",
-        "assets/theme-v2.css:811"
+        "assets/theme-v2.css:811",
+        "assets/ui/stats.js:276"
       ],
       "kind": "class",
       "refs": 3,
@@ -13600,7 +14652,10 @@
     },
     ".sblock": {
       "found_in": [
-        "assets/app.css:4210"
+        "assets/app.css:4210",
+        "assets/ui/quit.js:295",
+        "assets/ui/stats.js:263",
+        "assets/ui/stats.js:1069"
       ],
       "kind": "class",
       "refs": 1,
@@ -13613,7 +14668,9 @@
       "found_in": [
         "assets/app.css:4211",
         "assets/app.css:4212",
-        "assets/app.css:4234"
+        "assets/app.css:4234",
+        "assets/ui/quit.js:296",
+        "assets/ui/stats.js:264"
       ],
       "kind": "class",
       "refs": 4,
@@ -13831,7 +14888,10 @@
     ".shead": {
       "found_in": [
         "assets/app.css:4221",
-        "assets/app.css:4223"
+        "assets/app.css:4223",
+        "assets/ui/health.js:1305",
+        "assets/ui/health.js:1315",
+        "assets/ui/stats.js:515"
       ],
       "kind": "class",
       "refs": 7,
@@ -13956,7 +15016,8 @@
     ".sp-chan": {
       "found_in": [
         "assets/app.css:3978",
-        "assets/app.css:3996"
+        "assets/app.css:3996",
+        "assets/ui/move.js:1539"
       ],
       "kind": "class",
       "refs": 2,
@@ -13983,7 +15044,8 @@
     },
     ".sp-datafoot": {
       "found_in": [
-        "assets/app.css:4090"
+        "assets/app.css:4090",
+        "assets/ui/move.js:1898"
       ],
       "kind": "class",
       "refs": 1,
@@ -13996,7 +15058,9 @@
       "found_in": [
         "assets/app.css:4083",
         "assets/app.css:4084",
-        "assets/app.css:4096"
+        "assets/app.css:4096",
+        "assets/ui/move.js:1895",
+        "assets/ui/move.js:1901"
       ],
       "kind": "class",
       "refs": 4,
@@ -14008,7 +15072,9 @@
     ".sp-dataitem-h": {
       "found_in": [
         "assets/app.css:4085",
-        "assets/app.css:4086"
+        "assets/app.css:4086",
+        "assets/ui/move.js:1896",
+        "assets/ui/move.js:1902"
       ],
       "kind": "class",
       "refs": 3,
@@ -14020,7 +15086,11 @@
     },
     ".sp-desc": {
       "found_in": [
-        "assets/app.css:3967"
+        "assets/app.css:3967",
+        "assets/ui/move.js:1442",
+        "assets/ui/move.js:1528",
+        "assets/ui/move.js:1927",
+        "assets/ui/move.js:2036"
       ],
       "kind": "class",
       "refs": 1,
@@ -14033,7 +15103,8 @@
       "found_in": [
         "assets/app.css:3975",
         "assets/app.css:3976",
-        "assets/app.css:3977"
+        "assets/app.css:3977",
+        "assets/ui/move.js:1518"
       ],
       "kind": "class",
       "refs": 5,
@@ -14064,7 +15135,8 @@
     },
     ".sp-fold-n": {
       "found_in": [
-        "assets/app.css:4066"
+        "assets/app.css:4066",
+        "assets/ui/move.js:1910"
       ],
       "kind": "class",
       "refs": 2,
@@ -14076,7 +15148,8 @@
     },
     ".sp-fold-t": {
       "found_in": [
-        "assets/app.css:4065"
+        "assets/app.css:4065",
+        "assets/ui/move.js:1909"
       ],
       "kind": "class",
       "refs": 2,
@@ -14090,7 +15163,9 @@
       "found_in": [
         "assets/app.css:3972",
         "assets/app.css:3973",
-        "assets/app.css:3974"
+        "assets/app.css:3974",
+        "assets/ui/move.js:1455",
+        "assets/ui/move.js:1599"
       ],
       "kind": "class",
       "refs": 8,
@@ -14106,7 +15181,9 @@
     ".sp-grid": {
       "found_in": [
         "assets/app.css:3958",
-        "assets/app.css:3996"
+        "assets/app.css:3996",
+        "assets/ui/move.js:1377",
+        "assets/ui/move.js:1392"
       ],
       "kind": "class",
       "refs": 25,
@@ -14125,7 +15202,11 @@
     },
     ".sp-hint": {
       "found_in": [
-        "assets/app.css:4015"
+        "assets/app.css:4015",
+        "assets/ui/move.js:1378",
+        "assets/ui/move.js:1470",
+        "assets/ui/move.js:1485",
+        "assets/ui/move.js:1500"
       ],
       "kind": "class",
       "refs": 1,
@@ -14139,7 +15220,8 @@
         "assets/app.css:3968",
         "assets/app.css:3969",
         "assets/app.css:3970",
-        "assets/app.css:4017"
+        "assets/app.css:4017",
+        "assets/ui/move.js:1378"
       ],
       "kind": "class",
       "refs": 3,
@@ -14152,7 +15234,8 @@
     ".sp-logitem": {
       "found_in": [
         "assets/app.css:4069",
-        "assets/app.css:4070"
+        "assets/app.css:4070",
+        "assets/ui/move.js:1862"
       ],
       "kind": "class",
       "refs": 9,
@@ -14235,7 +15318,9 @@
     },
     ".sp-reclist": {
       "found_in": [
-        "assets/app.css:4042"
+        "assets/app.css:4042",
+        "assets/ui/move.js:1915",
+        "assets/ui/move.js:2049"
       ],
       "kind": "class",
       "refs": 1,
@@ -14263,7 +15348,8 @@
     },
     ".sp-tlbl": {
       "found_in": [
-        "assets/app.css:4000"
+        "assets/app.css:4000",
+        "assets/ui/move.js:1450"
       ],
       "kind": "class",
       "refs": 1,
@@ -14275,7 +15361,10 @@
     ".st": {
       "found_in": [
         "assets/app.css:4074",
-        "assets/app.css:4075"
+        "assets/app.css:4075",
+        "assets/ui/move.js:1865",
+        "assets/ui/notify.js:1553",
+        "assets/ui/notify.js:1801"
       ],
       "kind": "class",
       "refs": 2,
@@ -14324,7 +15413,8 @@
         "assets/app.css:1104",
         "assets/app.css:1854",
         "assets/app.css:1874",
-        "assets/theme-v2.css:779"
+        "assets/theme-v2.css:779",
+        "assets/ui/calendar.js:351"
       ],
       "kind": "class",
       "refs": 1,
@@ -14345,7 +15435,8 @@
     ".stats-acts": {
       "found_in": [
         "assets/app.css:2918",
-        "assets/app.css:2966"
+        "assets/app.css:2966",
+        "assets/ui/stats.js:1048"
       ],
       "kind": "class",
       "refs": 5,
@@ -14381,7 +15472,8 @@
     },
     ".stock-flag": {
       "found_in": [
-        "assets/app.css:1561"
+        "assets/app.css:1561",
+        "assets/ui/health.js:619"
       ],
       "kind": "class",
       "refs": 1,
@@ -14392,7 +15484,8 @@
     },
     ".stock-hint": {
       "found_in": [
-        "assets/app.css:1570"
+        "assets/app.css:1570",
+        "assets/ui/health.js:636"
       ],
       "kind": "class",
       "refs": 1,
@@ -14402,17 +15495,20 @@
       ]
     },
     ".stock-list": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/health.js:635"
+      ],
       "kind": "class",
       "refs": 2,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-modal-backdrop.py"
       ]
     },
     ".stock-name": {
       "found_in": [
-        "assets/app.css:1555"
+        "assets/app.css:1555",
+        "assets/ui/health.js:622"
       ],
       "kind": "class",
       "refs": 3,
@@ -14425,7 +15521,8 @@
     ".stock-now": {
       "found_in": [
         "assets/app.css:1557",
-        "assets/app.css:1558"
+        "assets/app.css:1558",
+        "assets/ui/health.js:623"
       ],
       "kind": "class",
       "refs": 2,
@@ -14438,7 +15535,8 @@
     ".stock-row": {
       "found_in": [
         "assets/app.css:1552",
-        "assets/app.css:1553"
+        "assets/app.css:1553",
+        "assets/ui/health.js:620"
       ],
       "kind": "class",
       "refs": 1,
@@ -14449,7 +15547,9 @@
     },
     ".stt-ax": {
       "found_in": [
-        "assets/app.css:4473"
+        "assets/app.css:4473",
+        "assets/ui/move.js:732",
+        "assets/ui/move.js:742"
       ],
       "kind": "class",
       "refs": 1,
@@ -14476,7 +15576,8 @@
     ".stt-cell": {
       "found_in": [
         "assets/app.css:4489",
-        "assets/app.css:4496"
+        "assets/app.css:4496",
+        "assets/ui/move.js:989"
       ],
       "kind": "class",
       "refs": 1,
@@ -14504,7 +15605,8 @@
       "found_in": [
         "assets/app.css:4464",
         "assets/app.css:4465",
-        "assets/app.css:4466"
+        "assets/app.css:4466",
+        "assets/ui/move.js:820"
       ],
       "kind": "class",
       "refs": 2,
@@ -14533,7 +15635,8 @@
         "assets/app.css:4460",
         "assets/app.css:4461",
         "assets/app.css:4462",
-        "assets/app.css:4463"
+        "assets/app.css:4463",
+        "assets/ui/move.js:810"
       ],
       "kind": "class",
       "refs": 3,
@@ -14546,7 +15649,8 @@
       "found_in": [
         "assets/app.css:4497",
         "assets/app.css:4498",
-        "assets/app.css:4499"
+        "assets/app.css:4499",
+        "assets/ui/move.js:1005"
       ],
       "kind": "class",
       "refs": 1,
@@ -14557,7 +15661,11 @@
     },
     ".stt-none": {
       "found_in": [
-        "assets/app.css:4560"
+        "assets/app.css:4560",
+        "assets/ui/breathe.js:253",
+        "assets/ui/move.js:960",
+        "assets/ui/move.js:1029",
+        "assets/ui/move.js:1177"
       ],
       "kind": "class",
       "refs": 1,
@@ -14570,7 +15678,8 @@
       "found_in": [
         "assets/app.css:4548",
         "assets/app.css:4550",
-        "assets/app.css:4551"
+        "assets/app.css:4551",
+        "assets/ui/move.js:1215"
       ],
       "kind": "class",
       "refs": 2,
@@ -14582,7 +15691,8 @@
     ".stt-range": {
       "found_in": [
         "assets/app.css:4456",
-        "assets/app.css:4457"
+        "assets/app.css:4457",
+        "assets/ui/move.js:881"
       ],
       "kind": "class",
       "refs": 1,
@@ -14642,7 +15752,8 @@
         "assets/app.css:4543",
         "assets/app.css:4544",
         "assets/app.css:4545",
-        "assets/app.css:4546"
+        "assets/app.css:4546",
+        "assets/ui/move.js:1086"
       ],
       "kind": "class",
       "refs": 3,
@@ -14653,7 +15764,9 @@
     },
     ".stt-tag": {
       "found_in": [
-        "assets/app.css:4522"
+        "assets/app.css:4522",
+        "assets/ui/move.js:787",
+        "assets/ui/move.js:1219"
       ],
       "kind": "class",
       "refs": 1,
@@ -14666,7 +15779,8 @@
       "found_in": [
         "assets/app.css:4484",
         "assets/app.css:4486",
-        "assets/app.css:4494"
+        "assets/app.css:4494",
+        "assets/ui/move.js:1002"
       ],
       "kind": "class",
       "refs": 1,
@@ -14693,7 +15807,9 @@
       "found_in": [
         "index.html:8939",
         "assets/app.css:2113",
-        "assets/app.css:3786"
+        "assets/app.css:3786",
+        "assets/ui/breathe.js:149",
+        "assets/ui/notify.js:1839"
       ],
       "kind": "class",
       "refs": 1,
@@ -14724,7 +15840,9 @@
     ".sum-big": {
       "found_in": [
         "assets/app.css:1522",
-        "assets/app.css:1523"
+        "assets/app.css:1523",
+        "assets/ui/stats.js:439",
+        "assets/ui/stats.js:451"
       ],
       "kind": "class",
       "refs": 1,
@@ -14736,7 +15854,8 @@
     ".sum-foot": {
       "found_in": [
         "assets/app.css:1529",
-        "assets/app.css:1545"
+        "assets/app.css:1545",
+        "assets/ui/stats.js:469"
       ],
       "kind": "class",
       "refs": 1,
@@ -14750,7 +15869,8 @@
         "assets/app.css:1516",
         "assets/app.css:1517",
         "assets/app.css:1518",
-        "assets/app.css:1545"
+        "assets/app.css:1545",
+        "assets/ui/stats.js:446"
       ],
       "kind": "class",
       "refs": 1,
@@ -14761,7 +15881,11 @@
     },
     ".sum-lead": {
       "found_in": [
-        "assets/app.css:1521"
+        "assets/app.css:1521",
+        "assets/ui/stats.js:418",
+        "assets/ui/stats.js:430",
+        "assets/ui/stats.js:434",
+        "assets/ui/stats.js:436"
       ],
       "kind": "class",
       "refs": 1,
@@ -14790,7 +15914,8 @@
     },
     ".summary-card": {
       "found_in": [
-        "assets/app.css:1544"
+        "assets/app.css:1544",
+        "assets/ui/stats.js:445"
       ],
       "kind": "class",
       "refs": 6,
@@ -14815,10 +15940,12 @@
       ]
     },
     ".switch": {
-      "found_in": [],
+      "found_in": [
+        "assets/ui/move.js:1519"
+      ],
       "kind": "class",
       "refs": 1,
-      "state": "missing",
+      "state": "valid",
       "tests": [
         "verify-move-modes-v179.py"
       ]
@@ -14962,7 +16089,8 @@
     },
     ".task-main": {
       "found_in": [
-        "assets/theme-v2.css:1110"
+        "assets/theme-v2.css:1110",
+        "assets/ui/task.js:283"
       ],
       "kind": "class",
       "refs": 1,
@@ -14973,7 +16101,8 @@
     },
     ".task-rail": {
       "found_in": [
-        "assets/theme-v2.css:1092"
+        "assets/theme-v2.css:1092",
+        "assets/ui/task.js:279"
       ],
       "kind": "class",
       "refs": 1,
@@ -15018,7 +16147,8 @@
     },
     ".task-stat": {
       "found_in": [
-        "assets/theme-v2.css:831"
+        "assets/theme-v2.css:831",
+        "assets/ui/task.js:358"
       ],
       "kind": "class",
       "refs": 7,
@@ -15049,7 +16179,8 @@
         "assets/app.css:4417",
         "assets/app.css:4418",
         "assets/app.css:4419",
-        "assets/app.css:4420"
+        "assets/app.css:4420",
+        "assets/ui/task.js:249"
       ],
       "kind": "class",
       "refs": 4,
@@ -15069,7 +16200,8 @@
     },
     ".task-view": {
       "found_in": [
-        "assets/app.css:984"
+        "assets/app.css:984",
+        "assets/ui/task.js:555"
       ],
       "kind": "class",
       "refs": 2,
@@ -15081,7 +16213,8 @@
     ".td-btn": {
       "found_in": [
         "assets/app.css:894",
-        "assets/app.css:899"
+        "assets/app.css:899",
+        "assets/ui/task.js:238"
       ],
       "kind": "class",
       "refs": 1,
@@ -15139,7 +16272,9 @@
     },
     ".tk-cm-text": {
       "found_in": [
-        "assets/app.css:4896"
+        "assets/app.css:4896",
+        "assets/ui/task.js:885",
+        "assets/ui/task.js:964"
       ],
       "kind": "class",
       "refs": 2,
@@ -15179,7 +16314,8 @@
         "assets/app.css:2156",
         "assets/app.css:4386",
         "assets/app.css:4391",
-        "assets/app.css:4399"
+        "assets/app.css:4399",
+        "assets/ui/task.js:1239"
       ],
       "kind": "class",
       "refs": 6,
@@ -15193,7 +16329,8 @@
       "found_in": [
         "assets/app.css:2145",
         "assets/app.css:2146",
-        "assets/app.css:2169"
+        "assets/app.css:2169",
+        "assets/ui/task.js:1241"
       ],
       "kind": "class",
       "refs": 9,
@@ -15205,7 +16342,8 @@
     },
     ".tk-sec": {
       "found_in": [
-        "assets/app.css:4355"
+        "assets/app.css:4355",
+        "assets/ui/task.js:1267"
       ],
       "kind": "class",
       "refs": 1,
@@ -15234,7 +16372,9 @@
       "found_in": [
         "assets/app.css:4374",
         "assets/app.css:4378",
-        "assets/app.css:4379"
+        "assets/app.css:4379",
+        "assets/ui/task.js:746",
+        "assets/ui/task.js:788"
       ],
       "kind": "class",
       "refs": 1,
@@ -15264,7 +16404,9 @@
       "found_in": [
         "index.html:4696",
         "assets/app.css:4884",
-        "assets/app.css:4891"
+        "assets/app.css:4891",
+        "assets/ui/task.js:876",
+        "assets/ui/task.js:960"
       ],
       "kind": "class",
       "refs": 7,
@@ -15278,7 +16420,8 @@
         "index.html:5500",
         "assets/app.css:2066",
         "assets/app.css:2068",
-        "assets/app.css:4081"
+        "assets/app.css:4081",
+        "assets/ui/move.js:1869"
       ],
       "kind": "class",
       "refs": 2,
@@ -15426,7 +16569,8 @@
     ".ts-note": {
       "found_in": [
         "assets/app.css:824",
-        "assets/theme-v2.css:860"
+        "assets/theme-v2.css:860",
+        "assets/ui/task.js:365"
       ],
       "kind": "class",
       "refs": 4,
@@ -15472,7 +16616,8 @@
       "found_in": [
         "assets/app.css:986",
         "assets/app.css:990",
-        "assets/app.css:2163"
+        "assets/app.css:2163",
+        "assets/ui/task.js:558"
       ],
       "kind": "class",
       "refs": 1,
@@ -15483,7 +16628,8 @@
     },
     ".tv-title": {
       "found_in": [
-        "assets/app.css:985"
+        "assets/app.css:985",
+        "assets/ui/task.js:557"
       ],
       "kind": "class",
       "refs": 1,
@@ -15497,7 +16643,8 @@
         "index.html:5747",
         "assets/app.css:3661",
         "assets/app.css:4291",
-        "assets/app.css:4293"
+        "assets/app.css:4293",
+        "assets/ui/habit.js:457"
       ],
       "kind": "class",
       "refs": 1,
@@ -15509,7 +16656,9 @@
     ".up": {
       "found_in": [
         "assets/app.css:4465",
-        "assets/theme-v2.css:1809"
+        "assets/theme-v2.css:1809",
+        "assets/ui/quit.js:824",
+        "assets/ui/quit.js:829"
       ],
       "kind": "class",
       "refs": 1,
@@ -15539,7 +16688,9 @@
       "found_in": [
         "index.html:5969",
         "index.html:6088",
-        "assets/app.css:1349"
+        "assets/app.css:1349",
+        "assets/ui/health.js:234",
+        "assets/ui/move.js:228"
       ],
       "kind": "class",
       "refs": 14,
@@ -15655,7 +16806,8 @@
         "index.html:5734",
         "index.html:5959",
         "index.html:6086",
-        "assets/app.css:1247"
+        "assets/app.css:1247",
+        "assets/ui/health.js:230"
       ],
       "kind": "class",
       "refs": 7,
@@ -15697,7 +16849,9 @@
       "found_in": [
         "assets/app.css:4521",
         "assets/app.css:4530",
-        "assets/app.css:4576"
+        "assets/app.css:4576",
+        "assets/ui/move.js:787",
+        "assets/ui/move.js:796"
       ],
       "kind": "class",
       "refs": 2,
@@ -15738,7 +16892,9 @@
     ".vv": {
       "found_in": [
         "assets/app.css:4558",
-        "assets/app.css:4589"
+        "assets/app.css:4589",
+        "assets/ui/move.js:1237",
+        "assets/ui/stats.js:613"
       ],
       "kind": "class",
       "refs": 1,
@@ -15750,7 +16906,9 @@
     ".w-algo": {
       "found_in": [
         "assets/app.css:3833",
-        "assets/app.css:3834"
+        "assets/app.css:3834",
+        "assets/ui/breathe.js:275",
+        "assets/ui/water.js:310"
       ],
       "kind": "class",
       "refs": 3,
@@ -15764,7 +16922,8 @@
         "assets/app.css:3790",
         "assets/app.css:3791",
         "assets/app.css:3792",
-        "assets/app.css:3793"
+        "assets/app.css:3793",
+        "assets/ui/breathe.js:164"
       ],
       "kind": "class",
       "refs": 1,
@@ -15776,7 +16935,8 @@
     ".w-chan-note": {
       "found_in": [
         "assets/app.css:3861",
-        "assets/app.css:3862"
+        "assets/app.css:3862",
+        "assets/ui/breathe.js:331"
       ],
       "kind": "class",
       "refs": 1,
@@ -15804,7 +16964,9 @@
       "found_in": [
         "index.html:8944",
         "assets/app.css:3859",
-        "assets/app.css:3860"
+        "assets/app.css:3860",
+        "assets/ui/breathe.js:337",
+        "assets/ui/move.js:1262"
       ],
       "kind": "class",
       "refs": 1,
@@ -15817,7 +16979,9 @@
       "found_in": [
         "assets/app.css:3811",
         "assets/app.css:3815",
-        "assets/app.css:3816"
+        "assets/app.css:3816",
+        "assets/ui/breathe.js:256",
+        "assets/ui/breathe.js:258"
       ],
       "kind": "class",
       "refs": 4,
@@ -15832,7 +16996,8 @@
         "assets/app.css:3796",
         "assets/app.css:3797",
         "assets/app.css:3798",
-        "assets/app.css:3799"
+        "assets/app.css:3799",
+        "assets/ui/breathe.js:179"
       ],
       "kind": "class",
       "refs": 2,
@@ -15845,7 +17010,9 @@
       "found_in": [
         "assets/app.css:3825",
         "assets/app.css:3826",
-        "assets/app.css:3827"
+        "assets/app.css:3827",
+        "assets/ui/breathe.js:267",
+        "assets/ui/breathe.js:268"
       ],
       "kind": "class",
       "refs": 4,
@@ -15859,7 +17026,9 @@
       "found_in": [
         "assets/app.css:3812",
         "assets/app.css:3813",
-        "assets/app.css:3814"
+        "assets/app.css:3814",
+        "assets/ui/breathe.js:256",
+        "assets/ui/breathe.js:258"
       ],
       "kind": "class",
       "refs": 1,
@@ -15871,7 +17040,9 @@
     ".w-sci": {
       "found_in": [
         "assets/app.css:3794",
-        "assets/app.css:3795"
+        "assets/app.css:3795",
+        "assets/ui/breathe.js:169",
+        "assets/ui/water.js:213"
       ],
       "kind": "class",
       "refs": 1,
@@ -15882,7 +17053,11 @@
     },
     ".w-sec-title": {
       "found_in": [
-        "assets/app.css:3787"
+        "assets/app.css:3787",
+        "assets/ui/breathe.js:166",
+        "assets/ui/breathe.js:177",
+        "assets/ui/breathe.js:296",
+        "assets/ui/breathe.js:321"
       ],
       "kind": "class",
       "refs": 1,
@@ -15972,7 +17147,8 @@
         "assets/app.css:3783",
         "assets/app.css:3784",
         "assets/app.css:3785",
-        "assets/app.css:3786"
+        "assets/app.css:3786",
+        "assets/ui/water.js:370"
       ],
       "kind": "class",
       "refs": 4,
@@ -16000,7 +17176,8 @@
     ".water-week": {
       "found_in": [
         "assets/app.css:1285",
-        "assets/app.css:1344"
+        "assets/app.css:1344",
+        "assets/ui/water.js:151"
       ],
       "kind": "class",
       "refs": 1,
@@ -16012,7 +17189,8 @@
     ".wd-axis": {
       "found_in": [
         "assets/app.css:1306",
-        "assets/app.css:1307"
+        "assets/app.css:1307",
+        "assets/ui/water.js:172"
       ],
       "kind": "class",
       "refs": 2,
@@ -16025,7 +17203,8 @@
     ".wd-track": {
       "found_in": [
         "assets/app.css:1297",
-        "assets/app.css:1301"
+        "assets/app.css:1301",
+        "assets/ui/water.js:171"
       ],
       "kind": "class",
       "refs": 1,
@@ -16037,7 +17216,8 @@
     ".weight-big": {
       "found_in": [
         "assets/app.css:2624",
-        "assets/app.css:2625"
+        "assets/app.css:2625",
+        "assets/ui/health.js:1072"
       ],
       "kind": "class",
       "refs": 2,
@@ -16066,7 +17246,8 @@
         "assets/app.css:2750",
         "assets/app.css:2768",
         "assets/theme-v2.css:1381",
-        "assets/theme-v2.css:1382"
+        "assets/theme-v2.css:1382",
+        "assets/ui/health.js:1092"
       ],
       "kind": "class",
       "refs": 2,
@@ -16077,7 +17258,8 @@
     },
     ".weight-date": {
       "found_in": [
-        "assets/app.css:2626"
+        "assets/app.css:2626",
+        "assets/ui/health.js:1073"
       ],
       "kind": "class",
       "refs": 1,
@@ -16089,7 +17271,9 @@
     ".weight-fat": {
       "found_in": [
         "assets/app.css:2754",
-        "assets/app.css:2755"
+        "assets/app.css:2755",
+        "assets/ui/health.js:1236",
+        "assets/ui/health.js:1257"
       ],
       "kind": "class",
       "refs": 3,
@@ -16104,7 +17288,8 @@
         "assets/app.css:2623",
         "assets/app.css:2637",
         "assets/app.css:2638",
-        "assets/app.css:3097"
+        "assets/app.css:3097",
+        "assets/ui/health.js:1080"
       ],
       "kind": "class",
       "refs": 2,
@@ -16131,7 +17316,8 @@
     },
     ".weight-tip": {
       "found_in": [
-        "assets/app.css:1141"
+        "assets/app.css:1141",
+        "assets/ui/health.js:1407"
       ],
       "kind": "class",
       "refs": 2,
@@ -16145,7 +17331,8 @@
         "assets/app.css:2739",
         "assets/app.css:2740",
         "assets/app.css:3111",
-        "assets/theme-v2.css:1402"
+        "assets/theme-v2.css:1402",
+        "assets/ui/health.js:1054"
       ],
       "kind": "class",
       "refs": 1,
@@ -16156,7 +17343,8 @@
     },
     ".wfat-dot": {
       "found_in": [
-        "assets/app.css:2764"
+        "assets/app.css:2764",
+        "assets/ui/health.js:1284"
       ],
       "kind": "class",
       "refs": 1,
@@ -16169,7 +17357,8 @@
       "found_in": [
         "assets/app.css:2765",
         "assets/app.css:2766",
-        "assets/app.css:2767"
+        "assets/app.css:2767",
+        "assets/ui/health.js:1262"
       ],
       "kind": "class",
       "refs": 3,
@@ -16184,7 +17373,8 @@
         "assets/app.css:2756",
         "assets/app.css:2757",
         "assets/app.css:2759",
-        "assets/app.css:2760"
+        "assets/app.css:2760",
+        "assets/ui/health.js:1259"
       ],
       "kind": "class",
       "refs": 5,
@@ -16197,7 +17387,8 @@
     ".wk-ad-debt": {
       "found_in": [
         "assets/app.css:407",
-        "assets/theme-v2.css:1779"
+        "assets/theme-v2.css:1779",
+        "assets/ui/calendar.js:584"
       ],
       "kind": "class",
       "refs": 2,
@@ -16210,7 +17401,8 @@
     ".wk-ad-item": {
       "found_in": [
         "assets/app.css:3556",
-        "assets/theme-v2.css:1773"
+        "assets/theme-v2.css:1773",
+        "assets/ui/calendar.js:587"
       ],
       "kind": "class",
       "refs": 2,
@@ -16281,7 +17473,8 @@
     ".wk-hour": {
       "found_in": [
         "assets/app.css:3564",
-        "assets/theme-v2.css:1743"
+        "assets/theme-v2.css:1743",
+        "assets/ui/calendar.js:596"
       ],
       "kind": "class",
       "refs": 2,
@@ -16309,7 +17502,8 @@
     ".wk-now": {
       "found_in": [
         "assets/app.css:3588",
-        "assets/theme-v2.css:1785"
+        "assets/theme-v2.css:1785",
+        "assets/ui/calendar.js:616"
       ],
       "kind": "class",
       "refs": 1,
@@ -16336,7 +17530,8 @@
     ".wk-swipe-hint": {
       "found_in": [
         "assets/app.css:3602",
-        "assets/app.css:3615"
+        "assets/app.css:3615",
+        "assets/ui/calendar.js:657"
       ],
       "kind": "class",
       "refs": 1,
@@ -16349,7 +17544,8 @@
       "found_in": [
         "index.html:6122",
         "assets/app.css:3544",
-        "assets/theme-v2.css:1744"
+        "assets/theme-v2.css:1744",
+        "assets/ui/calendar.js:571"
       ],
       "kind": "class",
       "refs": 1,
@@ -16380,7 +17576,8 @@
     ".ww-avg": {
       "found_in": [
         "assets/app.css:1293",
-        "assets/app.css:1294"
+        "assets/app.css:1294",
+        "assets/ui/water.js:153"
       ],
       "kind": "class",
       "refs": 2,
@@ -16393,7 +17590,8 @@
     ".ww-band": {
       "found_in": [
         "assets/app.css:2771",
-        "assets/theme-v2.css:1362"
+        "assets/theme-v2.css:1362",
+        "assets/ui/health.js:1161"
       ],
       "kind": "class",
       "refs": 1,
@@ -16407,7 +17605,8 @@
         "assets/app.css:1286",
         "assets/app.css:1287",
         "assets/app.css:1291",
-        "assets/app.css:1292"
+        "assets/app.css:1292",
+        "assets/ui/water.js:152"
       ],
       "kind": "class",
       "refs": 1,
@@ -16421,7 +17620,8 @@
         "assets/app.css:2776",
         "assets/app.css:2777",
         "assets/theme-v2.css:1376",
-        "assets/theme-v2.css:1377"
+        "assets/theme-v2.css:1377",
+        "assets/ui/health.js:1182"
       ],
       "kind": "class",
       "refs": 5,
@@ -16435,7 +17635,11 @@
     },
     ".ww-empty": {
       "found_in": [
-        "assets/app.css:2779"
+        "assets/app.css:2779",
+        "assets/ui/health.js:1117",
+        "assets/ui/health.js:1124",
+        "assets/ui/health.js:1209",
+        "assets/ui/health.js:1238"
       ],
       "kind": "class",
       "refs": 2,
@@ -16448,7 +17652,8 @@
     ".ww-goal": {
       "found_in": [
         "assets/app.css:2773",
-        "assets/theme-v2.css:1378"
+        "assets/theme-v2.css:1378",
+        "assets/ui/health.js:1174"
       ],
       "kind": "class",
       "refs": 5,
@@ -16459,7 +17664,8 @@
     },
     ".ww-goal-lbl": {
       "found_in": [
-        "assets/app.css:2774"
+        "assets/app.css:2774",
+        "assets/ui/health.js:1176"
       ],
       "kind": "class",
       "refs": 2,
@@ -16471,7 +17677,9 @@
     ".ww-lbl": {
       "found_in": [
         "assets/app.css:2778",
-        "assets/theme-v2.css:1366"
+        "assets/theme-v2.css:1366",
+        "assets/ui/health.js:1154",
+        "assets/ui/health.js:1192"
       ],
       "kind": "class",
       "refs": 2,
@@ -16494,7 +17702,8 @@
     ".ww-line": {
       "found_in": [
         "assets/app.css:2775",
-        "assets/theme-v2.css:1375"
+        "assets/theme-v2.css:1375",
+        "assets/ui/health.js:1179"
       ],
       "kind": "class",
       "refs": 2,
@@ -16507,7 +17716,8 @@
     ".ww-svg": {
       "found_in": [
         "assets/app.css:2769",
-        "assets/theme-v2.css:1364"
+        "assets/theme-v2.css:1364",
+        "assets/ui/health.js:1196"
       ],
       "kind": "class",
       "refs": 3,
@@ -16540,7 +17750,8 @@
         "assets/app.css:3433",
         "assets/app.css:3672",
         "assets/app.css:4206",
-        "assets/theme-v2.css:757"
+        "assets/theme-v2.css:757",
+        "assets/ui/quit.js:273"
       ],
       "kind": "class",
       "refs": 2,
@@ -16553,22 +17764,22 @@
   "summary": {
     "attrs": {
       "dead": 0,
-      "missing": 86,
+      "missing": 1,
       "total": 193,
-      "valid": 107
+      "valid": 192
     },
     "by_kind": {
       "class": {
         "dead": 0,
-        "missing": 35,
+        "missing": 30,
         "total": 722,
-        "valid": 687
+        "valid": 692
       },
       "id": {
         "dead": 0,
-        "missing": 56,
+        "missing": 3,
         "total": 119,
-        "valid": 63
+        "valid": 116
       }
     },
     "data_acts": {
@@ -16669,9 +17880,9 @@
       "expected": 13,
       "not_missing": []
     },
-    "missing": 91,
+    "missing": 33,
     "reconcile": {
-      "both": 687,
+      "both": 692,
       "class_scope_note": "本口径 class 计数 722 为令牌级（复合选择器拆段 + 计入 JS 引号内片段）；看板 392 为选择器条目级（一个字符串一条）。差异来源即这两项，不是同一把尺子，勿直接对齐。",
       "data_act_in_index": {
         "open_quotes": 174,
@@ -16681,19 +17892,19 @@
       },
       "rough_quote_scan": {
         "distinct": 575,
-        "found": 557
+        "found": 558
       },
-      "source_classes": 2584,
-      "source_only": 1897,
+      "source_classes": 3027,
+      "source_only": 2335,
       "test_classes": 722,
-      "test_only": 35,
+      "test_only": 30,
       "whole_string_only": {
         "distinct": 462,
-        "found": 449
+        "found": 452
       }
     },
     "rule": "选择器 = e2e/*.py 中经 CSS 选择器校验的字面量（含 JS 片段里 querySelector / locator / $ 的引号内片段）里的 class / id 令牌去重（令牌级，复合选择器按段拆开）；排除小数、文件后缀、CSS 声明与 media、URL、散文、十六进制色值、「类型选择器不是真 HTML 标签」的伪选择器（t.db / php.exe / PIL.Image），以及方法调用（标识符.名( —— pg.on( / Object.assign(）；valid 以 index.html + assets/*.css 源码命中为据。data_acts 只收「被测试引用过」的动作（tests 必非空），occurrences = 测试侧出现次数；其它 data-* 属性选择器单列在 attrs 表（键保留完整值，三态判定到属性名粒度），不计入本组 total。输入范围：e2e/ 下 178 个 .py 去掉 2 个下划线开头的辅助模块（_boot.py / _fixture.py）共 176 个 —— 辅助模块不是可执行脚本，不扫。",
     "total": 841,
-    "valid": 750
+    "valid": 808
   }
 }
