@@ -31,10 +31,50 @@ const LB_MAIL_TIMEOUT = 15;          // 单条 SMTP 命令的读写超时（秒�
 const LB_MAIL_CONNECT_TIMEOUT = 10;  // TCP / TLS 握手超时
 const LB_MAIL_MAX_LINE = 8192;
 const LB_MAIL_PORTS = [25, 465, 587, 2525];
-const LB_MAIL_SECURES = ['ssl', 'tls', 'none'];
+/* 批 S / A3：不再接受明文。存量 none 在发送时强制 STARTTLS，见 lb_mail_smtp_send()。 */
+const LB_MAIL_SECURES = ['ssl', 'tls'];
 
-/** 只放行公网域名，禁止 IP 与本地后缀：配置由用户填写，不能变成内网探测口子。 */
-function lb_mail_host_ok(string $host): bool
+/** 单个 IP 是否属于公网可路由地址；内网、保留、组播、CGNAT 一律不算。 */
+function lb_mail_ip_public(string $ip): bool
+{
+    $ip = trim($ip, "[]");
+    if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        return false;
+    }
+    /* ::ffff:127.0.0.1 这类映射地址要拆出来按 v4 判，否则会被当成公网 */
+    if (preg_match('/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i', $ip, $m)) {
+        return lb_mail_ip_public($m[1]);
+    }
+    if (filter_var($ip, FILTER_VALIDATE_IP,
+        FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        return false;
+    }
+    /* CGNAT 100.64.0.0/10 不在 PHP 的保留段表里，单独挡一次 */
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+        $long = ip2long($ip);
+        $cgnat = ip2long('100.64.0.0');
+        if ($long !== false && $cgnat !== false && ($long >> 22) === ($cgnat >> 22)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** stream_socket_get_name 的返回值（1.2.3.4:465 / [::1]:465）取出 IP 部分。 */
+function lb_mail_peer_ip(string $peer): string
+{
+    if (preg_match('/^\[(.+)\]:\d+$/', $peer, $m)) {
+        return $m[1];
+    }
+    $pos = strrpos($peer, ':');
+    return $pos === false ? $peer : substr($peer, 0, $pos);
+}
+
+/** 只放行「解析到公网」的域名：配置由用户填写，不能变成内网探测口子。
+ *
+ *  $ips 只在单测里传桩（不联网）；线上不传，自己解析。
+ *  解析不出结果（返回 false 或空数组）一律拒绝，别把「解析失败」变成绕过口。 */
+function lb_mail_host_ok(string $host, ?array $ips = null): bool
 {
     $host = strtolower(trim($host));
     if ($host === '' || strlen($host) > 190) {
@@ -52,6 +92,25 @@ function lb_mail_host_ok(string $host): bool
     foreach (['.local', '.internal', '.lan', '.home.arpa'] as $suffix) {
         if (substr($host, -strlen($suffix)) === $suffix) {
             return false;
+        }
+    }
+
+    if ($ips === null) {
+        $ips = [];
+        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+        foreach ((array)$records as $record) {
+            $ip = (string)($record['ip'] ?? $record['ipv6'] ?? '');
+            if ($ip !== '') {
+                $ips[] = $ip;
+            }
+        }
+    }
+    if (!$ips) {
+        return false;   // 解析不到：NXDOMAIN 给空数组，解析器不可用给 false
+    }
+    foreach ($ips as $ip) {
+        if (!lb_mail_ip_public((string)$ip)) {
+            return false;   // 任一结果落在内网 / 保留段即拒
         }
     }
     return true;
@@ -210,7 +269,13 @@ function lb_mail_smtp_send(array $cfg, string $to, string $subject, string $body
     $err = '';
     $host = (string)$cfg['host'];
     $port = (int)$cfg['port'];
+    /* 存量 none：保存入口已不再接受，但历史配置仍要能发。
+       不再明文投递——统一按 STARTTLS 走，服务器不支持就本次失败。 */
     $secure = (string)$cfg['secure'];
+    $legacyPlain = ($secure === 'none');
+    if ($legacyPlain) {
+        $secure = 'tls';
+    }
     $user = (string)$cfg['user'];
     $from = (string)$cfg['from'];
     $name = (string)$cfg['name'];
@@ -261,6 +326,15 @@ function lb_mail_smtp_send(array $cfg, string $to, string $subject, string $body
     }
     stream_set_timeout($fp, LB_MAIL_TIMEOUT);
 
+    /* DNS 有 TTL 竞态（rebinding）：连接建好后再按实际对端 IP 判一次 */
+    $peer = @stream_socket_get_name($fp, true);
+    $peerIp = is_string($peer) ? lb_mail_peer_ip($peer) : '';
+    if ($peerIp === '' || !lb_mail_ip_public($peerIp)) {
+        fclose($fp);
+        $err = '服务器实际连到了内网地址，已中止（请检查 SMTP 服务器地址）';
+        return false;
+    }
+
     $r = lb_mail_cmd($fp, '', $err);                    // 220 greeting
     if ($err !== '' || $r['code'] !== 220) {
         fclose($fp);
@@ -285,7 +359,9 @@ function lb_mail_smtp_send(array $cfg, string $to, string $subject, string $body
     if ($secure === 'tls') {
         if (stripos($ehlo, 'STARTTLS') === false) {
             fclose($fp);
-            $err = '服务器不支持 STARTTLS，请改用 SSL/TLS + 465 端口';
+            $err = $legacyPlain
+                ? '该服务器不支持加密（STARTTLS），本次未发送。请改为 SSL/465 或 STARTTLS/587'
+                : '服务器不支持 STARTTLS，请改用 SSL/TLS + 465 端口';
             return false;
         }
         $r = lb_mail_cmd($fp, 'STARTTLS', $err);
@@ -408,17 +484,16 @@ function lb_mail_send(array $cfg, string $to, string $subject, string $body, ?st
     $from = trim((string)($cfg['from'] ?? ''));
     $name = trim((string)($cfg['name'] ?? ''));
     $secret = (string)($cfg['secret'] ?? '');
+    /* 存量 none：保存层已拒绝，发送层放行但按 STARTTLS 走（见 lb_mail_smtp_send） */
+    $secureCheck = ($secure === 'none') ? 'tls' : $secure;
 
-    if (!lb_mail_host_ok($host)) {
-        $err = 'SMTP 服务器地址不合法（只接受公网域名，例如 smtp.qq.com）';
-        return false;
-    }
+    /* 校验顺序：先做零成本的本地检查，最后才解析 DNS（host 校验要联网，放最后能少一次解析） */
     if (!lb_mail_port_ok($port)) {
         $err = '端口只能用 25 / 465 / 587 / 2525；QQ 邮箱推荐 465';
         return false;
     }
-    if (!lb_mail_secure_ok($secure)) {
-        $err = '安全协议只能是 SSL/TLS、STARTTLS 或不加密';
+    if (!lb_mail_secure_ok($secureCheck)) {
+        $err = '安全协议只能是 SSL/TLS 或 STARTTLS（不再支持明文投递）';
         return false;
     }
     if (filter_var($user, FILTER_VALIDATE_EMAIL) === false) {
@@ -427,6 +502,11 @@ function lb_mail_send(array $cfg, string $to, string $subject, string $body, ?st
     }
     if (!lb_mail_from_ok($from, $user)) {
         $err = '发件人必须和用户名（登录账号）完全一致，否则会被判为伪造发件人（550 Invalid "From"）';
+        return false;
+    }
+    if (!lb_mail_host_ok($host)) {
+        $err = 'SMTP 服务器只能用「能解析到公网」的域名（例如 smtp.qq.com）；'
+            . '内网地址或无法解析的域名会被拒绝';
         return false;
     }
     if (lb_strlen($name) > 60) {
@@ -508,14 +588,21 @@ function lb_mail_cfg_save(PDO $pdo, int $uid, array $in): array
     $secret = (string)($in['secret'] ?? '');
     $enabled = !empty($in['enabled']);
 
-    if (!lb_mail_host_ok($host)) {
-        return ['ok' => false, 'error' => 'SMTP 服务器地址不合法（只接受公网域名，例如 smtp.qq.com）', 'cfg' => $old];
-    }
     if (!lb_mail_port_ok($port)) {
         return ['ok' => false, 'error' => '端口只能用 25 / 465 / 587 / 2525；QQ 邮箱推荐 465', 'cfg' => $old];
     }
     if (!lb_mail_secure_ok($secure)) {
-        return ['ok' => false, 'error' => '安全协议只能是 ssl / tls / none', 'cfg' => $old];
+        return ['ok' => false, 'error' => '安全协议只能是 ssl / tls（不再支持明文投递）', 'cfg' => $old];
+    }
+    /* 换了服务器或登录账号却沿用旧授权码，等于把用户授权码送去新服务器，直接拒绝。
+       放在 DNS 校验之前：这是纯本地判断，不该等一次网络解析。 */
+    $hostChanged = $host !== trim((string)($old['host'] ?? ''));
+    $userChanged = $user !== trim((string)($old['user'] ?? ''));
+    if (($hostChanged || $userChanged) && $secret === '') {
+        return ['ok' => false, 'error' => '服务器地址或登录账号变更后，必须重新填写授权码', 'cfg' => $old];
+    }
+    if (!lb_mail_host_ok($host)) {
+        return ['ok' => false, 'error' => 'SMTP 服务器只能用「能解析到公网」的域名（例如 smtp.qq.com）；内网地址或无法解析的域名会被拒绝', 'cfg' => $old];
     }
     if ($user !== '' && filter_var($user, FILTER_VALIDATE_EMAIL) === false) {
         return ['ok' => false, 'error' => '用户名要填完整邮箱地址，例如 123456789@qq.com', 'cfg' => $old];
@@ -974,14 +1061,22 @@ function lb_site_mail_cfg_save(array $in): array
     $name = trim((string)($in['name'] ?? ''));
     $secret = (string)($in['secret'] ?? '');
 
-    if ($host === '' || !lb_mail_host_ok($host)) {
-        return ['ok' => false, 'error' => 'SMTP 服务器只接受公网域名，例如 smtp.qq.com'];
-    }
     if ($port < 1 || $port > 65535) {
         return ['ok' => false, 'error' => '端口应该在 1–65535 之间'];
     }
-    if (!in_array($secure, ['ssl', 'tls', 'none'], true)) {
-        return ['ok' => false, 'error' => '安全协议只能是 SSL/TLS、STARTTLS 或不加密'];
+    if (!in_array($secure, ['ssl', 'tls'], true)) {
+        return ['ok' => false, 'error' => '安全协议只能是 SSL/TLS 或 STARTTLS（不再支持明文）'];
+    }
+    /* 与用户级同一条规则：换了服务器或发信账号，旧授权码必须重填。
+       同样放在 DNS 之前。 */
+    $oldSite = lb_site_mail_cfg_load();
+    $hostChanged = $host !== (string)($oldSite['host'] ?? '');
+    $userChanged = $user !== (string)($oldSite['user'] ?? '');
+    if (($hostChanged || $userChanged) && $secret === '') {
+        return ['ok' => false, 'error' => '服务器地址或发信账号变更后，必须重新填写授权码'];
+    }
+    if ($host === '' || !lb_mail_host_ok($host)) {
+        return ['ok' => false, 'error' => 'SMTP 服务器只能用「能解析到公网」的域名，例如 smtp.qq.com'];
     }
     if (!filter_var($user, FILTER_VALIDATE_EMAIL)) {
         return ['ok' => false, 'error' => '用户名要填完整邮箱地址'];

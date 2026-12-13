@@ -41,4 +41,16 @@ return [
     // 千万别填占位字符串——公开可推算的密钥等于没加密。
     // 注意：换掉这把密钥后，所有用户已存的授权码都解不开，需要重新填写。
     'mail_secret' => '',
+
+    // 每日快照的落盘目录（绝对路径）。留空 = 站点目录之外的同级 lifeboard-backups，
+    // 例如站点在 /www/wwwroot/todo.csl88.top 时落到 /www/wwwroot/lifeboard-backups。
+    // 该目录必须先建好并让 PHP 用户可写：
+    //   mkdir -p /www/wwwroot/lifeboard-backups && chown www:www /www/wwwroot/lifeboard-backups
+    // 若目录不可写会回退到站点内的 api/../backups，此时备份必须加密，
+    // 密钥取 backup_key → mail_secret（都不填则拒绝写盘，不允许明文落 Web 根）。
+    'backup_dir' => '',
+
+    // 备份专用密钥，留空时回落到 mail_secret。只在「备份目录退回 Web 根内」时才用得上。
+    // 生成：php -r "echo bin2hex(random_bytes(32));"
+    'backup_key' => '',
 ];

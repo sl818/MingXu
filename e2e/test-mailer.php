@@ -81,8 +81,9 @@ function chk(string $name, $cond, string $note = ''): void
 }
 
 echo "[1] SMTP 主机校验（防 SSRF）" . PHP_EOL;
-chk('smtp.qq.com 通过', lb_mail_host_ok('smtp.qq.com'));
-chk('smtp.exmail.qq.com 通过', lb_mail_host_ok('smtp.exmail.qq.com'));
+/* 批 S / A3 起 host 校验会解析 DNS。这里一律传桩，单测不联网、不受解析器环境影响。 */
+chk('smtp.qq.com 通过（解析到公网）', lb_mail_host_ok('smtp.qq.com', ['157.148.54.32', '2408:8756:f50:200f::4b']));
+chk('smtp.exmail.qq.com 通过', lb_mail_host_ok('smtp.exmail.qq.com', ['1.2.3.4']));
 chk('空串拒绝', !lb_mail_host_ok(''));
 chk('IPv4 拒绝', !lb_mail_host_ok('127.0.0.1'));
 chk('IPv6 拒绝', !lb_mail_host_ok('::1'));
@@ -90,6 +91,24 @@ chk('localhost 拒绝', !lb_mail_host_ok('localhost'));
 chk('.local 内网域名拒绝', !lb_mail_host_ok('mail.local'));
 chk('带端口的写法拒绝', !lb_mail_host_ok('smtp.qq.com:465'));
 chk('乱字符拒绝', !lb_mail_host_ok('not a host'));
+chk('解析为空拒绝（NXDOMAIN 给空数组）', !lb_mail_host_ok('nx.example.com', []));
+chk('解析到 127.0.0.1 拒绝', !lb_mail_host_ok('mail.example.com', ['127.0.0.1']));
+chk('解析到 10.0.0.5 拒绝', !lb_mail_host_ok('mail.corp.com', ['10.0.0.5']));
+chk('解析到 172.16.3.9 拒绝', !lb_mail_host_ok('mail.corp.com', ['172.16.3.9']));
+chk('解析到 192.168.1.1 拒绝', !lb_mail_host_ok('mail.corp.com', ['192.168.1.1']));
+chk('解析到 169.254.169.254 拒绝（云元数据）', !lb_mail_host_ok('meta.example.com', ['169.254.169.254']));
+chk('解析到 0.0.0.0 拒绝', !lb_mail_host_ok('zero.example.com', ['0.0.0.0']));
+chk('解析到 100.64.0.1 拒绝（CGNAT）', !lb_mail_host_ok('cgnat.example.com', ['100.64.0.1']));
+chk('解析到 ::1 拒绝', !lb_mail_host_ok('v6.example.com', ['::1']));
+chk('解析到 fc00::1 拒绝', !lb_mail_host_ok('v6.example.com', ['fc00::1']));
+chk('解析到 fe80::1 拒绝', !lb_mail_host_ok('v6.example.com', ['fe80::1']));
+chk('解析到 IPv4-mapped 内网拒绝', !lb_mail_host_ok('v6.example.com', ['::ffff:127.0.0.1']));
+chk('多条里只要一条内网就拒', !lb_mail_host_ok('mixed.example.com', ['1.2.3.4', '10.1.1.1']),
+    '1.2.3.4 + 10.1.1.1');
+chk('公网 IPv4 + IPv6 同时通过', lb_mail_host_ok('ok.example.com', ['1.2.3.4', '2408:8756:f50:200f::4b']));
+chk('IP 判定：8.8.8.8 是公网', lb_mail_ip_public('8.8.8.8'));
+chk('IP 判定：192.168.0.1 不是公网', !lb_mail_ip_public('192.168.0.1'));
+chk('IP 判定：非法字符串不算公网', !lb_mail_ip_public('not-an-ip'));
 
 echo PHP_EOL . "[2] 端口 / 协议 / 发件人" . PHP_EOL;
 chk('465 允许', lb_mail_port_ok(465));
@@ -97,7 +116,7 @@ chk('587 允许', lb_mail_port_ok(587));
 chk('80 拒绝', !lb_mail_port_ok(80));
 chk('ssl 允许', lb_mail_secure_ok('ssl'));
 chk('tls 允许', lb_mail_secure_ok('tls'));
-chk('none 允许', lb_mail_secure_ok('none'));
+chk('none 拒绝（批 S / A3：不再允许明文投递）', !lb_mail_secure_ok('none'));
 chk('starttls 拒绝（界面值必须统一）', !lb_mail_secure_ok('starttls'));
 chk('发件人与用户名一致通过', lb_mail_from_ok('a@qq.com', 'a@qq.com'));
 chk('大小写不同仍视为同一账号', lb_mail_from_ok('A@qq.com', 'a@qq.com'));
@@ -146,12 +165,12 @@ $base = [
 ];
 $why = '';
 chk('合法配置的各项校验都通过',
-    lb_mail_host_ok($base['host']) && lb_mail_port_ok($base['port'])
+    lb_mail_host_ok($base['host'], ['157.148.54.32']) && lb_mail_port_ok($base['port'])
     && lb_mail_secure_ok($base['secure']) && lb_mail_from_ok($base['from'], $base['user']));
 $bad = $base;
 $bad['host'] = '127.0.0.1';
 lb_mail_send($bad, 'a@qq.com', '主题', '正文', $why);
-chk('内网地址被挡', strpos($why, '服务器地址不合法') !== false, $why);
+chk('内网地址被挡', strpos($why, '只能用') !== false, $why);
 $bad = $base;
 $bad['port'] = 80;
 lb_mail_send($bad, 'a@qq.com', '主题', '正文', $why);
@@ -239,6 +258,55 @@ $boxSrc = (string)file_get_contents(__DIR__ . '/../api/secret_box.php');
 $posCfg = strpos($boxSrc, "\$cfg['mail_secret']");
 $posDb = strpos($boxSrc, "lb_setting('mail_secret_key'");
 chk('源码里 config 分支先于库内分支', $posCfg !== false && $posDb !== false && $posCfg < $posDb);
+
+echo PHP_EOL . '[10] 保存配置：换服务器 / 换账号 / 明文协议（A3）' . PHP_EOL;
+if (!extension_loaded('pdo_sqlite')) {
+    echo "  - 跳过：当前 PHP 未加载 pdo_sqlite" . PHP_EOL;
+} else {
+    /* 只测「校验阶段就拒绝」的路径：真正的 INSERT ... ON DUPLICATE KEY 是 MySQL 语法，
+       SQLite 跑不了，所以成功落库那条留给线上真环境验证。 */
+    $pdo = new PDO('sqlite::memory:');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec('CREATE TABLE user_mail_config (user_id INTEGER PRIMARY KEY, smtp_host TEXT, smtp_port INTEGER,'
+        . ' smtp_secure TEXT, smtp_user TEXT, from_email TEXT, from_name TEXT, secret_enc TEXT,'
+        . ' enabled INTEGER, last_error TEXT, last_test_at TEXT, updated_at TEXT)');
+    $pdo->exec("INSERT INTO user_mail_config (user_id, smtp_host, smtp_port, smtp_secure, smtp_user,"
+        . " from_email, from_name, secret_enc, enabled) VALUES (1, 'smtp.qq.com', 465, 'ssl',"
+        . " 'a@qq.com', 'a@qq.com', '明序', 'x', 1)");
+
+    $baseIn = [
+        'host' => 'smtp.qq.com', 'port' => 465, 'secure' => 'ssl',
+        'user' => 'a@qq.com', 'from' => 'a@qq.com', 'name' => '明序', 'secret' => '', 'enabled' => true,
+    ];
+
+    $in = $baseIn;
+    $in['host'] = 'smtp.163.com';
+    $r = lb_mail_cfg_save($pdo, 1, $in);
+    chk('换服务器但授权码留空 → 拒绝', !$r['ok'] && strpos($r['error'], '必须重新填写授权码') !== false, $r['error']);
+
+    $in = $baseIn;
+    $in['user'] = 'b@qq.com';
+    $in['from'] = 'b@qq.com';
+    $r = lb_mail_cfg_save($pdo, 1, $in);
+    chk('换登录账号但授权码留空 → 拒绝', !$r['ok'] && strpos($r['error'], '必须重新填写授权码') !== false, $r['error']);
+
+    $in = $baseIn;
+    $in['secure'] = 'none';
+    $in['secret'] = 'x';
+    $r = lb_mail_cfg_save($pdo, 1, $in);
+    chk('保存 secure=none → 拒绝（不再接受明文）', !$r['ok'] && strpos($r['error'], 'ssl / tls') !== false, $r['error']);
+}
+
+echo PHP_EOL . '[11] 静态断言：none 不再被当成合法 secure（用户级与站点级同源）' . PHP_EOL;
+$src = (string)file_get_contents(__DIR__ . '/../api/mailer.php');
+$constOk = (bool)preg_match('/const LB_MAIL_SECURES\s*=\s*\[(.+?)\];/s', $src, $m);
+chk('LB_MAIL_SECURES 里没有 none', $constOk && strpos($m[1], "'none'") === false, $constOk ? $m[1] : '常量未匹配');
+chk('站点级硬编码数组 [ssl, tls, none] 已消失', strpos($src, "['ssl', 'tls', 'none']") === false);
+chk('没有把 none 放进任何合法值数组', !preg_match('/in_array\(\s*\$secure\s*,\s*\[[^\]]*\'none\'/', $src));
+chk('只保留两处「识别存量 none」的判断', substr_count($src, "=== 'none'") === 2,
+    (string)substr_count($src, "=== 'none'"));
+chk('存量 none 会在发送时转成 STARTTLS',
+    strpos($src, '$legacyPlain') !== false && strpos($src, "if (\$legacyPlain)") !== false);
 
 echo PHP_EOL . "通过 " . $pass . " / " . ($pass + $fail) . PHP_EOL;
 exit($fail > 0 ? 1 : 0);

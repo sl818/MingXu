@@ -55,10 +55,6 @@ header('X-Content-Type-Options: nosniff');
 
 $method = isset($_SERVER['REQUEST_METHOD']) ? (string)$_SERVER['REQUEST_METHOD'] : 'GET';
 
-/* 每天一份整站快照落到 backups/：数据库和文件分开存，一边出事另一边还能捞。
-   内部自带 try/catch，任何异常都不会影响正常的读写请求。 */
-lb_daily_backup();
-
 /* 订阅地址。Host 只用来拼给自己看的链接，仍然过滤一遍字符，
    免得被伪造的 Host 头把奇怪内容带进页面 */
 function lb_ics_url(string $token): string
@@ -1183,6 +1179,8 @@ try {
                 $up = $pdo->prepare('UPDATE boards SET data = ?, rev = ?, updated_at = ? WHERE user_id = ?');
                 $up->execute([(string)$rev['data'], $newRev, $now, $uid]);
                 $pdo->commit();
+                /* 恢复成功后才做当天快照（内部自带 try/catch，失败不影响恢复结果） */
+                lb_daily_backup();
                 lb_json([
                     'ok' => true,
                     'data' => $revData,
@@ -1236,30 +1234,30 @@ try {
                         'INSERT INTO boards (user_id, data, rev, updated_at) VALUES (?, ?, ?, ?)'
                     );
                     $ins->execute([$uid, $json, $rev, $now]);
-                    $pdo->commit();
-                    lb_json(['ok' => true, 'rev' => $rev, 'updated_at' => $now]);
-                }
+                } else {
+                    if (!$force && $baseRev !== (int)$row['rev']) {
+                        $remoteData = json_decode((string)$row['data'], true);
+                        $pdo->rollBack();
+                        lb_json([
+                            'ok' => false,
+                            'error' => '云端有更新',
+                            'code' => 'conflict',
+                            'remote' => [
+                                'data' => $remoteData,
+                                'rev' => (int)$row['rev'],
+                                'updated_at' => (int)$row['updated_at'],
+                            ],
+                        ], 409);
+                    }
 
-                if (!$force && $baseRev !== (int)$row['rev']) {
-                    $remoteData = json_decode((string)$row['data'], true);
-                    $pdo->rollBack();
-                    lb_json([
-                        'ok' => false,
-                        'error' => '云端有更新',
-                        'code' => 'conflict',
-                        'remote' => [
-                            'data' => $remoteData,
-                            'rev' => (int)$row['rev'],
-                            'updated_at' => (int)$row['updated_at'],
-                        ],
-                    ], 409);
+                    lb_snapshot_board($pdo, $uid, (string)$row['data'], (int)$row['rev'], 'save', $now);
+                    $rev = (int)$row['rev'] + 1;
+                    $up = $pdo->prepare('UPDATE boards SET data = ?, rev = ?, updated_at = ? WHERE user_id = ?');
+                    $up->execute([$json, $rev, $now, $uid]);
                 }
-
-                lb_snapshot_board($pdo, $uid, (string)$row['data'], (int)$row['rev'], 'save', $now);
-                $rev = (int)$row['rev'] + 1;
-                $up = $pdo->prepare('UPDATE boards SET data = ?, rev = ?, updated_at = ? WHERE user_id = ?');
-                $up->execute([$json, $rev, $now, $uid]);
                 $pdo->commit();
+                /* 写入成功后才做当天快照（内部自带 try/catch，失败不影响本次保存） */
+                lb_daily_backup();
                 lb_json(['ok' => true, 'rev' => $rev, 'updated_at' => $now]);
             } catch (Throwable $e) {
                 if ($pdo->inTransaction()) {

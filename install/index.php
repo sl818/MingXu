@@ -1,6 +1,22 @@
 <?php
 declare(strict_types=1);
 
+$ROOT = dirname(__DIR__);
+
+/* 批 S / A6：全新服务器上没有 install.lock，向导会对任何访问者开放——
+ * 谁都能建库、建管理员，把站点变成他的。所以要求站点根先有 install.token
+ * （部署时手动创建、装完删除）。没有就直接 404，连环境检查页也不给：
+ * 那一页会泄露 PHP 版本与目录可写状态。 */
+if (!is_file($ROOT . '/install.token')) {
+    http_response_code(404);
+    /* 连 X-Powered-By 也不给：指纹越少越好 */
+    header_remove('X-Powered-By');
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex');
+    exit('Not Found');
+}
+
 session_name('LIFEBOARD_INSTALL');
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
@@ -14,7 +30,6 @@ session_set_cookie_params([
 ]);
 session_start();
 
-$ROOT = dirname(__DIR__);
 $LOCK = $ROOT . '/install.lock';
 $CONFIG = $ROOT . '/api/config.php';
 $SCHEMA = $ROOT . '/db/schema.sql';
@@ -300,7 +315,16 @@ if ($step === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && post_str('action') =
             unset($_SESSION['db_form']);
             redirect('?step=3');
         } catch (Throwable $e) {
-            $errors[] = '数据库连接或建表失败：' . $e->getMessage();
+            if ($e instanceof PDOException) {
+                /* 批 S / A6：PDO 原文含主机、库名、账号，只进 error_log，不上屏 */
+                error_log('lifeboard install: ' . $e->getMessage());
+                $errors[] = '数据库连接或建表失败，请检查地址、库名与账号是否正确。';
+            } elseif ($e instanceof RuntimeException) {
+                $errors[] = $e->getMessage();   // 自家业务提示（如「库里已经有表」），可以上屏
+            } else {
+                error_log('lifeboard install: ' . $e->getMessage());
+                $errors[] = '安装过程中出错，请查看服务器 PHP 错误日志。';
+            }
             $_SESSION['db_form'] = ['host' => $db['host'], 'port' => $db['port'], 'name' => $db['name'], 'user' => $db['user']];
         }
     }
@@ -388,7 +412,15 @@ if ($step === 3 && $_SERVER['REQUEST_METHOD'] === 'POST' && post_str('action') =
             if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $errors[] = '创建管理员或写入配置失败：' . $e->getMessage();
+            if ($e instanceof PDOException) {
+                error_log('lifeboard install: ' . $e->getMessage());
+                $errors[] = '创建管理员或写入配置失败，请检查数据库与目录权限，并查看服务器 PHP 错误日志。';
+            } elseif ($e instanceof RuntimeException) {
+                $errors[] = $e->getMessage();   // 「邮箱已存在」「api/ 目录不可写」等自家提示
+            } else {
+                error_log('lifeboard install: ' . $e->getMessage());
+                $errors[] = '安装过程中出错，请查看服务器 PHP 错误日志。';
+            }
         }
     }
 }
