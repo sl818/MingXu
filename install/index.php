@@ -113,9 +113,33 @@ function config_is_fresh(string $configFile): bool
     return strpos($raw, 'CHANGE_ME') !== false;
 }
 
-function write_config(string $configFile, array $db): string
+/** 安装站点根地址（scheme://host，不含路径）。
+ *
+ * 为什么要有它：api/mailer.php 的 lb_site_url() 只读 app_settings 的 site_url，
+ * 取不到就回落 $_SERVER['HTTP_HOST']——而全仓此前没有任何地方写这个设置，
+ * 所以重置密码邮件里的链接域名永远跟着请求头走（Host 头投毒）。
+ * 安装器挂在 /install/ 下，这里只取 scheme + host，绝不带路径。
+ *
+ * 抽成纯函数是为了能在 e2e/test-site-url.php 里直接断言（不依赖数据库、不依赖
+ * 真实请求），判定逻辑与 lb_site_url() 的回落分支严格一致。
+ */
+function install_site_url(array $server): string
 {
-    $appKey = bin2hex(random_bytes(32));
+    $https = (!empty($server['HTTPS']) && $server['HTTPS'] !== 'off')
+        || (($server['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $host = trim((string)($server['HTTP_HOST'] ?? ''));
+    if ($host === '') {
+        return '';
+    }
+    return ($https ? 'https://' : 'http://') . $host;
+}
+
+function write_config(string $configFile, array $db): void
+{
+    // 邮件加密密钥：64 hex，api/secret_box.php 认这个格式走 hex2bin。
+    // 不再生成 app_key——全仓零读取方（已 grep 确认），密钥与密文同库等于没加密，
+    // 把唯一消费者（mail_secret）填上才有意义。
+    $mailSecret = bin2hex(random_bytes(32));
     $config = [
         'db' => [
             'host' => $db['host'],
@@ -128,7 +152,7 @@ function write_config(string $configFile, array $db): string
         'session_name' => 'LIFEBOARD_SID',
         'max_bytes' => 4 * 1024 * 1024,
         'cookie_secure' => 'auto',
-        'app_key' => $appKey,
+        'mail_secret' => $mailSecret,
     ];
     $php = "<?php\nif (!defined('LIFEBOARD_API')) { http_response_code(404); exit; }\n\nreturn "
         . var_export($config, true) . ";\n";
@@ -148,7 +172,7 @@ function write_config(string $configFile, array $db): string
         @unlink($tmp);
         throw new RuntimeException('替换 api/config.php 失败');
     }
-    return $appKey;
+    // 不返回密钥：mail_secret 不出这个函数（返回值只表示「写成功」，失败靠异常）。
 }
 
 function install_lock(string $lockFile): void
@@ -334,12 +358,29 @@ if ($step === 3 && $_SERVER['REQUEST_METHOD'] === 'POST' && post_str('action') =
             $setting->execute(['site_name', '明序']);
             $pdo->commit();
 
+            /* site_url 单独写一行，不进上面那个事务：一次写设置失败不该拖垮整个安装。
+               INSERT IGNORE 而非 ON DUPLICATE KEY UPDATE——重复安装/伪造重提交时
+               不得覆盖已有域名（上面那条语句是「覆盖」语义，不能复用）。 */
+            $siteUrlWarn = '';
+            $siteUrl = install_site_url($_SERVER);
+            if ($siteUrl !== '') {
+                try {
+                    $st = $pdo->prepare('INSERT IGNORE INTO app_settings (k, v) VALUES (?, ?)');
+                    $st->execute(['site_url', $siteUrl]);
+                } catch (Throwable $e) {
+                    $siteUrlWarn = '站点地址（site_url）没有写入成功，安装仍已完成；'
+                        . '缺它时邮件里的链接会按请求头取域名。';
+                }
+            }
+
             write_config($CONFIG, $db);
             install_lock($LOCK);
 
             $_SESSION['install_done'] = [
                 'email' => $email,
                 'invite' => $invite,
+                'site_url' => $siteUrl,
+                'site_url_warn' => $siteUrlWarn,
             ];
             unset($_SESSION['db'], $_SESSION['db_form']);
             $step = 4;
@@ -363,7 +404,13 @@ if ($step === 4) {
         '<div class="checks">' .
         '<div class="check"><b>管理员邮箱</b><span>' . h($done['email']) . '</span></div>' .
         '<div class="check"><b>邀请码</b><span><code>' . h($done['invite']) . '</code></span></div>' .
+        (($done['site_url'] ?? '') !== ''
+            ? '<div class="check"><b>站点地址</b><span>' . h($done['site_url']) . '</span></div>'
+            : '') .
         '</div>' .
+        (($done['site_url_warn'] ?? '') !== ''
+            ? '<p class="hint">' . h($done['site_url_warn']) . '</p>'
+            : '') .
         '<p>把邀请码发给要注册的人；他们打开首页 → 登录 → 注册，填写邀请码即可。管理员登录后，在「设置 → 云同步 → 用户管理」里可以重置密码、停用账号、修改邀请码和注册开关。</p>' .
         '<div class="err"><b>重要：</b>请立即删除服务器上的 <code>install/</code> 目录，或至少确认它已经无法再次执行。安装锁已生成，重复访问会被拒绝。</div>' .
         '<div class="actions"><a class="btn" href="/">进入应用</a></div>';

@@ -19,6 +19,11 @@ jobs:
       - name: JS 语法与事件自检
         run: node _check_script.mjs
 
+      # SW 的 ASSETS 与页面引用、发布清单三方对齐（漏一项的表现是线上 404/白屏）。
+      # 纯标准库、不依赖第三方 action；ubuntu-latest 自带 python3。
+      - name: 外壳资源自检
+        run: python3 tools/check_shell.py
+
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'

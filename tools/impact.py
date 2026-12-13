@@ -12,6 +12,7 @@
     python tools/impact.py --single <commit>    # = --base <commit>~1 --to <commit>
     python tools/impact.py --json               # 机器可读
     python tools/impact.py --explain            # 展开每条建议的全部来源
+    python tools/impact.py --owners              # 类归属三张表（源侧，不读索引）
 
 退出码：
     0 = 有建议      2 = 无匹配（需人工判断）      1 = 索引缺失/过期/解析失败
@@ -530,6 +531,150 @@ def prefer_specific(keys, generic_keys, skipped):
     return specific
 
 
+# ---------------------------------------------------------------- 源侧类归属（批 C）
+# 为什么不能靠 contracts.json 判「共用类」：索引只收被 e2e 引用过的选择器（841 条），
+# `.card` / `.row` / `.muted` 这类到处在用的类根本不在里面（前两个在 app.css 里连定义
+# 都没有，只有注释提过），照 found_in 推导会漏掉大半，甚至把 task 的类判成 css。
+# 所以共性判定走源码侧：app.css 提供候选令牌，引用模块从 index.html + 外链 JS 扫。
+CSS_OWNER_SRC = os.path.join(ROOT, 'assets', 'app.css')
+OWNER_UI_DIR = os.path.join(ROOT, 'assets', 'ui')
+OWNER_INFRA = [('core', os.path.join(ROOT, 'assets', 'core.js')),
+               ('tools', os.path.join(ROOT, 'assets', 'tools.js')),
+               ('domain', os.path.join(ROOT, 'assets', 'domain', 'domain.js'))]
+RE_CSS_COMMENT = re.compile(r'/\*[\s\S]*?\*/')
+RE_OWNER_TAG = re.compile(r'\.([A-Za-z_][\w-]*)')
+# 词边界版：CSS 变量 `--card-bg` 会被裸 token 正则拼出 'card-bg'，不加前缀边界就会把
+# `var(--card-bg)` 误算成「用了 .card-bg 这个类」。实测差别：跨模块共用类 257 → 252。
+RE_OWNER_TOKEN = re.compile(r'(?<![\w-])[A-Za-z_][\w-]*')
+
+
+def build_class_owners():
+    """app.css 类令牌 → 引用模块（源侧，取工作区版本）。
+
+    模块口径：
+      · index.html → main
+      · assets/ui/x.js → x（glob，新增模块自动纳入）
+      · core / tools / domain 单列，**不并进 main**——只在基础设施层用的类
+        （.archived / .rc）并进 main 就会被误判成「主页面专属」，H2 拆 CSS 时看不出。
+    shared（跨模块共用）只按 13 个 UI 模块判（main + 12 个 ui）；基础设施层不参与，
+    否则 .archived / .rc 会让共用数虚增 2。
+    CSS 文件本身不是模块，只提供候选集合；theme-v2.css 不计入（H1 只拆 task）。
+    """
+    def read(p):
+        try:
+            with io.open(p, 'r', encoding='utf-8', errors='replace') as fh:
+                return fh.read()
+        except OSError:
+            return ''
+
+    css = RE_CSS_COMMENT.sub('', read(CSS_OWNER_SRC))
+    candidates = {t for t in RE_OWNER_TAG.findall(css) if len(t) >= 2}
+
+    corpus = [('main', os.path.join(ROOT, 'index.html'))]
+    ui_mods = []
+    if os.path.isdir(OWNER_UI_DIR):
+        for f in sorted(os.listdir(OWNER_UI_DIR)):
+            if f.endswith('.js'):
+                ui_mods.append(f[:-3])
+                corpus.append((f[:-3], os.path.join(OWNER_UI_DIR, f)))
+    corpus += OWNER_INFRA
+
+    owners = {}
+    for mod, path in corpus:
+        toks = set(RE_OWNER_TOKEN.findall(read(path)))
+        for t in candidates & toks:
+            owners.setdefault(t, set()).add(mod)
+
+    ui_scope = set(['main'] + ui_mods)
+    per = {}
+    for mods in owners.values():
+        for m in mods:
+            per[m] = per.get(m, 0) + 1
+    return {
+        'candidates': candidates,
+        'owners': owners,                       # token -> set(module)
+        'ui_modules': ['main'] + ui_mods,
+        'infra_modules': [m for m, _ in OWNER_INFRA],
+        'shared': {t for t, mods in owners.items() if len(mods & ui_scope) >= 2},
+        'per_module': per,
+        'unreferenced': sorted(t for t in candidates if t not in owners),
+    }
+
+
+def prefer_shared(keys, table, hits, skipped):
+    """跨模块共用类降权（与 generic 降权并存，互不替代）。
+
+    共用类（.on / .done 这类 ≥2 个 UI 模块都在用的类）不能当作「改这里只影响本模块」
+    的证据：一改 CSS 所有引用模块都在射程内。只在同一 hunk 已有非共用键时丢；
+    全是共用键时兜底保留（与 generic 同规矩，不制造漏跑）。
+    """
+    shared = table['shared']
+    if not shared:
+        return keys
+
+    def is_shared(k):
+        return k[1] == 'selectors' and k[0].startswith('.') and k[0][1:] in shared
+
+    specific = [k for k in keys if not is_shared(k)]
+    if not specific:
+        return keys
+    for key, _table, loc in keys:
+        if not is_shared((key, _table, loc)):
+            continue
+        mods = sorted(table['owners'].get(key[1:], []))
+        hits.append({'key': key, 'at': loc, 'owners': mods})
+        rec = '%s（%s，共用 %d 模块）' % (key, loc, len(mods))
+        if rec not in skipped:
+            skipped.append(rec)
+    return specific
+
+
+def render_owners(table, as_json=False):
+    """--owners 的三张表：模块→类、跨模块共用类、无引用类。终端 ≤40 行。"""
+    cands = table['candidates']
+    owners = table['owners']
+    shared = table['shared']
+    if as_json:
+        return json.dumps({
+            'source': 'assets/app.css',
+            'candidates': len(cands),
+            'referenced': len(owners),
+            'unreferenced': table['unreferenced'],
+            'shared': sorted(shared),
+            'per_module': dict(sorted(table['per_module'].items(),
+                                      key=lambda kv: (-kv[1], kv[0]))),
+            'owners': {t: sorted(m) for t, m in sorted(owners.items())},
+            'ui_modules': table['ui_modules'],
+            'infra_modules': table['infra_modules'],
+        }, ensure_ascii=False, indent=1)
+
+    lines = []
+    lines.append('明序 · 类归属（源侧：assets/app.css 的类令牌 × 引用模块）')
+    lines.append('')
+    lines.append('候选 %d / 有引用 %d / 无引用 %d / 跨模块共用 %d'
+                 % (len(cands), len(owners), len(table['unreferenced']), len(shared)))
+    lines.append('共用判定：main + %d 个 UI 模块；core/tools/domain 只单列归属，不参与共用判定。'
+                 % (len(table['ui_modules']) - 1))
+    lines.append('')
+    lines.append('① 模块 → 类（按引用数降序；同一类可被多个模块引用）')
+    order = sorted(table['per_module'].items(), key=lambda kv: (-kv[1], kv[0]))
+    for m, n in order:
+        tag = '  （基础设施层，不属于任何 UI 模块）' if m in table['infra_modules'] else ''
+        lines.append('  %-9s %4d%s' % (m, n, tag))
+    lines.append('  合计 %d ≥ 有引用 %d' % (sum(table['per_module'].values()), len(owners)))
+    lines.append('')
+    top = sorted(shared, key=lambda t: (-len(owners[t]), t))[:10]
+    lines.append('② 跨模块共用类（%d 个，按引用模块数降序取前 10）' % len(shared))
+    lines.append('  ' + '  '.join('.%s(%d)' % (t, len(owners[t])) for t in top))
+    lines.append('')
+    none = table['unreferenced']
+    lines.append('③ 无引用类（%d 个，改名漏改的候选）' % len(none))
+    lines.append('  ' + ' '.join('.' + t for t in none[:15]))
+    if len(none) > 15:
+        lines.append('  …另 %d 个，用 --owners --json 查看' % (len(none) - 15))
+    return '\n'.join(lines[:MAX_LINES])
+
+
 def front_keys_for(hunk, reader, old_reader):
     """一个前端 hunk 的契约键集合。[('key', 'table', 'path:line')]
 
@@ -790,6 +935,10 @@ def render(result, explain):
         lines.append('已跳过通用状态类 %d 个（同改动已有具体键）：%s'
                      % (len(result['skipped_generic']),
                         '、'.join(result['skipped_generic'][:4])))
+    if result.get('skipped_shared'):
+        lines.append('已跳过跨模块共用类 %d 个（同改动已有具体键）：%s'
+                     % (len(result['skipped_shared']),
+                        '、'.join(result['skipped_shared'][:4])))
     if explain:
         if result.get('index_miss'):
             lines.append('索引外键 %d 个（历史选择器在当前索引里不存在）：%s'
@@ -818,7 +967,14 @@ def main(argv=None):
                     help='等价于 --base <commit>~1 --to <commit>（回测用）')
     ap.add_argument('--json', action='store_true', help='机器可读输出')
     ap.add_argument('--explain', action='store_true', help='展开每条建议的全部来源')
+    ap.add_argument('--owners', action='store_true',
+                    help='只输出类归属三张表（源侧推导，不需要索引；与 --json 连用给全量）')
     args = ap.parse_args(argv)
+
+    # --owners 走纯源码扫描，不依赖 contracts.json / PHP-CALLS.md，索引缺失也能出表。
+    if args.owners:
+        print(render_owners(build_class_owners(), as_json=args.json))
+        return 0
 
     base, to = args.base, args.to
     if args.single:
@@ -828,7 +984,7 @@ def main(argv=None):
         'base': base, 'to': to or '工作区', 'code': 1,
         'files': [], 'suggestions': [], 'modules': [], 'no_module': [],
         'unresolved': [], 'index_miss': [], 'no_product_changes': [],
-        'skipped_generic': [], 'errors': [],
+        'skipped_generic': [], 'skipped_shared': [], 'shared_hits': [], 'errors': [],
     }
 
     # --- 1. 索引可用性（含过期判据）
@@ -902,6 +1058,8 @@ def main(argv=None):
     # 索引由 gen_contracts 自动判定，这里只消费标记，不写死名单。
     generic_keys = {k for k, v in (contracts.get('selectors') or {}).items()
                     if isinstance(v, dict) and v.get('generic')}
+    # 跨模块共用的类只能从源码侧算（索引里根本没有 .card / .row 这类），见 build_class_owners。
+    owner_table = build_class_owners()
 
     module_of = {}
     for mod, files in modules.items():
@@ -933,6 +1091,7 @@ def main(argv=None):
                                   % (path, h['new_start'] or h['old_start']))
                 continue
             keys = prefer_specific(keys, generic_keys, out['skipped_generic'])
+            keys = prefer_shared(keys, owner_table, out['shared_hits'], out['skipped_shared'])
             for key, table, loc in keys:
                 if (key, table) in seen_keys:
                     continue

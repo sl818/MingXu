@@ -33,7 +33,14 @@ import sys
 import time
 import zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(_HERE)
+
+# 「页面引用推导」的唯一实现放在 check_shell.py（SW ASSETS 自检与出包自检共用一份），
+# 这里只 import，不再保留第二份正则——两份推导迟早分叉。
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from check_shell import html_asset_refs  # noqa: E402  （必须放在 sys.path 之后）
 
 # 前端与静态资源：必须逐项列出（打包安全，避免把备份/隐私文件带出去）
 FIXED = [
@@ -59,6 +66,11 @@ FIXED = [
     'assets/ui/move.js',
     'assets/ui/notify.js',
     'manifest.json',
+    # 批 C（2026-12-13）：官网与 iOS 图标原先漏在清单外——SW ASSETS 里有 home.html
+    # 却没有它，换机恢复会丢官网；apple-touch-icon-180.png 被 home.html 引用、磁盘上
+    # 也存在，却没进清单，出包后官网在 iOS 上是无图标。两项由 check_shell 断言 C 兜底。
+    'home.html',
+    'icons/apple-touch-icon-180.png',
     'themes/README.md',
     'icons/logo.svg',
     'icons/logo-compact.svg',
@@ -93,26 +105,6 @@ def read_source(rel_path, from_head):
             return fh.read()
     except OSError:
         return None
-
-
-def html_asset_refs(html):
-    """index.html 里所有本地 <script src> 与 css <link href>。
-
-    剥掉 ?v= 查询串与 ./ 前缀，跳过 http(s)/协议相对/data: 外链。
-    用途：出包后拿「页面真正会请求的路径」反查包内文件——清单手写会漏（v331 前只列了两个 css）。
-    """
-    urls = re.findall(r'<script[^>]*\ssrc="([^"]+)"', html)
-    urls += re.findall(r'<link[^>]*\shref="([^"]+\.css[^"]*)"', html)
-    out = []
-    for u in urls:
-        if u.startswith(('http://', 'https://', '//', 'data:')):
-            continue
-        p = u.split('?', 1)[0]
-        if p.startswith('./'):
-            p = p[2:]
-        if p not in out:
-            out.append(p)
-    return out
 
 
 def zip_entries(zpath):
@@ -247,9 +239,13 @@ def main():
     os.replace(tmp, out)
 
     php = [f for f in files if f.endswith('.php')]
+    auto_n = len(files) - len(FIXED)
     print('打包完成：%s' % out)
     print('  来源：%s' % ('HEAD 已提交内容（默认）' if from_head else '工作区（显式指定）'))
-    print('  共 %d 个文件，其中 PHP %d 个' % (len(files), len(php)))
+    # 清单构成单独打一行：批 C 给 FIXED 补了 home.html 与 iOS 图标后，
+    # 「包内文件数」是否等于 FIXED + 自动收集，要能一眼核对（不许手算）。
+    print('  清单构成：FIXED %d 项 + 自动收集 %d 项（api*.php / tools/*.php）= %d 个文件，其中 PHP %d 个'
+          % (len(FIXED), auto_n, len(files), len(php)))
     print('  依赖核对：api.php 要求 %d 个文件，全部在包内' % len(required))
     print('  权限自检：回读全部 %d 个文件，权限位均为 644' % len(files))
     print('  权限位：全部 644（Linux 解压后仍建议 chown -R www:www 站点目录）')

@@ -19,23 +19,51 @@ if (!function_exists('openssl_encrypt')) {
 }
 
 /* secret_box / mailer 依赖 bootstrap 里的两个小工具，这里给最小替身，
-   避免测试去连真实数据库。mail_secret 固定值只用于本测试进程。 */
+   避免测试去连真实数据库。mail_secret 固定值只用于本测试进程；
+   批 C（2026-12-13）起这两处改为读全局，[9] 要切换「config 有密钥 / 只有库内密钥」两种现场。 */
+$GLOBALS['TEST_MAIL_SECRET'] = str_repeat('a', 64);
+$GLOBALS['TEST_SETTINGS'] = [];
+
 function lb_config(): array
 {
-    return ['mail_secret' => str_repeat('a', 64)];
+    return ['mail_secret' => (string)$GLOBALS['TEST_MAIL_SECRET']];
 }
 function lb_strlen(string $value): int
 {
     return function_exists('mb_strlen') ? (int)mb_strlen($value, 'UTF-8') : strlen($value);
 }
-/* 独立测试没有 bootstrap，给 lb_setting 一个最小替身（站点名/配置都回落默认） */
+/* 独立测试没有 bootstrap，给 lb_setting 一个最小替身：默认返回 $default（站点名/配置都回落默认），
+   只有测试显式塞进 TEST_SETTINGS 的键才给值。 */
 function lb_setting(string $key, string $default = ''): string
 {
-    return $default;
+    return (string)($GLOBALS['TEST_SETTINGS'][$key] ?? $default);
+}
+/* secret_box 在「库里没有密钥」时会生成并落库；这个替身只写进程内数组，不碰数据库。 */
+function lb_save_settings(array $kv): void
+{
+    foreach ($kv as $k => $v) {
+        $GLOBALS['TEST_SETTINGS'][$k] = $v;
+    }
 }
 
 require __DIR__ . '/../api/secret_box.php';
 require __DIR__ . '/../api/mailer.php';
+
+/* 子进程模式（[9] 用）：lb_secret_key() 用函数静态变量缓存，首次调用后就固定，
+   一个进程里无法再切换密钥来源。要分别观察「config 路线」与「库内密钥路线」，
+   只能各起一个子进程跑往返。用法：php e2e/test-mailer.php --secret-route db */
+if (($argv[1] ?? '') === '--secret-route') {
+    $route = $argv[2] ?? 'cfg';
+    if ($route === 'db') {
+        $GLOBALS['TEST_MAIL_SECRET'] = '';
+        $GLOBALS['TEST_SETTINGS'] = ['mail_secret_key' => str_repeat('b', 64)];
+    }
+    $plain = 'route-' . $route;
+    $enc = lb_secret_encrypt($plain);
+    $good = ($enc !== '' && lb_secret_decrypt($enc) === $plain);
+    echo $good ? 'OK ' . $enc : 'FAIL';
+    exit($good ? 0 : 1);
+}
 
 $pass = 0;
 $fail = 0;
@@ -183,6 +211,34 @@ if (!extension_loaded('pdo_sqlite')) {
         strpos($src, "lb_mail_send(\$cfg, \$cfg['user']") === false);
     chk('发信调用改用 lb_mail_recipient', strpos($src, 'lb_mail_recipient($pdo, $uid)') !== false);
 }
+
+echo PHP_EOL . '[9] mail_secret 的两条来源：config 优先，库内密钥兜底（批 C）' . PHP_EOL;
+/* 安装器此前只写 app_key（全仓零读取方），真正的密钥永远落在 app_settings.mail_secret_key，
+   与密文同库——DB 一泄露全解。批 C 让新装站点把随机密钥写进 config.php 的 mail_secret，
+   老站（已安装）仍靠库内密钥。两条路都要能往返，且 config 有值时库里的值不得参与。 */
+$routeOut = static function (string $route): array {
+    $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --secret-route ' . $route;
+    $out = [];
+    $rc = 0;
+    exec($cmd . ' 2>&1', $out, $rc);
+    return [$rc, trim(implode("\n", $out))];
+};
+[$rcCfg, $outCfg] = $routeOut('cfg');
+chk('config 路线：子进程里加密 → 解密回到原文', $rcCfg === 0 && strpos($outCfg, 'OK ') === 0, $outCfg);
+[$rcDb, $outDb] = $routeOut('db');
+chk('库内密钥路线（mail_secret 为空、settings 有 mail_secret_key）：同样能往返',
+    $rcDb === 0 && strpos($outDb, 'OK ') === 0, $outDb);
+
+/* 两条路的密文互不通用：本进程缓存的是 config 密钥（section [5] 已用过），
+   拿它去解「库内密钥路线」的密文必须失败——失败才说明 config 有值时库里的值没参与。 */
+$dbCt = substr($outDb, 3);
+chk('config 密钥解不开库内密钥路线的密文（两把不混用）', $dbCt !== '' && lb_secret_decrypt($dbCt) === '');
+
+/* 结构性兜底：源码里 config 分支必须在库内分支之前 return，顺序反了上面这条就形同虚设 */
+$boxSrc = (string)file_get_contents(__DIR__ . '/../api/secret_box.php');
+$posCfg = strpos($boxSrc, "\$cfg['mail_secret']");
+$posDb = strpos($boxSrc, "lb_setting('mail_secret_key'");
+chk('源码里 config 分支先于库内分支', $posCfg !== false && $posDb !== false && $posCfg < $posDb);
 
 echo PHP_EOL . "通过 " . $pass . " / " . ($pass + $fail) . PHP_EOL;
 exit($fail > 0 ? 1 : 0);

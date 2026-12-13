@@ -11,6 +11,7 @@
 例外：写在「已删除 / 废弃 / 移除」这类说明行里的符号是历史记录，不是撒谎，直接跳过。
 否则每删一个功能，那段「vNN 删掉了 xxx」的说明都会变成假报错。
 """
+import glob
 import io
 import os
 import re
@@ -146,12 +147,11 @@ def main():
     # 阶段 3 批 9（v328）：习惯域搬入 assets/ui/habit.js。同上，只改取源。
     # 阶段 3 批 10（v329）：运动域搬入 assets/ui/move.js。同上，只改取源。
     # 阶段 3 批 11a（v330）：通知域（中心/日志/渠道/门禁）搬入 assets/ui/notify.js。同上，只改取源。
-    for rel in ('assets/tools.js', 'assets/domain/domain.js', 'assets/ui/essay.js',
-                'assets/ui/breathe.js', 'assets/ui/water.js', 'assets/ui/calendar.js',
-                'assets/ui/money.js', 'assets/ui/health.js', 'assets/ui/stats.js',
-                'assets/ui/quit.js', 'assets/ui/task.js', 'assets/ui/habit.js',
-                'assets/ui/move.js', 'assets/ui/notify.js'):
-        p = os.path.join(ROOT, *rel.split('/'))
+    # 批 C（2026-12-13）：ui 语料改成 glob——硬编码清单时，以后新增 assets/ui/*.js
+    # 不会自动进语料，文档引用新文件里的函数会被假判成「不存在」。只改取源，排除逻辑不动。
+    for p in ([os.path.join(ROOT, 'assets', 'tools.js'),
+               os.path.join(ROOT, 'assets', 'domain', 'domain.js')]
+              + sorted(glob.glob(os.path.join(ROOT, 'assets', 'ui', '*.js')))):
         if os.path.exists(p):
             all_code += load(p)
 
