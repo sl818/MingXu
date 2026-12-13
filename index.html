@@ -2725,6 +2725,15 @@
           '<input name="email" type="email" maxlength="190" value="' + esc(cloud.user.email || '') + '" autocomplete="email" placeholder="you@example.com">' +
         '</label>' +
         '<p class="hint">角色：' + (isAdmin ? '管理员' : '普通用户') + '。改邮箱后，下次登录要用新邮箱。</p>' +
+        '<div class="profile-verify" hidden>' +
+          '<p class="hint" style="color:var(--muted)">换邮箱要先验证：填当前密码，再收一条发到<strong>新邮箱</strong>的验证码。</p>' +
+          fieldHtml('当前密码', '<input name="profile_current_password" type="password" maxlength="200" autocomplete="current-password">') +
+          fieldHtml('新邮箱验证码',
+            '<div style="display:flex;gap:8px;align-items:center">' +
+              '<input name="profile_code" inputmode="numeric" maxlength="6" placeholder="6 位数字" style="flex:1;min-width:0">' +
+              '<button type="button" class="btn" data-act="profile-send-code">发送验证码</button>' +
+            '</div>') +
+        '</div>' +
         '<p class="hint profile-error" style="color:var(--bad);min-height:18px"></p>' +
         '<div class="modal-actions"><span class="spacer"></span>' +
           '<button type="button" class="btn primary" data-act="profile-save">保存资料</button>' +
@@ -2744,11 +2753,34 @@
           '<button type="button" class="btn" data-act="cloud-change-password">保存新密码</button>' +
         '</div>' +
       '</div>');
+
+    /* 只有邮箱真的和当前账号不同，才展开「当前密码 + 验证码」；
+       只改昵称的人看不到这一块，也不用多点任何一步。 */
+    const card = document.getElementById('cloud-account-form');
+    if (card) {
+      const mailEl = card.querySelector('[name="email"]');
+      const verifyBox = card.querySelector('.profile-verify');
+      const syncVerifyBox = function () {
+        if (!mailEl || !verifyBox) return;
+        const changed = mailEl.value.trim().toLowerCase() !== String(cloud.user.email || '').toLowerCase();
+        verifyBox.hidden = !changed;
+        if (!changed) {
+          const pwdEl = card.querySelector('[name="profile_current_password"]');
+          const codeEl = card.querySelector('[name="profile_code"]');
+          if (pwdEl) pwdEl.value = '';
+          if (codeEl) codeEl.value = '';
+        }
+      };
+      mailEl.addEventListener('input', syncVerifyBox);
+      syncVerifyBox();
+    }
   }
 
   async function cloudDoSaveProfile(card) {
     const nameEl = card.querySelector('[name="display_name"]');
     const mailEl = card.querySelector('[name="email"]');
+    const pwdEl = card.querySelector('[name="profile_current_password"]');
+    const codeEl = card.querySelector('[name="profile_code"]');
     const msg = card.querySelector('.profile-error');
     const btn = card.querySelector('[data-act="profile-save"]');
     const name = (nameEl ? nameEl.value : '').trim();
@@ -2757,17 +2789,67 @@
     if (!email) { if (msg) msg.textContent = '请填写邮箱'; return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { if (msg) msg.textContent = '邮箱格式不正确'; return; }
     if (Array.from(name).length > 40) { if (msg) msg.textContent = '名称最多 40 个字符'; return; }
+
+    const payload = { display_name: name, email: email };
+    const emailChanged = email.toLowerCase() !== String((cloud.user && cloud.user.email) || '').toLowerCase();
+    if (emailChanged) {
+      const pwd = pwdEl ? pwdEl.value : '';
+      const code = codeEl ? codeEl.value.trim() : '';
+      if (!pwd) { if (msg) msg.textContent = '改邮箱需要先输入当前密码'; return; }
+      if (!/^\d{6}$/.test(code)) { if (msg) msg.textContent = '请填写新邮箱收到的 6 位验证码'; return; }
+      payload.current_password = pwd;
+      payload.code = code;
+    }
+
     if (btn) btn.disabled = true;
     try {
-      const res = await cloudApi('profile_save', { display_name: name, email: email });
+      const res = await cloudApi('profile_save', payload);
       if (res && res.user) cloud.user = res.user;
       closeModal();
-      notify('ok', '资料已保存');
+      notify('ok', emailChanged ? '邮箱已更换，旧邮箱已收到通知' : '资料已保存');
       render();
     } catch (e) {
       if (msg) msg.textContent = e.message || '保存失败';
     } finally {
       if (btn) btn.disabled = false;
+    }
+  }
+
+  /* 改邮箱的验证码：发到新邮箱，60 秒倒计时与注册页同一套节奏 */
+  async function cloudSendEmailCode(btn) {
+    const card = document.getElementById('cloud-account-form');
+    if (!card || !btn) return;
+    const mailEl = card.querySelector('[name="email"]');
+    const msg = card.querySelector('.profile-error');
+    const email = (mailEl ? mailEl.value : '').trim().toLowerCase();
+    if (msg) msg.textContent = '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (msg) msg.textContent = '先填一个有效的新邮箱，再点发送';
+      return;
+    }
+    if (cloud.user && email === String(cloud.user.email || '').toLowerCase()) {
+      if (msg) msg.textContent = '新邮箱和当前邮箱一样，不用验证';
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await cloudApi('email_change_code', { email: email });
+      let left = 60;
+      btn.textContent = left + ' 秒后重发';
+      const timer = setInterval(function () {
+        left--;
+        if (left <= 0) {
+          clearInterval(timer);
+          btn.disabled = false;
+          btn.textContent = '重新发送';
+        } else {
+          btn.textContent = left + ' 秒后重发';
+        }
+      }, 1000);
+    } catch (e) {
+      if (msg) msg.textContent = e.message || '发送失败';
+      btn.disabled = false;
+      btn.textContent = '发送验证码';
     }
   }
 
@@ -13919,6 +14001,11 @@
     'stats-med-tab': el => { statsMedTab = el.dataset.tab || 'month'; render(); },
     'cloud-account': () => cloudAccountModal(),
     'profile-save': () => { const c = document.getElementById('cloud-account-form'); if (c) cloudDoSaveProfile(c); },
+    'profile-send-code': () => {
+      const c = document.getElementById('cloud-account-form');
+      const b = c ? c.querySelector('[data-act="profile-send-code"]') : null;
+      if (b) cloudSendEmailCode(b);
+    },
     'cloud-change-password': () => { const c = document.getElementById('cloud-account-form'); if (c) cloudDoChangePassword(c); },
     'cloud-logout': el => cloudLogout(el),
     'cloud-sync': () => cloudManualSync(),

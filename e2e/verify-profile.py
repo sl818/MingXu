@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v118 账号资料：三区左下角入口 + 设置页「资料」入口 + 名称/邮箱可改 + 改密校验。"""
+"""v118 账号资料：三区左下角入口 + 设置页「资料」入口 + 名称/邮箱可改 + 改密校验。
+
+批 S2（A4）起：改邮箱必须同时给当前密码与新邮箱验证码；只改昵称走原路径，
+不要求任何额外输入。mock 只模拟后端判定，真实验证仍需 MySQL（见交付说明）。
+"""
 import http.server, threading, json, socketserver, secrets, sys
 from playwright.sync_api import sync_playwright
 
@@ -7,7 +11,7 @@ DOC = 'C:/Users/slgzs/Desktop/ai-codex/workbuddy/Todo'
 USER = {'id': 1, 'email': 'test@example.com', 'display_name': '测试用户', 'is_admin': True,
         'status': 'active', 'created_at': '2026-09-01 08:00:00', 'last_login_at': '2026-10-25 10:00:00'}
 sessions = {}
-CALLS = []          # 记录 profile_save / change_password 的入参
+CALLS = []          # 记录 profile_save / email_change_code / change_password 的入参
 STATE = {'user': dict(USER)}
 
 BOARD = {'data': {'version': 2, 'habits': [], 'tasks': [], 'checks': {}, 'essays': [], 'weights': [],
@@ -93,11 +97,32 @@ class H(http.server.BaseHTTPRequestHandler):
             sessions[sid] = STATE['user']
             self._j({'ok': True, 'user': STATE['user'], 'csrf': 'x'},
                     eh={'Set-Cookie': 'sid=' + sid + '; Path=/'})
-        elif a == 'profile_save':
+        elif a == 'email_change_code':
             em = (body.get('email') or '').strip().lower()
+            if '@' not in em or em.startswith('bad'):
+                self._j({'ok': False, 'error': '请输入有效的邮箱地址'}, 400)
+                return
+            if em == STATE['user']['email'].lower():
+                self._j({'ok': False, 'error': '新邮箱和当前邮箱一样，不用验证'}, 400)
+                return
             if em == 'taken@example.com':
                 self._j({'ok': False, 'error': '这个邮箱已被其他账号使用'}, 409)
                 return
+            self._j({'ok': True, 'sent': True, 'email': em})
+        elif a == 'profile_save':
+            em = (body.get('email') or '').strip().lower()
+            cur = STATE['user']['email'].lower()
+            if em == 'taken@example.com':
+                self._j({'ok': False, 'error': '这个邮箱已被其他账号使用'}, 409)
+                return
+            if em != cur:
+                # 与后端同序：先密码后验证码，密码错不消耗码
+                if body.get('current_password') != 'right-pass':
+                    self._j({'ok': False, 'error': '当前密码不正确'}, 400)
+                    return
+                if body.get('code') != '123456':
+                    self._j({'ok': False, 'error': '验证码不正确或已过期，请重新获取'}, 400)
+                    return
             STATE['user'] = dict(STATE['user'], email=em, display_name=(body.get('display_name') or '').strip())
             self._j({'ok': True, 'user': STATE['user']})
         elif a == 'change_password':
@@ -131,6 +156,10 @@ def chk(name, cond, extra=''):
     else:
         ok[1] += 1
         print('  ✗', name, extra)
+
+
+def saves():
+    return [b for a, b in CALLS if a == 'profile_save']
 
 
 with sync_playwright() as p:
@@ -170,33 +199,81 @@ with sync_playwright() as p:
     chk('邮箱预填', pg.input_value('#cloud-account-form [name="email"]') == 'test@example.com')
     chk('有「保存资料」按钮', pg.locator('[data-act="profile-save"]').count() == 1)
     chk('有「保存新密码」按钮', pg.locator('[data-act="cloud-change-password"]').count() == 1)
+    chk('邮箱没改时，安全验证区是隐藏的', pg.locator('.profile-verify').is_hidden())
     pg.screenshot(path=DOC + '/design/profile-modal.png', clip={'x': 380, 'y': 20, 'width': 700, 'height': 820})
 
-    print('\n=== 保存资料 ===')
+    print('\n=== 只改昵称：不要求密码与验证码 ===')
     pg.fill('#cloud-account-form [name="display_name"]', '晚风')
-    pg.fill('#cloud-account-form [name="email"]', 'new@example.com')
     pg.click('[data-act="profile-save"]')
     pg.wait_for_timeout(800)
-    sent = [b for a, b in CALLS if a == 'profile_save']
-    chk('确实调了 profile_save', len(sent) == 1, str(sent))
+    sent = saves()
+    chk('只改昵称确实调了 profile_save', len(sent) == 1, str(sent))
+    chk('只改昵称不带 current_password', sent and 'current_password' not in sent[0], str(sent))
+    chk('只改昵称不带 code', sent and 'code' not in sent[0], str(sent))
     chk('提交的名称正确', sent and sent[0].get('display_name') == '晚风', str(sent))
-    chk('提交的邮箱正确', sent and sent[0].get('email') == 'new@example.com', str(sent))
     chk('保存后弹窗关闭', pg.locator('#cloud-account-form').count() == 0)
-    user = pg.evaluate('() => window.__cloudUser || null') if False else None
+
+    print('\n=== 改邮箱：必须当前密码 + 新邮箱验证码 ===')
+    pg.click('.su-card[data-act="cloud-account"]')
+    pg.wait_for_timeout(400)
+    chk('重新打开后名称已是新值', pg.input_value('#cloud-account-form [name="display_name"]') == '晚风',
+        pg.input_value('#cloud-account-form [name="display_name"]'))
+    chk('重新打开后安全验证区仍隐藏', pg.locator('.profile-verify').is_hidden())
+    pg.fill('#cloud-account-form [name="email"]', 'new@example.com')
+    pg.wait_for_timeout(250)
+    chk('邮箱一变，安全验证区自动展开', pg.locator('.profile-verify').is_visible())
+
+    pg.click('[data-act="profile-send-code"]')
+    pg.wait_for_timeout(600)
+    chk('确实调了 email_change_code', any(a == 'email_change_code' for a, _ in CALLS), str([a for a, _ in CALLS]))
+    chk('发送后按钮进入 60 秒倒计时', '秒后重发' in pg.locator('[data-act="profile-send-code"]').inner_text(),
+        pg.locator('[data-act="profile-send-code"]').inner_text())
+
+    pg.click('[data-act="profile-save"]')
+    pg.wait_for_timeout(300)
+    chk('缺当前密码被前端拦下', '当前密码' in pg.locator('.profile-error').inner_text(),
+        pg.locator('.profile-error').inner_text())
+    chk('缺密码不发请求', len(saves()) == 1)
+
+    pg.fill('#cloud-account-form [name="profile_current_password"]', 'right-pass')
+    pg.click('[data-act="profile-save"]')
+    pg.wait_for_timeout(300)
+    chk('缺验证码被前端拦下', '验证码' in pg.locator('.profile-error').inner_text(),
+        pg.locator('.profile-error').inner_text())
+    chk('缺验证码不发请求', len(saves()) == 1)
+
+    pg.fill('#cloud-account-form [name="profile_code"]', '000000')
+    pg.click('[data-act="profile-save"]')
+    pg.wait_for_timeout(700)
+    chk('错验证码显示后端错误', '验证码不正确' in pg.locator('.profile-error').inner_text(),
+        pg.locator('.profile-error').inner_text())
+    chk('错码后弹窗仍开着', pg.locator('#cloud-account-form').count() == 1)
+
+    pg.fill('#cloud-account-form [name="profile_code"]', '123456')
+    pg.click('[data-act="profile-save"]')
+    pg.wait_for_timeout(900)
+    sent2 = saves()
+    chk('改邮箱带上了当前密码', sent2 and sent2[-1].get('current_password') == 'right-pass', str(sent2[-1] if sent2 else ''))
+    chk('改邮箱带上了验证码', sent2 and sent2[-1].get('code') == '123456', str(sent2[-1] if sent2 else ''))
+    chk('改邮箱成功后弹窗关闭', pg.locator('#cloud-account-form').count() == 0)
     chk('左下角邮箱已更新', 'new@example.com' in pg.locator('.su-card').inner_text(), pg.locator('.su-card').inner_text())
 
     print('\n=== 校验 ===')
     pg.click('.su-card[data-act="cloud-account"]')
     pg.wait_for_timeout(400)
+    n_ok = len(saves())
     pg.fill('#cloud-account-form [name="email"]', 'bad-email')
     pg.click('[data-act="profile-save"]')
     pg.wait_for_timeout(400)
-    chk('邮箱格式错误被前端拦下', '格式' in pg.locator('.profile-error').inner_text())
-    chk('格式错误不发请求', len([1 for a, _ in CALLS if a == 'profile_save']) == 1)
+    chk('邮箱格式错误被前端拦下', '格式' in pg.locator('.profile-error').inner_text(),
+        pg.locator('.profile-error').inner_text())
+    chk('格式错误不发请求', len(saves()) == n_ok)
 
     pg.fill('#cloud-account-form [name="email"]', 'taken@example.com')
+    pg.fill('#cloud-account-form [name="profile_current_password"]', 'right-pass')
+    pg.fill('#cloud-account-form [name="profile_code"]', '123456')
     pg.click('[data-act="profile-save"]')
-    pg.wait_for_timeout(600)
+    pg.wait_for_timeout(700)
     chk('邮箱重复显示后端错误', '已被其他账号' in pg.locator('.profile-error').inner_text(),
         pg.locator('.profile-error').inner_text())
 

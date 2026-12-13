@@ -84,6 +84,7 @@ GROUPS = [
         php('e2e/test-mailer.php'),
         php('e2e/test-site-mail.php'),
         php('e2e/test-backup.php'),
+        php('e2e/test-email-code.php'),
     ]),
     ('集成', [
         py('verify-ics-subscribe.py'),

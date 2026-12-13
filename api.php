@@ -6,6 +6,10 @@ define('LIFEBOARD_API', true);
 $lockFile = __DIR__ . '/install.lock';
 $action = isset($_GET['action']) ? (string)$_GET['action'] : '';
 
+/* 仅测试用：定义 LIFEBOARD_ACTIONS_ONLY 时跳过安装锁守卫与路由，只注册函数。
+   e2e/test-email-code.php 靠它直接验证验证码函数，不用装库、不用起服务。 */
+$actionsOnly = defined('LIFEBOARD_ACTIONS_ONLY');
+
 /* 订阅地址做成单参数 ?ics=<token>：有些安卓日历把 URL 里的 & 当截断点，
    ?action=ics&token=... 会被切成 action=ics，token 直接丢掉，于是报「导入失败」。
    老的 ?action=ics&token= 仍然支持，已经加进日历的地址继续能用。 */
@@ -22,7 +26,7 @@ if ($action === 'status') {
     exit;
 }
 
-if (!is_file($lockFile)) {
+if (!$actionsOnly && !is_file($lockFile)) {
     http_response_code(503);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -42,6 +46,13 @@ require_once __DIR__ . '/api/push.php';
 require_once __DIR__ . '/api/secret_box.php';
 require_once __DIR__ . '/api/mailer.php';
 
+/* 仅测试用：定义 LIFEBOARD_ACTIONS_ONLY 时只注册函数、不执行路由。
+   e2e/test-email-code.php 靠它直接验证验证码函数，不需要连库。
+   顶层函数在编译期就已注册，这里的 return 不影响它们可用。 */
+if (defined('LIFEBOARD_ACTIONS_ONLY')) {
+    return;
+}
+
 /* 订阅请求用不上会话：系统日历不带 Cookie，不需要登录态。
    而 session_start() 每次都会新建/锁定一个文件 —— 实测每个订阅请求都会在
    session 目录留下一个 0 字节的空文件，纯属白费 IO。 */
@@ -54,6 +65,85 @@ header('Referrer-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
 
 $method = isset($_SERVER['REQUEST_METHOD']) ? (string)$_SERVER['REQUEST_METHOD'] : 'GET';
+
+/* ── 验证码：限流 / 发码 / 校验（register_code 与 email_change_code 共用同一套实现） ──
+   阈值只在这一个函数里维护，两处调用点不许各写一份，否则迟早漂移。 */
+
+/** 三重限流：同邮箱 60 秒一条 / 同邮箱每天 10 条 / 同 IP 每天 20 条。
+ *  通过返回 null，否则返回 [提示, HTTP 状态, 错误码]。 */
+function lb_code_limit_guard(PDO $pdo, string $email, string $ip): ?array
+{
+    $now = time();
+    $st = $pdo->prepare('SELECT COUNT(*) FROM email_codes WHERE email = ? AND created_at > ?');
+    $st->execute([$email, date('Y-m-d H:i:s', $now - 60)]);
+    if ((int)$st->fetchColumn() > 0) {
+        return ['验证码刚发过，60 秒后再试', 429, 'too_fast'];
+    }
+    $st = $pdo->prepare('SELECT COUNT(*) FROM email_codes WHERE email = ? AND created_at > ?');
+    $st->execute([$email, date('Y-m-d 00:00:00')]);
+    if ((int)$st->fetchColumn() >= 10) {
+        return ['这个邮箱今天发得太多了，明天再试或联系管理员', 429, 'email_quota'];
+    }
+    if ($ip !== '') {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM email_codes WHERE ip = ? AND created_at > ?');
+        $st->execute([$ip, date('Y-m-d 00:00:00')]);
+        if ((int)$st->fetchColumn() >= 20) {
+            return ['这台设备今天申请得太多了，明天再试', 429, 'ip_quota'];
+        }
+    }
+    return null;
+}
+
+/** 作废该用途的旧码并写入新码，返回 6 位明文（只用于本次发信，不落库）。 */
+function lb_code_issue(PDO $pdo, string $email, string $purpose, string $ip, int $ttl = 600): string
+{
+    $code = (string)random_int(100000, 999999);
+    $now = time();
+    $pdo->prepare('UPDATE email_codes SET used_at = ? WHERE email = ? AND purpose = ? AND used_at IS NULL')
+        ->execute([date('Y-m-d H:i:s'), $email, $purpose]);
+    $pdo->prepare('INSERT INTO email_codes (email, purpose, code_hash, expires_at, ip, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$email, $purpose, hash('sha256', $code),
+            date('Y-m-d H:i:s', $now + $ttl), $ip, date('Y-m-d H:i:s')]);
+    return $code;
+}
+
+/** 只查不消费：注册要「先校验、随建号流程再置已用」，不能提前把码烧掉。返回行 id，0 = 无效。 */
+function lb_code_find(PDO $pdo, string $email, string $purpose, string $code): int
+{
+    if ($code === '') {
+        return 0;
+    }
+    $st = $pdo->prepare(
+        'SELECT id FROM email_codes WHERE email = ? AND purpose = ? AND code_hash = ?'
+        . ' AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1'
+    );
+    $st->execute([$email, $purpose, hash('sha256', $code), date('Y-m-d H:i:s')]);
+    return (int)$st->fetchColumn();
+}
+
+/** 校验并立即消费：rowCount 兜住并发，同一个码只可能成功一次。 */
+function lb_code_consume(PDO $pdo, string $email, string $purpose, string $code): bool
+{
+    $id = lb_code_find($pdo, $email, $purpose, $code);
+    if ($id <= 0) {
+        return false;
+    }
+    $st = $pdo->prepare('UPDATE email_codes SET used_at = ? WHERE id = ? AND used_at IS NULL');
+    $st->execute([date('Y-m-d H:i:s'), $id]);
+    return $st->rowCount() === 1;
+}
+
+/** 事务性邮件（验证码 / 邮箱变更通知）直发纯文本。
+ *  刻意不走站点邮件模板：模板是用户可编辑的文案，安全码不该放在那里。 */
+function lb_secure_mail_send(string $to, string $subject, string $body, string &$err): bool
+{
+    $err = '';
+    if (!lb_site_mail_ready()) {
+        $err = '站点还没配置发信服务';
+        return false;
+    }
+    return lb_site_mail_send($to, $subject, $body, $err);
+}
 
 /* 订阅地址。Host 只用来拼给自己看的链接，仍然过滤一遍字符，
    免得被伪造的 Host 头把奇怪内容带进页面 */
@@ -197,33 +287,12 @@ try {
                 lb_fail('这个邮箱已经注册过了，直接登录即可', 409, 'email_exists');
             }
 
-            $nowC = time();
-            $stFast = $pdoC->prepare('SELECT COUNT(*) FROM email_codes WHERE email = ? AND created_at > ?');
-            $stFast->execute([$emailC, date('Y-m-d H:i:s', $nowC - 60)]);
-            if ((int)$stFast->fetchColumn() > 0) {
-                lb_fail('验证码刚发过，60 秒后再试', 429, 'too_fast');
-            }
-            $stDay = $pdoC->prepare('SELECT COUNT(*) FROM email_codes WHERE email = ? AND created_at > ?');
-            $stDay->execute([$emailC, date('Y-m-d 00:00:00')]);
-            if ((int)$stDay->fetchColumn() >= 10) {
-                lb_fail('这个邮箱今天发得太多了，明天再试或联系管理员', 429, 'email_quota');
-            }
             $ipC = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
-            if ($ipC !== '') {
-                $stIp = $pdoC->prepare('SELECT COUNT(*) FROM email_codes WHERE ip = ? AND created_at > ?');
-                $stIp->execute([$ipC, date('Y-m-d 00:00:00')]);
-                if ((int)$stIp->fetchColumn() >= 20) {
-                    lb_fail('这台设备今天申请得太多了，明天再试', 429, 'ip_quota');
-                }
+            /* 限流与发码都走共用实现：阈值只有一份，改邮箱那条路用的是同一套 */
+            if ($limitC = lb_code_limit_guard($pdoC, $emailC, $ipC)) {
+                lb_fail($limitC[0], $limitC[1], $limitC[2]);
             }
-
-            $codeC = (string)random_int(100000, 999999);
-            /* 重发让旧码立即失效，避免同时有两个能用的码 */
-            $pdoC->prepare('UPDATE email_codes SET used_at = ? WHERE email = ? AND purpose = ? AND used_at IS NULL')
-                ->execute([date('Y-m-d H:i:s'), $emailC, 'register']);
-            $pdoC->prepare('INSERT INTO email_codes (email, purpose, code_hash, expires_at, ip, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$emailC, 'register', hash('sha256', $codeC),
-                           date('Y-m-d H:i:s', $nowC + 600), $ipC, date('Y-m-d H:i:s')]);
+            $codeC = lb_code_issue($pdoC, $emailC, 'register', $ipC);
 
             /* v268：文案走站点邮件模板（管理员可在「文案编辑器 → 站点邮件」里改） */
             $tplC = lb_site_mail_tpl_render('register_code', [
@@ -238,6 +307,48 @@ try {
                 lb_fail('验证码发送失败：' . $errC, 400, 'send_failed');
             }
             lb_json(['ok' => true, 'sent' => true, 'email' => $emailC]);
+            break;
+
+        /* 改邮箱：验证码发到「新邮箱」。限流与发码复用 register_code 的同一套实现。 */
+        case 'email_change_code':
+            lb_require_post();
+            $user = lb_auth();
+            lb_require_csrf();
+
+            $inEc = lb_body();
+            $newEc = strtolower(trim((string)($inEc['email'] ?? '')));
+            if (!filter_var($newEc, FILTER_VALIDATE_EMAIL) || strlen($newEc) > 190) {
+                lb_fail('请输入有效的邮箱地址', 400, 'bad_email');
+            }
+            if ($newEc === strtolower((string)$user['email'])) {
+                lb_fail('新邮箱和当前邮箱一样，不用验证', 400, 'email_unchanged');
+            }
+            if (!lb_site_mail_ready()) {
+                lb_fail('站点还没配好发信服务，暂时不能改邮箱，请联系管理员', 400, 'site_mail_not_ready');
+            }
+
+            $pdoEc = lb_db();
+            $stEc = $pdoEc->prepare('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1');
+            $stEc->execute([$newEc, (int)$user['id']]);
+            if ($stEc->fetch()) {
+                lb_fail('这个邮箱已被其他账号使用', 409, 'email_taken');
+            }
+
+            $ipEc = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+            if ($limitEc = lb_code_limit_guard($pdoEc, $newEc, $ipEc)) {
+                lb_fail($limitEc[0], $limitEc[1], $limitEc[2]);
+            }
+            $codeEc = lb_code_issue($pdoEc, $newEc, 'email_change', $ipEc);
+
+            $nameEc = (string)lb_setting('site_name', '明序');
+            $bodyEc = "你正在把「{$nameEc}」账号的登录邮箱改到这个地址。\n\n"
+                . "验证码：{$codeEc}\n\n"
+                . "10 分钟内有效，只能用一次。如果这不是你本人操作，忽略这封邮件即可，邮箱不会被改动。";
+            $errEc = '';
+            if (!lb_secure_mail_send($newEc, "【{$nameEc}】更换邮箱验证码", $bodyEc, $errEc)) {
+                lb_fail('验证码发送失败：' . $errEc, 400, 'send_failed');
+            }
+            lb_json(['ok' => true, 'sent' => true, 'email' => $newEc]);
             break;
 
         case 'register':
@@ -291,12 +402,7 @@ try {
             /* email 模式：验证码必须对上、没过期、没用过。放在插入前，避免生成废账号 */
             $codeRowId = 0;
             if ($regMode === 'email') {
-                $stCode = $pdo->prepare(
-                    'SELECT id FROM email_codes WHERE email = ? AND purpose = ? AND code_hash = ?'
-                    . ' AND used_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1'
-                );
-                $stCode->execute([$email, 'register', hash('sha256', $regCode), date('Y-m-d H:i:s')]);
-                $codeRowId = (int)$stCode->fetchColumn();
+                $codeRowId = lb_code_find($pdo, $email, 'register', $regCode);
                 if ($codeRowId <= 0) {
                     lb_fail('验证码不正确或已过期，请重新获取', 400, 'code_invalid');
                 }
@@ -1281,13 +1387,66 @@ try {
             if ($email === '' || strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 lb_fail('邮箱格式不正确', 400, 'bad_email');
             }
-            $st = lb_db()->prepare('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1');
-            $st->execute([$email, (int)$user['id']]);
-            if ($st->fetch()) {
+
+            $oldEmail = strtolower((string)$user['email']);
+            /* 只改昵称：保持原路径，不要密码、不要验证码，也不动会话纪元 */
+            if ($email === $oldEmail) {
+                $up = lb_db()->prepare('UPDATE users SET display_name = ? WHERE id = ?');
+                $up->execute([$name, (int)$user['id']]);
+                $fresh = lb_user_by_id((int)$user['id']);
+                lb_json(['ok' => true, 'user' => $fresh ? lb_public_user($fresh) : null]);
+                break;
+            }
+
+            /* 改邮箱：先查重，再验密码，最后消费验证码（顺序保证密码错时不烧码） */
+            $pdo = lb_db();
+            $stTaken = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1');
+            $stTaken->execute([$email, (int)$user['id']]);
+            if ($stTaken->fetch()) {
                 lb_fail('这个邮箱已被其他账号使用', 409, 'email_taken');
             }
-            $up = lb_db()->prepare('UPDATE users SET display_name = ?, email = ? WHERE id = ?');
-            $up->execute([$name, $email, (int)$user['id']]);
+
+            $current = (string)($body['current_password'] ?? '');
+            if ($current === '') {
+                lb_fail('改邮箱需要输入当前密码', 400, 'password_required');
+            }
+            $stHash = $pdo->prepare('SELECT password_hash FROM users WHERE id = ? LIMIT 1');
+            $stHash->execute([(int)$user['id']]);
+            if (!password_verify($current, (string)$stHash->fetchColumn())) {
+                lb_fail('当前密码不正确', 400, 'bad_current_password');
+            }
+
+            $code = trim((string)($body['code'] ?? ''));
+            $newEpoch = (int)$user['session_epoch'] + 1;
+            /* 码的消费与邮箱更新放进同一个事务：任一步失败都不留「码已烧掉、邮箱没改」 */
+            $pdo->beginTransaction();
+            try {
+                if (!lb_code_consume($pdo, $email, 'email_change', $code)) {
+                    $pdo->rollBack();
+                    lb_fail('验证码不正确或已过期，请重新获取', 400, 'code_invalid');
+                }
+                $up = $pdo->prepare('UPDATE users SET display_name = ?, email = ?, session_epoch = ? WHERE id = ?');
+                $up->execute([$name, $email, $newEpoch, (int)$user['id']]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+
+            /* 本机不掉线：当前会话同步成新纪元；其它设备的旧纪元下次请求即 401 */
+            $_SESSION['epoch'] = $newEpoch;
+
+            /* 通知旧邮箱：站点邮件不可用就跳过，绝不阻塞改邮箱本身 */
+            $siteName = (string)lb_setting('site_name', '明序');
+            $noticeBody = "你的「{$siteName}」账号邮箱已从 {$oldEmail} 改为 {$email}。\n\n"
+                . "如果这不是你本人操作，请立刻用新邮箱登录并修改密码，或联系管理员。";
+            $noticeErr = '';
+            if (!lb_secure_mail_send($oldEmail, "【{$siteName}】邮箱已变更", $noticeBody, $noticeErr)) {
+                error_log('lifeboard profile: 改邮箱通知未发出（' . $oldEmail . '）：' . $noticeErr);
+            }
+
             $fresh = lb_user_by_id((int)$user['id']);
             lb_json(['ok' => true, 'user' => $fresh ? lb_public_user($fresh) : null]);
             break;
