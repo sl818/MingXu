@@ -14,7 +14,7 @@
 |---|---|---|---|---|---|---|
 | A0 | 口令轮换 + 6 文件脱敏 | 完成（2026-12-13） | — | — | `638007d` | 已放行 |
 | **C** | 工具补盲八件（T5/T1/T3/⑪/impact/A1/A5/T4） | **已放行结项（20:32）** | `docs/PROMPT-阶段4-批C.md` | 1 ✓ 2 ✓ 3 ✓ | `b36f57f` `58b0861` `7195eb6` `0f15d4c` | 已放行 |
-| S | 安全四件（A2 备份 / A3 SMTP / A4 改邮箱 / A6 安装令牌） | 待排（紧随 C） | — | — | — | — |
+| **S** | 安全四件（A2 备份 / A3 SMTP / A4 改邮箱 / A6 安装令牌） | **提示词已出（20:52），等陛下批** | `docs/PROMPT-阶段4-批S.md` | 未开工 | — | 待批 |
 | D-a | `mergeStates` 补本地独有顶层键（B5） | 待排 | — | — | — | — |
 | D-b | 合并/规范化其余项 | 待排 | — | — | — | — |
 | H1 | CSS 试点：`task` 纯搬运（交付 0 类名清单） | 待排 | — | — | — | — |
@@ -32,8 +32,8 @@
 
 ## 遗留（跨批备忘）
 
-- `verify-ics-subscribe.py` 缺 `icalendar` 包 → 环境问题，`--quick` 恒 1 红；不影响结论，但会掩盖真红。
-- A1/A5 的**安装层**只做了函数层验证（本机无 MySQL）；建议并入 S 批的安装器实装那一次一起验（S 要动 `install/index.php` 的 A6 安装令牌）。
+- ~~`verify-ics-subscribe.py` 缺 `icalendar` 包~~ → **撤销**。这是**假红**：本机有两套 Python，PATH 上是 `versions/3.13.12`（无 playwright / icalendar），项目约定的 `envs/default` 两样都有。用正确解释器实测 **14 绿 / 0 黄 / 0 红**。pip 安装提议作废，规则写进 `MEMORY.md` 环境节与批 S 提示词。
+- A1/A5 的**安装层**只做了函数层验证（本机无 MySQL）；已定**并入 S 批**：S 本身要搭 MySQL 才能验 A2/A3/A4/A6，同一次环境连带验 `site_url`（Host 投毒）与 `mail_secret`（密钥同库），不单独立批。
 - `e2e/test-mailer.php` 的 `[9]` 用 `exec()` 起子进程（`lb_secret_key()` 函数静态缓存）；CI 若跑该文件需放行 `exec`。
 - `tools/gen_php_index.py` docstring 写 call_sites 709，实测 703（既有注释漂移，未修）。
 
