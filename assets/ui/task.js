@@ -120,7 +120,7 @@
     const tagColor = TAGS[t.tag] || TAGS['其他'];
     const repeat = taskRepeatLabel(t);
     return '<div class="task-row ' + (t.status === 'done' ? 'done' : '') + '">' +
-      '<button class="check" data-act="task-toggle" data-id="' + t.id + '" data-date="' + d + '" aria-label="切换完成">✓</button>' +
+      '<button class="check" data-act="task-toggle" data-id="' + esc(t.id) + '" data-date="' + d + '" aria-label="切换完成">✓</button>' +
       '<div class="task-row-main">' +
         '<div class="task-row-title">' + esc(t.title) + '</div>' +
         '<div class="task-row-meta">' +
@@ -129,7 +129,7 @@
           '<span class="due ' + (overdue ? 'overdue' : '') + '">' + dueText(t) + '</span>' +
         '</div>' +
       '</div>' +
-      '<button class="icon-btn" data-act="task-edit" data-id="' + t.id + '" aria-label="编辑任务">✎</button>' +
+      '<button class="icon-btn" data-act="task-edit" data-id="' + esc(t.id) + '" aria-label="编辑任务">✎</button>' +
       '</div>';
   }
 
@@ -191,7 +191,7 @@
     const item = (t, withDate) => {
       const prio = PRIO[t.priority] || PRIO['中等'];
       return '<button class="bup-i' + (t.due < today ? ' is-over' : '') + '" data-act="board-focus"' +
-        ' data-id="' + t.id + '" title="' + esc(t.title) + '">' +
+        ' data-id="' + esc(t.id) + '" title="' + esc(t.title) + '">' +
         '<i class="bd" style="--prio:' + prio + '"></i>' +
         '<span class="bt">' + (withDate ? '<span class="bmd">' + boardMdText(t.due) + '</span>' : '') + esc(t.title) + '</span>' +
       '</button>';
@@ -235,7 +235,7 @@
     parts.push('<div class="td-meta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + '</div>');
     if (!t.archivedAt) {
       parts.push('<div class="td-acts">' +
-        '<button type="button" class="td-btn" data-act="task-archive" data-id="' + t.id + '">归档</button>' +
+        '<button type="button" class="td-btn" data-act="task-archive" data-id="' + esc(t.id) + '">归档</button>' +
       '</div>');
     }
     return parts.join('');
@@ -274,10 +274,10 @@
     const cancelled = t.status === 'cancelled';
     const repeat = taskRepeatLabel(t);
     return '<article class="task ' + (t.status === 'done' ? 'done' : '') + (cancelled ? ' cancelled' : '') +
-        (openTaskIds.has(t.id) ? ' is-open' : '') + '" draggable="true" data-id="' + t.id +
+        (openTaskIds.has(t.id) ? ' is-open' : '') + '" draggable="true" data-id="' + esc(t.id) +
         '" title="拖动移动，点击编辑" style="--prio:' + prio + '">' +
       '<div class="task-rail">' +
-        '<button class="task-check' + (t.status === 'done' ? ' on' : '') + '" data-act="' + (cancelled ? 'task-restore' : 'task-toggle') + '" data-id="' + t.id + '" aria-label="' + (cancelled ? '恢复为待办' : '标记完成') + '"></button>' +
+        '<button class="task-check' + (t.status === 'done' ? ' on' : '') + '" data-act="' + (cancelled ? 'task-restore' : 'task-toggle') + '" data-id="' + esc(t.id) + '" aria-label="' + (cancelled ? '恢复为待办' : '标记完成') + '"></button>' +
         taskStub(t) +
       '</div>' +
       '<div class="task-main">' +
@@ -292,11 +292,11 @@
         '<div class="task-foot">' +
           '<span class="due ' + (overdue ? 'overdue' : '') + '">' + dueText(t) + '</span>' +
           '<div class="task-btns">' +
-            (!cancelled && t.status !== 'todo' ? '<button class="icon-btn" data-act="task-move" data-id="' + t.id + '" data-dir="-1" title="移到上一列">←</button>' : '') +
-            (!cancelled && t.status !== 'done' ? '<button class="icon-btn" data-act="task-move" data-id="' + t.id + '" data-dir="1" title="移到下一列">→</button>' : '') +
-            (cancelled ? '<button class="icon-btn" data-act="task-restore" data-id="' + t.id + '" title="恢复为待办">↩</button>' : '') +
+            (!cancelled && t.status !== 'todo' ? '<button class="icon-btn" data-act="task-move" data-id="' + esc(t.id) + '" data-dir="-1" title="移到上一列">←</button>' : '') +
+            (!cancelled && t.status !== 'done' ? '<button class="icon-btn" data-act="task-move" data-id="' + esc(t.id) + '" data-dir="1" title="移到下一列">→</button>' : '') +
+            (cancelled ? '<button class="icon-btn" data-act="task-restore" data-id="' + esc(t.id) + '" title="恢复为待办">↩</button>' : '') +
             /* 垃圾桶删除（v246）：与抽屉删除共用 task-del → 气泡确认 + 撤销 */
-            '<button class="icon-btn del" data-act="task-del" data-id="' + t.id + '" aria-label="删除任务" title="删除任务">' +
+            '<button class="icon-btn del" data-act="task-del" data-id="' + esc(t.id) + '" aria-label="删除任务" title="删除任务">' +
               '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>' +
               '<path d="M6.5 7l1 12.2a1.6 1.6 0 0 0 1.6 1.5h5.8a1.6 1.6 0 0 0 1.6-1.5l1-12.2"/>' +
               '<path d="M10 11v6M14 11v6"/></svg>' +
@@ -483,6 +483,7 @@
     const t = LB.state.tasks.find(x => x.id === id);
     if (!t || t.archivedAt) return;
     t.archivedAt = new Date().toISOString();
+    t.updatedAt = Date.now();          /* D-a/B2：归档也算一次编辑 */
     save();
     render();
     taskLogAdd(id, 'archive');
@@ -493,6 +494,7 @@
     const t = LB.state.tasks.find(x => x.id === id);
     if (!t || !t.archivedAt) return;
     t.archivedAt = '';
+    t.updatedAt = Date.now();          /* D-a/B2：恢复归档同样是一次编辑 */
     save();
     render();
     taskLogAdd(id, 'unarchive');
@@ -513,9 +515,9 @@
           '<small>' + esc(bits.join(' · ')) + '</small></div>' +
         '<div class="ar-btns">' +
           /* 归档行里其它字段都挤在那一行小字里，只有备注看不到——「查看」补的就是这个 */
-          '<button type="button" class="ar-btn" data-act="task-arch-view" data-id="' + t.id + '">查看</button>' +
-          '<button type="button" class="ar-btn" data-act="task-unarchive" data-id="' + t.id + '">恢复</button>' +
-          '<button type="button" class="ar-btn del" data-act="task-archive-del" data-id="' + t.id + '">删除</button>' +
+          '<button type="button" class="ar-btn" data-act="task-arch-view" data-id="' + esc(t.id) + '">查看</button>' +
+          '<button type="button" class="ar-btn" data-act="task-unarchive" data-id="' + esc(t.id) + '">恢复</button>' +
+          '<button type="button" class="ar-btn del" data-act="task-archive-del" data-id="' + esc(t.id) + '">删除</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -699,6 +701,9 @@
       if (ti >= 0) insertAt = after ? ti + 1 : ti;
     }
     LB.state.tasks.splice(insertAt, 0, task);
+    /* D-a/B2：拖拽换列也是一次编辑（排序位置变了也算），必须重打时间戳，
+       否则另一端会把这次改动当成「与云端平手」而丢掉。 */
+    task.updatedAt = Date.now();
     save();
     render();
     if (changed) taskLogAdd(task.id, 'status', { from: oldStatus, to: status });
@@ -1074,11 +1079,11 @@
           '</div>' +
         '</div>' +
         '<div class="dw-ft">' +
-          '<button type="button" class="btn" data-act="task-edit" data-id="' + t.id + '">编辑</button>' +
-          '<button type="button" class="btn new" data-act="task-done-toggle" data-id="' + t.id + '">' +
+          '<button type="button" class="btn" data-act="task-edit" data-id="' + esc(t.id) + '">编辑</button>' +
+          '<button type="button" class="btn new" data-act="task-done-toggle" data-id="' + esc(t.id) + '">' +
             (t.status === 'done' ? '改回未开始' : '标为完成') + '</button>' +
           '<span class="spacer"></span>' +
-          '<button type="button" class="btn danger-red" data-act="task-del" data-id="' + t.id + '">删除任务</button>' +
+          '<button type="button" class="btn danger-red" data-act="task-del" data-id="' + esc(t.id) + '">删除任务</button>' +
           '<button type="button" class="btn ghost" data-act="close-modal">关闭</button>' +
         '</div>' +
       '</div>');
@@ -1095,6 +1100,7 @@
         if (!arr[i]) return;
         const wasDone = arr[i].done;
         arr[i].done = !arr[i].done;
+        t.updatedAt = Date.now();     /* D-a/B2：勾子任务也算任务被编辑 */
         save();
         render();
         /* v279：子任务勾选也记一条日志（完成 / 取消完成） */
@@ -1290,7 +1296,7 @@
               '<p class="hint" style="margin:10px 0 0">重复任务完成后会自动生成下一次待办；通知在「通知时间」发送，仅当天到期才提醒。每月遇到小月时取当月最后一天。</p>' +
             '</details>' +
             '<div class="modal-actions">' +
-              (isNew ? '' : '<button type="button" class="btn danger-red" data-act="task-del" data-id="' + t.id + '">删除任务</button>') +
+              (isNew ? '' : '<button type="button" class="btn danger-red" data-act="task-del" data-id="' + esc(t.id) + '">删除任务</button>') +
               '<span class="spacer"></span>' +
               '<button type="button" class="btn ghost" data-act="task-cancel">取消</button>' +
               '<button type="submit" class="btn new">保存</button>' +
@@ -1780,7 +1786,10 @@
       notifyTime: notifyTime,
       notifyNote: get('notifyNote'),
       startTime: startTime,
-      duration: duration
+      duration: duration,
+      /* D-a/B2：任务级 updatedAt（全站原来没有这个戳，合并只能永远「云端为主」）。
+         新建与编辑共用这份 payload，两条路径一次覆盖。 */
+      updatedAt: Date.now()
     };
     if (id) {
       const t = LB.state.tasks.find(x => x.id === id);

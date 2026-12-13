@@ -187,5 +187,134 @@ console.log('场景 L：清债按 id 合并（mergeById）—— 同 id 取 u �
     '同 id 取 u 更大的本地份（4200），单边新增 d2/d3 都保留');
 }
 
+/* ============================================================
+   阶段 4 批 D-a（B1 / B2）：9 类实体墓碑 + updatedAt 判新旧
+   墓碑口径：deletedAt / updatedAt 一律毫秒数字（与 habits/meds/countdowns
+   现有的 Number(updatedAt) 口径一致；运动模块那套是 ISO 字符串，走
+   mergeMoveModule，不要混用）。
+   ============================================================ */
+const T1 = 1760000000000, T2 = 1760003600000, T3 = 1760007200000;
+const base = () => ({ habits: [], tasks: [], checks: {}, moods: {}, doses: {}, notes: {}, events: [], bodyProfile: {} });
+
+console.log('场景 M：B1 删除不复活 —— 9 类实体（云端有墓碑、本地是无墓碑旧副本）');
+{
+  const tombKeys = ['habits', 'tasks', 'meds', 'weights', 'essays', 'countdowns', 'cravings', 'packs', 'notices'];
+  tombKeys.forEach(function (key) {
+    const rec = function (extra) {
+      if (key === 'countdowns') return Object.assign({ id: 'x1', title: '倒数', date: '2026-05-01' }, extra || {});
+      if (key === 'cravings') return Object.assign({ id: 'x1', t: T1, k: 's', h: 'h1' }, extra || {});
+      if (key === 'packs') return Object.assign({ id: 'x1', at: T1, name: '烟' }, extra || {});
+      if (key === 'notices') return Object.assign({ id: 'x1', text: '通知', time: '20:00', mode: 'daily' }, extra || {});
+      return Object.assign({ id: 'x1', name: '甲' }, extra || {});
+    };
+    const remote = Object.assign(base(), { [key]: [rec({ deletedAt: T2, updatedAt: T2 })] });
+    const local = Object.assign(base(), { [key]: [rec({})] });
+    const m = mergeStates(remote, local);
+    eq(!!(m[key][0] && m[key][0].deletedAt), true, key + '：云端墓碑没被本地旧副本覆盖（不复活）');
+  });
+}
+
+console.log('场景 N：墓碑只增不减（任一侧删除都不得被清除，取较晚的那个）');
+{
+  const remote = Object.assign(base(), { tasks: [{ id: 't1', title: '甲', deletedAt: T1, updatedAt: T1 }] });
+  const local = Object.assign(base(), { tasks: [{ id: 't1', title: '乙', deletedAt: T3, updatedAt: T3 }] });
+  eq(mergeStates(remote, local).tasks[0].deletedAt, T3, '两侧都有墓碑 → 取较晚的 T3');
+
+  const remote2 = Object.assign(base(), { notes: {}, tasks: [{ id: 't1', title: '甲', deletedAt: T2, updatedAt: T2 }] });
+  const local2 = Object.assign(base(), { tasks: [{ id: 't1', title: '乙' }] });
+  eq(mergeStates(remote2, local2).tasks[0].deletedAt, T2, '本地无墓碑 → 云端墓碑保留');
+
+  const remote3 = Object.assign(base(), { tasks: [{ id: 't1', title: '甲' }] });
+  const local3 = Object.assign(base(), { tasks: [{ id: 't1', title: '乙', deletedAt: T2, updatedAt: T2 }] });
+  eq(mergeStates(remote3, local3).tasks[0].deletedAt, T2, '本地删了 → 云端旧副本不得把它复活');
+}
+
+console.log('场景 O：B2 本地编辑胜出（tasks / weights / essays 比 updatedAt）');
+{
+  const remote = Object.assign(base(), {
+    tasks: [{ id: 't1', title: '云端标题', status: 'todo', updatedAt: T1, comments: [{ id: 'c1', text: '云端评论', at: '2026-01-01' }] }],
+    weights: [{ id: 'w1', date: '2026-01-01', weight: 70, updatedAt: T1 }],
+    essays: [{ id: 'e1', text: '云端正文', title: '云端', date: '2026-01-01', updatedAt: T1 }]
+  });
+  const local = Object.assign(base(), {
+    tasks: [{ id: 't1', title: '本地标题', status: 'doing', updatedAt: T2, comments: [{ id: 'c2', text: '本地评论', at: '2026-01-02' }] }],
+    weights: [{ id: 'w1', date: '2026-01-01', weight: 66, updatedAt: T2 }],
+    essays: [{ id: 'e1', text: '本地正文', title: '本地', date: '2026-01-01', updatedAt: T2 }]
+  });
+  const m = mergeStates(remote, local);
+  eq(m.tasks[0].title, '本地标题', 'tasks：本地改的标题胜出');
+  eq(m.tasks[0].status, 'doing', 'tasks：本地改的状态胜出');
+  eq(m.tasks[0].comments.map(c => c.id).sort(), ['c1', 'c2'], 'tasks：评论仍是两边并集');
+  eq(m.weights[0].weight, 66, 'weights：本地改的体重胜出');
+  eq(m.essays[0].text, '本地正文', 'essays：本地改的正文胜出');
+}
+
+console.log('场景 P：两边都无 updatedAt（老数据）→ 维持云端为主');
+{
+  const remote = Object.assign(base(), {
+    tasks: [{ id: 't1', title: '云端标题' }],
+    weights: [{ id: 'w1', date: '2026-01-01', weight: 70 }],
+    essays: [{ id: 'e1', text: '云端正文', date: '2026-01-01' }]
+  });
+  const local = Object.assign(base(), {
+    tasks: [{ id: 't1', title: '本地标题' }],
+    weights: [{ id: 'w1', date: '2026-01-01', weight: 66 }],
+    essays: [{ id: 'e1', text: '本地正文', date: '2026-01-01' }]
+  });
+  const m = mergeStates(remote, local);
+  eq(m.tasks[0].title, '云端标题', 'tasks 老数据：云端为主（不因改规则翻动历史）');
+  eq(m.weights[0].weight, 70, 'weights 老数据：云端为主');
+  eq(m.essays[0].text, '云端正文', 'essays 老数据：云端为主');
+}
+
+console.log('场景 Q：updatedAt 平手 → 云端为主（确定性）');
+{
+  const remote = Object.assign(base(), { tasks: [{ id: 't1', title: '云端', updatedAt: T2 }] });
+  const local = Object.assign(base(), { tasks: [{ id: 't1', title: '本地', updatedAt: T2 }] });
+  eq(mergeStates(remote, local).tasks[0].title, '云端', '相等时取云端，同输入同输出');
+}
+
+console.log('场景 R：packs 的 cf 回填不得把墓碑 / 新增字段丢掉');
+{
+  const remote = Object.assign(base(), { packs: [{ id: 'p1', at: T1, name: '烟', price: 20, size: 20, cf: 0 }] });
+  const local = Object.assign(base(), { packs: [{ id: 'p1', at: T1, name: '烟', price: 20, size: 20, cf: 999, deletedAt: T2, updatedAt: T2 }] });
+  const m = mergeStates(remote, local);
+  eq(m.packs[0].cf, 999, 'cf 补回');
+  eq(m.packs[0].deletedAt, T2, 'cf 回填保留墓碑');
+}
+
+console.log('场景 S：老数据合并结果与改动前逐字节相同（判据 3）');
+{
+  const fixture = JSON.parse(fs.readFileSync('e2e/fixtures/legacy-merge-2026-12-13.json', 'utf8'));
+  const out = mergeStates(fixture.remote, fixture.local);
+  eq(JSON.stringify(out) === JSON.stringify(fixture.expected), true,
+    '老数据（无 updatedAt / deletedAt）的合并结果与 v332 基线完全一致');
+}
+
+console.log('场景 T：ISO 墓碑与数字墓碑混存 → 仍然不复活');
+{
+  /* move.js:2455 的墓碑是 toISOString()（ISO 字符串），9 类实体新写的是毫秒数字。
+     旧备份 / 旧客户端可能把 ISO 塞进这些数组，Number(ISO) = NaN → 0，
+     只认 Number 的实现会把它读成「没墓碑」而复活。 */
+  const ISO = new Date(T2).toISOString();
+  const remoteA = Object.assign(base(), { tasks: [{ id: 't1', title: '甲', deletedAt: ISO, updatedAt: ISO }] });
+  const localA = Object.assign(base(), { tasks: [{ id: 't1', title: '乙' }] });
+  const mA = mergeStates(remoteA, localA);
+  eq(typeof mA.tasks[0].deletedAt, 'number', 'ISO 墓碑被归一成数字');
+  eq(mA.tasks[0].deletedAt, T2, 'ISO 墓碑识别成功（没被读成 0），日期也对得上');
+
+  const remoteB = Object.assign(base(), { tasks: [{ id: 't1', title: '甲' }] });
+  const localB = Object.assign(base(), { tasks: [{ id: 't1', title: '乙', deletedAt: ISO, updatedAt: ISO }] });
+  eq(mergeStates(remoteB, localB).tasks[0].deletedAt, T2, '本地是 ISO 墓碑 → 云端旧副本不得复活它');
+
+  const remoteC = Object.assign(base(), { tasks: [{ id: 't1', title: '甲', deletedAt: new Date(T1).toISOString(), updatedAt: new Date(T1).toISOString() }] });
+  const localC = Object.assign(base(), { tasks: [{ id: 't1', title: '乙', deletedAt: ISO, updatedAt: ISO }] });
+  eq(mergeStates(remoteC, localC).tasks[0].deletedAt, T2, '两端都是 ISO → 取较晚的 T2');
+
+  const remoteD = Object.assign(base(), { tasks: [{ id: 't1', title: '甲', deletedAt: new Date(T1).toISOString(), updatedAt: new Date(T1).toISOString() }] });
+  const localD = Object.assign(base(), { tasks: [{ id: 't1', title: '乙', deletedAt: T2, updatedAt: T2 }] });
+  eq(mergeStates(remoteD, localD).tasks[0].deletedAt, T2, 'ISO（早）+ 数字（晚）混存 → 取较晚的');
+}
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

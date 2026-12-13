@@ -604,6 +604,17 @@
     return p.age > 0 && p.height > 0;
   }
 
+  /* 时间戳归一（阶段 4 批 D-a）：墓碑 / 编辑戳统一存毫秒数字，
+     但导入的备份、以及运动模块（move.js 用 toISOString）的旧数据可能是
+     ISO 字符串。Number('2026-10-24T…') = NaN，直接 || 0 会把「有墓碑」
+     读成「没墓碑」→ 删掉的记录在下次同步后复活。先 Number、再 Date.parse。 */
+  function tsNum(v) {
+    const n = Number(v);
+    if (isFinite(n) && n > 0) return Math.round(n);
+    const p = Date.parse(String(v || ''));
+    return isFinite(p) && p > 0 ? p : 0;
+  }
+
   function normalizeWeightRecord(w) {
     if (!w || typeof w !== 'object') return null;
     const date = String(w.date || '');
@@ -618,7 +629,7 @@
     /* 体脂率（v114）：可选，0 = 没填。只拦离谱值，不做医学判断 */
     const rawFat = Number(w.fat);
     const fat = (isFinite(rawFat) && rawFat >= 1 && rawFat <= 70) ? Math.round(rawFat * 10) / 10 : 0;
-    return {
+    const rec = {
       id: String(w.id || ('w_' + uid())),
       date: date,
       age: age,
@@ -628,6 +639,14 @@
       fat: fat,
       createdAt: w.createdAt || new Date().toISOString()
     };
+    /* D-a/B1：这里是「重建式」规范化，白名单漏一个字段就会在每次 load /
+       每次同步后被静默丢掉——墓碑丢了，删掉的记录立刻复活。
+       老数据没有这两个键就不写，保持原形状不变。 */
+    const wU = tsNum(w.updatedAt);
+    const wD = tsNum(w.deletedAt);
+    if (wU) rec.updatedAt = wU;
+    if (wD) rec.deletedAt = wD;
+    return rec;
   }
 
   function normalizeEssayTags(value) {
@@ -647,15 +666,23 @@
     const rawDate = String(e.date || '');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && fmt(parseD(rawDate)) === rawDate && rawDate <= todayStr()
       ? rawDate : todayStr();
-    return {
+    const rec = {
       id: String(e.id || ('e_' + uid())),
       date: date,
       title: String(e.title || '').trim().slice(0, 60),
       text: text,
       tags: normalizeEssayTags(e.tags),
       createdAt: e.createdAt || new Date().toISOString(),
-      updatedAt: Number(e.updatedAt) || Date.now()
+      /* D-a/B2：原来这里是 `Number(e.updatedAt) || Date.now()`——每跑一次规范化，
+         老随笔的时间戳就被刷成「当下」，一打开按 updatedAt 合并就会两端反复跳动，
+         也会让「老数据云端为主」的回归判据永远不成立。改成保留 0（明确「没有戳」），
+         新建随笔时在保存路径上显式写戳。 */
+      updatedAt: tsNum(e.updatedAt)
     };
+    /* D-a/B1：墓碑字段必须留在白名单里，否则导入/同步后被丢掉 → 删了复活 */
+    const eD = tsNum(e.deletedAt);
+    if (eD) rec.deletedAt = eD;
+    return rec;
   }
 
   function isPlainObject(value) {
@@ -1239,6 +1266,11 @@
         g: String(e.g || ''),
         s: clamp(Math.round(Number(e.s) || 0), 0, 5)
       });
+      /* D-a/B1：墓碑 / 时间戳必须留在白名单里（这段是重建式，漏了就每次规范化丢一次） */
+      const cU = tsNum(e.updatedAt);
+      const cD = tsNum(e.deletedAt);
+      if (cU) out[out.length - 1].updatedAt = cU;
+      if (cD) out[out.length - 1].deletedAt = cD;
     });
     out.sort(function (a, b) { return a.t - b.t; });
     return out;
@@ -1267,6 +1299,11 @@
            漏写一个字段就会在每次 normalize 后静默丢掉——踩过两次。 */
         cf: Math.max(0, Math.round(Number(p.cf) || 0))
       });
+      /* D-a/B1：墓碑 / 时间戳同样必须留在这张白名单里（第三次踩同一个坑的代价是删了复活） */
+      const pkU = tsNum(p.updatedAt);
+      const pkD = tsNum(p.deletedAt);
+      if (pkU) out[out.length - 1].updatedAt = pkU;
+      if (pkD) out[out.length - 1].deletedAt = pkD;
     });
     out.sort(function (a, b) { return a.at - b.at; });
     return out;
@@ -1405,6 +1442,11 @@
         monthday: clamp(Math.round(Number(n.monthday) || 1), 1, 31),
         on: n.on !== false
       });
+      /* D-a/B1：墓碑 / 时间戳留在白名单里（重建式规范化，漏了就被丢掉） */
+      const noU = tsNum(n.updatedAt);
+      const noD = tsNum(n.deletedAt);
+      if (noU) out[out.length - 1].updatedAt = noU;
+      if (noD) out[out.length - 1].deletedAt = noD;
     });
     /* 按时间排，列表里看着顺；同一时刻按 id 兜底，两端顺序一致 */
     out.sort(function (a, b) {
@@ -1464,7 +1506,7 @@
         repeat: n.repeat === 'yearly' ? 'yearly' : '',
         pin: n.pin === true,
         start: /^\d{4}-\d{2}-\d{2}$/.test(String(n.start || '')) ? String(n.start) : '',
-        updatedAt: Math.max(0, Math.round(Number(n.updatedAt) || 0)),
+        updatedAt: tsNum(n.updatedAt),
         note: String(n.note || '').slice(0, 200),
         time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(n.time || '')) ? String(n.time) : '09:00',
         /* 去重 + 去 0 之外的重复，顺手升序（30,3,1,0 看着乱） */
@@ -1476,6 +1518,9 @@
         notify: n.notify !== false,
         notifyNote: String(n.notifyNote || '').slice(0, 60)
       });
+      /* D-a/B1：墓碑必须留在白名单里（updatedAt 本来就在）；重建式规范化漏一个就删了复活 */
+      const cdD = tsNum(n.deletedAt);
+      if (cdD) out[out.length - 1].deletedAt = cdD;
       const cdNp = sanitizeNotifyPlan(n.notifyPlan);
       /* v261：空数组也留（= 不推送），只有整个 notifyPlan 不存在才不写 */
       if (cdNp && cdNp.channels) out[out.length - 1].notifyPlan = { channels: cdNp.channels };
@@ -12746,6 +12791,7 @@
           const next = completeRecurringTask(t, t.doneAt);
           notify('ok', next ? '完成 ✓ 下一次已生成' : '完成 ✓');
         }
+        t.updatedAt = Date.now();     /* D-a/B2：状态变更必须重打时间戳，否则合并永远平手 */
         save();
         render();
         taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
@@ -12758,6 +12804,7 @@
       if (t.status === 'cancelled') {
         t.status = 'todo';
         t.doneAt = null;
+        t.updatedAt = Date.now();     /* D-a/B2 */
         save();
         render();
         taskLogAdd(t.id, 'status', { from: 'cancelled', to: 'todo' });
@@ -12774,6 +12821,7 @@
       t.doneAt = next === 'done' ? todayStr() : null;
       if (next === 'done' && !wasDone) completeRecurringTask(t, t.doneAt);
       if (next !== 'done' && wasDone) uncompleteRecurringTask(t);
+      t.updatedAt = Date.now();       /* D-a/B2 */
       save();
       render();
       taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
@@ -12784,6 +12832,7 @@
       const oldStatus = t.status;
       t.status = 'todo';
       t.doneAt = null;
+      t.updatedAt = Date.now();       /* D-a/B2 */
       save();
       render();
       taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });
@@ -12996,6 +13045,7 @@
           const next = completeRecurringTask(t, t.doneAt);
           notify('ok', '已标为完成', next ? '下一次待办已生成' : '');
         }
+        t.updatedAt = Date.now();     /* D-a/B2 */
         save();
         render();
         taskLogAdd(t.id, 'status', { from: oldStatus, to: t.status });

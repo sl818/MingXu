@@ -1,0 +1,717 @@
+{
+  "note": "老数据（无 updatedAt / deletedAt）合并基线。由 _tmp-golden.mjs 于改动前的 v332 生成，D-a 判据 3 逐字节回归用。",
+  "remote": {
+    "habits": [
+      {
+        "id": "h1",
+        "name": "喝水",
+        "target": 8,
+        "color": "#2f6f5e",
+        "archivedAt": "2026-01-03T00:00:00.000Z"
+      },
+      {
+        "id": "h2",
+        "name": "阅读",
+        "target": 1,
+        "archivedAt": "2026-01-02T00:00:00.000Z"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t1",
+        "title": "云端标题",
+        "status": "todo",
+        "tag": "其他",
+        "priority": "普通",
+        "comments": [
+          {
+            "id": "c1",
+            "text": "云端评论",
+            "at": "2026-01-01"
+          },
+          {
+            "id": "c2",
+            "text": "本地评论",
+            "at": "2026-01-02"
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "title": "只有云端",
+        "status": "done"
+      }
+    ],
+    "meds": [
+      {
+        "id": "m1",
+        "name": "维生素",
+        "stockBase": 10,
+        "stockBaseAt": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "weights": [
+      {
+        "id": "w1",
+        "date": "2026-01-01",
+        "weight": 70,
+        "height": 175,
+        "age": 30,
+        "bmi": 22.9,
+        "fat": 0,
+        "createdAt": "2026-01-01"
+      }
+    ],
+    "essays": [
+      {
+        "id": "e1",
+        "date": "2026-01-01",
+        "title": "云端随笔",
+        "text": "云端正文",
+        "tags": [],
+        "createdAt": "2026-01-01"
+      }
+    ],
+    "cravings": [
+      {
+        "id": "cr1",
+        "t": 100,
+        "k": "s",
+        "h": "h3",
+        "g": "",
+        "s": 1
+      }
+    ],
+    "packs": [
+      {
+        "id": "p1",
+        "at": 100,
+        "name": "云端烟",
+        "price": 20,
+        "size": 20,
+        "cf": 0
+      }
+    ],
+    "notices": [
+      {
+        "id": "n1",
+        "text": "云端通知",
+        "time": "20:00",
+        "mode": "daily",
+        "date": "",
+        "weeks": [],
+        "monthday": 1,
+        "on": true
+      }
+    ],
+    "countdowns": [
+      {
+        "id": "cd1",
+        "title": "云端倒数",
+        "date": "2026-05-01",
+        "cat": "other",
+        "color": "",
+        "repeat": "",
+        "pin": false,
+        "start": "",
+        "note": "",
+        "time": "09:00",
+        "remindDays": [
+          0
+        ],
+        "on": true,
+        "notify": true,
+        "notifyNote": ""
+      }
+    ],
+    "checks": {
+      "2026-01-01": {
+        "h1": 2
+      }
+    },
+    "skips": {
+      "2026-01-01": {
+        "h1": 1
+      }
+    },
+    "doses": {
+      "2026-01-01": {
+        "m1": {
+          "08:00": {
+            "at": "2026-01-01T08:00:00.000Z"
+          }
+        }
+      }
+    },
+    "moods": {
+      "2026-01-01": "ok"
+    },
+    "notes": {
+      "2026-01-01": "云端随记"
+    },
+    "events": [
+      {
+        "at": "2026-01-01",
+        "id": "h1",
+        "delta": 1
+      }
+    ],
+    "bodyProfile": {
+      "age": 30,
+      "height": 175
+    },
+    "cardOrder": [
+      "a",
+      "b"
+    ],
+    "cardOrderAt": 0,
+    "navOrder": [
+      "today",
+      "habits"
+    ],
+    "navOrderAt": 0,
+    "modules": {
+      "water": {
+        "on": true,
+        "name": "喝水",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    "modulesAt": 0,
+    "money": {
+      "debts": [
+        {
+          "id": "d1",
+          "name": "卡",
+          "balance": 1000,
+          "u": 1
+        }
+      ],
+      "log": [],
+      "spends": [],
+      "incomes": [],
+      "cats": [],
+      "snowflakes": []
+    },
+    "moneyAt": 0,
+    "notifyLog": {
+      "items": [
+        {
+          "id": "k1",
+          "key": "k",
+          "kind": "habit",
+          "view": "today",
+          "title": "云端",
+          "body": "",
+          "at": "2026-01-01T00:00:00.000Z",
+          "readAt": "",
+          "doneAt": ""
+        }
+      ],
+      "updatedAt": ""
+    }
+  },
+  "local": {
+    "habits": [
+      {
+        "id": "h1",
+        "name": "喝水(本地)",
+        "target": 5,
+        "color": "#000000",
+        "archivedAt": "2026-01-03T00:00:00.000Z"
+      },
+      {
+        "id": "h9",
+        "name": "本地新增习惯",
+        "target": 1,
+        "archivedAt": ""
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t1",
+        "title": "本地标题",
+        "status": "doing",
+        "comments": [
+          {
+            "id": "c2",
+            "text": "本地评论",
+            "at": "2026-01-02"
+          }
+        ]
+      },
+      {
+        "id": "t8",
+        "title": "本地新增任务"
+      }
+    ],
+    "meds": [
+      {
+        "id": "m1",
+        "name": "维生素(本地)",
+        "stockBase": 3,
+        "stockBaseAt": "2026-01-05T00:00:00.000Z"
+      }
+    ],
+    "weights": [
+      {
+        "id": "w1",
+        "date": "2026-01-01",
+        "weight": 69,
+        "height": 175,
+        "age": 30,
+        "bmi": 22.5,
+        "fat": 0,
+        "createdAt": "2026-01-01"
+      },
+      {
+        "id": "w2",
+        "date": "2026-01-02",
+        "weight": 68.5,
+        "height": 175,
+        "age": 30,
+        "bmi": 22.4,
+        "fat": 0,
+        "createdAt": "2026-01-02"
+      }
+    ],
+    "essays": [
+      {
+        "id": "e1",
+        "date": "2026-01-01",
+        "title": "本地随笔",
+        "text": "本地正文",
+        "tags": [
+          "x"
+        ],
+        "createdAt": "2026-01-01"
+      }
+    ],
+    "cravings": [
+      {
+        "id": "cr2",
+        "t": 200,
+        "k": "r",
+        "h": "h3",
+        "g": "",
+        "s": 0
+      }
+    ],
+    "packs": [
+      {
+        "id": "p1",
+        "at": 100,
+        "name": "本地烟",
+        "price": 22,
+        "size": 20,
+        "cf": 999
+      }
+    ],
+    "notices": [
+      {
+        "id": "n2",
+        "text": "本地通知",
+        "time": "21:00",
+        "mode": "once",
+        "date": "2026-02-01",
+        "weeks": [],
+        "monthday": 1,
+        "on": true
+      }
+    ],
+    "countdowns": [
+      {
+        "id": "cd1",
+        "title": "本地倒数",
+        "date": "2026-06-01",
+        "cat": "birth",
+        "color": "",
+        "repeat": "",
+        "pin": false,
+        "start": "",
+        "note": "",
+        "time": "09:00",
+        "remindDays": [],
+        "on": true,
+        "notify": true,
+        "notifyNote": ""
+      }
+    ],
+    "checks": {
+      "2026-01-01": {
+        "h1": 5
+      },
+      "2026-01-02": {
+        "h1": 1
+      }
+    },
+    "skips": {
+      "2026-01-02": {
+        "h1": 1
+      }
+    },
+    "doses": {
+      "2026-01-02": {
+        "m1": {
+          "20:00": {
+            "at": "2026-01-02T20:00:00.000Z"
+          }
+        }
+      }
+    },
+    "moods": {
+      "2026-01-02": "happy"
+    },
+    "notes": {
+      "2026-01-02": "本地随记"
+    },
+    "events": [
+      {
+        "at": "2026-01-02",
+        "id": "h1",
+        "delta": 1
+      }
+    ],
+    "bodyProfile": {
+      "age": 31,
+      "height": 176
+    },
+    "cardOrder": [
+      "b",
+      "a"
+    ],
+    "cardOrderAt": 5,
+    "navOrder": [
+      "habits",
+      "today"
+    ],
+    "navOrderAt": 5,
+    "modules": {
+      "water": {
+        "on": false,
+        "name": "喝水(本地)",
+        "updatedAt": "2026-01-02T00:00:00.000Z"
+      }
+    },
+    "modulesAt": 5,
+    "money": {
+      "debts": [
+        {
+          "id": "d1",
+          "name": "卡",
+          "balance": 500,
+          "u": 5
+        },
+        {
+          "id": "d2",
+          "name": "车",
+          "balance": 300,
+          "u": 2
+        }
+      ],
+      "log": [],
+      "spends": [],
+      "incomes": [],
+      "cats": [],
+      "snowflakes": []
+    },
+    "moneyAt": 5,
+    "notifyLog": {
+      "items": [
+        {
+          "id": "k1",
+          "key": "k",
+          "kind": "habit",
+          "view": "today",
+          "title": "本地",
+          "body": "",
+          "at": "2026-01-02T00:00:00.000Z",
+          "readAt": "2026-01-03T00:00:00.000Z",
+          "doneAt": ""
+        }
+      ],
+      "updatedAt": "2026-01-03T00:00:00.000Z"
+    }
+  },
+  "expected": {
+    "habits": [
+      {
+        "id": "h1",
+        "name": "喝水",
+        "target": 8,
+        "color": "#2f6f5e",
+        "archivedAt": "2026-01-03T00:00:00.000Z"
+      },
+      {
+        "id": "h2",
+        "name": "阅读",
+        "target": 1,
+        "archivedAt": "2026-01-02T00:00:00.000Z"
+      },
+      {
+        "id": "h9",
+        "name": "本地新增习惯",
+        "target": 1,
+        "archivedAt": ""
+      }
+    ],
+    "tasks": [
+      {
+        "id": "t1",
+        "title": "云端标题",
+        "status": "todo",
+        "tag": "其他",
+        "priority": "普通",
+        "comments": [
+          {
+            "id": "c1",
+            "text": "云端评论",
+            "at": "2026-01-01"
+          },
+          {
+            "id": "c2",
+            "text": "本地评论",
+            "at": "2026-01-02"
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "title": "只有云端",
+        "status": "done"
+      },
+      {
+        "id": "t8",
+        "title": "本地新增任务"
+      }
+    ],
+    "meds": [
+      {
+        "id": "m1",
+        "name": "维生素",
+        "stockBase": 3,
+        "stockBaseAt": "2026-01-05T00:00:00.000Z"
+      }
+    ],
+    "weights": [
+      {
+        "id": "w1",
+        "date": "2026-01-01",
+        "weight": 70,
+        "height": 175,
+        "age": 30,
+        "bmi": 22.9,
+        "fat": 0,
+        "createdAt": "2026-01-01"
+      },
+      {
+        "id": "w2",
+        "date": "2026-01-02",
+        "weight": 68.5,
+        "height": 175,
+        "age": 30,
+        "bmi": 22.4,
+        "fat": 0,
+        "createdAt": "2026-01-02"
+      }
+    ],
+    "essays": [
+      {
+        "id": "e1",
+        "date": "2026-01-01",
+        "title": "云端随笔",
+        "text": "云端正文",
+        "tags": [],
+        "createdAt": "2026-01-01"
+      }
+    ],
+    "cravings": [
+      {
+        "id": "cr1",
+        "t": 100,
+        "k": "s",
+        "h": "h3",
+        "g": "",
+        "s": 1
+      },
+      {
+        "id": "cr2",
+        "t": 200,
+        "k": "r",
+        "h": "h3",
+        "g": "",
+        "s": 0
+      }
+    ],
+    "packs": [
+      {
+        "id": "p1",
+        "at": 100,
+        "name": "云端烟",
+        "price": 20,
+        "size": 20,
+        "cf": 999
+      }
+    ],
+    "notices": [
+      {
+        "id": "n1",
+        "text": "云端通知",
+        "time": "20:00",
+        "mode": "daily",
+        "date": "",
+        "weeks": [],
+        "monthday": 1,
+        "on": true
+      },
+      {
+        "id": "n2",
+        "text": "本地通知",
+        "time": "21:00",
+        "mode": "once",
+        "date": "2026-02-01",
+        "weeks": [],
+        "monthday": 1,
+        "on": true
+      }
+    ],
+    "countdowns": [
+      {
+        "id": "cd1",
+        "title": "云端倒数",
+        "date": "2026-05-01",
+        "cat": "other",
+        "color": "",
+        "repeat": "",
+        "pin": false,
+        "start": "",
+        "note": "",
+        "time": "09:00",
+        "remindDays": [
+          0
+        ],
+        "on": true,
+        "notify": true,
+        "notifyNote": ""
+      }
+    ],
+    "checks": {
+      "2026-01-01": {
+        "h1": 5
+      },
+      "2026-01-02": {
+        "h1": 1
+      }
+    },
+    "skips": {
+      "2026-01-01": {
+        "h1": 1
+      },
+      "2026-01-02": {
+        "h1": 1
+      }
+    },
+    "doses": {
+      "2026-01-01": {
+        "m1": {
+          "08:00": {
+            "at": "2026-01-01T08:00:00.000Z"
+          }
+        }
+      },
+      "2026-01-02": {
+        "m1": {
+          "20:00": {
+            "at": "2026-01-02T20:00:00.000Z"
+          }
+        }
+      }
+    },
+    "moods": {
+      "2026-01-01": "ok",
+      "2026-01-02": "happy"
+    },
+    "notes": {
+      "2026-01-01": "云端随记",
+      "2026-01-02": "本地随记"
+    },
+    "events": [
+      {
+        "at": "2026-01-01",
+        "id": "h1",
+        "delta": 1
+      },
+      {
+        "at": "2026-01-02",
+        "id": "h1",
+        "delta": 1
+      }
+    ],
+    "bodyProfile": {
+      "age": 31,
+      "height": 176
+    },
+    "cardOrder": [
+      "b",
+      "a"
+    ],
+    "cardOrderAt": 5,
+    "navOrder": [
+      "habits",
+      "today"
+    ],
+    "navOrderAt": 5,
+    "modules": {
+      "water": {
+        "on": false,
+        "name": "喝水(本地)",
+        "updatedAt": "2026-01-02T00:00:00.000Z"
+      }
+    },
+    "modulesAt": 5,
+    "money": {
+      "debts": [
+        {
+          "id": "d1",
+          "name": "卡",
+          "balance": 500,
+          "u": 5
+        },
+        {
+          "id": "d2",
+          "name": "车",
+          "balance": 300,
+          "u": 2
+        }
+      ],
+      "log": [],
+      "spends": [],
+      "incomes": [],
+      "cats": [],
+      "snowflakes": []
+    },
+    "moneyAt": 5,
+    "notifyLog": {
+      "items": [
+        {
+          "id": "k1",
+          "key": "k",
+          "kind": "habit",
+          "view": "today",
+          "title": "本地",
+          "body": "",
+          "at": "2026-01-02T00:00:00.000Z",
+          "readAt": "2026-01-03T00:00:00.000Z",
+          "doneAt": ""
+        }
+      ],
+      "updatedAt": "2026-01-03T00:00:00.000Z"
+    },
+    "modulePrefs": {
+      "meds": {
+        "on": true,
+        "at": 0
+      }
+    }
+  }
+}

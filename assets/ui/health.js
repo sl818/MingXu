@@ -1476,6 +1476,9 @@
     rec.bmi = bmi;
     /* 留空 = 0，表示这次没有量体脂；不要写 null，normalize 里也要能兜住 */
     rec.fat = (fatRaw !== '' && isFinite(fat) && fat >= 1 && fat <= 70) ? Math.round(fat * 10) / 10 : 0;
+    /* D-a/B2：体重记录原来全站没有 updatedAt，合并只能「云端为主」；
+       新建与编辑共用这段，一次覆盖（老记录补上戳只影响之后的新改动）。 */
+    rec.updatedAt = Date.now();
     save();
     closeModal();
     render();

@@ -15,12 +15,41 @@
     if (!local || typeof local !== 'object') return remote;
     const out = Object.assign({}, remote);
 
-    // 数组类：按 id 并集合并（本地新增补入，云端为主；软删除字段取非空优先）
+    /* ===== 墓碑与时间戳口径（阶段 4 批 D-a · B1/B2） =====
+       9 类可删实体一律用**毫秒数字**记 deletedAt / updatedAt：
+       与 habits / meds / countdowns 既有的 Number(updatedAt) 口径一致。
+       运动模块那套是 ISO 字符串、走 mergeMoveModule，两套别混用。
+       墓碑保留 30–90 天（沿用 move 模块「30 天后清理」的约定），
+       清理逻辑不在本批，字段与口径先落在这里。 */
+    /* 时间戳归一：9 类实体统一存**毫秒数字**，但导入的备份、以及运动模块
+       （move.js 用 toISOString()）的旧数据可能是 ISO 字符串。
+       Number('2026-10-24T…') = NaN，若只认 Number 就会把「有墓碑」读成
+       「没墓碑」→ 删除被另一端的旧副本复活。所以 Number 失败后回落 Date.parse。 */
+    const numTs = function (v) {
+      const n = Number(v);
+      if (isFinite(n) && n > 0) return Math.round(n);
+      const p = Date.parse(String(v || ''));
+      return isFinite(p) && p > 0 ? p : 0;
+    };
+    /* 墓碑优先：任一端带 deletedAt 就取墓碑较晚的那份整条，deletedAt 只增不减。
+       平手取云端，与「老数据云端为主」同一条确定性规则。
+       返回 null 表示两边都没墓碑，交给各实体自己的策略。 */
+    function tombPick(r, l) {
+      const rd = numTs(r && r.deletedAt), ld = numTs(l && l.deletedAt);
+      if (!rd && !ld) return null;
+      const win = ld > rd ? l : r;
+      const dt = Math.max(rd, ld);
+      const picked = Object.assign({}, win, { deletedAt: dt });
+      picked.updatedAt = Math.max(numTs(win.updatedAt), dt);
+      return picked;
+    }
+
+    // 数组类：按 id 并集合并（本地新增补入；软删除墓碑优先，其余按各实体策略）
     ['habits', 'tasks', 'meds', 'weights', 'essays'].forEach(function (key) {
       const r = Array.isArray(remote[key]) ? remote[key] : [];
       const l = Array.isArray(local[key]) ? local[key] : [];
       const map = {};
-      r.forEach(function (item) { if (item && item.id) map[item.id] = item; });
+      r.forEach(function (item) { if (item && item.id && !map[item.id]) map[item.id] = item; });
       l.forEach(function (item) {
         if (!item || !item.id) return;
         if (!map[item.id]) {
@@ -28,25 +57,31 @@
           return;
         }
         const cur = map[item.id];
-        if (!cur.archivedAt && item.archivedAt) cur.archivedAt = item.archivedAt;
+        /* 归档标记只增不减（口径不变，但不再在原地改远端对象） */
+        const arch = (!cur.archivedAt && item.archivedAt) ? item.archivedAt : (cur.archivedAt || '');
+        /* B1：墓碑优先，且只增不减 */
+        const tomb = tombPick(cur, item);
+        if (tomb) {
+          if (arch && !tomb.archivedAt) tomb.archivedAt = arch;
+          map[item.id] = tomb;
+          return;
+        }
         if (key === 'habits') {
           /* 小习惯 2.0：习惯也按 updatedAt 判新旧。老数据两边都是 0 时
              仍走「云端为主」，不因改规则而翻动历史。 */
-          const hlu = Number(item.updatedAt) || 0;
-          const hru = Number(cur.updatedAt) || 0;
-          if (hlu > hru) {
-            const keepArch = cur.archivedAt;
-            Object.assign(cur, item);
-            if (keepArch) cur.archivedAt = keepArch;
-          }
+          const hlu = numTs(item.updatedAt);
+          const hru = numTs(cur.updatedAt);
+          const merged = (hlu > hru) ? Object.assign({}, cur, item) : Object.assign({}, cur);
+          if (arch) merged.archivedAt = arch;
+          map[item.id] = merged;
           return;
         }
         if (key === 'meds') {
           /* 以前这里是「整条以云端为准」，结果本地刚改的名字、刚登记的库存都会被丢弃。
              现在按 updatedAt 判断谁更新：新的一侧整体胜出，归档标记只增不减，
              库存基线额外比一次登记时间（它可能来自另一个更晚的显式登记）。 */
-          const lu = Number(item.updatedAt) || 0;
-          const ru = Number(cur.updatedAt) || 0;
+          const lu = numTs(item.updatedAt);
+          const ru = numTs(cur.updatedAt);
           const pickLocal = lu > ru;
           const newer = pickLocal ? item : cur;
           const older = pickLocal ? cur : item;
@@ -60,10 +95,12 @@
             out2.stockReview = older.stockReview;
           }
           map[item.id] = out2;
+          return;
         }
         if (key === 'tasks') {
           /* v276：任务评论按 id 并集（评论是追加型用户内容，云端为主 + 本地补入，去重后按 at 排序）。
-             任务其余字段仍维持「云端为主」，不整体 assign，避免翻动历史。 */
+             D-a/B2：任务其余字段从「硬编码云端为主」改为按 updatedAt 判新旧
+             （本地更晚 → 本地整条胜出；两边都是 0 → 仍云端为主；平手 → 云端为主）。 */
           const rc = Array.isArray(cur.comments) ? cur.comments : [];
           const lc = Array.isArray(item.comments) ? item.comments : [];
           const seen = {};
@@ -73,12 +110,22 @@
           mergedCm.sort(function (a, b) {
             return String(a.at || '').localeCompare(String(b.at || '')) || String(a.id || '').localeCompare(String(b.id || ''));
           });
-          cur.comments = mergedCm;
+          const winner = numTs(item.updatedAt) > numTs(cur.updatedAt) ? item : cur;
+          const mergedT = Object.assign({}, winner, { comments: mergedCm });
+          if (arch) mergedT.archivedAt = arch;
+          map[item.id] = mergedT;
           return;
         }
+        /* weights / essays：D-a/B2 新增分支。以前没有分支 = 整条云端为主，
+           本地刚改的体重 / 正文会被另一端的旧快照盖回去。 */
+        const wWinner = numTs(item.updatedAt) > numTs(cur.updatedAt) ? item : cur;
+        const mergedW = Object.assign({}, wWinner);
+        if (arch) mergedW.archivedAt = arch;
+        map[item.id] = mergedW;
       });
       out[key] = Object.keys(map).map(function (k) { return map[k]; });
     });
+
 
     /* 打卡/用药：按天合并，但两者层级不同，必须分开处理——
        checks 是 {日期: {习惯id: 次数}}，次数取较大值；
@@ -123,32 +170,45 @@
 
     /* 戒烟事件：按 id 去重并集。
        单独一段，不并进上面的 events——events 按 at|id|delta 判重，
-       事件流没有 delta，套那个键会让同一秒的两条互相顶掉。 */
+       事件流没有 delta，套那个键会让同一秒的两条互相顶掉。
+       D-a/B1：改成「按 id 建 map + 墓碑优先」——原来纯 concat 时，
+       本地删掉（带墓碑）的那条会被云端的旧副本顶回来。 */
     const rCr = Array.isArray(remote.cravings) ? remote.cravings : [];
     const lCr = Array.isArray(local.cravings) ? local.cravings : [];
-    const seenCr = {};
-    rCr.forEach(function (e) { if (e && e.id) seenCr[e.id] = 1; });
-    out.cravings = rCr.concat(lCr.filter(function (e) { return e && e.id && !seenCr[e.id]; }));
+    const crMap = {};
+    rCr.forEach(function (e) { if (e && e.id && !crMap[e.id]) crMap[e.id] = e; });
+    lCr.forEach(function (e) {
+      if (!e || !e.id) return;
+      const cur = crMap[e.id];
+      if (!cur) { crMap[e.id] = e; return; }
+      const tomb = tombPick(cur, e);
+      if (tomb) crMap[e.id] = tomb;
+    });
+    out.cravings = Object.keys(crMap).map(function (k) { return crMap[k]; });
     out.cravings.sort(function (a, b) { return Number(a.t) - Number(b.t); });
 
     /* 买烟记录：按 id 去重并集。跟 cravings 一样单独一段——
        它有自己的时间轴（at），套 events 的判重键会互相顶掉。 */
     const rPk = Array.isArray(remote.packs) ? remote.packs : [];
     const lPk = Array.isArray(local.packs) ? local.packs : [];
-    const seenPk = {};
-    rPk.forEach(function (p) { if (p && p.id) seenPk[p.id] = 1; });
-    out.packs = rPk.concat(lPk.filter(function (p) { return p && p.id && !seenPk[p.id]; }));
-    /* cf（末支确认）是「设一次就不再变」的字段，远端那条可能是确认之前存的。
-       所以只要本地有值、远端没有，就补回去——不然确认一次白确认。 */
-    const lPkMap = {};
-    lPk.forEach(function (p) { if (p && p.id) lPkMap[p.id] = p; });
-    out.packs = out.packs.map(function (p) {
-      const lp = lPkMap[p.id];
-      if (lp && Number(lp.cf) && !Number(p.cf)) {
-        return { id: p.id, at: p.at, name: p.name, price: p.price, size: p.size, cf: lp.cf };
+    const pkMap = {};
+    rPk.forEach(function (p) { if (p && p.id && !pkMap[p.id]) pkMap[p.id] = p; });
+    lPk.forEach(function (p) {
+      if (!p || !p.id) return;
+      const cur = pkMap[p.id];
+      if (!cur) { pkMap[p.id] = p; return; }
+      /* D-a/B1：墓碑优先（原来纯 concat，本地删掉的那包会被云端旧副本复活） */
+      const tomb = tombPick(cur, p);
+      if (tomb) { pkMap[p.id] = tomb; return; }
+      /* cf（末支确认）是「设一次就不再变」的字段，云端那条可能是确认之前存的。
+         所以只要本地有值、云端没有，就补回去——不然确认一次白确认。
+         D-a/R3：改成克隆补字段，**不再整条重建**：原来那版白名单式重建
+         会把 deletedAt / updatedAt 这类新增字段一起丢掉。 */
+      if (Number(p.cf) && !Number(cur.cf)) {
+        pkMap[p.id] = Object.assign({}, cur, { cf: p.cf });
       }
-      return p;
     });
+    out.packs = Object.keys(pkMap).map(function (k) { return pkMap[k]; });
     /* at 主键 + id 次键：同一分钟买两包时，两端算出来的顺序必须完全一致，
        否则「哪包在抽」会两台设备各说各话。 */
     out.packs.sort(function (a, b) {
@@ -156,17 +216,25 @@
     });
 
     /* 自定义通知：按 id 去重并集。跟 packs 一样的做法——
-       代价是「只在一端删掉」会被另一端合并回来，所以删除走的是同一套规则，
-       真要彻底删得在最后一台设备上删。 */
+       注释里原来承认「只在一端删掉」会被另一端合并回来；D-a/B1 起
+       删除改为写墓碑，这里墓碑优先，删掉的不再被合回来。 */
     const rNo = Array.isArray(remote.notices) ? remote.notices : [];
     const lNo = Array.isArray(local.notices) ? local.notices : [];
-    const seenNo = {};
-    rNo.forEach(function (n) { if (n && n.id) seenNo[n.id] = 1; });
-    out.notices = rNo.concat(lNo.filter(function (n) { return n && n.id && !seenNo[n.id]; }));
+    const noMap = {};
+    rNo.forEach(function (n) { if (n && n.id && !noMap[n.id]) noMap[n.id] = n; });
+    lNo.forEach(function (n) {
+      if (!n || !n.id) return;
+      const cur = noMap[n.id];
+      if (!cur) { noMap[n.id] = n; return; }
+      const tomb = tombPick(cur, n);
+      if (tomb) noMap[n.id] = tomb;
+    });
+    out.notices = Object.keys(noMap).map(function (k) { return noMap[k]; });
 
     /* 倒数日：按 id 去重并集。v313 起条目带 updatedAt —— 两端都有这条时取较新的整条，
        否则本端刚改的颜色 / 分类 / 置顶会被另一端的旧快照盖回去。
-       老条目没有 updatedAt（= 0）时仍是「云端为主」，不因改规则翻动历史。 */
+       老条目没有 updatedAt（= 0）时仍是「云端为主」，不因改规则翻动历史。
+       D-a/B1：墓碑优先（原来只比 updatedAt，删掉的条目会被旧副本带回来）。 */
     const rCd = Array.isArray(remote.countdowns) ? remote.countdowns : [];
     const lCd = Array.isArray(local.countdowns) ? local.countdowns : [];
     const cdMap = {};
@@ -175,7 +243,9 @@
       if (!n || !n.id) return;
       const cur = cdMap[n.id];
       if (!cur) { cdMap[n.id] = n; return; }
-      if ((Number(n.updatedAt) || 0) > (Number(cur.updatedAt) || 0)) cdMap[n.id] = n;
+      const tomb = tombPick(cur, n);
+      if (tomb) { cdMap[n.id] = tomb; return; }
+      if (numTs(n.updatedAt) > numTs(cur.updatedAt)) cdMap[n.id] = n;
     });
     out.countdowns = Object.keys(cdMap).map(function (k) { return cdMap[k]; });
     out.countdowns.sort(function (a, b) {
@@ -317,6 +387,11 @@
       }
       const hu = Number(h.updatedAt);
       h.updatedAt = (isFinite(hu) && hu > 0) ? hu : 0;
+      /* D-a/B1：墓碑用毫秒数字（与 updatedAt 同口径）；老数据没有就不写 */
+      if (h.deletedAt !== undefined) {
+        const hd = Number(h.deletedAt);
+        h.deletedAt = (isFinite(hd) && hd > 0) ? hd : 0;
+      }
     });
     data.tasks = data.tasks.filter(t => t && typeof t === 'object');
     data.tasks.forEach(t => {
@@ -379,6 +454,16 @@
         t.startDate = '';
       }
       t.dueTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.dueTime || '')) ? String(t.dueTime) : '';
+      /* D-a/B2/B1：任务级时间戳与墓碑（原地赋值，不重建，未知字段本来就会留下）。
+         老数据没有这两个键就不写，保持原形状；B2 的写入点见 assets/ui/task.js。 */
+      if (t.updatedAt !== undefined) {
+        const tu = Number(t.updatedAt);
+        t.updatedAt = (isFinite(tu) && tu > 0) ? tu : 0;
+      }
+      if (t.deletedAt !== undefined) {
+        const td = Number(t.deletedAt);
+        t.deletedAt = (isFinite(td) && td > 0) ? td : 0;
+      }
     });
     if (Array.isArray(data.meds)) data.meds = data.meds.filter(m => m && typeof m === 'object');
     data.weights = Array.isArray(data.weights) ? data.weights.map(normalizeWeightRecord).filter(Boolean) : [];
