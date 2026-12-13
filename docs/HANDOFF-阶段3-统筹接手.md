@@ -1,7 +1,7 @@
-# 阶段 3 统筹交接 · 2026-12-12 20:10（12 批全部完成 / 收尾四步待启动）
+# 阶段 3 统筹交接 · 2026-12-13 14:30（12 批 + 收尾四步全部完成 / 线上 v332 / 全绿基线）
 
-> **这是给你的第一条消息**：读它，你就是阶段 3 的统筹者。**拆分已结束，现在只剩收尾。**
-> 前一版停在「11b 待发」，已被本文件替换，**以本文件为准**。
+> **这是给你的第一条消息**：读它，你就接手这个项目。**阶段 3 已全部结束——拆分 12 批 + 收尾四步都做完，线上跑 v332。**
+> 前一版停在「收尾四步待启动」，已被本文件替换，**以本文件为准**。
 
 ---
 
@@ -18,46 +18,33 @@
 
 ## 1. 一句话现状
 
-阶段 3 **12 批全部完成**（1–10 + 11a + 11b），HEAD `18e5f88`，已推 origin/main。
-`index.html` 26,942 → **14,309 行（−46.9%）**，`assets/ui/` **12 个文件**（11 域 + `notify.js` 2,099 行），版本 **v331**（线上仍 **v317**）。
-全量基线：**120 / 118 / 0 / 2 / 0**（`--jobs 1` 约 3,450s；`--jobs 2` 需可用内存 ≥1.8 GB）。
+阶段 3 **12 批 + 收尾四步全部完成**（1–10 / 11a / 11b / 收尾）。提交链：产品笔 `50efd85` → 工具笔 `d81b828`
+→ 打包笔 `89219cb` → 文档笔（本笔），已推 origin/main。
+`index.html` 26,942 → **14,312 行（−46.9%）**，`assets/ui/` **12 个文件**（11 域 + `notify.js` 2,099 行），版本 **v332（已部署线上）**。
+**全绿基线（阶段 3 第一次）：120 / 120 / 0 / 0 / 0**（`--jobs 1` / 3,277.6s / 起跑可用内存 683 MB / 未用 `--retry`），已知腐化 **0**。
 
-**契约失真已知且已归因**（不是断链）：`contracts.json` missing 比 v330 多 42 条（attrs 61→86、selectors 74→91），
-39 条在 `assets/ui/notify.js` 静态命中、3 条是 `data-v` 拼串，**真实断链 0**；`_check_script.mjs` 的
-`acts used (literal)` 116 → **95**（`actions defined 269`、`missing handlers: none`，缺口 174 全是字面量随搬迁出 `index.html`）。
+**契约失真已修（工具笔 `d81b828`）**：`gen_contracts.py` 的源码索引纳入 `assets/ui/*.js` 后，
+missing **135 → 34**（attrs 1 / id 3 / class 30，dead 0，valid 857 → **1,000**）；`gen_ai_context.py` 的 data-act
+**95 → 258**（ACTIONS 命中 258/258）、FACTS 行数改 `wc -l`（14,310 → 14,309）。
+**口径变更不回溯**：v329–v331 的历史数字按旧口径记录，跨口径不可相减。
 
 ---
 
-## 2. 立刻要做：收尾四步（顺序不能反）
+## 2. 收尾四步（已全部完成，留档备查）
 
-### ① 全量确认 —— ✅ 已由 11b 的 `--full` 覆盖，不必重跑
+| 步 | 状态 | 实测证据 |
+|---|---|---|
+| ① 全量确认 | ✅ | **绿 120 / 黄 0 / 红 0 / 已知 0 / 3,277.6s / 退出码 0**，`e2e-logs/20261213-130146/` 120 份（`--jobs 1`，683 MB，未用 `--retry`）。首跑 119 + 1 条 `verify-task-drawer` 时间窗假红（窗口实测 **23:30–23:59**，30 个分钟值），按第 20 条判掉后重跑 |
+| ② 两个工具口径 | ✅ `d81b828` | data-act 95 → **258**（100% 有 handler）；FACTS 14,310 → **14,309**；contracts missing 135 → **34**（attrs 1 / id 3 / class 30），dead 0，valid 857 → **1,000** |
+| ③ 部署 | ✅ v331 → **v332** | 3 个文件：`index.html` 696,578 `2e52dae4` / `service-worker.js` 4,606 `103415da` / `assets/ui/habit.js` 82,098 `6f367fe9`。`caches.keys()` 只有 **`lifeboard-shell-v332`**，首访 15 个 js 全 cache miss、二次 15/15 由 SW 返回；路由页 **5 面板 / 11 行 / 5 列 / 预览 103 字 / 无 pageerror** |
+| ④ 修两条 known-red | ✅ `50efd85` | 两条**都是产品缺陷**：`habitPulse` 选择器补 `.hc-btn.yes.on` / `.hw-cell.is-today`；`siteMailLoad`（`index.html:8588`，不在 `notify.js`）补 `render()`。线上打桩实测 `.hc-btn.yes.on → scale(1.06)` 与 `.hw-cell.is-done.is-today → scale(1.5)` 都触发；known-red **清零** |
 
-判据已满足：`e2e-logs/20261212-182441/` 120 份日志、绿 118 / 黄 0 / 红 0 / 已知 2（`verify-habit-feedback`、`verify-site-mail`）/ 退出码 0 / 3,450.7s / 起跑可用内存 950 MB / **未用 `--retry`**。
-三个产品文件已用 sha256 核对（`index.html 1f08b003` / `notify.js 6e064d44` / `service-worker.js 3c6c71e2`），
-其后的 B 笔只动 `docs/` 与 `e2e/contracts.json`。**重跑 57 分钟没有新信息。**
+**四步之外还修了一个独立缺陷（必要前置）**：`tools/make_release.py` 的 `FIXED` 缺 15 个 js，按它出包线上必 404 白屏；
+且版本校验正则不认 v323 起的纯数字 `VER` → **自 v323 起该脚本根本出不了包**。已补清单 + 出包自校验 + 修正则（`89219cb`），
+反向测试（故意漏 `assets/ui/water.js`）退出码 1。
 
-### ② 两个工具口径（三项一起改，单独一笔提交）
-
-1. `tools/gen_ai_context.py`：扫 `assets/ui/*.js`（第 18 条坑，`data-act` 已虚降到 95）；
-2. `tools/gen_ai_context.py`：FACTS 行数 `len(split('\n'))` 比 `wc -l` 恒 **+1**（文档写 14,310、实测 14,309），顺手减 1；
-3. `tools/gen_contracts.py`：`valid` 判定纳入 `assets/ui/*.js`（v330 时 missing 133 条里 100+ 是搬出去的选择器，11b 后为 177 条）。
-
-改完重跑两个生成器 + `python e2e/check-doc-anchors.py` + `--quick`；`contracts.json` 改动较大时补一次 `--full`。
-**判定口径**：valid 应回升到接近 v329 的 933 一档（不是全绿——动态拼串仍会留在 missing，属正常）。
-
-### ③ 部署一次（线上 v317 → v331）
-
-一次把 v318–v331 全部推上去。部署后必须验三件事：
-① SW 缓存名已是 `lifeboard-shell-v331`、旧缓存被清；② `assets/ui/*.js` 12 个文件都能 200；
-③ 通知路由页在**线上**能渲染（拆分产物最集中的一页）。
-**先部署、后修缺陷**——否则线上出问题无法归因（本步必须早于 ④）。
-
-### ④ 修两条 known-red
-
-- `verify-habit-feedback`（P2）：`habitPulse` 选择器没跟 v2 卡（15/17 通过，红项是「动效打在两处」）；
-- `verify-site-mail`（P3）：`siteMailLoad` 缺 `render()` 导致面板不重绘（19 通过 / 7 失败）。
-
-两条清单里都写明「补哪一行就绿」。修完各自跑 `--module habit` / `--module notify` 复验，再跑一次 `--full` 收官。
+**下一步没有强制项。** 若要继续，来源是 `_preview-汇报-背景修改与35条建议-2026-12-11.html` 的 B 组 24 条，
+以及记忆里的三项待做（今日页卡片注册表 / AI 接入 Ctrl+K / 通知渠道扩展），都需明确点名才启动。
 
 ---
 
@@ -65,7 +52,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `docs/HANDOFF-2026-12-10-阶段3-接手步骤.md` | **23 条坑全文 + 12 批台账**（每批 commit / 验收 / 行数，累计核账已闭合到 14,309） |
+| `docs/HANDOFF-2026-12-10-阶段3-接手步骤.md` | **25 条坑全文 + 12 批台账 + 收尾四步事实**（累计核账 12,633，v332 再 +3 → **14,312**） |
 | `docs/PLAN-阶段3-按模块拆.md` | 方案、分层（L0–L5）、`LB` 通道三条约束（§3.4）、验收判据（§9） |
 | `docs/CHANGE-MAP.md` | 每次改动的定位地图；§9.4 是通知域全部口径，文末是逐版本日志行 |
 | `docs/AI-CONTEXT.md` / `-FUNCS.md` | 模块行范围 / 854 函数索引（行号是快照，漂移就按名字 grep） |
@@ -112,6 +99,8 @@
 | 给行号不重量 | 每批搬移后行号会漂，写提示词前必须重 grep |
 | 拿文档里的行数当实测 | `gen_ai_context.py` 恒 +1（14,310 vs 14,309）；台账一律用 `wc -l` |
 | 信「我比对过」当唯一证据 | 还要一条不依赖比对工具的：diff 删除行全为元数据 / sha256 |
+| 把需求文档的现状描述当结论 | `UI-MAP-草稿` 写着「改的是 habit.js」，却被当成「只改 e2e」的依据。**文档是线索，不是结论** |
+| 在正文里手写合计数 | 本阶段 4 次（−1,041 / 「83 函数」/ 33 missing / 23:16 时间窗），全部不是事实错、是手算错。**合计数一律脚本 print 后粘贴** |
 
 ---
 
@@ -119,12 +108,15 @@
 
 - Python（唯一正确解释器）：`C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python.exe`
 - PHP：`php82/php.exe`，需 `mbstring openssl curl fileinfo pdo_mysql mysqli gd zip intl sodium pdo_sqlite sqlite3`
-- 推送按第 21 条：直连（`-c http.proxy= -c https.proxy=` 最快）→ `127.0.0.1:7890` → 裸 push。11b 两笔**直连一次成功**。
-- 全量：`--full --jobs 1`（可用内存 <1.8 GB）或 `--jobs 2`；基线 **120 / 118 / 0 / 2 / 0**
-- 已知红只有 `verify-habit-feedback`、`verify-site-mail`（收尾第 ④ 步修）
+- 推送按第 21 条：直连（`-c http.proxy= -c https.proxy=` 最快）→ `127.0.0.1:7890` → 裸 push。11b 与收尾各笔多为直连一次成功。
+- 部署：无 SSH/SFTP 凭据（本机 `known_hosts` 只有 github），**上传一贯由用户执行**；`make_release.py` 出包后自校验，清单与哈希取 zip 内条目。
+- 全量：`--full --jobs 1`（可用内存 <1.8 GB）或 `--jobs 2`；基线 **120 / 120 / 0 / 0 / 0**（v332，3,277.6s）
+- 已知红 **0 条**（v332 修完两条并从 `tools/e2e-known-red.txt` 删除；**再红=回退，不是已知腐化**）
 
 ---
 
 ## 7. 接手后第一句该说什么
 
-> 读 `docs/HANDOFF-2026-12-10-阶段3-接手步骤.md` 的批 11b 事实与第 23 条坑，按统筹交接 §2 走收尾四步。第 ① 步以 11b 的 `--full` 为准不重跑，先做第 ② 步的三项工具口径，做完停一次等我批。
+> 阶段 3 与收尾四步已全部完成，线上 v332，全绿基线 **120 / 120 / 0 / 0 / 0**，已知腐化 0。要做下一阶段时，
+> 先读 `docs/HANDOFF-2026-12-10-阶段3-接手步骤.md` 的「收尾四步事实」与第 20、23、24、25 条坑，
+> 再读 `docs/CHANGE-MAP.md` §9 与文末日志最后 3 行（防并行会话撞车，撞上先问）。
