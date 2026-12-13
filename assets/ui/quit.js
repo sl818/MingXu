@@ -560,7 +560,7 @@
   }
 
   function quitSumCardsHtml(h, withHours, onlyState) {
-    const packs = Array.isArray(LB.state.packs) ? LB.state.packs : [];
+    const packs = LB.alive.packs();
     const now = new Date();
     const dow = (now.getDay() + 6) % 7;
     const monday = addDays(now, -dow); monday.setHours(0, 0, 0, 0);
@@ -742,7 +742,7 @@
     const unit = price / pack;
     const savedMoney = hasBase ? savedSticks * unit : 0;
     const regainedMin = savedSticks * 11;
-    const packs = (Array.isArray(LB.state.packs) ? LB.state.packs : []).filter(function (p) {
+    const packs = (LB.alive.packs()).filter(function (p) {
       return Number(p.at) * 1000 >= start.getTime();
     }).length;
     return {
@@ -761,7 +761,7 @@
       if (ev.k === 's' && t >= s && t < e) smoke++;
     });
     let cost = 0, packs = 0;
-    (Array.isArray(LB.state.packs) ? LB.state.packs : []).forEach(function (p) {
+    (LB.alive.packs()).forEach(function (p) {
       const t = Number(p.at);
       if (t >= s && t < e) { cost += Number(p.price) || 0; packs++; }
     });
@@ -1035,7 +1035,7 @@
     const w = packStatWindow(dim);
     const s = w.start.getTime() / 1000;
     const e = new Date(w.end.getFullYear(), w.end.getMonth(), w.end.getDate() + 1).getTime() / 1000;
-    const list = (Array.isArray(LB.state.packs) ? LB.state.packs : []).filter(function (p) {
+    const list = (LB.alive.packs()).filter(function (p) {
       const t = Number(p.at);
       return t >= s && t < e;
     });
@@ -1290,7 +1290,7 @@
     const evs = dayCravings(h.id, ds);
     const ns = evs.filter(function (e) { return e.k === 's'; }).length;
     const nr = evs.length - ns;
-    const packs = (Array.isArray(LB.state.packs) ? LB.state.packs : [])
+    const packs = (LB.alive.packs())
       .filter(function (p) { return p && tsDay(p.at) === ds; })
       .sort(function (a, b) { return Number(a.at) - Number(b.at); });
     let badge = '', rows = [], times = '';

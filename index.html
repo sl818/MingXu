@@ -1160,7 +1160,7 @@
     let m = mods ? mods[key] : null;
     if (!isPlainObject(m)) {
       /* 兜底：modules 还没生成（加载中的渲染窗口）时，从冻结锚点现算一份，只读 */
-      const hs = (typeof state !== 'undefined' && state && Array.isArray(state.habits)) ? state.habits : [];
+      const hs = aliveHabits();
       m = moduleFromLegacy(key, hs.find(x => x && x.id === RECORD_IDS[key]));
     }
     const base = {
@@ -1329,19 +1329,17 @@
          · h_drink 或带 quitKind:'smoke' 标记的 → type: 'smoke'
          · 其余 quit 保留为通用「戒除」，把 quitKind 字段清掉
        幂等：跑几次结果都一样，多端各自迁移也不会打架。 */
-    if (Array.isArray(state.habits)) {
-      state.habits.forEach(function (h) {
-        if (!h) return;
-        if (h.type === 'smoke') { delete h.quitKind; return; }
-        if (h.type !== 'quit') return;
-        if (h.id === 'h_drink' || h.quitKind === 'smoke') {
-          h.type = 'smoke';
-          delete h.quitKind;
-        } else if (h.quitKind) {
-          delete h.quitKind;
-        }
-      });
-    }
+    aliveHabits().forEach(function (h) {
+      if (!h) return;
+      if (h.type === 'smoke') { delete h.quitKind; return; }
+      if (h.type !== 'quit') return;
+      if (h.id === 'h_drink' || h.quitKind === 'smoke') {
+        h.type = 'smoke';
+        delete h.quitKind;
+      } else if (h.quitKind) {
+        delete h.quitKind;
+      }
+    });
   }
 
   /* 喝水改毫升制：旧数据（8 杯）一次性升级到 9 杯 / 250 ml / 共 2300 ml。
@@ -3479,7 +3477,7 @@
   };
 
   function craveList() {
-    return Array.isArray(state.cravings) ? state.cravings : [];
+    return aliveCravings();
   }
   /* 秒级时间戳 → 'YYYY-MM-DD' / 'HH:MM'（本地时区，和 todayStr 同一口径） */
   function tsDay(ts) { return LB.domain.tsDay(ts); }
@@ -3562,7 +3560,7 @@
      一次买三条只抽第一条时，后两包的起点还在未来，天然就是库存。
      顺带解决：同一天买两包（at 相同）不再共用同一个计数窗口，两包各吃各的一段。 */
   function packSpans(h) {
-    const packs = Array.isArray(state.packs) ? state.packs : [];
+    const packs = alivePacks();
     const hits = cravingsOf(h.id).filter(function (e) { return e.k === 's'; })
       .sort(function (a, b) { return Number(a.t) - Number(b.t); });
     const out = [];
@@ -3754,11 +3752,11 @@
     if (backfill) {
       const base = parseD(day);
       base.setHours(12, 0, 0, 0);
-      now = Math.round(base.getTime() / 1000) + state.cravings.filter(function (e) {
+      now = Math.round(base.getTime() / 1000) + aliveCravings().filter(function (e) {
         return e.h === hid && tsDay(e.t) === day;
       }).length;
     }
-    const last = state.cravings[state.cravings.length - 1];
+    const last = aliveCravings()[aliveCravings().length - 1];
     /* 手抖双击挡掉，但别挡「补记今天抽了几支」——那种是一分钟连点几次的。
        1 秒以内才算误触；有撤销兜底，漏记比错记更难忍。
        **多次破戒模式不挡**：一天两杯奶茶就是两次，用户可能一秒内连点，
@@ -3807,7 +3805,7 @@
     const list = cravingsOf(hid);
     if (!list.length) return;
     const last = list[list.length - 1];
-    state.cravings = craveList().filter(function (e) { return e.id !== last.id; });
+    softDel(state.cravings, last.id);
     save();
     render();
     notify('ok', '已撤销：' + tsHHMM(last.t) + ' ' + craveCn(last.k, habitById(hid)));
@@ -3918,7 +3916,7 @@
     /* v209：用药停用后不再产生排期（提醒与日历同步停止），数据保留 */
     if (!isModuleOn('meds')) return [];
     const list = [];
-    (state.meds || []).forEach(med => {
+    aliveMeds().forEach(med => {
       if (!medActiveOn(med, d)) return;
       medDoseSlots(med).forEach(slot => list.push({ med: med, slot: slot }));
     });
@@ -4118,7 +4116,7 @@
   }
   function activeHabits(d) {
     /* 四个常驻模块的锚点不在习惯体系里了：它们由 moduleAsHabit() 单独提供 */
-    return state.habits.filter(h => !h.optional && !isArchived(h) && !isModuleAnchor(h)
+    return aliveHabits().filter(h => !h.optional && !isArchived(h) && !isModuleAnchor(h)
       && !(h.med && medScheduledCount(d) === 0));
   }
   /* 考核口径的唯一入口：普通习惯 + 四个模块。
@@ -4356,14 +4354,45 @@
   }
   function habitPulse(id, kind) { return LB.ui.habit.habitPulse(id, kind); }
 
+  /* ============================================================
+     墓碑读取侧的**唯一入口**（阶段 4 批 D-a · B1 / R5）
+     ------------------------------------------------------------
+     9 类可删实体删除后不真删，只在记录上留 deletedAt。渲染 / 统计 / 计数
+     一律从下面这 9 个入口取，**不许直读 state.<实体>**：
+     漏一处就是「删了还在列表里」。写路径（push / splice / 赋值）与
+     「按 id 找回某条记录做删除或撤销」的 handler 仍走原数组——它们必须能
+     看到带墓碑的那条，否则撤销无从下手。
+     断言见 e2e/test-no-direct-read.mjs（渲染层直读会被它判红）。
+     ============================================================ */
+  function aliveList(list) {
+    return (Array.isArray(list) ? list : []).filter(x => x && !x.deletedAt);
+  }
+  function aliveHabits() { return aliveList(state.habits); }
+  function aliveTasks() { return aliveList(state.tasks); }
+  function aliveMeds() { return aliveList(state.meds); }
+  function aliveWeights() { return aliveList(state.weights); }
+  function aliveEssays() { return aliveList(state.essays); }
+  function aliveCountdowns() { return aliveList(state.countdowns); }
+  function aliveCravings() { return aliveList(state.cravings); }
+  function alivePacks() { return aliveList(state.packs); }
+  function aliveNotices() { return aliveList(state.notices); }
+
+  /* L4（assets/ui/*.js）只许通过 LB.alive 取这 9 类数组；直读 LB.state.<实体>
+     只允许出现在写路径与「按 id 找回记录做删除 / 撤销」的 handler 里。 */
+  window.LB.alive = {
+    habits: aliveHabits, tasks: aliveTasks, meds: aliveMeds, weights: aliveWeights,
+    essays: aliveEssays, countdowns: aliveCountdowns, cravings: aliveCravings,
+    packs: alivePacks, notices: aliveNotices
+  };
+
   /* 一张卡同一时刻只有一个「今天怎样」，右上角用文字说，不用猜图标。 */
   function habitStateText(h, d) { return LB.ui.habit.habitStateText(h, d); }
   function liveTasks() {
-    return state.tasks.filter(t => !t.archivedAt);
+    return aliveTasks().filter(t => !t.archivedAt);
   }
 
   function archivedTasks() {
-    return state.tasks.filter(t => t.archivedAt)
+    return aliveTasks().filter(t => t.archivedAt)
       .sort((a, b) => String(b.archivedAt).localeCompare(String(a.archivedAt)));
   }
 
@@ -4474,7 +4503,7 @@
 
   function searchPool() {
     const pool = [];
-    (state.tasks || []).forEach(t => {
+    aliveTasks().forEach(t => {
       if (isArchived(t)) return;
       pool.push({ kind: 'task', id: t.id, title: t.title || '', text: t.note || '',
                   view: 'board', meta: (t.tag || '其他') + ' · ' + dueText(t) });
@@ -4485,15 +4514,15 @@
                     view: 'board', cmId: c.id, meta: '来自任务评论' });
       });
     });
-    (state.essays || []).forEach(e => {
+    aliveEssays().forEach(e => {
       pool.push({ kind: 'essay', id: e.id, title: e.title || '(无标题)', text: e.text || '',
                   view: 'essays', meta: (e.date || '') + ((e.tags || []).length ? ' · ' + e.tags.join('/') : '') });
     });
-    (state.meds || []).forEach(m => {
+    aliveMeds().forEach(m => {
       pool.push({ kind: 'med', id: m.id, title: m.name || '', text: [m.purpose, m.form, m.note].filter(Boolean).join(' '),
                   view: 'meds', meta: medCourseLabel(m) });
     });
-    (state.habits || []).forEach(h => {
+    aliveHabits().forEach(h => {
       /* h_med 是「用药卡」的占位习惯，习惯页会跳过它（habitManageRows 过滤 !h.med），
          跳过去只会落空；用药本身有独立入口，这里不重复收录。
          v170：四个常驻卡的锚点也不收录，改成下面按模块收录，落点是各自页面。 */
@@ -4883,7 +4912,7 @@
     if (pending) items.push({ key: 'med-pending', text: pending + ' 次用药待服', view: 'meds' });
 
     /* 待办 1：重复任务过了今天的提醒时刻还没做（repeatTime 之前只在表单里存着，没人读） */
-    const open = (state.tasks || []).filter(t => t && !t.archivedAt && t.status !== 'done');
+    const open = aliveTasks().filter(t => t && !t.archivedAt && t.status !== 'done');
     const repeatDue = open.filter(t =>
       t.repeat && t.repeat !== 'none' && String(t.repeatTime || '20:00') <= hm);
     if (repeatDue.length) {
@@ -4906,7 +4935,7 @@
        文案也说清是「还差 N 组」而不是笼统的「还没打卡」（做了 1/3 组时那样写是错的）。
        批 4：有 notifyPlan 的习惯（含戒除类）按时间矩阵催——任一时间已过且当日未做满；
        无 notifyPlan 的维持老路径。 */
-    (state.habits || []).forEach(function (h) {
+    aliveHabits().forEach(function (h) {
       if (!h || h.archivedAt || h.optional || h.med || isModuleAnchor(h)) return;
       if (!h.notifyPlan) return;                       // 无计划的走下面老逻辑
       if (!habitDueOn(h, d)) return;                   // 今天不是要求日
@@ -4984,7 +5013,7 @@
     /* v223：自定义提醒的浏览器本地通知——之前 notifyChannels 勾了「浏览器」也永远不弹
        （这里根本没有 notice 条目），数据列表却标「会发送」，属于虚假承诺。
        口径与后端 lb_schedule_notices 一致：once/daily/weekly/monthly（31 号小月按月末）。 */
-    (state.notices || []).forEach(function (n) {
+    aliveNotices().forEach(function (n) {
       if (!n || (n.on === false)) return;
       const id = String(n.id || '');
       const text = String(n.text || '').trim();
@@ -5011,7 +5040,7 @@
        （notify 总开关 / remindDays 档位 / 只对未来发）；
        板块浏览器渠道由 notifyPing 的 notifyBrowserChannelOn('countdown') 统一过滤。
        v313：模块关掉就整块不产；每年重复按「下一次」那天算（cdCycle）。 */
-    if (isModuleOn('countdown')) (state.countdowns || []).forEach(function (n) {
+    if (isModuleOn('countdown')) aliveCountdowns().forEach(function (n) {
       if (!n || n.on === false || n.notify === false) return;
       const id = String(n.id || '');
       const title = String(n.title || '').trim();
@@ -5069,7 +5098,7 @@
        v302：重复任务的 due 是「本轮起点」，过期**不算逾期**（与提醒条 remindItems 同口径，
        它同样用 `!t.repeat || t.repeat === 'none'` 排除）；今天该不该做交给 taskHitsDay
        （每月重复按「几号」展开，避免 due 停在过去时漏掉今天这一轮）。 */
-    (state.tasks || []).forEach(function (t) {
+    aliveTasks().forEach(function (t) {
       if (!t || t.archivedAt) return;
       const st = String(t.status || '');
       if (st === 'done' || st === 'cancelled') return;
@@ -5147,7 +5176,7 @@
     });
 
     /* 4. 倒数日 —— 今天到期（每年重复看「下一次」，模块关掉整块不计） */
-    if (isModuleOn('countdown')) (state.countdowns || []).forEach(function (c) {
+    if (isModuleOn('countdown')) aliveCountdowns().forEach(function (c) {
       if (!c || c.on === false) return;
       if (cdCycle(c).days !== 0) return;
       items.push({
@@ -6348,7 +6377,7 @@
     }
     const taken = medTakenCount(d);
     const next = medNextDose(d);
-    const stocks = (state.meds || [])
+    const stocks = aliveMeds()
       .filter(m => m.status === 'active' && !isPrn(m))
       .map(m => ({ m: m, days: medStockDays(m) }))
       .filter(x => x.days !== null)
@@ -6381,7 +6410,7 @@
     const streak = overallStreak();
     const pend = pendingTasks(d);
     const doneToday = liveTasks().filter(t => t.status === 'done' && t.doneAt === d);
-    const visibleHabits = state.habits.filter(h => todayVisible(h, d));
+    const visibleHabits = aliveHabits().filter(h => todayVisible(h, d));
 
     let sub;
     if (!hasRecords(d)) {
@@ -7758,7 +7787,7 @@
   }
 
   function weightRecords() {
-    return (Array.isArray(state.weights) ? state.weights : [])
+    return aliveWeights()
       .filter(w => w && w.date && Number(w.weight) > 0)
       .slice()
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) ||
@@ -8075,7 +8104,7 @@
   })();
 
   function essayAll() {
-    return (Array.isArray(state.essays) ? state.essays : []).filter(e => e && String(e.text || '').trim())
+    return aliveEssays().filter(e => e && String(e.text || '').trim())
       .slice()
       .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
   }
@@ -9006,7 +9035,7 @@
   }
 
   function noticePanelHtml() {
-    const list = Array.isArray(state.notices) ? state.notices : [];
+    const list = aliveNotices();
     const rows = list.map(function (n) {
       const past = noticePast(n);
       return '<div class="notice-row' + (n.on ? '' : ' off') + (past ? ' past' : '') + '">' +
@@ -10991,6 +11020,45 @@
     list.splice(Math.min(Math.max(idx, 0), list.length), 0, item);
   }
 
+  /* ===== 墓碑写入（阶段 4 批 D-a · B1）=====
+     9 类可删实体删除时只打戳、不真删：一端删掉后另一端还持旧副本时，
+     纯按 id 并集的合并会把记录复活。墓碑让「删掉」成为两端都看得到的
+     既定事实（合并时墓碑优先且只增不减，见 core.js 的 tombPick）。
+     checks / doses / skips 不加墓碑：它们是「按天按槽」的幂等集合，
+     取消打卡 / 撤销服药的本质是置空，套墓碑会让 mergeByDay 变成两套语义。
+     保留期沿用运动模块的 30 天口径，清理逻辑不在本批。 */
+  function softDel(list, id) {
+    if (!Array.isArray(list)) return false;
+    const i = list.findIndex(x => x && x.id === id);
+    if (i < 0) return false;
+    const now = Date.now();
+    list[i] = Object.assign({}, list[i], { deletedAt: now, updatedAt: now });
+    return true;
+  }
+  /* 条件式批量打戳（一整天几十条失守一次性撤销时用） */
+  function softDelWhere(list, pred) {
+    let n = 0;
+    (Array.isArray(list) ? list : []).forEach(function (x, i) {
+      if (!x || !x.id || x.deletedAt || !pred(x)) return;
+      const now = Date.now();
+      list[i] = Object.assign({}, x, { deletedAt: now, updatedAt: now });
+      n++;
+    });
+    return n;
+  }
+  /* 恢复：清掉墓碑并把 updatedAt 顶到当下，否则下一次同步会被另一端的
+     旧快照按 updatedAt 判输、又变回删除状态（撤销就白点了）。 */
+  function softRestore(list, id) {
+    if (!Array.isArray(list)) return false;
+    const i = list.findIndex(x => x && x.id === id);
+    if (i < 0) return false;
+    const back = Object.assign({}, list[i]);
+    delete back.deletedAt;
+    back.updatedAt = Date.now();
+    list[i] = back;
+    return true;
+  }
+
   /* 删除 + 撤销：抽屉与看板卡片共用一套（陛下定的 5s 撤销窗口）。
      撤销是本地恢复 + 立即 save()，把恢复动作推回云端，避免被下一次全量快照盖掉。 */
   function deleteTaskWithUndo(id) { return LB.ui.task.deleteTaskWithUndo(id); }
@@ -11801,7 +11869,7 @@
     out.push(ICS_VTIMEZONE);
 
     /* 用药：每个服用时刻一条每日重复；有停药日就截止到那天 */
-    (state.meds || []).forEach(m => {
+    aliveMeds().forEach(m => {
       if (!m || m.status !== 'active') return;
       if (m.courseType === 'prn') return;        /* 备用药按需服用，没有固定时刻 */
       const times = (Array.isArray(m.times) ? m.times : [])
@@ -11834,7 +11902,7 @@
     });
 
     /* 待办：单次任务只在还没过点时进日历；重复任务用 RRULE 表示 */
-    (state.tasks || []).forEach(t => {
+    aliveTasks().forEach(t => {
       if (!t || t.archivedAt || t.status === 'done' || t.status === 'cancelled') return;
       if (t.notify === false) return;            /* 通知开关：默认开 */
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.due || ''))) return;
@@ -11866,7 +11934,7 @@
        v243：矩阵路径与 api/ics.php 批 6 对称——有 notifyPlan 按 sched 生成多 VEVENT
        （daily 多时间 / weekdays 每日独立 / interval 轮次），weekly 弹性型不进日历
        （哪天做都行），quit 带 notifyPlan 解禁；无 notifyPlan 走旧路径，quit 仍不进。 */
-    (state.habits || []).forEach(h => {
+    aliveHabits().forEach(h => {
       if (!h || h.archivedAt || h.med || h.optional || isModuleAnchor(h)) return;
       if (h.notify === false) return;            /* 通知开关：默认开 */
       const np = (h.notifyPlan && typeof h.notifyPlan === 'object') ? h.notifyPlan : null;
@@ -12116,7 +12184,7 @@
        每年重复用 RRULE:FREQ=YEARLY，起点取「下一次」（cdCycle，2/29 平年落 2/28）；
        一次性条目过期后不再挂日历。**必须与 api/ics.php 逐条对齐。** */
     if (isModuleOn('countdown')) {
-      (Array.isArray(state.countdowns) ? state.countdowns : []).forEach(c => {
+      aliveCountdowns().forEach(c => {
         if (!c || c.on === false) return;
         const title = String(c.title || '').trim();
         if (!c.id || !title) return;
@@ -12336,13 +12404,12 @@
       const id = el.dataset.id;
       const p = (state.packs || []).find(function (x) { return x.id === id; });
       if (!p) return;
-      const pIdx = state.packs.findIndex(function (x) { return x.id === id; });
       openConfirmPop(el, function () {
-        state.packs = state.packs.filter(function (x) { return x.id !== id; });
+        softDel(state.packs, id);          /* D-a/B1 */
         save();
         render();
         notifyUndoable('买烟记录已删除', '「这包」已退到上一包', function () {
-          undoReinsert(state.packs, pIdx, p);
+          softRestore(state.packs, id);
           save();
           render();
         }, '这条买烟记录已恢复');
@@ -12381,15 +12448,11 @@
       if (!hit.length) return;
       /* 一天几十条一次性没了，必须二次确认；文案里报条数，别让人盲删 */
       openConfirmPop(el, function () {
-        state.cravings = craveList().filter(function (e) {
-          return !(e.h === h.id && tsDay(e.t) === ds);
-        });
+        softDelWhere(state.cravings, function (e) { return e.h === h.id && tsDay(e.t) === ds; });
         save();
         render();
         notifyUndoable('已清空 ' + ds.slice(5) + ' 的记录', hit.length + ' 条「忍一次」', function () {
-          hit.forEach(function (e) {
-            if (!state.cravings.some(function (x) { return x.id === e.id; })) state.cravings.push(e);
-          });
+          hit.forEach(function (e) { softRestore(state.cravings, e.id); });
           state.cravings.sort(function (a, b) { return a.t - b.t; });
           save();
           render();
@@ -12416,7 +12479,7 @@
           });
           const last = list[list.length - 1];
           if (last) {
-            state.cravings = craveList().filter(function (e) { return e.id !== last.id; });
+            softDel(state.cravings, last.id);
             save();
             render();
             const left = list.length - 1;
@@ -12431,9 +12494,7 @@
         return;
       }
       if (quitSlips(h, today) > 0) {
-        state.cravings = craveList().filter(function (e) {
-          return !(e.h === h.id && e.k === 's' && tsDay(e.t) === today);
-        });
+        softDelWhere(state.cravings, function (e) { return e.h === h.id && e.k === 's' && tsDay(e.t) === today; });
         save();
         render();
         notify('ok', '已撤销 · 今天重新算作守住');
@@ -12460,7 +12521,7 @@
       });
       if (!list.length) return;
       const last = list[list.length - 1];
-      state.cravings = craveList().filter(function (e) { return e.id !== last.id; });
+      softDel(state.cravings, last.id);
       save();
       render();
       const left = list.length - 1;
@@ -12490,7 +12551,7 @@
     },
     'crave-del': el => {
       const eid = el.dataset.eid;
-      state.cravings = craveList().filter(function (x) { return x.id !== eid; });
+      softDel(state.cravings, eid);
       save();
       render();
       closeModal();
@@ -12556,14 +12617,13 @@
     'cd-del': el => {
       const c = (state.countdowns || []).find(function (x) { return x.id === el.dataset.id; });
       if (!c) return;
-      const cIdx = state.countdowns.findIndex(function (x) { return x.id === c.id; });
       openConfirmPop(el, function () {
-        state.countdowns = state.countdowns.filter(function (x) { return x.id !== c.id; });
+        softDel(state.countdowns, c.id);   /* D-a/B1 */
         save();
         closeModal();
         render();
         notifyUndoable('倒数日已删除', '「' + c.title + '」', function () {
-          undoReinsert(state.countdowns, cIdx, c);
+          softRestore(state.countdowns, c.id);
           save();
           render();
         }, '「' + c.title + '」已恢复');
@@ -12672,7 +12732,7 @@
           });
           const last = list[list.length - 1];
           if (last) {
-            state.cravings = craveList().filter(function (e) { return e.id !== last.id; });
+            softDel(state.cravings, last.id);
             save();
             render();
             const left = list.length - 1;
@@ -12692,9 +12752,7 @@
         /* 戒烟与历史戒除：没有「确认守住」这个动作——不记失守就是守住。
            这个按钮只承担一件事：把今天误记的失守撤掉。 */
         if (quitSlips(h, d) > 0) {
-          state.cravings = craveList().filter(function (e) {
-            return !(e.h === h.id && e.k === 's' && tsDay(e.t) === d);
-          });
+          softDelWhere(state.cravings, function (e) { return e.h === h.id && e.k === 's' && tsDay(e.t) === d; });
           save(); render();
           notify('ok', '已撤销失守 · 今天重新算作守住');
           return;
@@ -12742,9 +12800,7 @@
           habitPulse(h.id, 'slip');
           return;
         }
-        state.cravings = craveList().filter(function (e) {
-          return !(e.h === h.id && e.k === 's' && tsDay(e.t) === d);
-        });
+        softDelWhere(state.cravings, function (e) { return e.h === h.id && e.k === 's' && tsDay(e.t) === d; });
         save(); render();
         notify('ok', quitNeedsCheckin(h, d) ? '已撤销失守 · 记得点「完成」打卡' : '已撤销 · 今天重新算作守住');
         return;
@@ -12864,13 +12920,13 @@
     'med-del': el => {
       const m = medById(el.dataset.id);
       if (!m) return;
-      const mIdx = state.meds.findIndex(x => x.id === m.id);
       const doseBackup = {};
       Object.keys(state.doses || {}).forEach(d => {
         if (state.doses[d] && state.doses[d][m.id]) doseBackup[d] = state.doses[d][m.id];
       });
       openConfirmPop(el, function () {
-        state.meds = (state.meds || []).filter(x => x.id !== m.id);
+        /* D-a/B1：墓碑化；doses 的物理清理按裁定保持现状，撤销时按 doseBackup 还原 */
+        softDel(state.meds, m.id);
         Object.keys(state.doses || {}).forEach(d => {
           if (state.doses[d] && state.doses[d][m.id]) {
             delete state.doses[d][m.id];
@@ -12880,7 +12936,7 @@
         save();
         render();
         notifyUndoable('用药已删除', '「' + m.name + '」及其服药记录', function () {
-          undoReinsert(state.meds, mIdx, m);
+          softRestore(state.meds, m.id);
           Object.keys(doseBackup).forEach(d => {
             if (!state.doses[d]) state.doses[d] = {};
             state.doses[d][m.id] = doseBackup[d];
@@ -13065,16 +13121,16 @@
     'task-archive-del': el => {
       const t = state.tasks.find(x => x.id === el.dataset.id);
       if (!t) return;
-      /* v252：永久类确认走气泡（不可恢复，无撤销） */
-      const delIdx = state.tasks.findIndex(x => x.id === t.id);
+      /* v252：永久类确认走气泡；D-a/B1 起「永久删除」也打墓碑——
+         否则一端永久删、另一端旧副本同步回来照样复活。撤销只需清墓碑。 */
       openConfirmPop(el, function () {
-        state.tasks = state.tasks.filter(x => x.id !== t.id);
+        softDel(state.tasks, t.id);
         save();
         render();
         archiveModal();
         /* 撤销是最后一次数据保障（陛下定）：永久类也带 5s 撤销 */
         notifyUndoable('已永久删除', '「' + (t.title || '') + '」', function () {
-          undoReinsert(state.tasks, delIdx, t);
+          softRestore(state.tasks, t.id);
           save();
           render();
         }, '「' + (t.title || '') + '」已找回');
@@ -13084,28 +13140,29 @@
       const n = archivedTasks().length;
       if (!n) return;
       openConfirmPop(el, function () {
-        const removed = state.tasks.filter(t => t.archivedAt);
-        state.tasks = state.tasks.filter(t => !t.archivedAt);
+        const removed = aliveTasks().filter(t => t.archivedAt);
+        /* D-a/B1：批量也逐个打墓碑（原来 filter 重建数组，把墓碑一起抹了 → 批量删照旧复活） */
+        softDelWhere(state.tasks, function (t) { return !!t.archivedAt; });
         save();
         render();
         archiveModal();
         notifyUndoable('已清空归档', n + ' 条归档任务已移除', function () {
-          removed.forEach(function (x) { if (!state.tasks.some(y => y.id === x.id)) state.tasks.push(x); });
+          removed.forEach(function (x) { softRestore(state.tasks, x.id); });
           save();
           render();
         }, n + ' 条归档任务已找回');
       }, { title: '永久删除全部 ' + n + ' 条归档任务？', desc: '删除后 5 秒内可在通知条撤销，超时无法恢复。', yes: '全部删除' });
     },
     'clear-done': el => {
-      const n = state.tasks.filter(t => t.status === 'done').length;
+      const n = aliveTasks().filter(t => t.status === 'done').length;
       if (!n) return;
       openConfirmPop(el, function () {
-        const removed = state.tasks.filter(t => t.status === 'done');
-        state.tasks = state.tasks.filter(t => t.status !== 'done');
+        const removed = aliveTasks().filter(t => t.status === 'done');
+        softDelWhere(state.tasks, function (t) { return t.status === 'done'; });
         save();
         render();
         notifyUndoable('已清理', n + ' 条已完成任务已从看板移除', function () {
-          removed.forEach(function (x) { if (!state.tasks.some(y => y.id === x.id)) state.tasks.push(x); });
+          removed.forEach(function (x) { softRestore(state.tasks, x.id); });
           save();
           render();
         }, n + ' 条已完成任务已找回');
@@ -13238,13 +13295,14 @@
         notify('warn', '常驻习惯不能删除，可以在设置里修改目标');
         return;
       }
-      const hIdx = state.habits.findIndex(x => x.id === h.id);
       const checkBackup = {};
       Object.keys(state.checks).forEach(d => {
         if (state.checks[d] && state.checks[d][h.id]) checkBackup[d] = state.checks[d][h.id];
       });
       openConfirmPop(el, function () {
-        state.habits = state.habits.filter(x => x.id !== h.id);
+        /* D-a/B1：打墓碑不真删；checks 的物理清理按裁定保持现状，
+           撤销时靠 checkBackup 原样还原（实测「删习惯 → 撤销 → 打卡还在」）。 */
+        softDel(state.habits, h.id);
         Object.keys(state.checks).forEach(d => {
           if (state.checks[d]) {
             delete state.checks[d][h.id];
@@ -13254,7 +13312,7 @@
         save();
         render();
         notifyUndoable('习惯已删除', '「' + h.name + '」及其打卡记录', function () {
-          undoReinsert(state.habits, hIdx, h);
+          softRestore(state.habits, h.id);
           Object.keys(checkBackup).forEach(d => {
             if (!state.checks[d]) state.checks[d] = {};
             state.checks[d][h.id] = checkBackup[d];
@@ -13273,14 +13331,13 @@
     'weight-del': el => {
       const w = (state.weights || []).find(x => x.id === el.dataset.id);
       if (!w) return;
-      const wIdx = state.weights.findIndex(x => x.id === w.id);
       openConfirmPop(el, function () {
-        state.weights = (state.weights || []).filter(x => x.id !== w.id);
+        softDel(state.weights, w.id);      /* D-a/B1 */
         save();
         closeModal();
         render();
         notifyUndoable('体重记录已删除', w.date, function () {
-          undoReinsert(state.weights, wIdx, w);
+          softRestore(state.weights, w.id);
           save();
           render();
         }, w.date + ' 的记录已恢复');
@@ -13349,14 +13406,13 @@
     'essay-del': el => {
       const e = (state.essays || []).find(x => x.id === el.dataset.id);
       if (!e) return;
-      const eIdx = state.essays.findIndex(x => x.id === e.id);
       openConfirmPop(el, function () {
-        state.essays = (state.essays || []).filter(x => x.id !== e.id);
+        softDel(state.essays, e.id);       /* D-a/B1 */
         save();
         closeModal();
         render();
         notifyUndoable('随笔已删除', '「' + (e.title || '无标题') + '」', function () {
-          undoReinsert(state.essays, eIdx, e);
+          softRestore(state.essays, e.id);
           save();
           render();
         }, '「' + (e.title || '无标题') + '」已恢复');
@@ -13387,13 +13443,12 @@
     'notice-del': el => {
       const n = (state.notices || []).find(function (x) { return x.id === el.dataset.id; });
       if (!n) return;
-      const nIdx = state.notices.findIndex(function (x) { return x.id === n.id; });
       openConfirmPop(el, function () {
-        state.notices = state.notices.filter(function (x) { return x.id !== n.id; });
+        softDel(state.notices, n.id);      /* D-a/B1 */
         save();
         render();
         notifyUndoable('通知已删除', String(n.text || '').slice(0, 40), function () {
-          undoReinsert(state.notices, nIdx, n);
+          softRestore(state.notices, n.id);
           save();
           render();
         }, '这条通知已恢复');
@@ -13659,7 +13714,7 @@
       const rows = [['日期', '类型', '名称', '数值', '单位', '标签', '详情']];
       Object.keys(state.checks || {}).sort().forEach(d => {
         const day = state.checks[d] || {};
-        state.habits.forEach(h => {
+        aliveHabits().forEach(h => {
           const c = Number(day[h.id]) || 0;
           if (c > 0) rows.push([d, '习惯', h.name, String(c), h.unit || '次', h.archivedAt ? '已归档' : '', '']);
         });
@@ -13673,14 +13728,14 @@
           });
         });
       });
-      (state.weights || []).forEach(w => {
+      aliveWeights().forEach(w => {
         rows.push([w.date, '体重', '体重', String(w.weight), 'kg', '', 'BMI ' + w.bmi]);
       });
       Object.keys(state.moods || {}).sort().forEach(d => {
         const info = MOOD_MAP[state.moods[d]];
         if (info) rows.push([d, '心情', info.label, '1', '', '', '']);
       });
-      (state.essays || []).forEach(e => {
+      aliveEssays().forEach(e => {
         rows.push([e.date, '随笔', e.title || '无标题', String(String(e.text || '').replace(/\s/g, '').length), '字', (e.tags || []).join(' / '), e.text || '']);
       });
       const body = rows.slice(1).sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]) || a[2].localeCompare(b[2]));

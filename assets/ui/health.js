@@ -87,9 +87,9 @@
     const taken = medTakenCount(d);
     const done = total > 0 && taken >= total;
     const next = medNextDose(d);
-    const activeMeds = (LB.state.meds || []).filter(m => !isPrn(m) && medActiveOn(m, d));
-    const prnMeds = (LB.state.meds || []).filter(m => m.status === 'active' && isPrn(m));
-    const low = (LB.state.meds || [])
+    const activeMeds = LB.alive.meds().filter(m => !isPrn(m) && medActiveOn(m, d));
+    const prnMeds = LB.alive.meds().filter(m => m.status === 'active' && isPrn(m));
+    const low = LB.alive.meds()
       .filter(m => m.status === 'active' && !isPrn(m))
       .map(m => ({ m: m, days: medStockDays(m) }))
       .filter(x => x.days !== null && x.days <= 3)
@@ -289,7 +289,7 @@
       '</div>';
     }).join('');
 
-    const prnMeds = (LB.state.meds || []).filter(m => m.status === 'active' && isPrn(m));
+    const prnMeds = LB.alive.meds().filter(m => m.status === 'active' && isPrn(m));
     const prnHtml = prnMeds.map(med => {
       const keys = prnKeys(d, med.id);
       const times = keys.map(k => {
@@ -407,7 +407,7 @@
   }
 
   function viewMeds() {
-    const list = LB.state.meds || [];
+    const list = LB.alive.meds();
     const buckets = { active: [], future: [], paused: [], stopped: [] };
     list.forEach(m => { buckets[medPhaseOf(m)].push(m); });
     Object.keys(buckets).forEach(k => buckets[k].sort(medSortFn));
@@ -484,7 +484,7 @@
 
   function medAdherenceDay(d) {
     let sched = 0, taken = 0;
-    (LB.state.meds || []).forEach(med => {
+    LB.alive.meds().forEach(med => {
       if (isPrn(med)) return;
       const slots = medDoseSlots(med);
       if (!slots.length) return;
@@ -607,7 +607,7 @@
   }
 
   function openStockCheck() {
-    const list = (LB.state.meds || []).filter(m => m.status === 'active' && medStockBase(m) !== null);
+    const list = LB.alive.meds().filter(m => m.status === 'active' && medStockBase(m) !== null);
     if (!list.length) {
       notify('warn', '还没有可以盘点的药（需要有库存基线）');
       return;
@@ -654,7 +654,7 @@
       if (raw === '') return;                       /* 留空表示这个药不动 */
       const v = Number(raw);
       if (!isFinite(v) || v < 0) return;
-      const med = (LB.state.meds || []).find(m => m.id === el.dataset.stockFor);
+      const med = LB.alive.meds().find(m => m.id === el.dataset.stockFor);
       if (!med) return;
       med.stockBase = Math.round(Math.max(0, v) * 100) / 100;
       med.stockBaseAt = now;

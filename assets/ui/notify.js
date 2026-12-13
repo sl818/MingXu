@@ -1285,7 +1285,7 @@
     const dObj = new Date(sDate + 'T00:00:00');
     /* v313：倒数日场景的预览样本 —— 取「离今天最近」的那条 */
     const cdS = (V.notifyTplScene === 'countdown')
-      ? ((LB.state.countdowns || []).map(function (c) { return { c: c, cy: cdCycle(c) }; })
+      ? (LB.alive.countdowns().map(function (c) { return { c: c, cy: cdCycle(c) }; })
           .sort(function (a, b) { return Math.abs(a.cy.days) - Math.abs(b.cy.days); })[0] || null)
       : null;
     return {

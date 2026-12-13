@@ -140,7 +140,7 @@
   function dayCountdowns(ds) {
     if (!isModuleOn('countdown')) return [];
     const out = [];
-    (LB.state.countdowns || []).forEach(function (c) {
+    LB.alive.countdowns().forEach(function (c) {
       if (!c) return;
       if (cdCycle(c).target === ds) out.push(c);
     });
@@ -153,7 +153,7 @@
     const allday = [];
 
     /* 待办：填了开始时间才画时间块，否则进「全天」行 */
-    (LB.state.tasks || []).forEach(t => {
+    LB.alive.tasks().forEach(t => {
       if (!taskHitsDay(t, ds)) return;
       const st = String(t.startTime || '');
       const title = String(t.title || '待办');
@@ -315,7 +315,7 @@
 
   /* index.html:8684–8729 */
   function viewCountdown() {
-    const list = Array.isArray(LB.state.countdowns) ? LB.state.countdowns : [];
+    const list = LB.alive.countdowns();
     const items = list.map(function (c) { const cy = cdCycle(c); return { c: c, n: cy.days }; });
     const today = items.filter(function (x) { return x.n === 0; })
       .sort(function (a, b) {

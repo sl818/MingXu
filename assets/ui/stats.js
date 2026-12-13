@@ -125,7 +125,7 @@
   }
 
   function monthMedPanel(y, m) {
-    const meds = Array.isArray(LB.state.meds) ? LB.state.meds : [];
+    const meds = Array.isArray(LB.alive.meds()) ? LB.alive.meds() : [];
     if (!meds.length) return '<div class="empty-box">还没有用药记录。</div>';
     const days = new Date(y, m + 1, 0).getDate();
     const now = todayStr();
@@ -220,7 +220,7 @@
       : null;
 
     let sched = 0, taken = 0;
-    (LB.state.meds || []).forEach(med => {
+    (LB.alive.meds() || []).forEach(med => {
       if (isPrn(med)) return;
       const slots = medDoseSlots(med);
       if (!slots.length) return;
@@ -310,7 +310,7 @@
 
     let sched = 0, taken = 0;
     const byMed = [];
-    (LB.state.meds || []).forEach(med => {
+    (LB.alive.meds() || []).forEach(med => {
       if (!med || isPrn(med)) return;
       const slots = medDoseSlots(med);
       if (!slots.length) return;
@@ -337,7 +337,7 @@
 
     /* 备用药不排期，只报「这个月吃了几次」 */
     const prn = [];
-    (LB.state.meds || []).forEach(med => {
+    (LB.alive.meds() || []).forEach(med => {
       if (!med || !isPrn(med)) return;
       let n = 0;
       days.forEach(d => { n += prnKeys(d, med.id).length; });
@@ -365,7 +365,7 @@
         hit: Math.round(done / n * 100)
       });
     };
-    LB.state.habits.filter(h => !h.optional && !isArchived(h) && !isModuleAnchor(h))
+    LB.alive.habits().filter(h => !h.optional && !isArchived(h) && !isModuleAnchor(h))
       .forEach(h => pushHabit(h, h.med));
     moduleHabits().forEach(h => pushHabit(h, false));
     habits.sort((a, b) => a.pct - b.pct);
@@ -868,7 +868,7 @@
       }).join('') : '<p class="stt-none">还没有记录</p>';
     }
 
-    const hstats = LB.state.habits.filter(h => !h.optional && !isArchived(h) && !isModuleAnchor(h)).map(h => {
+    const hstats = LB.alive.habits().filter(h => !h.optional && !isArchived(h) && !isModuleAnchor(h)).map(h => {
       const isQuitRow = isQuitSemantics(h);
       /* 戒烟的点阵按事件算：有「抽了」= miss，只有「忍住了」= ok，
          一条都没有 = 空（没记录 ≠ 成功，不能混为一谈）。 */
@@ -932,7 +932,7 @@
     }).join('');
 
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    const medStats = (LB.state.meds || []).map(med => {
+    const medStats = (LB.alive.meds() || []).map(med => {
       if (isPrn(med)) {
         let prn = 0;
         rangeDays.forEach(ds => { prn += prnKeys(ds, med.id).length; });
@@ -1058,7 +1058,7 @@
           '<div class="stat-card"><small>连续达标</small><b>' + overallStreak() + ' <i>天</i></b><span>完成率 ≥ 75% 记一天</span></div>' +
           (function () {
             /* 小习惯 2.0：周期型（每周 N 次）不进日完成率，在这里单独给进度 */
-            const perList = (LB.state.habits || []).filter(h => !isArchived(h) && !h.optional && isPeriodic(h));
+            const perList = (LB.alive.habits() || []).filter(h => !isArchived(h) && !h.optional && isPeriodic(h));
             if (!perList.length) return '';
             const perDone = perList.filter(h => metPeriod(h, todayStr()).met).length;
             return '<div class="stat-card"><small>本周节奏</small><b>' + perDone + ' <i>/ ' + perList.length + ' 项</i></b><span>每周 N 次型习惯</span></div>';

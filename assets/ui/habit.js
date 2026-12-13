@@ -599,7 +599,7 @@
     '</div>';
   }
   function habitManageRows() {
-    const base = LB.state.habits.filter(h => !h.med && !isArchived(h) && !isModuleAnchor(h));
+    const base = LB.alive.habits().filter(h => !h.med && !isArchived(h) && !isModuleAnchor(h));
     const d = todayStr();
     const ratioOf = h => {
       /* 戒烟不写 checks，countOf 恒为 0，只能看 met（当天有没有「点一根」） */
@@ -658,7 +658,7 @@
     }).join('');
   }
   function archivedHabitRows() {
-    return LB.state.habits.filter(h => !h.med && isArchived(h) && !isModuleAnchor(h)).map(h => {
+    return LB.alive.habits().filter(h => !h.med && isArchived(h) && !isModuleAnchor(h)).map(h => {
       return '<div class="habit-row archived" style="--hc:' + esc(h.color || '#2f6f5e') + '">' +
         '<span class="habit-icon sm" style="--hc:' + esc(h.color || '#2f6f5e') + '">' + esc(h.icon || '✅') + '</span>' +
         '<div class="habit-row-info"><b>' + esc(h.name) + '</b><small>已归档 · 历史打卡保留，不计入今日和统计</small></div>' +
@@ -735,7 +735,7 @@
     const now = new Date();
     const y = now.getFullYear(), m = now.getMonth();
     const upto = now.getDate();
-    const list = (LB.state.habits || [])
+    const list = (LB.alive.habits() || [])
       .filter(h => h && !isArchived(h) && !h.optional && !isModuleAnchor(h) && !isPeriodic(h))
       .map(h => habitMonthRow(h, y, m, upto))
       .filter(r => r.due > 0);
@@ -766,7 +766,7 @@
     const pmLast = new Date(pmY, pmM + 1, 0).getDate();
     const pmUpto = Math.min(upto, pmLast);
     let pmHit = 0;
-    (LB.state.habits || []).filter(h => h && !isArchived(h) && !h.optional && !isModuleAnchor(h))
+    (LB.alive.habits() || []).filter(h => h && !isArchived(h) && !h.optional && !isModuleAnchor(h))
       .forEach(function (h) { pmHit += habitMonthRow(h, pmY, pmM, pmUpto).hit; });
     const delta = hitSum - pmHit;
     const deltaText = delta === 0 ? '持平' : (delta > 0 ? '↑ ' + delta + ' 天' : '↓ ' + (-delta) + ' 天');
@@ -1314,6 +1314,7 @@
     } else {
       payload.id = 'h_' + uid();
       payload.createdAt = new Date().toISOString();
+      /* 写路径必须落回原数组：alive.habits() 返回的是过滤后的新数组，push 进去会丢 */
       LB.state.habits.push(payload);
       save();
       closeModal();

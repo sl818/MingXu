@@ -309,7 +309,7 @@
   }
 
   function taskPool(range) {
-    const all = Array.isArray(LB.state.tasks) ? LB.state.tasks : [];
+    const all = LB.alive.tasks();
     if (!range) return all;
     const from = fmt(addDays(new Date(), -(range - 1)));
     return all.filter(function (t) {
@@ -1690,11 +1690,25 @@
     closeDtpTl();
   }
 
+  /* D-a/B1：任务墓碑的最小实现。index.html 的 softDel / softRestore 在 L0，
+     没有跨文件注入，这里按同一口径重写一份（deletedAt / updatedAt 都是毫秒数字）。 */
+  function taskTomb(id, on) {
+    const i = LB.state.tasks.findIndex(x => x.id === id);
+    if (i < 0) return false;
+    const rec = Object.assign({}, LB.state.tasks[i], { updatedAt: Date.now() });
+    if (on) rec.deletedAt = rec.updatedAt;
+    else delete rec.deletedAt;
+    LB.state.tasks[i] = rec;
+    return true;
+  }
+
   function deleteTaskWithUndo(id) {
     const idx = LB.state.tasks.findIndex(x => x.id === id);
     if (idx < 0) return;
     const t = LB.state.tasks[idx];
-    LB.state.tasks.splice(idx, 1);
+    /* D-a/B1：打墓碑不真删——一端删掉、另一端还持旧副本时，纯按 id 并集的
+       合并会把任务复活。撤销只需清墓碑（记录本体一直在，位置也不会跳）。 */
+    taskTomb(id, true);
     save();
     if ($('#task-drawer')) closeModal();   /* 详情态 / 编辑态都要关抽屉 */
     render();
@@ -1703,8 +1717,9 @@
       act: {
         label: '撤销',
         fn: function () {
-          if (LB.state.tasks.some(x => x.id === id)) return;   /* 已恢复过就不再插 */
-          LB.state.tasks.splice(Math.min(idx, LB.state.tasks.length), 0, t);
+          const j = LB.state.tasks.findIndex(x => x.id === id);
+          if (j < 0 || !LB.state.tasks[j].deletedAt) return;   /* 已恢复过就不再动 */
+          taskTomb(id, false);
           save();
           render();
           notify('info', '已恢复', '「' + (t.title || '') + '」已回到「' + STATUS[t.status] + '」列');
@@ -1824,7 +1839,7 @@
     render();
     /* 预览定稿：保存后回详情视图，不直接关抽屉（关闭交给底栏「关闭」/✕/ESC）。
        新建任务 unshift 在 tasks[0]，编辑任务按 id 找回。 */
-    const saved = id ? LB.state.tasks.find(x => x.id === id) : (LB.state.tasks[0] || null);
+    const saved = id ? LB.state.tasks.find(x => x.id === id) : (LB.alive.tasks()[0] || null);
     notify('ok', id ? '已保存' : '任务已创建', id ? '' : '「' + title + '」已加入看板');
     if (saved) taskModal(saved); else closeModal();
   }
@@ -1833,7 +1848,11 @@
     if (!t || t.repeat !== 'monthly') return null;
     if (t.repeatNextId) {
       const existing = LB.state.tasks.find(x => x.id === t.repeatNextId);
-      if (existing) return existing;
+      if (existing) {
+        /* D-a/B1：上一条被删成墓碑时不复用那条「死的」，先清墓碑再返回 */
+        if (existing.deletedAt) taskTomb(existing.id, false);
+        return existing;
+      }
     }
     const base = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : (t.doneAt || todayStr());
     const dueBase = t.due && t.due > base ? t.due : base;
@@ -1855,6 +1874,7 @@
       repeatFrom: t.id,
       repeatNextId: '',
       createdAt: new Date().toISOString(),
+      updatedAt: Date.now(),            /* D-a/B2：复制出来的下一条也要带编辑戳 */
       doneAt: null,
       prevStatus: ''
     };
@@ -1867,14 +1887,16 @@
     if (!t) return;
     let nextId = t.repeatNextId;
     if (!nextId) {
-      const generated = LB.state.tasks.find(x => x.repeatFrom === t.id);
+      const generated = LB.state.tasks.find(x => x.repeatFrom === t.id && !x.deletedAt);
       nextId = generated ? generated.id : '';
     }
     if (!nextId) return;
     const next = LB.state.tasks.find(x => x.id === nextId);
     if (!next) { t.repeatNextId = ''; return; }
     if (next.status === 'done') return;
-    LB.state.tasks = LB.state.tasks.filter(x => x.id !== next.id);
+    /* D-a/B1：取消完成时把「自动生成的下一条」打成墓碑，不再真删
+       （真删的话另一端的旧副本会把它复活成一张凭空多出来的待办） */
+    taskTomb(next.id, true);
     t.repeatNextId = '';
   }
 
