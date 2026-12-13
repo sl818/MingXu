@@ -465,7 +465,7 @@
 | `api.php` 的 `change_password` | 旧密码校验 + 新密码 ≥8 位 + `session_epoch` 递增（其他设备失效） |
 | 入口 | 三区左下角 `.su-card`（整卡可点）、设置页「资料」按钮 |
 
-测试：`verify-profile.py`(36)、`e2e/test-email-code.php`(31)。
+测试：`verify-profile.py`(36)、`e2e/test-email-code.php`(34)。
 
 ## 9.6 用户管理改版（v248）
 
@@ -514,7 +514,7 @@
 | **同步失败不切 landing（v317）** | `cloudSyncFromServer()` 里 4 处 `mode = 'landing'` 已全部去掉：同步失败停在 app 模式显示 `cloud.error` 与重试入口，不再渲染已废弃的旧首页。401 由 `handleCloudError` 走 `goHome()`。`cloudDoLogin` / `cloudDoRegister` 把 sync 移出主 try——否则同步失败会被报成「登录失败 / 注册失败」，而账号其实已经登上/建好 |
 | **每日快照（批 S1）** | `api/backup.php`：目录优先 `config.backup_dir` → 站点外同级 `lifeboard-backups` → 回退站点内 `api/../backups`。文件名 `日期-16hex.php`；**根内回退分支强制 AES-256-GCM**，密钥只取 `config.backup_key` / `config.mail_secret`，**禁止库内 `mail_secret_key`**，都没有则拒绝写盘。触发点只在 `api.php` 的 `case 'save'` / `case 'restore'` 成功后（全文件恰好两处，`test-backup.php` 有结构断言），cron 用 `tools/backup_now.php` |
 
-测试：`verify-import-keep`(13)、`e2e/test-backup.php`(56)、`e2e/test-email-code.php`(31)。
+测试：`verify-import-keep`(13)、`e2e/test-backup.php`(56)、`e2e/test-email-code.php`(34)。
 
 ---
 

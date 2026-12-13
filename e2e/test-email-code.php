@@ -136,6 +136,41 @@ chk('阈值码只出现一份：ip_quota', substr_count($src, "'ip_quota'") === 
 chk('email_change_code 用同一套发码函数', substr_count($src, 'lb_code_issue(') === 3,
     (string)substr_count($src, 'lb_code_issue('));
 
+/* ---------------- 5. 测试开关只能由测试定义 ---------------- */
+echo "\n[5] 测试开关的边界（LIFEBOARD_ACTIONS_ONLY）\n";
+/* 批 S 放行时统筹附的约束：define 只允许出现在 e2e/ 下。
+   理由：api.php 用 defined() 判定，请求侧改不了常量；但一旦有人从产品代码里定义它，
+   等于给整站开一个「跳过安装锁与路由」的后门。 */
+$root = dirname(__DIR__);
+$needle = "define('LIFEBOARD_ACTIONS_ONLY'";
+$productFiles = array_merge(
+    [$root . '/api.php', $root . '/index.html', $root . '/home.html', $root . '/service-worker.js'],
+    (array)glob($root . '/api/*.php'),
+    (array)glob($root . '/tools/*.php'),
+    (array)glob($root . '/install/*.php'),
+    (array)glob($root . '/assets/*.js'),
+    (array)glob($root . '/assets/*/*.js')
+);
+$bad = [];
+foreach ($productFiles as $p) {
+    if (is_file($p) && strpos((string)file_get_contents($p), $needle) !== false) {
+        $bad[] = str_replace('\\', '/', substr($p, strlen($root) + 1));
+    }
+}
+chk('产品代码里没有定义该开关（api.php / api / tools / install / assets / 两个 html）',
+    $bad === [], implode(',', $bad));
+
+$e2eDefs = [];
+foreach ((array)glob($root . '/e2e/*.php') as $p) {
+    if (strpos((string)file_get_contents($p), $needle) !== false) {
+        $e2eDefs[] = basename($p);
+    }
+}
+chk('全仓只有 e2e/ 下定义，且只有 test-email-code.php', $e2eDefs === ['test-email-code.php'],
+    implode(',', $e2eDefs));
+chk('api.php 只判定、不定义', strpos($src, $needle) === false
+    && strpos($src, "defined('LIFEBOARD_ACTIONS_ONLY')") !== false);
+
 echo "\n" . str_repeat('=', 46) . "\n";
 echo 'PASS ' . $pass . ' / ' . ($pass + count($fails)) . "\n";
 if ($fails) {
