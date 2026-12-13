@@ -92,9 +92,13 @@ def card(pg, name):
 
 
 def slips_of(hid):
-    """直接从 mock 的云端数据数失守条数（不依赖 DOM 里的数字）。"""
+    """直接从 mock 的云端数据数失守条数（不依赖 DOM 里的数字）。
+
+    D-a 起删除是墓碑：撤销 = 打 deletedAt 而不是把记录从数组里删掉，
+    所以这里只数「活着的」——否则撤销后仍会被算成一条。
+    """
     return len([x for x in (board['data'].get('cravings') or [])
-                if x.get('h') == hid and x.get('k') == 's'])
+                if x.get('h') == hid and x.get('k') == 's' and not x.get('deletedAt')])
 
 
 def main():

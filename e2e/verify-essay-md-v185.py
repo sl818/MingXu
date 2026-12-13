@@ -178,7 +178,8 @@ def nav(pg, v):
 
 
 def essays():
-    return board['data'].get('essays') or []
+    # D-a 起删除是墓碑（记录留在数组里带 deletedAt），数「活着的」才是用户看到的
+    return [e for e in (board['data'].get('essays') or []) if not e.get('deletedAt')]
 
 
 with sync_playwright() as pw:

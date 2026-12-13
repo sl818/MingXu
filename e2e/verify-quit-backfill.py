@@ -83,10 +83,12 @@ def dump(pg, tag):
     d = board['data']
     checks = {k: v for k, v in (d.get('checks') or {}).items() if v}
     print('  · [%s] checks=%s' % (tag, checks))
-    for e in (d.get('cravings') or []):
+    alive = [e for e in (d.get('cravings') or []) if not e.get('deletedAt')]
+    for e in alive:
         print('  · [%s] craving %s k=%s t=%s' % (tag, e.get('id'), e.get('k'),
                                                  datetime.fromtimestamp(e.get('t') or 0).strftime('%Y-%m-%d %H:%M')))
-    return checks, (d.get('cravings') or [])
+    # D-a 起删除是墓碑：云端数组里会保留 deletedAt 的记录，计数只算活着的
+    return checks, alive
 
 
 def main():
