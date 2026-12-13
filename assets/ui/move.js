@@ -426,18 +426,18 @@
     /* 主按钮：pending 优先级最高 —— 达成次数后也要先把这一次的数据处理掉 */
     let mainBtn;
     if (pend) {
-      mainBtn = '<button class="mv-btn go" data-act="move-fill" data-id="' + s.id + '" data-rec="' + pend.id + '">记录数据</button>';
+      mainBtn = '<button class="mv-btn go" data-act="move-fill" data-id="' + esc(s.id) + '" data-rec="' + pend.id + '">记录数据</button>';
     } else if (done) {
-      mainBtn = '<button class="mv-btn done" data-act="move-undo" data-id="' + s.id + '">已完成 · 点击撤销</button>';
+      mainBtn = '<button class="mv-btn done" data-act="move-undo" data-id="' + esc(s.id) + '">已完成 · 点击撤销</button>';
     } else if (rest) {
       mainBtn = '<button class="mv-btn go" disabled>今日无需运动</button>';
     } else if (s.key === 'steps') {
-      mainBtn = '<button class="mv-btn go" data-act="move-do" data-id="' + s.id + '">' +
+      mainBtn = '<button class="mv-btn go" data-act="move-do" data-id="' + esc(s.id) + '">' +
         (s.recMode === 'fixed' ? ('记录 +' + s.fixedSteps + ' 步') : '记录步数') + '</button>';
     } else {
-      mainBtn = '<button class="mv-btn go" data-act="move-do" data-id="' + s.id + '">去运动</button>';
+      mainBtn = '<button class="mv-btn go" data-act="move-do" data-id="' + esc(s.id) + '">去运动</button>';
     }
-    return '<article class="mv-card' + (rest ? ' is-rest' : '') + '" data-id="' + s.id + '" style="--sport:' + esc(s.color || T.color) + '">' +
+    return '<article class="mv-card' + (rest ? ' is-rest' : '') + '" data-id="' + esc(s.id) + '" style="--sport:' + esc(s.color || T.color) + '">' +
       '<div class="mv-top">' +
         '<span class="mv-ico">' + esc(T.icon) + '</span>' +
         '<div class="mv-title"><b>' + esc(s.name || T.name) + '</b><small>' + esc(moveFreqText(s)) +
@@ -449,7 +449,7 @@
            提示变成状态而不是按钮：不占按钮区、卡片高度与普通卡片一致，
            也不会被误认为「再打一次卡」。点它进补数据列表。 */
         (todoN
-          ? '<button type="button" class="mv-pill" data-act="move-rec" data-id="' + s.id + '" ' +
+          ? '<button type="button" class="mv-pill" data-act="move-rec" data-id="' + esc(s.id) + '" ' +
             'title="有 ' + skips.length + ' 次跳过了记录数据' +
             (stalePend.length ? '、' + stalePend.length + ' 次还没填数据' : '') + '，点击处理">待补 <b>' + todoN + '</b></button>'
           : '<span class="mv-tag">我的运动</span>') +
@@ -468,12 +468,12 @@
            v188：入口已收到右上角胶囊，按钮区不再放长条红按钮。
            待填数据时给「撤销这一次」，避免用户以为还能再加一次。 */
         (pend
-          ? '<button class="mv-btn ghost" data-act="move-undo" data-id="' + s.id + '">撤销这一次</button>'
+          ? '<button class="mv-btn ghost" data-act="move-undo" data-id="' + esc(s.id) + '">撤销这一次</button>'
           : '') +
         /* v184：卡片内的统一记录入口，替代原来页面底部那个混着补数据的总日志 */
-        '<button class="mv-btn ghost" data-act="move-log" data-id="' + s.id + '">今日任务记录</button>' +
-        '<button class="mv-btn ghost" data-act="move-edit" data-id="' + s.id + '">编辑</button>' +
-        '<button class="mv-btn ghost danger" data-act="move-del" data-id="' + s.id + '">删除</button>' +
+        '<button class="mv-btn ghost" data-act="move-log" data-id="' + esc(s.id) + '">今日任务记录</button>' +
+        '<button class="mv-btn ghost" data-act="move-edit" data-id="' + esc(s.id) + '">编辑</button>' +
+        '<button class="mv-btn ghost danger" data-act="move-del" data-id="' + esc(s.id) + '">删除</button>' +
       '</div>' +
     '</article>';
   }
@@ -1371,7 +1371,7 @@
         (T.retired ? '<small class="sp-retired">已下线</small>' : '') + '</div>';
     }).join('');
     openModal(
-      '<form class="modal-card" id="move-sport-form" data-id="' + (editing ? editing.id : '') + '">' +
+      '<form class="modal-card" id="move-sport-form" data-id="' + esc(editing ? editing.id : '') + '">' +
         '<h3>' + (editing ? '编辑运动' : '新建运动') + '</h3>' +
         '<span class="f-label">' + (editing ? '运动类型 🔒' : '选择运动模式') + '</span>' +
         '<div class="sp-grid">' + grid + '</div>' +

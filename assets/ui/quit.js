@@ -1121,8 +1121,8 @@
             ' · ' + (p.price ? '¥' + p.price : '未填价格') +
             ' · ' + meta + '</small>' +
         '</div>' +
-        '<button class="icon-btn" data-act="pack-edit" data-id="' + p.id + '" title="编辑">✎</button>' +
-        '<button class="icon-btn danger" data-act="pack-del" data-id="' + p.id + '" title="删除">🗑</button>' +
+        '<button class="icon-btn" data-act="pack-edit" data-id="' + esc(p.id) + '" title="编辑">✎</button>' +
+        '<button class="icon-btn danger" data-act="pack-del" data-id="' + esc(p.id) + '" title="删除">🗑</button>' +
       '</div>';
     }).join('');
     const rest = total - shown;

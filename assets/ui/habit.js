@@ -437,9 +437,9 @@
         ? ' disabled title="' + (isToday ? '这包已经抽完了 · 记一笔买烟后才能继续记' : '只能记今天，不能补记历史') + '"'
         : '';
       control = '<div class="crave-pair">' +
-          '<button class="crave-btn smoke" data-act="crave-smoke" data-id="' + h.id + '"' +
+          '<button class="crave-btn smoke" data-act="crave-smoke" data-id="' + esc(h.id) + '"' +
             smokeAttr + '>' + w.s + '</button>' +
-          '<button class="crave-btn resist" data-act="crave-resist" data-id="' + h.id + '"' +
+          '<button class="crave-btn resist" data-act="crave-resist" data-id="' + esc(h.id) + '"' +
             (isToday ? '' : ' disabled title="只能记今天，不能补记历史"') + '>' + w.r + '</button>' +
         '</div>' +
         '<div class="crave-meta">' +
@@ -457,7 +457,7 @@
                   tsHHMM(e.t) + ' ' + craveCn(e.k, h) + '</button>';
               }).join('') +
               (evs.length > 6 ? '<span class="cl-more">+' + (evs.length - 6) + '</span>' : '') +
-              (isToday ? '<button class="cl-item undo" data-act="crave-undo" data-id="' + h.id + '">撤销</button>' : '') +
+              (isToday ? '<button class="cl-item undo" data-act="crave-undo" data-id="' + esc(h.id) + '">撤销</button>' : '') +
             '</div>'
           : '');
     } else if (isQ) {
@@ -472,7 +472,7 @@
            **不能沿用 toggle** —— 再点一下就删掉整天记录的话，第二次根本记不进去。
            撤销只退最后一条，不是整天清零。 */
         control = '<button type="button" class="quit-add' + (broken ? ' broken' : '') + '"' +
-            ' data-act="quit-add" data-id="' + h.id + '"' +
+            ' data-act="quit-add" data-id="' + esc(h.id) + '"' +
             (isToday ? '' : ' disabled title="只能记今天，不能补记历史"') + '>' +
             '<i>' + (broken ? '!' : '✓') + '</i>' +
             '<span>' + (broken ? '又失守一次' : '今天守住了') + '</span>' +
@@ -482,13 +482,13 @@
           (broken
             ? '<div class="habit-count quit-count"><span>今天 </span>' + slips + '<span> 次</span>' +
                 (isToday
-                  ? '<button type="button" class="quit-undo" data-act="quit-dec" data-id="' + h.id + '">撤销</button>'
+                  ? '<button type="button" class="quit-undo" data-act="quit-dec" data-id="' + esc(h.id) + '">撤销</button>'
                   : '') +
               '</div>'
             : '');
       } else {
         control = '<div class="pips"><button type="button" class="pip' + (broken ? '' : ' on') + '"' +
-            ' data-act="quit-mark" data-id="' + h.id + '"' +
+            ' data-act="quit-mark" data-id="' + esc(h.id) + '"' +
             (isToday ? '' : ' disabled') +
             ' aria-label="' + (broken ? '撤销今天的记录' : '标记今天没守住') + '"' +
             ' title="' + (broken ? '点一下撤销今天的记录' : '今天没守住？点一下') + '"></button></div>';
@@ -500,7 +500,7 @@
          Loop / Streaks 的 toggle 也都是单一主动作 + 二次撤销。
          data-val 直接给 1 / 0，复用 habit-set，不新增 action。 */
       control = '<button type="button" class="habit-done' + (done ? ' on' : '') + '"' +
-        ' data-act="habit-set" data-id="' + h.id + '" data-val="' + (done ? 0 : 1) + '"' +
+        ' data-act="habit-set" data-id="' + esc(h.id) + '" data-val="' + (done ? 0 : 1) + '"' +
         ' title="' + (done ? '点一下撤销今天的打卡' : '点一下记为今天已完成') + '">' +
         '<i class="hd-mark">✓</i><span>' + (done ? '已完成 · 点一下撤销' : '今天完成') + '</span>' +
         '</button>';
@@ -509,7 +509,7 @@
       for (let i = 1; i <= target; i++) {
         const on = i <= c;
         const val = i === c ? i - 1 : i;
-        pips += '<button class="pip ' + (on ? 'on' : '') + '" data-act="habit-set" data-id="' + h.id +
+        pips += '<button class="pip ' + (on ? 'on' : '') + '" data-act="habit-set" data-id="' + esc(h.id) +
           '" data-val="' + val + '" title="第 ' + i + ' ' + esc(h.unit || '次') + '"></button>';
       }
       /* v102：一行同时给「点到第几格」和「几 / 几」，不再上下两行 */
@@ -517,9 +517,9 @@
         '<div class="habit-count">' + c + '<span> / ' + target + ' ' + esc(h.unit || '次') + '</span></div></div>';
     } else {
       control = '<div class="stepper">' +
-        '<button data-act="habit-dec" data-id="' + h.id + '"' + (c <= 0 ? ' disabled' : '') + '>−</button>' +
+        '<button data-act="habit-dec" data-id="' + esc(h.id) + '"' + (c <= 0 ? ' disabled' : '') + '>−</button>' +
         '<div class="habit-count">' + c + '<span> / ' + target + ' ' + esc(h.unit || '次') + '</span></div>' +
-        '<button data-act="habit-inc" data-id="' + h.id + '">＋</button>' +
+        '<button data-act="habit-inc" data-id="' + esc(h.id) + '">＋</button>' +
         '</div>';
     }
 
@@ -649,10 +649,10 @@
         (pin ? '<span class="pin-tag">常驻</span>' : '') +
         /* 原来是 ✎ / 🗄 / ✕ 三个 emoji 字形，规范禁止用 emoji 当图标，改中文文字按钮 */
         '<span class="row-acts">' +
-          '<button type="button" class="row-act" data-act="habit-edit" data-id="' + h.id + '" title="编辑这个习惯">编辑</button>' +
+          '<button type="button" class="row-act" data-act="habit-edit" data-id="' + esc(h.id) + '" title="编辑这个习惯">编辑</button>' +
           (pin ? ''
-            : '<button type="button" class="row-act" data-act="habit-archive" data-id="' + h.id + '" title="归档：不再计入今日与统计，历史保留">归档</button>' +
-              '<button type="button" class="row-act danger" data-act="habit-del" data-id="' + h.id + '" title="永久删除">删除</button>') +
+            : '<button type="button" class="row-act" data-act="habit-archive" data-id="' + esc(h.id) + '" title="归档：不再计入今日与统计，历史保留">归档</button>' +
+              '<button type="button" class="row-act danger" data-act="habit-del" data-id="' + esc(h.id) + '" title="永久删除">删除</button>') +
         '</span>' +
         '</div>';
     }).join('');
@@ -663,8 +663,8 @@
         '<span class="habit-icon sm" style="--hc:' + esc(h.color || '#2f6f5e') + '">' + esc(h.icon || '✅') + '</span>' +
         '<div class="habit-row-info"><b>' + esc(h.name) + '</b><small>已归档 · 历史打卡保留，不计入今日和统计</small></div>' +
         '<span class="row-acts">' +
-          '<button type="button" class="row-act" data-act="habit-restore" data-id="' + h.id + '" title="恢复到今日与统计">恢复</button>' +
-          '<button type="button" class="row-act danger" data-act="habit-del" data-id="' + h.id + '" title="永久删除">删除</button>' +
+          '<button type="button" class="row-act" data-act="habit-restore" data-id="' + esc(h.id) + '" title="恢复到今日与统计">恢复</button>' +
+          '<button type="button" class="row-act danger" data-act="habit-del" data-id="' + esc(h.id) + '" title="永久删除">删除</button>' +
         '</span>' +
         '</div>';
     }).join('');

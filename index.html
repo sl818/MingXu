@@ -2955,7 +2955,7 @@
           '</small>' +
         '</div>' +
         adminTag + statusTag +
-        '<button class="btn sm" data-act="admin-manage" data-id="' + Number(u.id) + '">管理</button>' +
+        '<button class="btn sm" data-act="admin-manage" data-id="' + esc(Number(u.id)) + '">管理</button>' +
         '</div>';
     }).join('');
 
@@ -3013,7 +3013,7 @@
     const hintS = 'font-size:12px;color:var(--muted);margin:2px 0 0';
     const errS = 'color:var(--bad);font-size:12px;min-height:15px;margin:2px 0 0';
     openModal('' +
-      '<div class="modal-card" id="admin-user-card" data-id="' + Number(u.id) + '" data-keep-open="1" style="width:min(720px,100%)">' +
+      '<div class="modal-card" id="admin-user-card" data-id="' + esc(Number(u.id)) + '" data-keep-open="1" style="width:min(720px,100%)">' +
         '<div class="med-sheet-head"><div><h3 id="admin-user-title">用户管理 · ' + esc(u.email) + '</h3>' +
           '<p class="muted-sm">改动立即生效；重置密码与停用会让对方所有设备退出登录。</p></div>' +
           '<button class="icon-btn" data-act="admin-user-close" title="返回列表">✕</button></div>' +
@@ -4797,7 +4797,7 @@
   };
 
   function searchLocate(it) {
-    const anchor = document.querySelector('[data-id="' + it.id + '"]');
+    const anchor = document.querySelector('[data-id="' + esc(it.id) + '"]');
     if (anchor) {
       const card = anchor.closest(SEARCH_CARD[it.kind] || '');
       if (card) return card;
@@ -5867,11 +5867,11 @@
       '<div class="move-foot">' + foot + '</div>' +
       (today
         ? '<div class="quit-actions">' +
-            '<button class="quit-btn smoke" data-act="crave-smoke" data-id="' + h.id + '"' +
+            '<button class="quit-btn smoke" data-act="crave-smoke" data-id="' + esc(h.id) + '"' +
               (blocked ? ' disabled title="这包已经抽完了 · 记一笔买烟后才能继续记"' : '') + '>' +
               (blocked ? '这包抽完了' : '点一根') + '</button>' +
-            '<button class="quit-btn resist" data-act="crave-resist" data-id="' + h.id + '">忍一次</button>' +
-            '<button class="quit-btn undo" data-act="crave-undo" data-id="' + h.id + '"' +
+            '<button class="quit-btn resist" data-act="crave-resist" data-id="' + esc(h.id) + '">忍一次</button>' +
+            '<button class="quit-btn undo" data-act="crave-undo" data-id="' + esc(h.id) + '"' +
               (evs.length ? '' : ' disabled') + '>撤销</button>' +
           '</div>'
         : '<div class="quit-actions"><button class="quit-btn" style="grid-column:1/-1" disabled>' +
@@ -6095,9 +6095,9 @@
         (totalN ? ' · 累计 ' + totalN + ' 组（约 ' + Math.max(1, mins) + ' 分钟）' : '') + '</div>' +
       '<div class="vital-actions">' +
         (done
-          ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + h.id + '">已完成 · 点击可撤销</button>'
-          : '<button class="vital-btn primary" data-act="breathing-start" data-id="' + h.id + '">开始练习</button>' +
-            '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + h.id + '"' + (c <= 0 ? ' disabled' : '') + '>撤销</button>') +
+          ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + esc(h.id) + '">已完成 · 点击可撤销</button>'
+          : '<button class="vital-btn primary" data-act="breathing-start" data-id="' + esc(h.id) + '">开始练习</button>' +
+            '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + esc(h.id) + '"' + (c <= 0 ? ' disabled' : '') + '>撤销</button>') +
       '</div>' +
     '</article>';
   }
@@ -6152,9 +6152,9 @@
       }).join('');
       body = '<div class="dose-row">' + chips + '</div>';
       actions = done
-        ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + h.id + '">已完成 · 点击可撤销</button>'
-        : '<button class="vital-btn primary" data-act="habit-inc" data-id="' + h.id + '">吃了一次</button>' +
-          '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + h.id + '"' + (c <= 0 ? ' disabled' : '') + '>撤销</button>';
+        ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + esc(h.id) + '">已完成 · 点击可撤销</button>'
+        : '<button class="vital-btn primary" data-act="habit-inc" data-id="' + esc(h.id) + '">吃了一次</button>' +
+          '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + esc(h.id) + '"' + (c <= 0 ? ' disabled' : '') + '>撤销</button>';
     } else if (kind === 'water') {
       const ml = waterMlOf(h, c);
       const left = Math.max(0, wGoal - ml);
@@ -6185,17 +6185,17 @@
         (pace ? '<div class="water-pace">' + pace + '</div>' : '');
       const btnText = c === wN - 1 ? '＋ 最后一杯 ' + lastMl + ' ml' : '＋ 一杯 ' + wPer + ' ml';
       actions = done
-        ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + h.id + '">已完成 · 点击可撤销</button>'
-        : '<button class="vital-btn primary" data-act="habit-inc" data-id="' + h.id + '">' + btnText + '</button>' +
-          '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + h.id + '"' + (c <= 0 ? ' disabled' : '') + '>−</button>';
+        ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + esc(h.id) + '">已完成 · 点击可撤销</button>'
+        : '<button class="vital-btn primary" data-act="habit-inc" data-id="' + esc(h.id) + '">' + btnText + '</button>' +
+          '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + esc(h.id) + '"' + (c <= 0 ? ' disabled' : '') + '>−</button>';
     } else {
       status = done ? '已完成' : (c > 0 ? c + ' / ' + target : '还没开始');
       sub = done ? (today ? '今天的运动完成了' : '这一天完成了') + streakText : '目标 ' + target + ' ' + unit + streakText;
       body = '<div class="vital-progress"><i style="width:' + Math.min(100, c / target * 100) + '%"></i></div>';
       actions = done
-        ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + h.id + '">已完成 · 点击可撤销</button>'
-        : '<button class="vital-btn primary" data-act="habit-inc" data-id="' + h.id + '">' + (target > 1 ? '完成一次' : '完成运动') + '</button>' +
-          '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + h.id + '"' + (c <= 0 ? ' disabled' : '') + '>撤销</button>';
+        ? '<button class="vital-btn done" data-act="habit-dec" data-id="' + esc(h.id) + '">已完成 · 点击可撤销</button>'
+        : '<button class="vital-btn primary" data-act="habit-inc" data-id="' + esc(h.id) + '">' + (target > 1 ? '完成一次' : '完成运动') + '</button>' +
+          '<button class="vital-btn ghost" data-act="habit-dec" data-id="' + esc(h.id) + '"' + (c <= 0 ? ' disabled' : '') + '>撤销</button>';
     }
 
     return '<article class="vital-card' + (done ? ' is-done' : '') + '" style="--hc:' + color + '">' +
@@ -6430,9 +6430,9 @@
             if (at < 0) return card;
             return card.slice(0, at) +
               '<div class="card-sortbar">' +
-                '<button type="button" class="csb" data-act="card-move" data-id="' + slot.id +
+                '<button type="button" class="csb" data-act="card-move" data-id="' + esc(slot.id) +
                   '" data-dir="-1"' + (i <= 0 ? ' disabled' : '') + ' title="往前挪一位">↑</button>' +
-                '<button type="button" class="csb" data-act="card-move" data-id="' + slot.id +
+                '<button type="button" class="csb" data-act="card-move" data-id="' + esc(slot.id) +
                   '" data-dir="1"' + (i >= pinned.length - 1 ? ' disabled' : '') + ' title="往后挪一位">↓</button>' +
               '</div>' +
               card.slice(at);
@@ -9015,11 +9015,11 @@
           '<span class="notice-text">' + esc(n.text) + '</span>' +
         '</div>' +
         '<div class="notice-acts">' +
-          (past ? '<button class="btn sm" data-act="notice-send" data-id="' + n.id + '">重发</button>' : '') +
-          '<button class="icon-btn" data-act="notice-toggle" data-id="' + n.id + '" title="' +
+          (past ? '<button class="btn sm" data-act="notice-send" data-id="' + esc(n.id) + '">重发</button>' : '') +
+          '<button class="icon-btn" data-act="notice-toggle" data-id="' + esc(n.id) + '" title="' +
             (n.on ? '暂停' : '开启') + '">' + (n.on ? '⏸' : '▶') + '</button>' +
-          '<button class="icon-btn" data-act="notice-edit" data-id="' + n.id + '" title="编辑">✎</button>' +
-          '<button class="icon-btn" data-act="notice-del" data-id="' + n.id + '" title="删除">🗑</button>' +
+          '<button class="icon-btn" data-act="notice-edit" data-id="' + esc(n.id) + '" title="编辑">✎</button>' +
+          '<button class="icon-btn" data-act="notice-del" data-id="' + esc(n.id) + '" title="删除">🗑</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -11225,7 +11225,7 @@
         '<p class="hint">支持 Markdown：# 标题、**粗体**、*斜体*、~~删除线~~、`代码`、- 列表、1. 有序列表、- [ ] 任务、&gt; 引用、[文字](链接)、--- 水平线、``` 代码块。随笔会跟着账号同步；最多 5000 字。</p>' +
         '<div class="form-error"></div>' +
         '<div class="modal-actions">' +
-          (essay ? '<button type="button" class="btn danger" data-act="essay-del" data-id="' + essay.id + '">删除</button>' : '') +
+          (essay ? '<button type="button" class="btn danger" data-act="essay-del" data-id="' + esc(essay.id) + '">删除</button>' : '') +
           '<span class="spacer"></span>' +
           '<button type="button" class="btn ghost" data-act="essay-md-toggle">预览</button>' +
           '<button type="button" class="btn ghost" data-act="close-modal">取消</button>' +
@@ -13009,7 +13009,7 @@
         render();
       }
       requestAnimationFrame(() => {
-        const card = document.querySelector('.task[data-id="' + id + '"]');
+        const card = document.querySelector('.task[data-id="' + esc(id) + '"]');
         if (!card) return;
         card.scrollIntoView({ block: 'center', behavior: 'smooth' });
         card.classList.add('is-focus');

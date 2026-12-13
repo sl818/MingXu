@@ -165,7 +165,7 @@
         return '<span class="med-mini is-static ' + cls + '">' + esc(slot) + (entry ? ' ✓' : '') + '</span>';
       }
       return '<button class="med-mini ' + cls + '" data-act="' + (entry ? 'med-undo' : 'med-take') +
-        '" data-id="' + g.med.id + '" data-slot="' + esc(slot) +
+        '" data-id="' + esc(g.med.id) + '" data-slot="' + esc(slot) +
         '" title="' + (entry ? '点击撤销 ' : '点击记录 ') + esc(slot) + '">' + esc(slot) + (entry ? ' ✓' : '') + '</button>';
     }).join('');
 
@@ -280,7 +280,7 @@
         const late = !isTaken && (!isToday || nowMin > slotMin);
         const cls = isTaken ? 'done' : ((isNext ? 'next ' : '') + (late ? 'late' : ''));
         return '<button class="med-dose ' + cls + '" data-act="' + (isTaken ? 'med-undo' : 'med-take') +
-          '" data-id="' + med.id + '" data-slot="' + slot + '">' +
+          '" data-id="' + esc(med.id) + '" data-slot="' + slot + '">' +
           slot + (isTaken ? ' ✓' : '') +
         '</button>';
       }).join('');
@@ -307,8 +307,8 @@
         '<div class="med-prn-row">' +
           '<span class="med-prn-count">' + (isToday ? '今日' : '当日') + ' ' + keys.length + ' 次' +
             (times.length ? ' · ' + times.join(' / ') : '') + '</span>' +
-          '<button class="med-dose next" data-act="med-prn" data-id="' + med.id + '">＋ 记一次</button>' +
-          (keys.length ? '<button class="med-dose" data-act="med-prn-undo" data-id="' + med.id + '">撤销</button>' : '') +
+          '<button class="med-dose next" data-act="med-prn" data-id="' + esc(med.id) + '">＋ 记一次</button>' +
+          (keys.length ? '<button class="med-dose" data-act="med-prn-undo" data-id="' + esc(med.id) + '">撤销</button>' : '') +
         '</div>' +
       '</div>';
     }).join('');
@@ -352,7 +352,7 @@
       if (!canTap) return '<span class="med-slot is-static">' + esc(slot) + '</span>';
       const entry = doseAt(t, med.id, slot);
       return '<button type="button" class="med-slot' + (entry ? ' done' : '') + '"' +
-        ' data-act="' + (entry ? 'med-undo' : 'med-take') + '" data-id="' + med.id + '" data-slot="' + esc(slot) + '"' +
+        ' data-act="' + (entry ? 'med-undo' : 'med-take') + '" data-id="' + esc(med.id) + '" data-slot="' + esc(slot) + '"' +
         ' data-date="' + t + '"' +
         ' title="' + (entry ? '点击撤销 ' : '点击记录 ') + esc(slot) + '">' + esc(slot) + (entry ? ' ✓' : '') + '</button>';
     }).join('');
@@ -368,8 +368,8 @@
       ? '<div class="med-row-prn">' +
           '<span class="med-row-prn-cnt">今日已记 <b>' + prnKeysToday.length + '</b> 次' +
             (prnTimes.length ? ' · ' + esc(prnTimes.join(' / ')) : '') + '</span>' +
-          '<button type="button" class="med-prn-add" data-act="med-prn" data-id="' + med.id + '" data-date="' + t + '">＋ 记一次</button>' +
-          (prnKeysToday.length ? '<button type="button" class="med-prn-undo" data-act="med-prn-undo" data-id="' + med.id + '" data-date="' + t + '">撤销</button>' : '') +
+          '<button type="button" class="med-prn-add" data-act="med-prn" data-id="' + esc(med.id) + '" data-date="' + t + '">＋ 记一次</button>' +
+          (prnKeysToday.length ? '<button type="button" class="med-prn-undo" data-act="med-prn-undo" data-id="' + esc(med.id) + '" data-date="' + t + '">撤销</button>' : '') +
         '</div>'
       : '';
 
@@ -396,11 +396,11 @@
         (stock ? '<span class="med-row-stock">' + esc(stock) + '</span>' : '') +
         /* ✎ / ⏸ / ✕ 三个字形看不清，改中文文字按钮，与习惯页同一套 */
         '<div class="med-row-ops row-acts">' +
-          '<button type="button" class="row-act" data-act="med-edit" data-id="' + med.id + '" title="编辑这个药">编辑</button>' +
-          '<button type="button" class="row-act" data-act="med-toggle" data-id="' + med.id + '" title="' +
+          '<button type="button" class="row-act" data-act="med-edit" data-id="' + esc(med.id) + '" title="编辑这个药">编辑</button>' +
+          '<button type="button" class="row-act" data-act="med-toggle" data-id="' + esc(med.id) + '" title="' +
             (med.status === 'active' ? '暂停：暂时不出现在今日页' : '恢复：重新出现在今日页') + '">' +
             (med.status === 'active' ? '暂停' : '恢复') + '</button>' +
-          '<button type="button" class="row-act danger" data-act="med-del" data-id="' + med.id + '" title="永久删除">删除</button>' +
+          '<button type="button" class="row-act danger" data-act="med-del" data-id="' + esc(med.id) + '" title="永久删除">删除</button>' +
         '</div>' +
       '</div>' +
     '</article>';
@@ -1056,8 +1056,8 @@
         '<small>' + esc(w.age) + ' 岁 · ' + esc(w.height) + ' cm' +
           (Number(w.fat) > 0 ? ' · 体脂 ' + esc(w.fat) + '%' : '') + '</small>' +
         '<span class="weight-row-actions">' +
-          '<button type="button" class="mini-btn" data-act="weight-edit" data-id="' + w.id + '">编辑</button>' +
-          '<button type="button" class="mini-btn ghost" data-act="weight-del" data-id="' + w.id + '">删除</button>' +
+          '<button type="button" class="mini-btn" data-act="weight-edit" data-id="' + esc(w.id) + '">编辑</button>' +
+          '<button type="button" class="mini-btn ghost" data-act="weight-del" data-id="' + esc(w.id) + '">删除</button>' +
         '</span>' +
       '</div>';
     }).join('');
@@ -1408,7 +1408,7 @@
         '<p class="hint" id="weight-bmi-note">' + (nowProfile.age < 18 ? '未成年人 BMI 仅参考；成人参考范围 18.5–23.9。' : '成人 BMI 参考：18.5–23.9 正常；未成年人仅参考。') + '</p>' +
         '<div class="form-error"></div>' +
         '<div class="modal-actions">' +
-          (rec ? '<button type="button" class="btn danger" data-act="weight-del" data-id="' + rec.id + '">删除</button>' : '') +
+          (rec ? '<button type="button" class="btn danger" data-act="weight-del" data-id="' + esc(rec.id) + '">删除</button>' : '') +
           '<span class="spacer"></span>' +
           '<button type="button" class="btn ghost" data-act="close-modal">取消</button>' +
           '<button type="submit" class="btn primary">保存</button>' +
