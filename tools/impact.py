@@ -601,12 +601,19 @@ def build_class_owners():
     }
 
 
-def prefer_shared(keys, table, hits, skipped):
+def prefer_shared(keys, table, hits, skipped, mappable=None, fallbacks=None, where=''):
     """跨模块共用类降权（与 generic 降权并存，互不替代）。
 
     共用类（.on / .done 这类 ≥2 个 UI 模块都在用的类）不能当作「改这里只影响本模块」
-    的证据：一改 CSS 所有引用模块都在射程内。只在同一 hunk 已有非共用键时丢；
-    全是共用键时兜底保留（与 generic 同规矩，不制造漏跑）。
+    的证据：一改 CSS 所有引用模块都在射程内。只在同一 hunk 已有非共用键时丢。
+
+    **两种漏跑都要堵**（2026-12-13 批 C 收尾修订）：
+      1. 全是共用键 —— 没有可丢的对象，原样保留；
+      2. 剥离共用键后，剩下的具体键一个都落不到脚本（契约里没有该键，或 tests 全不在
+         可跑集合里）。这时剥离等于建议归 0，是更隐蔽的漏跑（`.task.dragging` 改属性值
+         就是这形态：.task 被判共用、.dragging 无测试 → 建议 0）。此时把共用键并回并标
+         shared_fallback，由人判断而不是静默变空。
+    `mappable(key)` 由调用方给（只有它知道 contracts / script_keys / 可跑脚本集）。
     """
     shared = table['shared']
     if not shared:
@@ -617,16 +624,42 @@ def prefer_shared(keys, table, hits, skipped):
 
     specific = [k for k in keys if not is_shared(k)]
     if not specific:
+        return keys                      # 形态 1：只有共用态，照旧用它
+    dropped = [(k, t, loc) for k, t, loc in keys if is_shared((k, t, loc))]
+
+    if mappable is not None and not any(mappable(k) for k in specific):
+        # 形态 2：并回，不让建议变空
+        for key, _table, loc in dropped:
+            mods = sorted(table['owners'].get(key[1:], []))
+            hits.append({'key': key, 'at': loc, 'owners': mods, 'fallback': True})
+        if fallbacks is not None:
+            fallbacks.append('%s：具体键 %s 无任何脚本可映射，已并回共用键 %s'
+                             % (where or '（未知位置）',
+                                '、'.join(k[0] for k in specific),
+                                '、'.join(k[0] for k, _t, _l in dropped)))
         return keys
-    for key, _table, loc in keys:
-        if not is_shared((key, _table, loc)):
-            continue
+
+    for key, _table, loc in dropped:
         mods = sorted(table['owners'].get(key[1:], []))
-        hits.append({'key': key, 'at': loc, 'owners': mods})
+        hits.append({'key': key, 'at': loc, 'owners': mods, 'fallback': False})
         rec = '%s（%s，共用 %d 模块）' % (key, loc, len(mods))
         if rec not in skipped:
             skipped.append(rec)
     return specific
+
+
+def key_has_script(key, table, contracts, script_keys, allowed):
+    """该契约键能不能落到「真会跑」的脚本集上（前端键 → py 脚本）。
+
+    口径必须与下面 add() 分支一致：只有 tests 里命中 allowed 的才算落得到，
+    否则会被记成 dropped（不计入建议）。
+    """
+    entry = contracts.get(table, {}).get(key)
+    tests = list(entry.get('tests') or []) if entry else []
+    for extra in script_keys.get(key, []):
+        if extra not in tests:
+            tests.append(extra)
+    return any(t in allowed for t in tests)
 
 
 def render_owners(table, as_json=False):
@@ -939,6 +972,10 @@ def render(result, explain):
         lines.append('已跳过跨模块共用类 %d 个（同改动已有具体键）：%s'
                      % (len(result['skipped_shared']),
                         '、'.join(result['skipped_shared'][:4])))
+    if result.get('shared_fallback'):
+        lines.append('共用类降权回退 %d 处（具体键无脚本可映射，已并回，防漏跑）：%s'
+                     % (len(result['shared_fallback']),
+                        '；'.join(result['shared_fallback'][:2])))
     if explain:
         if result.get('index_miss'):
             lines.append('索引外键 %d 个（历史选择器在当前索引里不存在）：%s'
@@ -984,7 +1021,8 @@ def main(argv=None):
         'base': base, 'to': to or '工作区', 'code': 1,
         'files': [], 'suggestions': [], 'modules': [], 'no_module': [],
         'unresolved': [], 'index_miss': [], 'no_product_changes': [],
-        'skipped_generic': [], 'skipped_shared': [], 'shared_hits': [], 'errors': [],
+        'skipped_generic': [], 'skipped_shared': [], 'shared_hits': [],
+        'shared_fallback': [], 'errors': [],
     }
 
     # --- 1. 索引可用性（含过期判据）
@@ -1091,7 +1129,11 @@ def main(argv=None):
                                   % (path, h['new_start'] or h['old_start']))
                 continue
             keys = prefer_specific(keys, generic_keys, out['skipped_generic'])
-            keys = prefer_shared(keys, owner_table, out['shared_hits'], out['skipped_shared'])
+            keys = prefer_shared(
+                keys, owner_table, out['shared_hits'], out['skipped_shared'],
+                mappable=lambda k: key_has_script(k[0], k[1], contracts, script_keys, py_set),
+                fallbacks=out['shared_fallback'],
+                where='%s:%d' % (path, h['new_start'] or h['old_start']))
             for key, table, loc in keys:
                 if (key, table) in seen_keys:
                     continue
