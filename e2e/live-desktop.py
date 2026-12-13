@@ -11,7 +11,10 @@ from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('LB_BASE', 'https://todo.csl88.top')
 EMAIL = os.environ.get('LB_EMAIL', 'test@sl00.top')
-PWD = os.environ.get('LB_PWD', 'test@sl00.top')
+# 口令不入库：只从环境变量读，缺失直接报错（2026-12-13 脱敏）
+PWD = os.environ.get('LB_PWD', '').strip()
+if not PWD:
+    raise SystemExit('缺少线上测试口令：请设置环境变量 LB_PWD 后再跑（口令不入库）')
 os.makedirs('e2e/live-shots', exist_ok=True)
 
 steps = []   # {name, ok, detail}

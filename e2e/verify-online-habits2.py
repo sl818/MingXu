@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """小习惯 2.0 线上实测（todo.csl88.top，test@sl00.top）
 跨天用 clock mock；虚拟数据留在测试账号，结束后 logout。"""
+import os
 import sys
 from datetime import datetime
 
@@ -9,6 +10,14 @@ from playwright.sync_api import sync_playwright
 
 PASS = FAIL = 0
 FAILS = []
+
+
+def _test_pass():
+    """线上测试口令只从环境变量读，不写入仓库（2026-12-13 脱敏）。"""
+    v = os.environ.get('LB_PWD', '').strip()
+    if not v:
+        raise SystemExit('缺少线上测试口令：请设置环境变量 LB_PWD 后再跑（口令不入库）')
+    return v
 
 
 def chk(name, ok, detail=''):
@@ -77,7 +86,7 @@ def main():
             pg.click('[data-act="cloud-login"]')
             pg.wait_for_timeout(500)
             pg.fill('input[name="email"]', 'test@sl00.top')
-            pg.fill('input[name="password"]', 'test@sl00.top')
+            pg.fill('input[name="password"]', _test_pass())
             pg.click('form.modal-card button[type="submit"]')
             pg.wait_for_timeout(3200)
 

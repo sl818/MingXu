@@ -11,6 +11,10 @@ e2e/live/shots/
 # 敏感信息：绝不能入库
 api/config.php
 install.lock
+# 本机凭据：测试账号口令等只写这里，永不入库（2026-12-13 定）
+.env
+.env.local
+.env.local.*
 # 每日快照：整站隐私数据，只存在服务器和本机，不进版本库
 backups/
 

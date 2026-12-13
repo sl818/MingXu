@@ -78,7 +78,8 @@ class Store:
         return {
             'users': [
                 {
-                    'id': 1, 'email': 'test@sl00.top', 'password': 'test@sl00.top',
+                    # 本地 mock 专用弱口令，与线上无关；线上口令只存在本机 .env.local
+                    'id': 1, 'email': 'test@sl00.top', 'password': 'dev-only',
                     'display_name': '本地测试', 'is_admin': False, 'status': 'active',
                     'created_at': '2026-11-01 10:00:00', 'last_login_at': None,
                     'push_webhook': '', 'push_enabled': 0, 'ics_token': '',
@@ -88,7 +89,7 @@ class Store:
                                  'enabled': False, 'lastError': '', 'lastTestAt': ''},
                 },
                 {
-                    'id': 2, 'email': 'admin@sl00.top', 'password': 'admin@sl00.top',
+                    'id': 2, 'email': 'admin@sl00.top', 'password': 'admin-only',
                     'display_name': '管理员', 'is_admin': True, 'status': 'active',
                     'created_at': '2026-11-01 10:00:00', 'last_login_at': None,
                     'push_webhook': '', 'push_enabled': 0, 'ics_token': '',
@@ -968,7 +969,7 @@ def main():
     print('  明序 · 本地测试服务器')
     print('  打开： http://127.0.0.1:%d/' % port)
     print('  自动登录： http://127.0.0.1:%d/index.html?autologin=1' % port)
-    print('  测试账号： test@sl00.top / test@sl00.top')
+    print('  测试账号： test@sl00.top / dev-only（本地 mock 口令，非线上）')
     print('  管理员：   admin@sl00.top / admin@sl00.top')
     print('  邀请码：   LOCAL-TEST')
     print('  数据文件： %s' % STATE_FILE)

@@ -124,6 +124,6 @@ try {
 - SW navigate 缓存键已改为 `origin + pathname`（v316），官网与工作台离线缓存互不覆盖
 - 线上注册模式是 **`email`**（`me.registration_mode`），站点已配发信服务
 - 线上实测（2026-12-07）：未登录停留官网 ✓ / email 模式渲染 ✓ / 登录跳工作台 ✓ / 已登录访问根路径跳工作台 ✓ / 退出跳官网 ✓ / 会话已清 ✓
-- 测试账号唯一：`test@sl00.top` / `test@sl00.top`（id=4）。**单设备登录**：登录会推 `session_epoch` 踢掉其他设备，用完 `logout`
+- 测试账号唯一：`test@sl00.top`（id=4）；**口令见本机 `.env.local` 或环境变量 `LB_PWD`，不写入本文档**。**单设备登录**：登录会推 `session_epoch` 踢掉其他设备，用完 `logout`
 - 落地包在 `产品页/` 目录（home.html / index.html / service-worker.js / assets/og-cover.png / icons/apple-touch-icon-180.png / nginx 配置）
 - v316 **未 commit、未打包**（按用户纪律）；工作区 `git status` 有 `M index.html`、`M service-worker.js` 与若干未跟踪文件
