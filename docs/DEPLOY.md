@@ -16,7 +16,7 @@
 ├── api.php                 # 云同步 / 账号接口
 ├── api/
 │   ├── bootstrap.php
-│   ├── backup.php          # 每日快照（写入 ../backups/）
+│   ├── backup.php          # 每日快照（写站点外的 lifeboard-backups，见 §8.1）
 │   ├── ics.php             # 日历订阅的 iCalendar 生成
 │   ├── schedule.php        # 「某一天几点该提醒什么」（推送用）
 │   ├── push.php            # 企业微信机器人发送 + 一轮推送的调度
@@ -31,12 +31,21 @@
 │   ├── restore_backup.php  # 从每日快照恢复看板
 │   ├── push_tick.php       # 定时任务：每分钟把该提醒的推到手机
 │   └── push_test.php       # 命令行发一条测试消息
-├── backups/                # 每日快照，自动生成；含隐私，勿公开勿入库
+├── backups/                # 仅当外部目录不可写时的回退位置；此时落盘强制加密
 ├── manifest.json           # PWA 清单
 ├── service-worker.js       # PWA 外壳缓存
 ├── icons/                  # 192 / 512 / maskable 图标
+├── install.token           # 安装令牌：部署时手动创建，装完删除（批 S 起）
 ├── install.lock            # 安装完成后生成
 └── DEPLOY.md
+```
+
+每日快照默认落在**站点目录之外**的同级目录（推荐，不加密）：
+
+```
+/www/wwwroot/
+├── todo/                   # 站点根（上图的全部内容）
+└── lifeboard-backups/      # 每日快照，PHP 用户可写即可
 ```
 
 > `db/` 只在安装时用得到。装完可以把整个目录删掉，省得被人下载到表结构。
@@ -101,19 +110,22 @@ find . -type f -exec chmod 644 {} \;
 
 ## 4. 访问域名安装
 
+**先建安装令牌**（批 S 起：没有 `install.token` 时，`/install/` 直接 404 纯文本，
+连环境检查页都不会给——全新服务器上谁都能打开向导等于谁都能接管站点）：
+
+```bash
+cd /www/wwwroot/todo
+touch install.token
+```
+
 浏览器打开：
 
 ```
 https://todo.example.com/
 ```
 
-如果还没安装，页面会检测到 `install.lock` 不存在，自动跳到：
-
-```
-https://todo.example.com/install/
-```
-
-没有自动跳转就直接访问 `/install/`。
+如果还没安装，页面会检测到 `install.lock` 不存在，自动跳到 `/install/`；
+没有自动跳转就直接访问 `/install/`（此时令牌已建，向导正常显示）。
 
 ### 4.1 环境检查
 
@@ -166,6 +178,9 @@ https://todo.example.com/install/
 > 要收紧就手工在 `api/config.php` 里补 `'mail_secret' => '<64 位十六进制>'`，
 > 但**换密钥会让用户已存的授权码全部解不开**，须让用户重新填一次。
 > 生成方法：`php -r "echo bin2hex(random_bytes(32));"`
+>
+> 每日快照回退到站点内时也用它加密，也可单独配 `backup_key`（优先，见 §8.1）。
+> 两者都没有时，程序拒绝把明文落进 Web 根目录。
 
 ### 4.4 记下邀请码
 
@@ -176,14 +191,16 @@ https://todo.example.com/install/
 邀请码：A1B2C3D4
 ```
 
-把邀请码发给需要注册的人。然后：
+把邀请码发给需要注册的人。然后**删掉安装令牌和整个安装目录**（两条命令都要执行）：
 
 ```bash
 cd /www/wwwroot/todo
+rm -f install.token      # 删了它，/install/ 立刻回到 404
 rm -rf install
 ```
 
-**务必删除 `install/`**。即使不删，`install.lock` 也会让向导返回 403，但删掉更干净。
+**务必两条都删**：`install.lock` 只挡「装过又访问」，`install.token` 挡「谁都能开始装」。
+两个都没了，`/install/` 才会返回 404。
 
 ## 5. 登录、注册和管理员
 
@@ -246,6 +263,12 @@ location ^~ /db/ {
 location ^~ /tools/ {
     deny all;
 }
+# 每日快照的回退位置：默认已移到站点外，但外部目录不可写时会回退到这里。
+# 关掉它等于多一道保险——即使回退分支忘了加密，静态层也拿不到文件。
+location ^~ /backups/ {
+    deny all;
+    return 404;
+}
 
 # PWA 清单和 Service Worker
 location = /manifest.json {
@@ -257,12 +280,15 @@ location = /service-worker.js {
 }
 ```
 
-不要拦 `/api.php`（它在站点根目录）。`install/` 在安装阶段必须可访问，装完删除即可；`install.lock` 存在时向导自己会返回 403。
+不要拦 `/api.php`（它在站点根目录）。`install/` 在安装阶段必须可访问，装完删除；
+`install.token` 不存在时向导自己就返回 404，`install.lock` 存在时返回 403。
 
 验证：
 
 - `https://todo.example.com/api/config.php` → 403
 - `https://todo.example.com/db/schema.sql` → 403
+- `https://todo.example.com/backups/` → 404
+- `https://todo.example.com/install/`（装完删了令牌）→ 404
 - `https://todo.example.com/api.php?action=status` → `{"ok":true,"installed":true}`
 
 ### 6.2 PHP
@@ -310,33 +336,54 @@ session.cookie_samesite = Lax
 
 备份分两层，互相独立，任何一层都能单独把数据救回来。
 
-### 8.1 应用自带的每日快照（已内置，不用配）
+### 8.1 应用自带的每日快照
 
-`api/backup.php` 会在**任意一次 API 请求**时顺手检查：今天备过没有，没有就往站点根目录的 `backups/` 写一份。
+批 S 起改成「写成功之后才备」：不再由任意请求触发，只在**保存**（`save`）与
+**恢复历史版本**（`restore`）成功之后各检查一次；长期没人登录的站点用下面的
+cron 兜底。
 
-- 文件名形如 `2026-10-29.php`，保留 30 天，过期的自动删掉
-- 一天最多写一份；当天已有且不到 30 分钟会跳过，不会每次保存都落盘
-- 内容是**所有用户的看板数据**，不含账号和密码哈希
-- **不依赖 cron**，不用在宝塔里配计划任务
+**落在哪**（按优先级）：
 
-备份文件故意写成 `.php`，第一行是 `<?php exit; ?>`：即使 `backups/` 被公网访问到，PHP 也只会执行 exit，不会把数据吐出去。取回时删掉第一行，剩下的就是纯 JSON。
-
-**部署后确认一次**：打开站点随便点几下，然后到宝塔文件管理器看 `/www/wwwroot/todo/backups/` 有没有今天的文件。没有的话通常是目录不可写：
-
-```bash
-cd /www/wwwroot/todo
-mkdir -p backups && chown -R www:www backups && chmod 750 backups
-```
-
-**恢复**（只覆盖该用户的看板，不动账号和登录态）：
+1. `api/config.php` 里 `backup_dir` 指定的绝对路径（推荐显式写）；
+2. 否则站点目录之外的同级目录 `/www/wwwroot/lifeboard-backups`；
+3. 两者都建不出来 / 不可写时，才回退到站点内的 `api/../backups/`——
+   **这条回退分支必须加密**，密钥取 `api/config.php` 的 `backup_key`，没配就取
+   `mail_secret`；两者都没有就**拒绝写盘并记 error_log**，绝不把明文落进 Web 根。
+   密钥刻意不允许来自数据库：备份存在的理由就是「库挂了还能捞」。
 
 ```bash
-cd /www/wwwroot/todo
-php tools/restore_backup.php backups/2026-10-29.php          # 预演，只列不写
-php tools/restore_backup.php backups/2026-10-29.php --yes    # 确认后真写
+# 推荐：站点外目录，PHP 用户可写
+mkdir -p /www/wwwroot/lifeboard-backups
+chown www:www /www/wwwroot/lifeboard-backups
+chmod 750 /www/wwwroot/lifeboard-backups
 ```
 
-恢复会把该用户的 `rev` 加 1，已经打开的页面刷新后拿到的就是恢复后的数据。
+文件名形如 `日期-16位十六进制.php`（如 `2026-10-29-` 后面跟 16 个随机字符，不可枚举），
+保留 30 天、过期自动删；历史的老命名 `2026-10-29.php` 仍能读，也照旧按 30 天清。
+
+**cron 兜底**（可选，每天一次）：
+
+```bash
+php /www/wwwroot/todo/tools/backup_now.php
+```
+
+宝塔 → 计划任务 → 类型「Shell 脚本」→ 每天 04:00 → 填上面这条命令。
+入口只允许命令行运行；退出码 1 表示写入失败（目录不可写 / 缺密钥 / 没有数据）。
+
+**恢复**：
+
+```bash
+cd /www/wwwroot/lifeboard-backups
+ls 2026-10-29-*.php                                                    # 先看当天备了哪几份
+php /www/wwwroot/todo/tools/restore_backup.php 2026-10-29-*.php          # 预演，只列不写
+php /www/wwwroot/todo/tools/restore_backup.php 2026-10-29-*.php --yes    # 确认后真写
+```
+
+回退分支的加密备份用同一条命令恢复（读取时先试解密，再按旧明文格式解析），
+前提是 `api/config.php` 里的密钥没换过。恢复会把该用户的 `rev` 加 1。
+
+**部署后确认一次**：登录后保存一下看板，再看 `lifeboard-backups/` 有没有今天的
+文件。没有就查宝塔的 PHP 错误日志——会写明是「目录不可写」还是「缺密钥」。
 
 ### 8.1b 日历订阅（可选，手机上到点响的最省事办法）
 
@@ -465,11 +512,17 @@ gunzip < /www/backup/lifeboard-2026-10-22.sql.gz | mysql -u lifeboard -p lifeboa
 - 数据库用户只授权 `lifeboard` 库，不用 root 跑应用。
 - `api/config.php` 权限 640，不要提交到公开仓库。
 - 全站 HTTPS；登录 Cookie 使用 HttpOnly、SameSite=Lax，HTTPS 下加 Secure。
-- 安装完成后删除 `install/`，保留 `install.lock`。
+- 安装前建 `install.token`，装完**删除 `install/` 与 `install.token`**；保留 `install.lock`。
+  没有令牌时 `/install/` 一律 404，不会再出现「全新服务器谁先访问谁当管理员」。
 - 注册默认需要邀请码；不需要开放时在管理员面板关闭。
 - 管理员的密码重置会强制目标用户退出；建议只在用户求助时使用。
 - 保持 PHP / MySQL / 宝塔更新；改完 PHP 先 `php -l`。
-- 备份文件含所有用户的用药数据，权限设为 600/640，不要放网站根目录。
+- 备份目录放在站点之外（`/www/wwwroot/lifeboard-backups`）；回退到站点内时必须
+  配 `backup_key`（或 `mail_secret`），没有密钥程序会拒绝写盘。备份权限 600/640。
+- SMTP 服务器只接受**能解析到公网**的域名（内网 / 保留地址 / 解析失败一律拒），
+  连接建立后还会按真实对端 IP 复查一次。
+- 安全协议不再提供「不加密」：`secure=none` 存不进去；历史配置在发送时按
+  STARTTLS 走，服务器不支持就本次失败并提示改 465/SSL 或 587/STARTTLS。
 
 ## 10. 更新代码
 

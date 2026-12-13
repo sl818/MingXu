@@ -12,6 +12,6 @@
 - [ ] 改了 `index.html` / `assets/*.css` / `service-worker.js` 后，**递增了 `CACHE` 版本号**
 - [ ] 动了 `state` 的顶层字段时，同步了 `normalizeState` / `mergeStates` / `repairBackup`
 - [ ] 改主题只动 `assets/theme-v2.css`（v135 起只有一套主题、明暗两态；`SKINS` 与 `themes/*.css` 已删）
-- [ ] 没有把 `api/config.php`、`install.lock`、`backups/` 提交进来
+- [ ] 没有把 `api/config.php`、`install.lock`、`install.token`、`backups/` 提交进来
 - [ ] 没有统一文件行尾（仓库里有 CRLF 与 LF 混用）
 - [ ] 如果改了界面，贴一张改前 / 改后的截图

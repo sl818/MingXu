@@ -46,7 +46,7 @@ python e2e/audit-contrast-v33.py    # 对比度审计，改任何颜色后必跑
 1. 一个 PR 只做一件事，别把重构和功能混在一起。
 2. 说明改了什么、为什么、跑了哪些测试。
 3. 界面改动附改前 / 改后截图。
-4. 确认没有把 `api/config.php`、`install.lock`、`backups/` 加进提交。
+4. 确认没有把 `api/config.php`、`install.lock`、`install.token`、`backups/` 加进提交。
 
 ## 报告问题
 

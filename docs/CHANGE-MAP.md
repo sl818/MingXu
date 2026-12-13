@@ -361,7 +361,7 @@
 | 位置 | 说明 |
 | --- | --- |
 | `lb_reg_mode()` / `lb_reg_public()`（`api/bootstrap.php`） | 三种注册方式；兼容旧 `registration_open` |
-| `api.php` 的 `register_code` | 发注册验证码；限流 60 秒 / 每天 10 条 / IP 20 条 |
+| `api.php` 的 `register_code` | 发注册验证码。**限流与发码统一在 `lb_code_limit_guard()` / `lb_code_issue()`（`api.php` 顶部，批 S2 抽出），改邮箱共用同一套阈值**——阈值只维护一份，别在调用点再写一遍 60 秒 / 10 条 / 20 条 |
 | `api.php` 的 `register` | 按模式校验邀请码或验证码；验证码校验在 INSERT 之前 |
 | `email_codes` 表 | 迁移 `2026-11-20_email_codes.sql`；只存 sha256、10 分钟、一次性 |
 | 前端 | `cloudRegisterModal`（按 `data-mode` 渲两套字段）、`registerSendCode`、`regLabel()` |
@@ -374,7 +374,7 @@
 | 位置 | 说明 |
 | --- | --- |
 | `lb_site_mail_cfg_load` / `_save`（`api/mailer.php`） | 站点级发信配置，存 `app_settings` 的 `site_mail_*` |
-| `lb_site_mail_send()` | **只给注册确认和找回密码用**，别接到提醒调度里。v268 起加 `$html` 参数（走 multipart，纯文本 part 仍在），站点邮件也能用 HTML 卡片 |
+| `lb_site_mail_send()` | **只给注册确认、找回密码、改邮箱验证码与邮箱变更通知用**，别接到提醒调度里。v268 起加 `$html` 参数（走 multipart，纯文本 part 仍在），站点邮件也能用 HTML 卡片。**事务性邮件（验证码 / 邮箱变更）刻意直发纯文本、不走模板**（批 S2）：模板是用户可编辑文案，安全码不该放在那里 |
 | `lb_site_mail_tpl_load` / `_save` / `_reset`（v268） | **站点邮件模板**：注册验证码 / 找回密码链接两封邮件的文案，**管理员一份、全站共用**，存 `app_settings` 的 `site_mail_tpl`。变量：`{验证码} {重置链接} {有效期} {站点名} {用户邮箱}`。**关键变量缺失直接拒绝保存**（验证码场景必须含 `{验证码}`、重置场景必须含 `{重置链接}`）——模板坏了等于全站收不到验证码 |
 | `lb_site_mail_tpl_render` / `_html_body`（v268） | 渲染模板 → 主题 / 纯文本正文 / HTML 卡片。正文文本一律转义；`{重置链接}` 在 HTML 卡片里是**可点链接**（只允许 http/https）。模板缺失或渲染异常 → 回落内置默认文案 |
 | `api.php` 的 `password_forgot` / `password_reset` | token 存 sha256、30 分钟、一次性；防枚举 |
@@ -458,13 +458,14 @@
 
 | 位置 | 说明 |
 | --- | --- |
-| `cloudAccountModal` | 账号资料弹窗：名称、邮箱、改密两段。**不是 `<form>`**，两个按钮各自 `data-act` |
-| `cloudDoSaveProfile` / `cloudDoChangePassword` | 分别读卡片里的字段，各自校验 |
-| `api.php` 的 `profile_save` | 名称 1–40 字、邮箱格式 + 唯一性；改邮箱不踢会话 |
+| `cloudAccountModal` | 账号资料弹窗：名称、邮箱、改密两段。**不是 `<form>`**，两个按钮各自 `data-act`。批 S2 起多一块 `.profile-verify`（当前密码 + 新邮箱验证码 + 发送按钮），**只在邮箱与 `cloud.user.email` 不同时展开**：只改昵称的人看不到、也不多点任何一步 |
+| `cloudDoSaveProfile` / `cloudSendEmailCode` / `cloudDoChangePassword` | 分别读卡片里的字段，各自校验。改邮箱时 `payload` 才带 `current_password` + `code`；`profile-send-code` 走 60 秒倒计时（照 `registerSendCode`） |
+| `api.php` 的 `profile_save` | **拆两条路**：邮箱没变 → 只 `UPDATE display_name`，不要求密码/验证码、不推进纪元；邮箱变了 → 唯一性 → `password_verify` 当前密码 → `lb_code_consume` 消费 `purpose='email_change'` 的码（顺序保证密码错不烧码）→ 事务内 UPDATE 并把 `session_epoch` +1 → 当前会话同步 `$_SESSION['epoch']`（本机不掉线、其它设备 401）→ 通知旧邮箱（站点邮件不可用只记 error_log，不阻塞） |
+| `api.php` 的 `email_change_code` | 把验证码发到**新邮箱**；与 `register_code` 共用限流与发码实现。站点邮件未配好时直接 400 |
 | `api.php` 的 `change_password` | 旧密码校验 + 新密码 ≥8 位 + `session_epoch` 递增（其他设备失效） |
 | 入口 | 三区左下角 `.su-card`（整卡可点）、设置页「资料」按钮 |
 
-测试：`verify-profile.py`(20)。
+测试：`verify-profile.py`(36)、`e2e/test-email-code.php`(31)。
 
 ## 9.6 用户管理改版（v248）
 
@@ -511,8 +512,9 @@
 | `repairBackup` | 导入时的清洗；不认识顶层键要原样带过（别退回白名单） |
 | 导出 | 全量 `JSON.stringify(state)`，设置页那个就是完整备份 |
 | **同步失败不切 landing（v317）** | `cloudSyncFromServer()` 里 4 处 `mode = 'landing'` 已全部去掉：同步失败停在 app 模式显示 `cloud.error` 与重试入口，不再渲染已废弃的旧首页。401 由 `handleCloudError` 走 `goHome()`。`cloudDoLogin` / `cloudDoRegister` 把 sync 移出主 try——否则同步失败会被报成「登录失败 / 注册失败」，而账号其实已经登上/建好 |
+| **每日快照（批 S1）** | `api/backup.php`：目录优先 `config.backup_dir` → 站点外同级 `lifeboard-backups` → 回退站点内 `api/../backups`。文件名 `日期-16hex.php`；**根内回退分支强制 AES-256-GCM**，密钥只取 `config.backup_key` / `config.mail_secret`，**禁止库内 `mail_secret_key`**，都没有则拒绝写盘。触发点只在 `api.php` 的 `case 'save'` / `case 'restore'` 成功后（全文件恰好两处，`test-backup.php` 有结构断言），cron 用 `tools/backup_now.php` |
 
-测试：`verify-import-keep`(13)、`e2e/test-backup.php`。
+测试：`verify-import-keep`(13)、`e2e/test-backup.php`(56)、`e2e/test-email-code.php`(31)。
 
 ---
 
@@ -747,3 +749,4 @@
 | 2026-12-13 | v332 | 9.4 / 1 / 3 / 3.4 / 4 / 5 / 7 / 9 / 10 / 11 / 14 | **阶段 3 收尾：两条 known-red 修完（v332）+ 工具口径修复 + 部署 v332，已知腐化清零**：①**两条 known-red 都是产品缺陷**（不是测试问题）——`habitPulse` 的 `ctrl`/`dot` 仍是 v1 选择器 `.habit-done` / `.hd-dot.today`，v2 卡是 `.hc-btn.yes.on` / `.hw-cell.is-today` → `pairs` 恒空、打卡无放大动效；`siteMailLoad`（`index.html:8588`，L0）拉完 `site_mail_status` 缺 `render()`，面板停在「正在读取…」。合并一笔 v332（21 点）。②**线上动效实测**：给 `Element.prototype.animate` 打桩，`target=1` 的卡打卡后同帧两次调用——`.hc-btn.yes.on → scale(1.06)`、`.hw-cell.is-done.is-today → scale(1.5)`，两处都命中。**踩坑**：多目标卡（pips `target` 2–6 / stepper `> 6`）点一次是 `slip`、`done` 仍 false，拿它测会误判「只修好一半」。③**全绿基线（阶段 3 第一次）**：`--full --jobs 1` 绿 **120** / 黄 0 / 红 0 / 已知 **0** / 3,277.6s / 退出码 0，`e2e-logs/20261213-130146/` 120 份（起跑可用内存 683 MB，未用 `--retry`）。**首跑 119 + 1 条 `verify-task-drawer` 时间窗假红**（`23:45 (now 1423)`）——穷举 1,440 分钟实测失败区间为 **23:30–23:59（30 个分钟值）**，跨 00:00 即恢复；第 20 条坑原记的「23:00–00:30」是保守估计。④**工具口径（`d81b828`，单独一笔）**——`gen_ai_context.py` 的 data-act 并入 `assets/ui/*.js`（**95 → 258**，ACTIONS 命中 258/258）、FACTS 行数改 `wc -l`（**14,310 → 14,309**）；`gen_contracts.py` 的源码索引纳入 ui（missing **135 → 34** = attrs 1 / id 3 / class 30，dead 0，valid 857 → **1,000**）。**口径变更不回溯**：v329–v331 按旧口径记录，跨口径不可相减。⑤**打包工具（`89219cb`）**——`FIXED` 补 15 个 js（tools / core / domain + ui×12）、新增出包自校验（解析 `index.html` 的本地 `<script src>`/`<link href>`，**17 条引用**逐个断言在包内，缺任一 → 删临时包 + 退出码 1）、出包打印清单 + sha256；并修正版本校验正则（v323 起 SW `VER` 已改纯数字，旧正则只认 `v331` 字面量 → **自 v323 起无法出包**）。反向测试（故意去掉 `assets/ui/water.js`）**退出码 1、打印缺失项、临时包已删**。⑥**部署 v331 → v332**（3 个文件，取值均为 `git show HEAD:` / zip 内条目）：`index.html` 696,578 `2e52dae4`、`service-worker.js` 4,606 `103415da`、`assets/ui/habit.js` 82,098 `6f367fe9`；线上 `APP_VERSION='v332'`、`VER='332'`、`CACHE` 派生。无痕首访 15 个 js **全 cache miss**、`caches.keys()` 只有 **`lifeboard-shell-v332`**；二次加载 **15/15 由 SW 返回**。通知路由页线上一次点通：5 面板 / 11 行板块 / 5 列表头 / 模板预览 103 字 / 28 张数据卡 / 无 pageerror。⑦**`index.html` 14,309 → 14,312**（`wc -l`）。本笔 numstat：`habit.js +5/−2`、`index.html +22/−19`、SW `+1/−1`、known-red `+7/−4`，合计 **+35/−26**。⑧**已知腐化 2 → 0**：`tools/e2e-known-red.txt` 两条已删，状态块注明「再红=回退，不是已知腐化」。⑨**提交**：产品笔 `50efd85`、工具笔 `d81b828`、打包笔 `89219cb`、文档笔（本笔）。**已部署 v332** | 会话：阶段 3 收尾 |
 | 2026-12-13 | 工具 | — | **测试口令脱敏 + 阶段 4 交接提示词**：6 个文件口令改环境变量（`.gitignore` 补 `.env` / `.env.local`）、新增 `docs/PROMPT-阶段4-统筹接手.md`；提交 638007d / 591e27e / 32bd4e3 | 会话：阶段 4 统筹 |
 | 2026-12-13 | 工具 | 9.0 / 9.3 / 9.7 / 12 / 14 | **阶段 4 批 C（工具补盲：零功能、零视觉、产品文件 0 改动、不 bump 版本）**：①新增 `tools/check_shell.py`——SW `ASSETS` 三条断言（必需 ⊆ ASSETS / 幽灵项 / 发布清单含官网与 iOS 图标），`html_asset_refs()` 从 `make_release.py` 原样迁入作唯一实现，出包侧反过来 import；CI 加一步 `python3 tools/check_shell.py`。②`_check_script.mjs` 扩到 15 个外链 JS 的语法校验（失败给 `文件:行:列`），data-act 取源改为 `index.html` ∪ 外链 JS：used 95→258、extra 174→11、missing 仍 0。③`check-doc-anchors.py` 的 ui 语料由硬编码清单改 `glob('assets/ui/*.js')`。④`impact.py` 新增 `--owners`（模块→类 / 跨模块共用类 / 无引用类三表）与共用类降权（`shared` 只按 main + 12 个 UI 模块判，core/tools/domain 单列归属不参与判定）。⑤安装器在 step 3 写 `app_settings.site_url`（`install_site_url()`，`INSERT IGNORE`，写失败不中断安装）。⑥安装器随机密钥改写 `mail_secret`、删掉零读取的 `app_key`、`write_config()` 返回类型改 `void`。⑦`FIXED` 补 `home.html` + `icons/apple-touch-icon-180.png`。新增 `e2e/test-site-url.php`(14 项)，`test-mailer.php` 扩 [9] 两条密钥来源（65 项）。 | 会话：阶段 4 批 C |
+| 2026-12-13 | 待发布（本地 v332 之上，**未 bump**） | 9.2 / 9.3 / 9.5 / 10 / 6.1 / 9 | **阶段 4 批 S1+S2（四条攻击面加固，后端为主）**：①**A2 备份**——`lb_backup_target()` 决定目录（`config.backup_dir` → 站点外同级 `lifeboard-backups` → 回退 `api/../backups`）；文件名 `YYYY-MM-DD-<16hex>.php`（不可枚举，prune/读取兼容旧命名与旧明文）；**回退分支 AES-256-GCM 加密**，密钥只取 `config.backup_key` / `config.mail_secret`，**没有就拒绝写盘**（禁止库内 `mail_secret_key`：密钥与密文同库等于白备）；触发点删掉 `api.php` 顶层的无条件调用，收敛到 `case 'save'` / `case 'restore'` 成功后（**全文件恰好两处**，`test-backup.php` 有结构断言）；新增 CLI `tools/backup_now.php` 给 cron。②**A3 SMTP**——`lb_mail_host_ok()` 解析 `DNS_A|DNS_AAAA` 并拒私网 / 保留 / CGNAT / IPv4-mapped（**空结果与 false 都拒**，`$ips` 参数只给单测传桩、不联网）；连接后用 `stream_socket_get_name` 按真实对端 IP 复查；host 或登录账号变更而授权码留空一律拒；`LB_MAIL_SECURES` 去掉 `none`（站点级硬编码数组同源收敛），存量 `none` 发送时强制 STARTTLS。③**A6 安装器**——`install.token` 文件门禁前置到 `session_start()` 之前（缺失直接 404 纯文本、连 `X-Powered-By` 都移除）；两部分 `catch` 按异常类型分派，`PDOException` 原文只进 `error_log`、页面给固定文案；`.gitignore` 补令牌。④**A4 改邮箱**——`profile_save` 拆两条路（只改昵称零额外要求；改邮箱要当前密码 + 新邮箱验证码）；新增 `email_change_code`；**限流与发码抽成 `lb_code_limit_guard` / `lb_code_issue` / `lb_code_find` / `lb_code_consume`，注册与改邮箱共用一套阈值（只在函数里维护一份）**；码的消费与 UPDATE 同事务，`session_epoch` +1 并同步当前会话；旧邮箱通知失败只记日志不阻塞；前端账号弹窗加 `.profile-verify`（仅邮箱真变化时展开）与 `profile-send-code`（`ACTIONS` 已注册）。⑤**新增测试开关** `LIFEBOARD_ACTIONS_ONLY`（只注册函数、不跑路由，供 `test-email-code.php` 用，线上不定义）。⑥**数字**——`test-backup.php` 31→56、`test-mailer.php` 62→90、新增 `test-email-code.php` 31、`verify-profile.py` 20→36；`--quick` 绿 15 / 0 / 0；`node _check_script.mjs` used **258→259** / defined 269→270 / missing **0**。⑦`docs/DEPLOY.md` 重写 §0 结构 / §4 安装（令牌）/ §6.1 nginx（`/backups/` deny）/ §8.1 快照 / §9 安全清单；`CONTRIBUTING.md` 与 PR 模板补 `install.token`。⑧三笔：S1 `0fcdbfb`（9 文件 +701/−92）→ S2（本笔）→ 文档（本笔）。**不 bump 版本、不出包、不推送、未部署** | 会话：阶段 4 批 S |
