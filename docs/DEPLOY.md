@@ -149,10 +149,23 @@ https://todo.example.com/install/
 
 点「完成安装」。安装器会：
 
-- 写入 `api/config.php`（数据库账号 + 随机 app_key）；
+- 写入 `api/config.php`（数据库账号 + **随机 `mail_secret`**，64 位十六进制）；
+- 往 `app_settings` 写一行 `site_url`（= 安装时的 `scheme://域名`，不含路径）；
+  **已存在则不覆盖**，重复提交/重装都不会改掉已有域名；
 - 创建第一个管理员（`is_admin=1`）；
 - 生成 **邀请码**，打开「注册」开关；
 - 写入 `install.lock`，锁定安装向导。
+
+> `site_url` 决定邮件里链接（重置密码等）用的域名。没有它时程序回落请求头
+> `Host`，等于让外部请求头决定链接域名。安装器写失败**不会中断安装**，完成页
+> 会提示一行；可稍后在「设置」里补，或手工
+> `INSERT INTO app_settings (k, v) VALUES ('site_url', 'https://你的域名');`。
+>
+> `mail_secret` 是授权码加密用的密钥。**老站（批 C 之前装的）不会自动获得**，
+> `api/config.php` 里没有这一项时仍用库内的 `mail_secret_key`（密钥与密文同库）。
+> 要收紧就手工在 `api/config.php` 里补 `'mail_secret' => '<64 位十六进制>'`，
+> 但**换密钥会让用户已存的授权码全部解不开**，须让用户重新填一次。
+> 生成方法：`php -r "echo bin2hex(random_bytes(32));"`
 
 ### 4.4 记下邀请码
 
@@ -606,6 +619,15 @@ cp -p index.html service-worker.js .bak/$STAMP/
 （线上版本看 `service-worker.js` 的 `VER`，或登录后看「设置 → 系统版本」）；且打包来源应是
 **已提交的 HEAD**——`make_release.py` 默认即从 HEAD 打包，想从工作区打包必须显式
 `--worktree`（工作区不干净会拒绝，`--allow-dirty` 才放行），防止并行会话的半成品混进包。
+
+打包前先跑一次 `python tools/check_shell.py`（批 C 起）：它校验「页面必需的 js/css/manifest/
+home.html」是否都在 SW 的 `ASSETS` 里、`ASSETS` 每项是否真实存在、发布清单是否含官网与 iOS 图标。
+漏一项的表现是线上某个资源 404（v331 前的白屏就是这个形态），而这个脚本能在出包前就红。
+
+> **官网随包发布**：发布清单含 `home.html` 与 `icons/apple-touch-icon-180.png`（批 C 补齐）。
+> `home.html` 与工作台同域，用户从登录页点站点名会跳过去（`goHome()`，本地 host 不跳）；
+> iOS「添加到主屏幕」的图标取的就是那张 180px PNG。这两个文件此前不在清单里，
+> 换机恢复/重装时会丢官网与 iOS 图标。
 
 只覆盖这两个文件，其余不动。
 
