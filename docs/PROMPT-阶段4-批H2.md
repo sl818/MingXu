@@ -133,8 +133,12 @@ token 化只动色值，28 条 `:focus-visible` 冲突的属性是 `border-radiu
 ### 7.3 三条口径修正
 
 1. **token 映射表按唯一名口径**：`theme-v2.css` 唯一 token 名 **88** 个，165 是"定义处次数"（明暗各一份）。
-2. **5 条 dark 覆盖规则批准删**（`task.css:196` 的 `.pill-st` 与 `:201–204` 的四个 `.prio-badge.p-*`，都在设 `--pc`）：前提是**暗色态**判据 1/2 零差异；若暗色出现差异，立即恢复并标阻塞。
-3. **`.tk-sub input:checked::after` 的 `#fff` 批准新增明暗同值 token** —— 前提是先用**暗色基线**证明该处当前计算值确实是 `#fff`（给证据：计算样式 dump 或像素取样）。若暗色下并非 `#fff`，则不能同值，按阻塞处理。
+2. **dark 覆盖：删 4 条、留 1 条（2026-12-14 16:50 修正）**
+   - **删** `task.css:201–204` 四个 `[data-theme="dark"] .prio-badge.p-*`（设 `--pc`）—— 前提是这四个优先级色的新 token 在 `theme-v2.css` 的 `[data-theme="dark"]` 块里有**等值**暗色值（`#7EA2FF` / `#6FD3A5` / `#F0B45A` / `#F08A82`）；暗色态判据 1/2 一旦有差异立即恢复并标阻塞。
+   - **留** `task.css:196` 的 `[data-theme="dark"] .pill-st{--pc:#7EA2FF}`：`.pill-st` 的基础规则因 `:focus-visible` 冲突被列入 28 条永久阻塞、留在 `app.css:2132`（`--pc:var(--action)`），所以这一条是 **`.pill-st` 默认态唯一的暗色来源**，删掉暗色会回落到明色蓝。改为**值 token 化**：`--pc:var(--task-pill-st)`，并在 `theme-v2.css` 的 `[data-theme="dark"]` 块新增 `--task-pill-st:#7EA2FF`（**只在 dark 块定义**，明色不使用，交付里注明）。
+   - **口径提醒**：`app.css:2138–2139` 还有 `.pill-st.doing` / `.pill-st.done` 的暗色覆盖（`#F08A82` / `#6FD3A5`），属于被阻塞的 `.pill-st` 家族，**本批不动**；判据 3 的"硬编码归零"只统计 `assets/ui/task.css`，交付里写明这个口径。
+   - **token 命名避开 `--pc` 语义**：`--pc` 是逐元素自定义属性（优先级色），新 token 是主题层全局变量，不要混用命名。
+3. **`.tk-sub input:checked::after` 的 `#fff` 批准新增明暗同值 token**（编号不变） —— 前提是先用**暗色基线**证明该处当前计算值确实是 `#fff`（给证据：计算样式 dump 或像素取样）。若暗色下并非 `#fff`，则不能同值，按阻塞处理。
 
 ### 7.4 工具收编范围扩大
 
@@ -142,6 +146,7 @@ token 化只动色值，28 条 `:focus-visible` 冲突的属性是 `border-radiu
 
 - **归属数据复用 `tools/impact.py --owners --json`**（批 C 建、H1 全程用），不要另起一套口径，避免两套漂移；
 - 退出码定义：`0` = 正常，`1` = 用法或数据错误（不需要 `impact.py` 的 2）。
+- **判据 2 的 dump 不必改**：现有 dump 取 75 个标准属性 + `:root` 自定义属性，不含元素级 `--pc`；但 `--pc` 的消费属性（`app.css:2133–2144` 的 `color` / `border-*-color` / `background`）都在 dump 里，token 值不等值必然在判据 2 暴露。**不要为此改 dump 或重拍基线**。
 
 ### 7.5 两条提醒
 
