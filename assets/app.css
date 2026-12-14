@@ -859,7 +859,6 @@ h1,h2,h3,h4,p{margin:0}
   display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;
   padding:6px 7px;border:0;border-radius:8px;background:transparent;cursor:pointer;
 }
-.bup-i:hover{background:var(--surface-2)}
 .bup-i .bd{width:5px;height:5px;border-radius:50%;flex:none;margin-top:6px;background:var(--prio)}
 .bup-i .bt{
   flex:1;min-width:0;font-size:11.5px;line-height:1.45;color:var(--text);
@@ -4150,12 +4149,9 @@ body.modal-open{overflow:hidden;}
 /* 设计稿里底部按钮不画分隔线，靠留白分段就够了 */
 /* 弹窗里的输入类：外轮廓会溢出到相邻的胶囊上，改用边框/下划线提示焦点。
    （全局那条 :focus-visible 保留给按钮、卡片这类可点控件） */
-.task-sheet .tk-title:focus-visible{ outline:none; border-bottom:2px solid var(--accent); }
-.task-sheet .tk-note:focus-visible{ outline:none; border-color:var(--accent); background:var(--surface); }
 .task-sheet .tk-p:focus-within{ border-color:var(--accent); background:var(--surface); }
 
 .task-sheet .modal-actions{border-top:0;padding-top:10px;margin-top:4px}
-.tk-fold summary:hover{color:var(--text)}
 .tk-fold summary .muted-sm{font-size:11px;color:var(--line-strong)}
 .tk-fold .form-grid{margin-top:2px}
 .tk-fold .hint{margin:10px 0 12px}

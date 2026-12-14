@@ -78,6 +78,7 @@
 .bup-g b{font-size:10.5px;font-weight:600;color:var(--text);letter-spacing:.02em;white-space:nowrap}
 .bup-g em{font-style:normal;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bup-g i{flex:1;height:1px;background:var(--line)}
+.bup-i:hover{background:var(--surface-2)}
 .bup-i .bmd{color:var(--muted);font-size:10px;margin-right:4px;font-variant-numeric:tabular-nums}
 .arch-zone .az-ico{font-size:18px;line-height:1;color:inherit;flex:none}
 .arch-zone .az-txt{text-align:left}
@@ -261,6 +262,8 @@
 .task-sheet input:focus-visible,
 .task-sheet select:focus-visible,
 .task-sheet textarea:focus-visible{ outline:none; }
+.task-sheet .tk-title:focus-visible{ outline:none; border-bottom:2px solid var(--accent); }
+.task-sheet .tk-note:focus-visible{ outline:none; border-color:var(--accent); background:var(--surface); }
 .tk-fold{border-top:1px solid var(--line);margin:0 0 4px}
 .tk-fold summary{
   display:flex;align-items:center;gap:8px;padding:11px 0;cursor:pointer;
@@ -269,6 +272,7 @@
 .tk-fold summary::-webkit-details-marker{display:none}
 .tk-fold summary::before{content:"▶";font-size:9px;transition:.16s;display:inline-block}
 .tk-fold[open] summary::before{transform:rotate(90deg)}
+.tk-fold summary:hover{color:var(--text)}
 .task-subs{display:flex;align-items:center;gap:7px;margin:-2px 0 6px}
 .task-subs span{font-size:11px;color:var(--muted);flex:none}
 .task-subs i{display:block;flex:1;max-width:76px;height:4px;border-radius:3px;background:var(--line);overflow:hidden}
