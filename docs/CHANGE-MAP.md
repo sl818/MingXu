@@ -144,6 +144,7 @@
 | `viewMoney` + `moneyOverviewView` / `moneyDebtsView` / `moneyBudgetView` / `moneyPlanView` / `moneyLogView` / `moneyToolsView` | 六个子页 |
 | `subTab` 字典 | 子页状态**不进 state**，进了就要改三处清洗，且两端会互相覆盖 |
 | `normalizeMoney` | `state.money` 的清洗；`due = 0` 表示没有具体还款日。**`clearedAt` 不在白名单里**——结清态一律看 `balance <= 0`，不要指望这个字段存活 |
+| `debts[]` 的债务级通知三字段 | **阶段 4 批 D-b（2026-12-14）**：`notify` / `notifyPlan` / `notifyNote` 已进白名单。写入端 `assets/ui/money.js:1235–1247`，消费端 `api/schedule.php:1150`（`?? true`，缺省即开）与 `:1182`（`notifyPlan.channels`）。清洗必须写 `notify: due > 0 ? d.notify !== false : false`——**用 `!!d.notify` 会把老数据的缺省洗成「关」**；无还款日时与写入端 `money.js:1239` 同口径强制关。`notifyPlan` 走 `sanitizeNotifyPlan()` 且**空数组必须保留**（v261：空 = 一个渠道都不走）。⚠️ `buildICS` 与 `api/ics.php` **都不读**债务级开关，ICS 两条路径仍是 money 级口径 |
 | `moneyDebtsSummaryHtml` | 债务页底部汇总；分母是初始总额，平均年化按余额加权 |
 | `moneyLogView` | 还款记录页。**v312**：日期跨年补年份——今年内仍 `MM-DD`，往年显示 `YY-MM-DD`（`25-06-05`），跨年行带 `.is-old`。列宽 **所有行统一 56px**（每行 `.mlog` 是独立网格，只给 `.is-old` 加宽会让债名错位） |
 | `moneyPlanView` 的多还列表 | **v312**：渲染前过滤 `ym` 不合法的记录。`normalizeMoney` 会把非法 `ym` 清洗成空串，但空串仍会渲染出一行「— ¥1500」幽灵行；模拟层按 `ym === 当月` 匹配，空串永不命中，所以**只是显示噪声，不动数据** |
@@ -182,9 +183,10 @@
 | `viewEssays` / `essayModal` / `saveEssayForm` | 随笔；正文是 `text` 字段 |
 | `viewMeds` / `medById` / `medScheduledCount` / `medScheduledFor` | 用药；用药清洗走 `migrateMeds`，没有单独的 `normalizeMeds` / `doseCount` |
 | `normalizeState`（`doses` 原样带过）/ `mergeStates`（`doses` 三层并集） | 用药合并单独写，不能和 `checks` 混在一起 |
+| `medStockUsed` / `takeDose` 的业务日期口径 | **阶段 4 批 D-b（2026-12-14）**：`takeDose` 写 `{at: 操作时刻, bizDate: 用户选的那天}`；`medStockUsed` 改按 `bizDate` 判：`biz > baseDay` 扣 / `biz == baseDay 且 at > base` 扣 / `biz < baseDay` 不扣 / `biz > today` 不扣（预记）。**存量无 `bizDate` → 回退按 `at`**（与改前逐字一致，不迁移全表）。`doses` 不加墓碑，撤销仍是 `undoDose` 的 delete |
 
 测试：`verify-med-page` / `verify-med-form` / `verify-med-card` / `verify-med-collapse`、
-`verify-stock-v31`、`verify-stockcheck-v40`。
+`verify-stock-v31`、`verify-stockcheck-v40`、`verify-dose-bizdate`（批 D-b，24 条）。
 
 ---
 

@@ -249,8 +249,12 @@ RECON_ONLY = {
 }
 
 # 静默跳过的标志：脚本里出现「跳过/未找到 + 依赖」但 exit 0，总闸据此把绿改黄。
+# 2026-12-14（阶段 4 批 D-b）：补 pdo_sqlite 那条。e2e/test-email-code.php:34 在
+# 缺扩展时输出「跳过：当前 PHP 没开 pdo_sqlite」并 exit 0，之前的元组里没有它，
+# 于是会被记成「假绿」——比假红更危险（闸门看起来干净，其实没测）。
 SKIP_HINTS = ('跳过：找不到', '跳过:找不到', '未找到 php', '未找到 PHP',
-              '跳过（找不到', 'PHP 缺失', 'php 不可用')
+              '跳过（找不到', 'PHP 缺失', 'php 不可用',
+              '跳过：当前 PHP 没开 pdo_sqlite')
 
 PASS_RE = re.compile(r'PASS\s+(\d+)\s*/\s*(\d+)')
 COUNT_RE = re.compile(r'(?:^|\s)(\d+)\s*/\s*(\d+)\s*(?:通过|passed|项)')
