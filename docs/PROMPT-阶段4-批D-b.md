@@ -31,7 +31,7 @@
 
 | 项 | 值 |
 |---|---|
-| HEAD | `9b6e5db`（以你开工时为准） |
+| HEAD | **以 `git log -1` 为准**（统筹每轮会提交协调文档，本文件写的 SHA 必然已过期，别把它当基线） |
 | `normalizeMoney` | `index.html:7373`；`debts` 白名单从 `:7379` 起（现为 `id/name/type/balance/start/apr/min/due/…`，**无 notify / notifyPlan / channels**） |
 | `notifyPlan` 清洗范式 | `core.js:384`（habits）、`:401`（tasks）——用 `sanitizeNotifyPlan()`，无此键不写 |
 | `medStockUsed` | `index.html:3978` |
@@ -44,14 +44,17 @@
 
 ### C1 · 债务级通知设置被白名单吃掉
 
-**现状**：`normalizeMoney` 的 `debts` 白名单只认 `id/name/type/balance/start/apr/min/due/note/u`。用户给某笔债务设的提醒（`notify` / `notifyPlan` / `channels`）在**每次同步后被 `normalizeState` 剥掉** —— 界面能设、设完一同步就没。
+**这条的前提我没能证实，交付 1 必须先证伪或证实它。**
 
-**做**：
-1. 白名单补 `notify` / `notifyPlan` / `channels`，清洗方式**复用 `sanitizeNotifyPlan()`**（照 `core.js:384` 的用法），不要另写一套；
-2. **三处同步都要过**：保存（表单）→ 合并（`core.js:282` 的 money 分支不动，只保证字段不被洗掉）→ 导入备份（`repairBackup` 经同一批 `normalize*`）；
-3. 表单侧确认这三个字段真的会被写进 state（现在可能只存在内存里没落库）。
+诊断评审表的原话是「`debts` 白名单缺 `notify` / `notifyPlan` / `channels`，债务级通知设置被 `normalizeMoney` 清洗」。但我核过三件事，与该表述**对不上**：
 
-**判据（造错必报）**：设一次债务提醒 → 立刻同步 → 刷新 → 提醒仍在；导出备份再导入 → 仍在；把白名单那行注释掉 → 必须红。
+1. `normalizeMoney`（`index.html:7373`）**已经保留 money 级提醒**：`out.notify` 在 `:7435` 一带由 `raw.notify` 构造（`time` + `before` 数组），并没有被吃掉；
+2. 债务提醒的实际写入点是 **`state.money.notify.time`**（`money-notify-save` handler，`index.html:14052`），不在每笔债务上；
+3. 全仓**找不到任何写入或读取 `debt.notify` / `debt.notifyPlan` / `debt.channels` 的代码**：`assets/ui/money.js` 里的 `notify` 是 toast 提示函数，不是字段；`assets/ui/notify.js` 里没有 `debts`。
+
+**所以交付 1 第一件事**：给出 grep 证据，回答"到底有没有债务级通知"——
+- 若**存在**（我漏了）：按原计划做，白名单补三字段、清洗复用 `sanitizeNotifyPlan()`、三处同步都过，判据为"设一次 → 同步 → 刷新 → 仍在；导出再导入仍在；注释白名单那行必红"；
+- 若**不存在**：**本批不做 C1**，把它写成"评审表 C1 表述需修正"交回给我（不要为了填满批次而加没人用的字段）。
 
 ### C5 · 补记/预记服药按"当前时刻"扣库存
 
@@ -74,7 +77,7 @@
 
 ## 2. 交付节奏（停两次）
 
-- **交付 1**：两项的范围与风险表 + 你对"三处同步里 debts 字段到底在哪一步被洗掉"的定位结论 → **停，等我批**。
+- **交付 1**：**C1 前提的 grep 证据**（有没有债务级通知的写入/读取）+ 两项的范围与风险表 → **停，等我批**。若 C1 前提不成立，交付 1 就只报 C5 与配额隔离。
 - **交付 2**：落地 + 自检 + 六条判据的反测试输出 → **停**。
 - **交付 3**：十项回报，**必须含 `--full --jobs 1`**（约 55 分钟）。数据通道批次，`--quick` 不足以作证。
 
