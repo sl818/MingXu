@@ -167,7 +167,13 @@ def main():
     theme2_path = os.path.join(ROOT, 'assets', 'theme-v2.css')
     if os.path.exists(theme2_path):
         theme2_css = load(theme2_path)
-    all_css = index + app_css + theme2_css + themes_css
+    # 阶段 4 批 H1（2026-12-14）：task 模块样式从 app.css 搬进 assets/ui/task.css。
+    # 与上面 v282 同理——不纳入扫描会把 FRONTEND.md 引用的 .board-shell / .task-view 等
+    # 判成「不存在」的假报错。用 glob 不硬编码：以后新增 assets/ui/*.css 自动进语料。
+    ui_css = ''
+    for p in sorted(glob.glob(os.path.join(ROOT, 'assets', 'ui', '*.css'))):
+        ui_css += load(p)
+    all_css = index + app_css + theme2_css + themes_css + ui_css
 
     # ACTIONS 键集合
     m = re.search(r'const ACTIONS = \{(.*?)\n  \};', index, re.S)
