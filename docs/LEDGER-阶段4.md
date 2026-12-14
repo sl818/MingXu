@@ -44,6 +44,9 @@
 - **D-c**（已登记，待排）：B4-2 ID 清洗 + 52 行引用修正。
 - **money 六子集仍云端为主**：debts 等删除同样会复活（R8），不在 9 类内，留后续批。
 - **墓碑 30 天清理未实现**：只落了字段与口径注释。
+- **债务级开关在 ICS 两处不读**（D-b 发现）：前端 `buildICS` 与 `api/ics.php:776` 只看 money 级 `notify.on`，只有 `api/schedule.php:1150` 读债务级 → 关掉某笔债后企微/邮件不发，但导出与订阅日历仍有条目。修需动 `api/ics.php`。
+- **`clearedAt` 死字段**：`money.js:1260` 写入、白名单无它、全仓无读取。
+- **新建债务默认渠道未勾**（D-b 附带发现）：`money.js:1196` 的"默认勾 wecom+browser"未生效，实测三项皆 false；既有 bug，未动。
 - **`test-email-code.php` 在 `--full` 下会假红**：当天配额被前一次全量跑掉后，配额断言取到 null（单独复跑 34/34）。需把配额测试与真实当日配额隔离，否则闸门长期带噪。
 
 - ~~`verify-ics-subscribe.py` 缺 `icalendar` 包~~ → **撤销**。这是**假红**：本机有两套 Python，PATH 上是 `versions/3.13.12`（无 playwright / icalendar），项目约定的 `envs/default` 两样都有。用正确解释器实测 **14 绿 / 0 黄 / 0 红**。pip 安装提议作废，规则写进 `MEMORY.md` 环境节与批 S 提示词。
