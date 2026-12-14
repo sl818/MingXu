@@ -334,6 +334,18 @@
       out.navOrder = Array.isArray(local.navOrder) ? local.navOrder.slice() : [];
       out.navOrderAt = lNAt;
     }
+    /* 今日页版式偏好：同 cardOrder，**整份覆盖 + At 比较，绝不按 id 并集**
+       （hidden 是「一份完整的隐藏清单」，并集会拼出两端交错的偏好）。
+       **必须深拷贝**：navOrder 能用 .slice() 是因为它是数组；todayLayout 是对象，
+       直接赋引用会让 out 与 local 共享 hidden/size，后续任何 mutate 都污染源对象。 */
+    const lTLAt = Number(local.todayLayoutAt) || 0;
+    const rTLAt = Number(remote.todayLayoutAt) || 0;
+    if (lTLAt > rTLAt) {
+      const src = (local.todayLayout && typeof local.todayLayout === 'object')
+        ? local.todayLayout : { hidden: [], size: {} };
+      out.todayLayout = JSON.parse(JSON.stringify(src));
+      out.todayLayoutAt = lTLAt;
+    }
 
     // 身体档案
     out.bodyProfile = Object.assign({}, remote.bodyProfile || {}, local.bodyProfile || {});
@@ -359,7 +371,7 @@
             normalizeChecks, normalizeSkips, normalizeCravings, normalizePacks,
             normalizeMoods, normalizeNotices, normalizeCountdowns, migrateState,
             notifyLogNorm, normalizeCardOrder, normalizeMoney, schedOf,
-            sanitizeNotifyPlan, normalizeNavOrder } = deps;
+            sanitizeNotifyPlan, normalizeNavOrder, normalizeTodayLayout } = deps;
     return function normalizeState(data) {
       /* ↓↓↓ 原 index.html:1542–1664 的函数体，逐字照搬 ↓↓↓ */
     if (!data || typeof data !== 'object' || !Array.isArray(data.habits) || !Array.isArray(data.tasks)) return null;
@@ -489,6 +501,10 @@
     data.moneyAt = Math.max(0, Math.round(Number(data.moneyAt) || 0));
     data.navOrder = normalizeNavOrder(data.navOrder);
     data.navOrderAt = Math.max(0, Math.round(Number(data.navOrderAt) || 0));
+    /* v-E1：今日页版式偏好（新顶层字段，五处同步之二）。脏值必须在这里归一，
+       否则 size 里的非法档位会被 E2 当成有效值读走。 */
+    data.todayLayout = normalizeTodayLayout(data.todayLayout);
+    data.todayLayoutAt = Math.max(0, Math.round(Number(data.todayLayoutAt) || 0));
     data.countdowns = normalizeCountdowns(data.countdowns);
     data.doses = isPlainObject(data.doses) ? data.doses : {};
     /* v304：站内通知流水（新顶层字段，三处同步之一）。老数据没有这个键 → 规范化成空流水 */
@@ -512,7 +528,7 @@
             normalizeBodyProfile, normalizeWeightRecord, normalizeEssayRecord, normalizeModules,
             normalizeChecks, normalizeCravings, normalizePacks, normalizeMoods, normalizeNotices,
             normalizeCountdowns, SCHEMA_VERSION, notifyLogNorm, normalizeCardOrder, normalizeMoney,
-            schedOf, sanitizeNotifyPlan, normalizeNavOrder } = deps;
+            schedOf, sanitizeNotifyPlan, normalizeNavOrder, normalizeTodayLayout } = deps;
     return function repairBackup(data) {
       /* ↓↓↓ 原 index.html:24012–24183 的函数体，逐字照搬 ↓↓↓ */
     const usedIds = new Set();
@@ -676,7 +692,11 @@
       money: normalizeMoney(data.money),
       moneyAt: Math.max(0, Math.round(Number(data.moneyAt) || 0)),
       navOrder: normalizeNavOrder(data.navOrder),
-      navOrderAt: Math.max(0, Math.round(Number(data.navOrderAt) || 0))
+      navOrderAt: Math.max(0, Math.round(Number(data.navOrderAt) || 0)),
+      /* v-E1：今日页版式偏好（五处同步之四）。显式列出优于只靠下面的兜底 ——
+         兜底只保证「不被删」，不保证被规范化。 */
+      todayLayout: normalizeTodayLayout(data.todayLayout),
+      todayLayoutAt: Math.max(0, Math.round(Number(data.todayLayoutAt) || 0))
     };
 
     /* 兜底：以后再加顶层字段也不会被这张表吃掉 */

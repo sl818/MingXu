@@ -425,6 +425,10 @@
          组间固定（记录在前、回顾在后），只允许组内调。 */
       navOrder: [],
       navOrderAt: 0,
+      /* 今日页版式偏好（阶段 4 批 E1）。E1 只落骨架，UI 不读不写；
+         顺序仍归 cardOrder / cardOrderAt，所以这里**只有 hidden / size**。 */
+      todayLayout: { hidden: [], size: {} },
+      todayLayoutAt: 0,
       /* 倒数日：只存一个日期 + 提醒档位，**不存「未来还是过去」**。
          今天是哪一天决定它往哪边数，存成状态明天就会不同步。 */
       countdowns: [],
@@ -1648,6 +1652,7 @@
     schedOf: schedOf,
     sanitizeNotifyPlan: sanitizeNotifyPlan,
     normalizeNavOrder: normalizeNavOrder,
+    normalizeTodayLayout: normalizeTodayLayout,
     /* repairBackup 新增的 7 个（其余 19 个 normalizeState 已注入，不重复写） */
     fmt: fmt,
     clamp: clamp,
@@ -5769,6 +5774,19 @@
     sync: function () { notifyLogSync(); }
   };
 
+  /* e2e 钩子（阶段 4 批 E1）：todayLayout 的归一 / 合并纯函数口。
+     E1 的 UI 不读不写这个字段，运行时用例只能从这里驱动；
+     与 v304 的 __lbNotifyLog 同构：不暴露 state 本身，也不参与产品逻辑。 */
+  window.__lbTodayLayout = {
+    norm: function (raw) { return normalizeTodayLayout(raw); },
+    merge: function (rLayout, rAt, lLayout, lAt) {
+      const out = mergeStates({ todayLayout: rLayout, todayLayoutAt: rAt },
+                              { todayLayout: lLayout, todayLayoutAt: lAt });
+      return { layout: out.todayLayout, at: out.todayLayoutAt };
+    },
+    snapshot: function () { return JSON.parse(JSON.stringify(state.todayLayout)); }
+  };
+
 
   /* ============================================================
      今日视图
@@ -5952,6 +5970,36 @@
     });
     return out.slice(0, 32);
   }
+
+  /* 今日页版式偏好（阶段 4 批 E1）：**只存偏好，不存「有哪些卡」**。
+     卡片清单永远由 TODAY_CARDS 决定 —— 这里丢了某个 id，最坏只是那张卡回到
+     默认显隐/尺寸，不会让卡片消失（与 cardOrder「只存顺序、不存集合」同一思路）。
+     schema 故意**不含 order**：顺序仍归 cardOrder / cardOrderAt（统筹裁定①，
+     不留恒空字段）。将来若改判由 todayLayout 接管顺序，须单独写
+     cardOrder → todayLayout.order 的迁移，不与编辑态混在一笔。
+     hidden 只做字符串去重、**不按 TODAY_CARD_IDS 白名单过滤**：白名单会让
+     「一端升级加了新卡、另一端是旧版本」时的相互规范化把有效设置抹掉。
+     size 只认 'compact' | 'wide'，其余丢弃。 */
+  function normalizeTodayLayout(raw) {
+    const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    const hidden = [];
+    if (Array.isArray(src.hidden)) {
+      src.hidden.forEach(function (id) {
+        if (typeof id !== 'string') return;
+        const v = id.trim();
+        if (v && hidden.indexOf(v) < 0) hidden.push(v);
+      });
+    }
+    const size = {};
+    if (src.size && typeof src.size === 'object' && !Array.isArray(src.size)) {
+      Object.keys(src.size).forEach(function (id) {
+        const v = src.size[id];
+        if (id && (v === 'compact' || v === 'wide')) size[id] = v;
+      });
+    }
+    return { hidden: hidden, size: size };
+  }
+
   /* 常驻卡的显示顺序：先按用户排过的，没排到的按 PINNED_IDS 原顺序补在后面。
      集合始终是全部的 known，所以「排到一半」也不会少卡。 */
   function orderedPinnedIds() {
