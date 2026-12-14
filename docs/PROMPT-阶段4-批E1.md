@@ -261,3 +261,64 @@
 ---
 
 *本文件由阶段 4 统筹会话于 2026-12-14 20:05 生成。行号与数字为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-14 21:35 · 交付 2 已放行，优先于上文冲突处）
+
+**交付 2 放行**（全量仍在跑，交付 3 待补）。统筹**只做静态核验**（未启动浏览器，避免与 `--full` 抢内存造假红），逐项实跑结果：
+
+| 项 | 你的报告 | 统筹重算 | 结论 |
+|---|---|---|---|
+| 三笔提交 | `52238db` / `52705d8` / `70b6f01` | 三笔齐、顺序正确；tracked 零改动 | 一致 |
+| 规模 | 5 文件 +680 / −56 | `git diff --stat 271af1e..HEAD` = **5 files, 680 insertions, 56 deletions** | 一致 |
+| 行数 | `index.html` 14,670 · `core.js` 744 · `viewToday` 156 行 | 14,670 / 744 / `viewToday` = **6586–6741（156 行）** | 一致 |
+| 判据 4 零 CSS | 0 | `git diff --name-only \| grep -c '\.css'` = **0** | 一致 |
+| 判据 1 | 16/16 HTML sha256 相同 | **独立逐文件 sha256：16/16 相同** | 一致 |
+| 判据 2 | 32/32 dump 相同（default + wide） | **独立逐文件 sha256：32/32 dump JSON 相同** | 一致 |
+| 五处同步 | 齐 | `seedState` :430–431 · `normalizeState` core.js:506–507 · `mergeStates` :341–347 · `repairBackup` :698–699 · `LB.bind` **:1655** | 齐 |
+| 裁定 7.1-3 深拷贝 | — | `core.js:346` = `JSON.parse(JSON.stringify(src))`，注释在 :339 说明为何不能用 `.slice()` | **满足** |
+| 裁定「不得删兜底」 | — | `repairBackup` 兜底仍在 **:702–706**；`:695` `navOrderAt` 已补逗号 | 满足 |
+| 裁定「不留恒空 order」 | — | `normalizeTodayLayout`（:5983）schema = `{hidden, size}`，**无 order**；注释写明将来迁移 `cardOrder → order` 单独一笔 | 满足 |
+| 注册表 | 7 卡 | `TODAY_CARDS`（:6576）7 条；`rule` 为 `kind:'deco'`；region `main`/`rail` | 一致 |
+| 造错 B | 16 份 HTML 全红 | `baseline vs err-b`：**HTML 0/16 相同** | 一致 |
+| 造错 E 第一版 | 两档都红 | `baseline vs err-e`：default **16/32 不同**、wide **19/32 不同** | 一致 |
+| 造错 E 第二版 | default 0 红 / wide 16 红 | `baseline vs err-e2`：**default 32/32 相同**、**wide 16 个 dump 全不同**（另 1 张 PNG 见 §8.1） | **精确复现** |
+| 复原复拍 | 绿 | `baseline vs after2`：HTML 16/16 + dump 32/32 相同 | 一致 |
+| 版本 | 未 bump | `?v=332` | 一致 |
+
+### 8.1 ⚠️ 统筹发现的新问题：wide 档 PNG 不稳定（你没报）
+
+- `baseline vs after`：**HTML 16/16 同、dump 32/32 同，但 `backfill-dark-wide.png` 与 `backfill-light-wide.png` 两张不同**；
+- `baseline vs after2`（复原复拍）：飘的换成 `backfill-dark-wide.png` + `empty-light-wide.png`。
+
+→ **wide 档的截图每次都可能不同，且飘的文件不固定**；dump 与 HTML 完全稳定。结论：**wide 档像素比对目前不能当判据**（会假红）。
+
+**交付 3 必须处理**：①定位原因（过渡中间帧 / `sticky` / 滚动条 / 字体渲染，给证据）；②二选一 —— 修取证脚本（延长轮询或注入 `*{transition:none!important}`）后复拍证明稳定，**或**明确写「wide 档 PNG 只作取证、不作判据，判据以 HTML + dump 为准」；③**不许改产品去消**（红线 3）。
+
+### 8.2 接受你对造错 E 的更正 —— 我的 §7 表述过头了
+
+你在 §7 核验表里看到的「只拍默认布局会让 `rail-remind` 的 dump 假绿」**不准确**，现更正为：
+
+> **漏检的是「只在某个布局下才生效的规则」与该布局下的派生几何，不是所有几何属性。** Chrome 对 `display:none` 子树**照旧返回计算值**（你实测 `.rail-card{width:211px}` 两档都红）。
+
+**要求不变**（dump + 截图仍必须拍 `default` + `wide` 两档），**造错 E 的方法改为**「改一条只在 `wide/flat/framed` 生效的规则」—— 你用 `.today-grid` 列宽 280→260 复现成功，正是这条。交付 3 的判据说明请按更正后的表述写。
+
+### 8.3 覆盖缺口：判据 1/2 不覆盖 hero 通知入口
+
+`shot-today-e1.py` 在抓取前**摘除 `.hero-nc-badge`**、并把 `.hero-nc-btn` 的 `aria-label` 归一为「通知中心」（脚本 :195–201）。统筹已核：baseline 的 **HTML 与 dump 里 `hero-nc-badge` 均为 0 命中** → 这部分输出（属 `heroNotifyEntryHtml()`，在 `renderTodayHero` 内）**不在判据 1/2 覆盖范围内**。
+
+E1 未改该函数，风险低；但**交付 3 必须写明这个缺口**，且 E2/E3 若动 hero 通知入口，必须补一条覆盖它的判据。
+
+### 8.4 统筹暂缓的一项核验
+
+`e2e/verify-today-layout.py`（174 行 / 6 节：五处静态 · 注册表静态 · 钩子与归一 · 合并口径 · 归一进真实 state · 导出→清空→导入）**我没有实跑** —— 你的 `--full` 正在跑，我启动浏览器会抢内存造出假红。静态部分我已核（五处同步、注册表、钩子、合并深拷贝、兜底未删）。**交付 3 请贴它的完整输出 + 解释器完整路径**，我会在全量结束后补跑复核。
+
+### 8.5 交付 3 追加清单
+
+1. `--full --jobs 1` 的**实际总数**（预期 126）、退出码、用时、日志目录；贴汇总行必须附解释器完整路径。
+2. 十项回报（终态数字 / 规模 / 判据 / 造错 / 登记表 / 文档 / 未解决项 / 与提示词不符处 / 提交号 / 给 E2 的建议）。
+3. §8.1 的 wide PNG 不稳定：原因 + 处理方式。
+4. §8.3 的 hero 通知入口覆盖缺口：写明。
+5. §8.2 的判据说明按更正后的表述写。
+6. 遗留照记：`todayVisible` 临时口径 · 39 条 CSS 阻塞 · `app.css` task 域残留 6 处 · 动效归位 · 今日页 701–1100px 通知入口缺口。
