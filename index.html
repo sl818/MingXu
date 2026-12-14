@@ -43,6 +43,9 @@
 })();
 </script>
 <link rel="stylesheet" href="assets/app.css?v=332">
+<!-- 阶段 4 批 H1：task 模块样式从 app.css 搬出。加载顺序必须 app.css → ui/task.css → theme-v2.css，
+     放到 theme-v2.css 之后会让暗色局部失效。 -->
+<link rel="stylesheet" href="assets/ui/task.css?v=332">
 
 
 
