@@ -203,9 +203,60 @@
 
 ---
 
-## 7. 统筹裁定（交付 1 后由统筹填入，优先于上文冲突处）
+## 7. 统筹裁定（2026-12-14 20:20 · 交付 1 已放行，优先于上文冲突处）
 
-*（待填）*
+**交付 1 放行，进交付 2。** 统筹独立重算（脚本/命令实跑，非采信自报）：
+
+| 项 | 你的报告 | 统筹重算 | 结论 |
+|---|---|---|---|
+| 结构映射 | 7 卡 + 骨架 | 逐行核：`backfill-bar` 6557–6561 · `hero` 6564–6585 · 打卡 head 6589–6599 + `habitHtml` 6600 · 待办 6602 + 6603 · `quick-form` 6605–6608 · `today-rule` 6610 · `today-lower` 6611–6614 · `aside` 6616 / `railRemindHtml` 6617 / `rail-sync` 6618 / `</aside>` 6619 / `</div>` 6620 | 全部吻合 |
+| e2e 触及面 | 口径 A = 14，真实结构性依赖 13 | 复跑 = 14；`verify-batch2.py:190` 的 `today-col` 命中确实来自 `[data-act="today-collapse"]` → **假命中成立** | 一致 |
+| 结构性依赖扫描 | 0 命中 | 复跑（`today-col >` / `today-grid >` / `today-lower >` / `.rail >` / `:nth-child` / `:first-child` / `:last-child`）= **0 命中** | 一致 |
+| `.rail{display:none}` | `app.css:3159` | :3159 精确命中；`wide/flat/framed` 下 `.rail{display:flex}` 与 `.today-lower .week-panel{display:none}`（:3166）成立 | **你的新发现成立** |
+| `updateSyncIndicator` | :1992–2048（:1994 取元素、:2042–2046 写内容） | :1992 起、:1994 `getElementById('rail-sync')` | 一致 |
+| `seedState` 插入锚点 | :427 `navOrderAt: 0,` 之后 | :426 `navOrder: []` · :427 `navOrderAt: 0,` · :428 倒数日注释 | 一致 |
+| merge 插入锚点 | navOrder 块 :329–336 之后 | 注释 :330 · `lNAt` :331 · `}` :336 | 一致 |
+| repair 插入锚点 | out 表 :650，navOrder :678–679，`};` :680 | :678 `navOrder:` · :679 `navOrderAt:`（**无逗号**）· :680 `};` | 一致 |
+| `e2e/shots/` 不入库 | 是 | `.gitignore:3` = `e2e/shots/` | 一致 |
+| `shot-task-h1.py` 参数 | 75 属性 dump + `LAUNCH_ARGS` | `LAUNCH_ARGS` 在 :54，`launch(args=LAUNCH_ARGS)` 在 :225 | 一致 |
+| `e2e/*.py` 计数 | 181（记忆记 178） | **181** | 一致（记忆由统筹订正） |
+
+### 7.1 五条取舍裁定
+
+1. **`todayLayout` 不带 `order` —— 采纳。** E1 schema 定为 `{ hidden: [], size: {} }` + 顶层 `todayLayoutAt`。你的理由成立：E1 是零行为变化批、`cardOrder` 已被 `verify-card-sort`（27 断言）覆盖、再加一个恒空 `order` 等于双源真相。
+   **附条件**：①E1 **不得预留 `order` 键**（预留就是恒空字段）；②将来 E2 若改判由 `todayLayout` 接管顺序，必须写 `cardOrder → todayLayout.order` 的**迁移**，且**单独一笔提交**，不与 E2 的编辑态混。
+2. **独立 `todayLayoutAt` —— 采纳。** 与 `cardOrderAt` / `navOrderAt` 完全同构，合并靠 `At` 比较。
+3. **合并口径：整份覆盖 + `At` 比较、禁并集、无例外 —— 采纳。**
+   **追加一条**：`out.todayLayout` 必须**深拷贝**（`JSON.parse(JSON.stringify(...))` 或逐键 clone）。`navOrder` 用 `.slice()` 是因为它是数组；`todayLayout` 是对象，直接引用 `local` 会让 `out` 与 `local` 共享引用，后续任何 mutate 都会污染源对象。
+4. **渲染签名 `render(ctx)` —— 采纳。** 你的 18 个局部量清单是对的，零参形式会让各卡重算 `dayStats()` / `pendingTasks()`，既重复又可能不一致。
+   **追加两条**：①`ctx` 的键清单要在交付 2 里列出并写进代码注释（下一个接手者只看注册表是看不出依赖的）；②`weekPanel()` / `moodPanel` / `railRemindHtml()` 在各自 `render(ctx)` 内做薄包装即可，不必改这三个既有函数。
+5. **卡片 id 约定 —— 采纳**（kebab-case · 永久不改名 · 不得等于任何 CSS 类名 · 新增只 append）。`rule` 归 `kind: 'deco'`，E2 编辑态按 `kind` 过滤而非 id 白名单 —— 你的判断对。
+
+### 7.2 你请裁定的三处
+
+1. **E1 不带 `order`** → 采纳，见 §7.1-1。
+2. **登记粒度 7 卡（标题 + 卡体同卡）—— 认可。** 骨架 4 块不登记：`backfill-bar`（固定输出、**E2 也不给开关**）、`today-grid` / `today-col` / `aside` 外壳、`#rail-sync`（两段式语义，硬登记会破坏「一次渲染 = 遍历」）。
+   **追加**：骨架「为什么固定输出」的理由要写进交付 2 的代码注释，否则 E2 会有人把它当漏登记的卡片补进去。
+3. **判据 1/2 的布局口径 —— 同意**：HTML 逐字节只拍默认布局（布局不改 DOM）；**dump + 截图必须拍 `default` + `wide` 两档**。
+   **追加造错 E（必做）**：故意改坏 `rail-remind` 的渲染 → **`wide` 档必须红**（默认档可能不红）。这一条正是用来证明「两档都拍」不是多余的 —— 你 §4-5 发现的 `display:none` 只有在造错时才能证明判据真的有效。
+
+### 7.3 交付 2 的追加要求
+
+- **`--full` 总数会变**：新增 `e2e/verify-today-layout.py` 进闸门 → 基线 **125 + 1 = 126**；若再加第二个 `verify-` 则 127。交付 3 **必须写明实际总数**，不要写 125。
+- `e2e/shot-today-e1.py` 是 `shot-` 前缀，**不进闸门**（只取证）；`e2e/shots/` 已 gitignore，基线不入库 ✓。
+- **B5 给 `core.js:679` 补逗号属必要改动，认可**；但**不得删 :682–686 的兜底**（显式列出 + 兜底并存，两层都留）。
+- 判据 3 的测试钩子 `window.__lbTodayLayout` 认可（与 v304 `window.__lbNotifyLog` 同构）。
+- **造错 A 必须真的能红**：建议先在真实合并路径上跑一次「`mergeStates` 未处理 `todayLayout`」确认 local-only 真的丢了，再用单测断言锁住。
+- 三笔提交顺序按你给的：①注册表 + 遍历渲染 ②`todayLayout` + 五处同步 ③文档。
+
+### 7.4 提示词两处精度订正（不影响结论）
+
+- §4.1 写的 `cardOrder` 写入 `:12749 / :12755` 指的是 **`cardOrderAt = Date.now()`** 两行；`cardOrder = …` 在 **:12748 / :12754**。同一分支，不算错，但你核得对。
+- §1.2 写的 `#rail-sync` 由 `:1994 / :2044 / :2046` 填充不够精确 —— 实际全部在 `updateSyncIndicator()` **:1992–2048** 内（:1994 取元素、:2002 隐藏、:2042–2046 写 `hidden`/`className`/`innerHTML`）。
+
+### 7.5 记忆项订正（统筹侧处理，你不用动）
+
+`e2e/*.py` 实测 **181** 个（长期记忆记的 178 已过期），由统筹更新 `MEMORY.md`。
 
 ---
 
