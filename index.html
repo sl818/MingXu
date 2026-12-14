@@ -6430,6 +6430,111 @@
     '</section>';
   }
 
+  /* ============================================================
+     今日页卡片注册表（阶段 4 批 E1）
+     ------------------------------------------------------------
+     · id：永久稳定，不得随文案/顺序变化，也不得等于任何 CSS 类名
+       （否则会和 .today-grid 这类样式选择器耦死）。新增卡片只 append，
+       不改既有 id 与顺序 —— 改名等于把用户的版式设置静默作废。
+     · kind：'card' 参与 E2 的排序/显隐/尺寸；'deco' 是纯装饰分隔线，
+       E2 按 kind 过滤，不给开关。
+     · region：'main' 进 .today-col，'rail' 进 aside.rail。
+     · render(ctx)：只拼接，不读 state、不算派生。补记模式 / 空状态 / 折叠
+       这类条件都在 render 内部判断 —— 注册表只表达「有哪些卡、什么顺序」，
+       不是 if 树；这样以后再补一张卡才只需要登记一次。
+     · 骨架不进注册表：补记提示条（理由见 viewToday 内注释）、.today-grid /
+       .today-col / aside 外壳、以及 #rail-sync 空壳。
+     · ctx 由 viewToday() 算一次再传进来，共 18 个键：
+       d, isToday, st, pct, dd, streak, pend, doneToday, visibleHabits,
+       pinned, pinnedIds, others, habitHtml, habitMeta, taskHtml, mood,
+       moodPanel, sub。
+     ============================================================ */
+  function renderTodayHero(ctx) {
+    const isToday = ctx.isToday, dd = ctx.dd, st = ctx.st, sub = ctx.sub;
+    const streak = ctx.streak, pend = ctx.pend, pct = ctx.pct;
+    return '<section class="hero">' +
+      '<div class="hero-main">' +
+        '<div class="hero-date">' +
+          '<button class="hero-arrow" data-act="date-shift" data-delta="-1" aria-label="前一天">‹</button>' +
+          '<span>' + dd.getFullYear() + ' 年 ' + (dd.getMonth() + 1) + ' 月 ' + dd.getDate() + ' 日 · 星期' + WEEK_CN[dd.getDay()] + '</span>' +
+          '<button class="hero-arrow" data-act="date-shift" data-delta="1" aria-label="后一天"' + (isToday ? ' disabled' : '') + '>›</button>' +
+          (isToday ? '<span class="hero-tag">今天</span>' : '<button class="hero-today" data-act="date-today">回到今天</button>') +
+        '</div>' +
+        '<h1>' + (isToday ? greet() : '补记') + ' · 完成 ' + st.done + '/' + st.total + ' 项</h1>' +
+        '<p>' + esc(sub) + '</p>' +
+        '<div class="hero-chips">' +
+          '<span>🔥 连续达标 ' + streak + ' 天</span>' +
+          '<span>📋 待办 ' + pend.length + ' 条</span>' +
+        '</div>' +
+      '</div>' +
+      heroWeekPanel() +
+      '<div class="hero-ring">' + ring(st.ratio, 116, 8, '#d8b25f', 'rgba(246,240,227,.14)') +
+        '<div class="hero-pct"><b>' + pct + '%</b><small><span class="pct-long">' + (isToday ? '今日完成度' : '当日完成度') + '</span><span class="pct-short">' + (isToday ? '今日完成' : '当日完成') + '</span></small></div>' +
+      '</div>' +
+      /* v305：通知中心入口（窄屏专用，网格 "date nc" 区域；PC 由 CSS 隐藏） */
+      heroNotifyEntryHtml() +
+    '</section>';
+  }
+
+  function renderTodayHabits(ctx) {
+    const isToday = ctx.isToday, habitMeta = ctx.habitMeta;
+    const visibleHabits = ctx.visibleHabits, pinned = ctx.pinned;
+    /* 标题不能放进 .muted-sm —— 那层灰字会被继承过来，浅色皮肤下只有 2.4-3.8 的对比度。
+       结构上分开放，颜色走 .btn 自己的规则（皮肤里已经给到 --text）。 */
+    return '<div class="section-head"><h2>' + (isToday ? '今日打卡' : '当日打卡') + '</h2>' +
+      '<span class="muted-sm sec-meta">' + habitMeta + (isToday ? '' : ' · 补记模式') + '</span>' +
+      (visibleHabits.length && pinned.length
+        ? '<span class="sec-acts">' +
+            (cardSortMode
+              ? '<button type="button" class="btn sm" data-act="card-sort-reset">恢复默认</button>' +
+                '<button type="button" class="btn primary sm" data-act="card-sort">完成</button>'
+              : '<button type="button" class="btn sm sort-btn" data-act="card-sort">排序</button>') +
+          '</span>'
+        : '') +
+      '</div>' +
+      ctx.habitHtml;
+  }
+
+  function renderTodayTasks(ctx) {
+    const isToday = ctx.isToday, pend = ctx.pend;
+    return '<div class="section-head"><h2>' + (isToday ? '今日待办' : '当日待办') + '</h2><span class="muted-sm">' + pend.length + ' 条未完成</span></div>' +
+      '<div class="task-list">' + ctx.taskHtml + '</div>';
+  }
+
+  function renderTodayQuickAdd(ctx) {
+    return '<form class="quick-add" id="quick-form">' +
+      '<input name="title" maxlength="80" autocomplete="off" placeholder="＋ 添加一条' + (ctx.isToday ? '今日' : '当天') + '待办，回车保存">' +
+      '<button class="btn primary" type="submit">添加</button>' +
+    '</form>';
+  }
+
+  function renderTodayRule() {
+    return '<div class="today-rule" aria-hidden="true"></div>';
+  }
+
+  /* 薄包装：weekPanel() 与 moodPanel 都不改，只负责套上 .today-lower 容器。 */
+  function renderTodayLower(ctx) {
+    return '<div class="today-lower">' +
+      weekPanel() +
+      ctx.moodPanel +
+    '</div>';
+  }
+
+  /* 薄包装：不碰 railRemindHtml() 本身。 */
+  function renderTodayRailRemind() {
+    return railRemindHtml();
+  }
+
+  const TODAY_CARDS = [
+    { id: 'hero', region: 'main', kind: 'card', render: renderTodayHero },
+    { id: 'habits', region: 'main', kind: 'card', render: renderTodayHabits },
+    { id: 'tasks', region: 'main', kind: 'card', render: renderTodayTasks },
+    { id: 'quick-add', region: 'main', kind: 'card', render: renderTodayQuickAdd },
+    { id: 'rule', region: 'main', kind: 'deco', render: renderTodayRule },
+    { id: 'week-mood', region: 'main', kind: 'card', render: renderTodayLower },
+    { id: 'rail-remind', region: 'rail', kind: 'card', render: renderTodayRailRemind }
+  ];
+
   function viewToday() {
     const d = selectedDate;
     const isToday = d === todayStr();
@@ -6552,7 +6657,22 @@
         '<p class="mood-hint">' + (mood ? '点一次已选状态可以取消。' : '记录每天的心情，回看时会很有意义。') + '</p>' +
       '</section>';
 
+    /* 派生值只算一次；注册表里的 render 全部只读 ctx（18 个键见上方注释）。 */
+    const ctx = {
+      d: d, isToday: isToday, st: st, pct: pct, dd: dd, streak: streak,
+      pend: pend, doneToday: doneToday, visibleHabits: visibleHabits,
+      pinned: pinned, pinnedIds: pinnedIds, others: others, habitHtml: habitHtml,
+      habitMeta: habitMeta, taskHtml: taskHtml, mood: mood, moodPanel: moodPanel, sub: sub
+    };
+    function renderRegion(region) {
+      return TODAY_CARDS.filter(function (c) { return c.region === region; })
+        .map(function (c) { return c.render(ctx); }).join('');
+    }
+
     return '' +
+      /* 补记提示条：**固定输出、不进 TODAY_CARDS**。它是「正在补记哪一天」的唯一
+         提示，且位于 .today-grid 之外；若登记成卡片并允许 E2 隐藏，用户会失去日期
+         上下文（功能性隐患）。这不是漏登记。 */
       (isToday ? '' :
         '<div class="backfill-bar">' +
           '<span class="backfill-ico">📝</span>' +
@@ -6561,60 +6681,12 @@
         '</div>') +
       '<div class="today-grid">' +
       '<div class="today-col">' +
-        '<section class="hero">' +
-          '<div class="hero-main">' +
-            '<div class="hero-date">' +
-              '<button class="hero-arrow" data-act="date-shift" data-delta="-1" aria-label="前一天">‹</button>' +
-              '<span>' + dd.getFullYear() + ' 年 ' + (dd.getMonth() + 1) + ' 月 ' + dd.getDate() + ' 日 · 星期' + WEEK_CN[dd.getDay()] + '</span>' +
-              '<button class="hero-arrow" data-act="date-shift" data-delta="1" aria-label="后一天"' + (isToday ? ' disabled' : '') + '>›</button>' +
-              (isToday ? '<span class="hero-tag">今天</span>' : '<button class="hero-today" data-act="date-today">回到今天</button>') +
-            '</div>' +
-            '<h1>' + (isToday ? greet() : '补记') + ' · 完成 ' + st.done + '/' + st.total + ' 项</h1>' +
-            '<p>' + esc(sub) + '</p>' +
-            '<div class="hero-chips">' +
-              '<span>🔥 连续达标 ' + streak + ' 天</span>' +
-              '<span>📋 待办 ' + pend.length + ' 条</span>' +
-            '</div>' +
-          '</div>' +
-          heroWeekPanel() +
-          '<div class="hero-ring">' + ring(st.ratio, 116, 8, '#d8b25f', 'rgba(246,240,227,.14)') +
-            '<div class="hero-pct"><b>' + pct + '%</b><small><span class="pct-long">' + (isToday ? '今日完成度' : '当日完成度') + '</span><span class="pct-short">' + (isToday ? '今日完成' : '当日完成') + '</span></small></div>' +
-          '</div>' +
-          /* v305：通知中心入口（窄屏专用，网格 "date nc" 区域；PC 由 CSS 隐藏） */
-          heroNotifyEntryHtml() +
-        '</section>' +
-
-        /* 按钮不能放进 .muted-sm —— 那层灰字会被继承过来，浅色皮肤下只有 2.4-3.8 的对比度。
-   结构上分开放，颜色走 .btn 自己的规则（皮肤里已经给到 --text）。 */
-'<div class="section-head"><h2>' + (isToday ? '今日打卡' : '当日打卡') + '</h2>' +
-          '<span class="muted-sm sec-meta">' + habitMeta + (isToday ? '' : ' · 补记模式') + '</span>' +
-          (visibleHabits.length && pinned.length
-            ? '<span class="sec-acts">' +
-                (cardSortMode
-                  ? '<button type="button" class="btn sm" data-act="card-sort-reset">恢复默认</button>' +
-                    '<button type="button" class="btn primary sm" data-act="card-sort">完成</button>'
-                  : '<button type="button" class="btn sm sort-btn" data-act="card-sort">排序</button>') +
-              '</span>'
-            : '') +
-          '</div>' +
-        habitHtml +
-
-        '<div class="section-head"><h2>' + (isToday ? '今日待办' : '当日待办') + '</h2><span class="muted-sm">' + pend.length + ' 条未完成</span></div>' +
-        '<div class="task-list">' + taskHtml + '</div>' +
-
-        '<form class="quick-add" id="quick-form">' +
-          '<input name="title" maxlength="80" autocomplete="off" placeholder="＋ 添加一条' + (isToday ? '今日' : '当天') + '待办，回车保存">' +
-          '<button class="btn primary" type="submit">添加</button>' +
-        '</form>' +
-
-        '<div class="today-rule" aria-hidden="true"></div>' +
-        '<div class="today-lower">' +
-          weekPanel() +
-          moodPanel +
-        '</div>' +
+        renderRegion('main') +
       '</div>' +
       '<aside class="rail">' +
-        railRemindHtml() +
+        renderRegion('rail') +
+        /* #rail-sync 是同步状态指示灯的空壳，内容由 updateSyncIndicator()
+           （:1992–2048）在渲染后异步填充 —— 没有渲染入口可登记，不是卡片。 */
         '<div class="rail-sync" id="rail-sync"></div>' +
       '</aside>' +
       '</div>';
