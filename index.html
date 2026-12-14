@@ -3974,11 +3974,20 @@
     const n = Number(v);
     return (isFinite(n) && n >= 0) ? n : null;
   }
-  /* 基线之后已服的累计剂量（含按需记录）。撤销会删掉记录，所以余量会自动退回。 */
+  /* 基线之后已服的累计剂量（含按需记录）。撤销会删掉记录，所以余量会自动退回。
+     阶段 4 批 D-b：改按「业务发生日期」判定，at 退为同日内的比较依据。
+       · 业务日期 > 基线本地日期 → 扣
+       · 业务日期 == 基线本地日期 且 at > 基线时刻 → 扣（同日按时刻，与改前一致）
+       · 业务日期 < 基线本地日期 → 不扣（补记基线之前那天的药，基线里已经算过了）
+       · 业务日期 > 今天 → 不扣（预记，尚未发生）
+       · 存量老记录没有 bizDate → 回退按 at（与改前完全一致，不迁移全表） */
   function medStockUsed(med) {
     const base = medStockBaseAtMs(med);
     const per = Math.max(0.01, Number(med.doseAmount) || 1);
     const doses = state.doses || {};
+    /* 基线登记的本地日期，fmt 与 todayStr 同一口径（tools.js:10） */
+    const baseDay = base > 0 ? fmt(new Date(base)) : '';
+    const today = todayStr();
     let n = 0;
     Object.keys(doses).forEach(function (d) {
       const day = doses[d] && doses[d][med.id];
@@ -3986,8 +3995,20 @@
       Object.keys(day).forEach(function (slot) {
         const e = day[slot];
         if (!e || !e.at) return;
-        const t = new Date(e.at).getTime();
-        if (isNaN(t) || t <= base) return;
+        /* 复用 tsNum（index.html:611）：Number 失败回落 Date.parse，
+           ISO 字符串不能自己写 Number() —— 批 D-a 在这里踩过 */
+        const t = tsNum(e.at);
+        if (!t) return;
+        const biz = (typeof e.bizDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.bizDate))
+          ? e.bizDate : '';
+        if (!biz) {
+          /* 存量：回退按操作时刻，与改前逐字一致 */
+          if (t <= base) return;
+        } else {
+          if (biz > today) return;                              /* 预记不扣 */
+          if (baseDay && biz < baseDay) return;                 /* 早于基线日不扣 */
+          if (baseDay && biz === baseDay && t <= base) return;  /* 同日按时刻 */
+        }
         n += per;
       });
     });
@@ -4055,7 +4076,12 @@
     if (!state.doses[d][medId]) state.doses[d][medId] = {};
     if (state.doses[d][medId][slot]) return false;
     /* 库存不再在这里改：余量由「基线 − 记录」实时算出来，避免绝对数被写歪 */
-    state.doses[d][medId][slot] = { at: new Date().toISOString() };
+    /* 阶段 4 批 D-b：bizDate = 业务发生日期（用户选的那天），at 保留为「操作时刻」。
+       库存比较改按 bizDate 判（medStockUsed），否则补记昨天的药会按「现在」扣、
+       预记明天的药会立即扣。存量老记录没有 bizDate → medStockUsed 回退用 at。 */
+    const rec = { at: new Date().toISOString() };
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) rec.bizDate = String(d);
+    state.doses[d][medId][slot] = rec;
     logMed(medId, slot, 1, d);
     save();
     return true;
