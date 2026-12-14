@@ -1,0 +1,210 @@
+# 阶段 4 批 E1 · 今日页卡片注册表（第 1 段：基底 / 结构）
+
+> 2026-12-14 20:05 · 统筹出稿。**H2 已结项（19:12）**，本批是阶段 4 第 8 段。
+> 顺序硬约束：`A0 → C → S → D-a → D-b → H1 → H2 → **E1** → E2 → E3 → F1 → F2 → G`。
+> **本文件里的行号与数字是统筹 20:00 实测的快照，动手前一律重新 `grep -n` 核实**（红线 8）。
+
+---
+
+## 0. 你是谁 / 本批只做三件
+
+你是**本批的执行会话**：按本提示词落地、自检、回报十项。**不改提示词范围外的文件、不自行决定排期、不填自己的提交 SHA 进台账**（统筹填）。
+
+### 0.1 本批只做三件
+
+1. **建 `TODAY_CARDS` 注册表**，把 `viewToday()` 现有的卡片**原样登记**（登记 = 记 id + 渲染入口，**不得改动任何 DOM 输出**）。
+2. **`viewToday()` 改为遍历清单渲染** —— 本批**唯一的高风险替换点**，改后输出必须与改前**逐字节一致**。
+3. **新增顶层字段 `state.todayLayout` 并做同步**（实际要改**五处**，见 §6.3），字段**只落骨架与默认值、本批不读**（读它属 E2）。
+
+### 0.2 本批不做（越界即打回）
+
+- **零 CSS**：不建 `assets/ui/today.css`（E2 才建）、不改 `assets/app.css`、不改 `assets/theme-v2.css`、不加任何类名或样式、不动 H2 的 5 个 token。
+- **零用户可见行为变化**：不做排序 / 显隐 / 尺寸 UI（E2）、不做版式（E2）、不做天气卡（E2）、不做视觉细化（E3）。
+- **不动** `todayVisible()`（index.html:4168，v264 起的临时口径「一律列出」）、**不动** `cardOrder` / `cardOrderAt` 的既有排序行为、**不动** 39 条 CSS 阻塞、**不动** `assets/ui/task.css`。
+- **不 bump 版本**（阶段 4 全程不 bump，沿用 `?v=332`）、**不出包、不推送、不部署、不装 MySQL**。
+- **不动**工作区 108 个历史未跟踪项（`deploy-v248/`、`docs/images/`、`_shots/`、`.preview-shots/`、`HANDOFF.md`、`docs/PROMPT-阶段2-批*.md` 等），**不归置、不入库**。
+
+### 0.3 收益与风险（为什么这一批要小心）
+
+- 收益：以后加卡片**只登记一次**，入口不随卡片数膨胀。阶段 4 唯一「越晚越贵」的功能项。
+- 风险一：`viewToday()` 是**一次性结构替换**，包裹层或顺序只要变一个字，14 个 e2e 脚本的选择器就可能失效。
+- 风险二：**顶层字段同步漏一处就是静默丢数据**（详见 §6.3 的实测口径 —— 与旧文档说的不完全一样，以本文件为准）。
+
+---
+
+## 1. 交付 1（先做，停一次等我批）
+
+**不要写产品代码。** 交付 1 只交下面四块，然后**停下等批**：
+
+### 1.1 范围与风险表
+
+逐块列出：改哪个文件 / 哪个函数 / 预计行数 / 风险等级 / 回退方式。
+
+### 1.2 前置探测（必须给命令与输出，不接受口述）
+
+1. **卡片清单**：从 `viewToday()`（index.html:6433–6621）读出**现有全部卡片**，给最终登记表草案。
+   统筹核到的 9 块（**你要核实并补全/纠正**）：`backfill-bar`(:6557) · `hero`(:6564，内含 `heroWeekPanel()` / `hero-ring` / `heroNotifyEntryHtml()`) · 今日打卡 `habitHtml`(:6589–6600，含 `vital-grid` 常驻区与 `habit-grid` 其他习惯) · 今日待办 `task-list`(:6602–6603) · `quick-add` `#quick-form`(:6605) · `today-rule`(:6610) · `today-lower`= `weekPanel()` + `moodPanel`(:6611–6614) · `rail` 的 `railRemindHtml()`(:6617) · `#rail-sync`(:6618)。
+   **注意**：`backfill-bar` 只在补记模式出现、`#rail-sync` 是空壳容器（由别处填充）—— 这两块是否算「卡片」，在交付 1 给出你的判断与理由。
+2. **e2e 触及面**：列出全部引用今日页选择器的脚本（统筹核到 14 个，见 §6.5），逐个说明「逐字节一致前提下是否受影响」。
+3. **五处同步点现状**：把 §6.3 的五处逐处 `grep -n` 确认行号，并给出你打算怎么改（改哪一行、插在哪两条之间）。
+4. **基线怎么拍**：给出「改前渲染基线」的拍摄方案（状态矩阵 + 存哪 + 用什么比对），**必须有一个真正渲染全部卡片的状态**（裁定 39：判据 1 若没有真正渲染该元素的状态，像素/字节比对就是空的）。
+
+### 1.3 需要裁定的取舍（**必须提出，不要自己拍**）
+
+至少包含下面五条；每条给「你的建议 + 理由 + 代价」：
+
+1. **`todayLayout` 与既有 `cardOrder` / `cardOrderAt` 的关系**。现状：常驻卡顺序由 `cardOrder`（id 数组）+ `cardOrderAt` 管（`normalizeCardOrder` index.html:5943、`orderedPinnedIds` :5957、写入 :12749/:12755；合并在 `core.js:268–273`）。选项：①`todayLayout` 只管「清单 / 显隐 / 版式」，顺序继续归 `cardOrder`；②`todayLayout` 接管顺序并一次性迁移 `cardOrder`；③两者并存、E2 再定优先级。**统筹倾向 ①**（E1 零行为变化，迁移留到 E2），但要你给出风险评估。
+2. **`todayLayout` 的字段形状与 `At` 时间戳放哪**。既有同构写法是「整份偏好 + 独立 `xxxAt` 顶层字段」（`cardOrder`/`cardOrderAt`、`navOrder`/`navOrderAt`）。建议形状：`{ order: [id…], hidden: [id…], size: { id: 'compact' | 'wide' } }` + `todayLayoutAt`（毫秒数字）。**是否采纳独立 `At` 字段由你判**。
+3. **`mergeStates` 的合并口径**。建议与 `cardOrder`/`navOrder` 同构：**整份覆盖 + `At` 比较**（本地 `At` 大则整体覆盖；平手取远端；两边都 0 保持远端）。**禁止按 id 并集**（会拼出两端交错的顺序）。你要确认这条在 `todayLayout` 上没有例外。
+4. **注册表的渲染签名**。现有各卡渲染入口形态不一（`heroWeekPanel()` / `weekPanel()` / `moodPanel` 是字符串 / `railRemindHtml()` / `habitHtml` / `taskHtml` / `<form id="quick-form">`）。统一成 `render(ctx)` 还是保留各自函数 + 统一登记元信息？**给出你选的签名与理由**，并说明「补记模式」「空状态」这类条件怎么表达。
+5. **卡片 id 的稳定性约定**：id 不得随文案/顺序变化、不得与 CSS 类名耦合、新增卡片只登记一次。给出命名规则。
+
+### 1.4 与提示词不符处
+
+任何你认为本提示词写错/过时/与代码不符的地方，**逐条列出**（H2 那批执行会话抓出过 6 处行号错，这是被鼓励的）。
+
+---
+
+## 2. 交付 2（落地 + 自检 + 反测试）
+
+批完才动。**建议拆三笔提交**（能独立回退）：
+
+1. `TODAY_CARDS` 注册表 + `viewToday()` 遍历渲染（**零行为变化**）；
+2. `state.todayLayout` + 五处同步 + 合并/规范化实现；
+3. 文档（`docs/CHANGE-MAP.md` 受影响条目与行号、`docs/AI-CONTEXT.md` 若行号变动）。
+
+**提交一律 `git add <具体文件>`，禁止 `-A` / `.`。**
+
+### 2.1 判据（逐条给脚本输出，不接受口述）
+
+| # | 判据 | 口径 |
+|---|---|---|
+| 1 | **渲染逐字节一致** | 改前/改后 `viewToday()` 输出（或 `#main` 的 innerHTML）**逐字节相同**。状态矩阵至少覆盖：今天有数据 / 今天空状态 / 补记模式 / 常驻卡有自定义排序 / 无任何习惯 / 待办超 `TODAY_REST_LIMIT`(6) 条折叠 / 有逾期分组 / 有已完成分组 / 明暗两态。**必须含一个真正渲染全部卡片的状态** |
+| 2 | **计算样式差异 0** | 沿用 H1/H2 的 dump 工具（75 个标准属性 + `:root` 自定义属性），有差异元素 0、动画属性差异 0 |
+| 3 | **五处同步齐** | 静态断言（五处都能看到该字段的处理）+ 运行时三项：①导出 → 清空 → 导入后 `todayLayout` 仍在且被规范化；②两端合并：本地 `At` 更大则整体覆盖、平手取远端、**local-only 不丢**；③脏值（`order` 不是数组 / `size` 非法值 / `At` 是 ISO 字符串）被归一 |
+| 4 | **零 CSS 改动** | `git diff --stat` 里**不得出现** `assets/app.css` / `assets/theme-v2.css` / `assets/ui/task.css` / 任何 `*.css` |
+| 5 | **闸门** | `check_shell` 退出码 0；`_check_script.mjs` `missing handlers: none`；`e2e/check-doc-anchors.py` 全部锚点通过；`--quick` **绿 15 / 黄 0 / 红 0** |
+| 6 | **全量** | `--full --jobs 1`，基线 **125 绿 / 0 红**；你新增的 `verify-*` / `test-*` 脚本会**抬高总数**，交付里写明「125 + 新增 N」 |
+
+### 2.2 造错必报（只跑绿不算验过）
+
+至少三组，每组**故意造错 → 确认对应检查变红 → 复原 → 复跑变绿**：
+
+- **A（合并漏改）**：让 `mergeStates` 不处理 `todayLayout` → **本地新增的 `todayLayout` 在合并后丢失**（这是本批最真实的风险，见 §6.3）→ 判据 3 必须红。
+- **B（顺序错位）**：让遍历顺序与原顺序差一位 → 判据 1 的逐字节比对必须红。
+- **C（规范化漏改）**：让 `normalizeState` 不处理 `todayLayout` → 脏值原样带过 → 判据 3 的脏值用例必须红。
+- 可选 **D（deps 漏注入）**：新 normalizer 不进 `LB.bind({...})` → 启动/调用即报错。
+
+### 2.3 测试纪律
+
+- 新增测试**必须**以 `verify-` / `test-` / `regression-` 开头才进 `--full`；`shot-*` 只做取证、不进闸门。
+- **不改产品让测试变绿**；行为确属有意变更时允许改测试，但必须**同时新增**证明新行为的断言，且不许删原用例。本批应为零行为变更，理论上不需要改任何既有断言 —— 若需要，交付里逐条说明。
+- **别用「等条件」替换固定等待**（`e2e/` 105 个脚本装了 `pg.clock.install()` 假时钟，`wait_for_function` 在假时钟下不推进）。
+- **跑 Python 一律写完整路径**：`C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python`；**禁止裸 `python`**（PATH 上那套没有 playwright / icalendar，会造出假红）。
+
+---
+
+## 3. 交付 3（十项回报 + 全量）
+
+1. **终态数字**（贴汇总行时**必须附解释器完整路径**）：`--full --jobs 1` 与 `--quick` 的绿/黄/红/已知腐化/用时/退出码；`check_shell` / `_check_script` / `check-doc-anchors` 结果；日志目录名。
+2. **规模**：`git diff --stat <H2 结项提交>..HEAD`（**不要钉 SHA**，用 `git log -1` 查 H2 最后一笔 `44ab5d8` 之前的基线，或直接写"以 `git log -1` 为准"）；`viewToday()` 改前/改后行数；`index.html` / `core.js` 行数变化。
+3. **判据实测**：§2.1 六条逐条给数字与命令。
+4. **造错**：三组（或四组）逐条给「造错 → 红 → 复原 → 绿」的证据。
+5. **卡片登记表**：最终 `TODAY_CARDS` 的 id 清单与渲染入口。
+6. **文档改动**：`CHANGE-MAP` / `AI-CONTEXT` 改了哪些条目与行号（`viewToday` 行号一定会变，**必须更新**）。
+7. **未解决项 / 遗留**：照记 —— 动效归位（等 E 批）· `app.css` task 域残留 6 处 · 39 条 CSS 阻塞 · 今日页 701–1100px 通知入口缺口 · `todayVisible` 临时口径。
+8. **与提示词不符处**（含交付 1 之后新发现的）。
+9. **提交号**（按笔列出）+ `git status --porcelain --untracked-files=no` **空输出**（108 个未跟踪项按约定不动）。
+10. **给 E2 的建议**：编辑态（排序 / 显隐 / 尺寸 1-2-4 列）、版式两档、天气卡骨架、`assets/ui/today.css` 的建法，以及 `todayLayout` 何时开始被读。
+
+---
+
+## 4. 事实核对（统筹 20:00 实测 · 动手前重新 `grep -n`）
+
+### 4.1 今日页渲染链
+
+| 项 | 位置（快照） | 备注 |
+|---|---|---|
+| `viewToday()` | `index.html:6433–6621`（**189 行**） | 任务说明写的「6,248 起 / 188 行」**已过期**（那时 `index.html` 是 14,312 行） |
+| 注册进 `VIEWS` | `index.html:9601` | `today: viewToday` |
+| 渲染入口 | `index.html:10326` | `$('#main').innerHTML = remindBannerHtml() + installTipHtml() + (VIEWS[view] \|\| viewToday)() + siteFooter()` |
+| `todayVisible()` | `index.html:4168` | **本批不动**（v264 临时口径「一律列出」） |
+| `TODAY_REST_LIMIT` | `index.html:6637`（=6） | 今日待办折叠阈值 |
+| `cardOrder` 机制 | `normalizeCardOrder` `:5943` · `orderedPinnedIds` `:5957` · 写入 `:12749` / `:12755` | 本批**不动其行为** |
+
+### 4.2 顶层字段同步：**实际是五处，不是三处**
+
+旧文档一律说「`normalizeState` / `mergeStates` / `repairBackup` 三处」。实测**要改五处**：
+
+| # | 位置（快照） | 不改的后果（实测口径） |
+|---|---|---|
+| 1 | `seedState()` `index.html:374` | 新 state 没有该键 → 代码读到 `undefined`（`normalizeState` 末尾是 `Object.assign(seedState(), data)`） |
+| 2 | `normalizeState` 实现 `assets/core.js:505`（`makeNormalizeState` :357 起；`cardOrder`/`navOrder` 归一在 :486–:490） | 脏值不被归一 |
+| 3 | `mergeStates` 实现 `assets/core.js:351`（`makeMergeStates` :12 起，**`const out = Object.assign({}, remote)`**） | **远端没有、本地有的新字段会在合并后丢失** —— 这是本批最真实的风险 |
+| 4 | `repairBackup` 实现 `assets/core.js:692`（`makeRepairBackup` :516 起，`out` 表在 :650） | **不会删数据** —— :682–686 有兜底「不认识的顶层键原样带过」。漏改的后果是**不被规范化**，不是被删。任务说明里「漏改 `repairBackup` 会让配置被删且不报错」**已过时** |
+| 5 | `window.LB.bind({...})` `index.html:1612`（deps 注入；参照 `normalizeCardOrder: :1646`、`normalizeNavOrder: :1650`）+ `core.js` 的 `makeNormalizeState` / `makeRepairBackup` 解构（:361–362 / :514–515） | 新 normalizer 没注入 → 调用即抛 `LB.bind 未调用` 类错误 |
+
+`core.js` 的 `bind()`（:700 起）用 `Object.keys(deps)` 自动遍历，**不需要改**。
+
+### 4.3 传输层无白名单（风险只在本地三函数）
+
+- 云保存是整份：`index.html:3234` `body: JSON.stringify({ base_rev: cloud.rev, data: state })`
+- 导出也是整份：`index.html:13470` `JSON.stringify(state, null, 2)`
+
+→ **不需要改 `api.php` / `api/`**。风险只在 §4.2 的五处。
+
+### 4.4 既有同构字段（照抄它们的写法）
+
+| 字段 | 规范化 | 合并 | 备注 |
+|---|---|---|---|
+| `cardOrder` + `cardOrderAt` | `index.html:5943` / `core.js:486–487` | `core.js:268–273`（整份覆盖 + `At` 比较） | 注释写明「不能按 id 并集合并，会拼出交错顺序」 |
+| `navOrder` + `navOrderAt` | `index.html:9659` / `core.js:490–491` | 同构 | |
+| `notifyLog` | `core.js:494`（v304） | 按 id 并集 + `readAt`/`doneAt` 取较晚 | 反例：**集合类**才并集 |
+
+### 4.5 e2e 触及面（统筹核到 14 个，交付 1 须列全）
+
+`e2e/live-mobile.py` · `regression-rebuild.py` · `verify-batch2.py` · `verify-card-sort.py` · `verify-habit-feedback.py` · `verify-med-card.py` · `verify-mobile-hero.py` · `verify-notify-center.py` · `verify-ring.py` · `verify-three-layouts.py` · `verify-v170.py` 等（按 `today-grid|vital-grid|quick-form|hero-ring|today-col|habit-grid` 匹配）。**判据 1 逐字节一致成立时，它们理论上零影响** —— 但交付 1 要逐个确认。
+
+### 4.6 其它
+
+- `assets/ui/` 现有 13 个文件（12 个 `*.js` + `task.css`），**没有 `today.css`**（E2 才建）。
+- 全量基线：**125 绿 / 0 红 / 已知腐化 0**（H2 交付 3 实测，4,334.5s，退出码 0）。
+- 阶段 4 顺序约束：**E 与 H 不并行**（都写 `app.css`）—— 本批零 CSS，与 H 已无冲突；**E3 等 H2**（已满足）。
+
+---
+
+## 5. 红线（本批相关，逐条都是踩过的）
+
+1. **不整读 `index.html`**（14,550 行）：用 `grep -n` / `Read(offset=)` 定点取；函数级查 `docs/AI-CONTEXT-FUNCS.md`。
+2. **不用 `git add -A` / `.`**。
+3. **不改产品让测试变绿**；确属有意变更时允许改测试，但必须同时新增断言、不许删原用例。
+4. **不接受自报数字**：每条判据给命令与输出。
+5. **数字化断言必须脚本输出**（阶段 3 出过 4 次手算错）。
+6. **跑 Python 一律写完整路径，禁止裸 `python`**。
+7. **不要钉 HEAD 的 SHA**（统筹每轮提交协调文档，钉了必然对不上）；写「以 `git log -1` 为准」。
+8. **动手前重新 `grep` 行号**；本文件行号是快照。
+9. **「找不到」不等于「不存在」**：搜不到符号时先确认搜的是不是同一个东西。
+10. **判据样本必须先自证「能红」**：造错三组就是干这个的。
+11. **静态分析有盲区，必须有判据兜底**（H1 的静态分析漏了无类令牌的全局 `:focus-visible`，是 dump 抓到真差异后回退的）。
+12. **不填自己的 SHA 进台账**；协调文档由统筹维护。
+
+## 6. 雷区
+
+| 雷 | 对策 |
+|---|---|
+| 可用内存 **<1.8 GB** 时并行出假红 | 必须 `--jobs 1`；慢 ≠ 红，判据是红项数 + 退出码 |
+| `verify-task-drawer` 在 **23:30–23:59** 必红 | 验收避开该时段 |
+| 新测试不进闸门 = 没写 | 只有 `verify-` / `test-` / `regression-` 前缀进 `--full` |
+| `--full` 里的配额类假红 | 出现红先看当次 `e2e-logs/<时间>/<脚本>.log` 原文，别改测试去消 |
+| 108 个未跟踪项 | 不算改动、不归置；`git status` 判据是 `--porcelain --untracked-files=no` |
+| 裸 `python` | 见红线 6 |
+
+---
+
+## 7. 统筹裁定（交付 1 后由统筹填入，优先于上文冲突处）
+
+*（待填）*
+
+---
+
+*本文件由阶段 4 统筹会话于 2026-12-14 20:05 生成。行号与数字为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
