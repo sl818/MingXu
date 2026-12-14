@@ -193,15 +193,14 @@
 .meta-list .row3 .v{gap:10px}
 .meta-list .row3 em{font-style:normal;color:var(--muted);font-weight:400;font-size:13.5px}
 .meta-list .sep-dot{color:var(--line-strong)}
-[data-theme="dark"] .pill-st{--pc:#7EA2FF}
-.prio-badge.p-normal{--pc:#2C68FF}
-.prio-badge.p-medium{--pc:#2f7d5c}
-.prio-badge.p-urgent{--pc:#96601F}
-.prio-badge.p-critical{--pc:#c0483c}
-[data-theme="dark"] .prio-badge.p-normal{--pc:#7EA2FF}
-[data-theme="dark"] .prio-badge.p-medium{--pc:#6FD3A5}
-[data-theme="dark"] .prio-badge.p-urgent{--pc:#F0B45A}
-[data-theme="dark"] .prio-badge.p-critical{--pc:#F08A82}
+/* 阶段 4 批 H2：--pc 的色值改走 theme-v2.css 的语义 token（原为硬编码）。
+   明暗两态的计算值与 token 化前逐字相等；原 4 条 [data-theme="dark"] .prio-badge.p-*
+   覆盖规则已删除——token 的暗色值接管，规则本身成为冗余。 */
+[data-theme="dark"] .pill-st{--pc:var(--task-pill-st)}
+.prio-badge.p-normal{--pc:var(--task-prio-normal)}
+.prio-badge.p-medium{--pc:var(--task-prio-medium)}
+.prio-badge.p-urgent{--pc:var(--task-prio-urgent)}
+.prio-badge.p-critical{--pc:var(--task-prio-critical)}
 .desc-sec{margin-bottom:6px}
 .note-box.md{white-space:normal}
 .sub-it{display:flex;align-items:center;gap:9px;padding:10px 12px;font-size:15px;background:var(--surface)}
@@ -238,7 +237,7 @@
 .tk-sub input:checked{background:var(--accent);border-color:var(--accent)}
 .tk-sub input:checked::after{
   content:"";position:absolute;left:4.5px;top:1px;width:4px;height:8px;
-  border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
+  border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg);
 }
 .tk-sub span{flex:1;font-size:13px;line-height:1.5;word-break:break-word;color:var(--text)}
 .tk-sub-del{

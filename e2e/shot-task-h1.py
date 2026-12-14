@@ -39,6 +39,11 @@ sys.argv = [sys.argv[0]] + _ARGV
 SHOTS = os.path.join(ROOT, 'e2e', 'shots', 'h1')
 CLOCK = datetime(2026, 10, 25, 10, 0, 0)
 STATES = ['list', 'board', 'drawer', 'archive', 'mobile']
+# 阶段 4 批 H2 追加：token 化改的是 .prio-badge.p-* / .pill-st / .tk-sub input:checked::after，
+# 这三个只在「任务详情态」出现，上面 5 态一个都不渲染 → 判据 1/2 对 token 化是空覆盖。
+# 故单列一个注入式状态专门覆盖它们；默认不拍，保证 H1 的 10 张基线与既有产物继续有效。
+EXTRA_STATES = ['token']
+ALL_STATES = STATES + EXTRA_STATES
 THEMES = ['light', 'dark']
 
 # 渲染确定性参数。
@@ -129,7 +134,28 @@ MUST = {
     'drawer': ['#task-form', '.dw', '.dtp.on', '.dtp-grid', '.dtp-time-box'],
     'archive': ['.board-rail', '.bup', '.arch-zone', '.az-ico'],
     'mobile': ['.board-shell', '.mobile-tab'],
+    'token': ['.pill-st', '.prio-badge.p-normal', '.prio-badge.p-medium',
+              '.prio-badge.p-urgent', '.prio-badge.p-critical', '.tk-sub input'],
 }
+
+# token 状态：把 token 化的三类元素注入到看板页固定位置（app 不会重绘 body 子节点）。
+JS_INJECT_TOKEN = """
+() => {
+  const host = document.createElement('div');
+  host.id = '__token_probe';
+  host.style.cssText = 'position:fixed;left:24px;top:96px;z-index:99999;'
+    + 'background:var(--surface);padding:14px 16px;display:flex;gap:12px;align-items:center;'
+    + 'border:1px solid var(--line);border-radius:10px';
+  host.innerHTML =
+    '<span class="pill-st">待办</span>'
+    + '<span class="prio-badge p-normal">普通</span>'
+    + '<span class="prio-badge p-medium">中等</span>'
+    + '<span class="prio-badge p-urgent">紧急</span>'
+    + '<span class="prio-badge p-critical">严重</span>'
+    + '<div class="tk-sub"><input type="checkbox" checked></div>';
+  document.body.appendChild(host);
+}
+"""
 
 
 def login(pg, mobile=False):
@@ -167,6 +193,10 @@ def setup(pg, state):
         go(pg, 'board')
     elif state == 'mobile':
         go(pg, 'board', mobile=True)
+    elif state == 'token':
+        go(pg, 'board')
+        pg.evaluate(JS_INJECT_TOKEN)
+        pg.wait_for_timeout(500)
     return MUST[state]
 
 
@@ -186,13 +216,14 @@ def layout_of(state):
     return 'top' if state in ('mobile', 'archive') else 'flat'
 
 
-def shoot(tag):
+def shoot(tag, states=None):
+    states = states or STATES
     out = os.path.join(SHOTS, tag)
     os.makedirs(out, exist_ok=True)
     meta = {'tag': tag, 'clock': CLOCK.isoformat(), 'states': {}}
     with sync_playwright() as p:
         br = p.chromium.launch(channel='chrome', headless=True, args=LAUNCH_ARGS)
-        for state in STATES:
+        for state in states:
             for theme in THEMES:
                 vp = viewport_of(state)
                 ctx_kw = {'viewport': vp}
@@ -257,7 +288,8 @@ def _filt(arr):
     return [e for e in arr if e[1] not in HEAD_TAGS]
 
 
-def compare(a_tag, b_tag):
+def compare(a_tag, b_tag, states=None):
+    states = states or STATES
     from PIL import Image
     import numpy as np
 
@@ -267,7 +299,7 @@ def compare(a_tag, b_tag):
     print('== 判据 1 · 像素比对（容差 0）==')
     total_px = 0
     total_diff = 0
-    for state in STATES:
+    for state in states:
         for theme in THEMES:
             name = '%s-%s' % (state, theme)
             ia = Image.open(os.path.join(da, name + '.png')).convert('RGB')
@@ -290,13 +322,18 @@ def compare(a_tag, b_tag):
     print('  合计差异像素 %d；总像素 %d' % (total_diff, total_px))
 
     print('== 判据 2 · 计算样式 dump 比对 ==')
-    for state in STATES:
+    for state in states:
         for theme in THEMES:
             name = '%s-%s' % (state, theme)
             a = json.load(io.open(os.path.join(da, 'dump-%s.json' % name), encoding='utf-8'))
             b = json.load(io.open(os.path.join(db, 'dump-%s.json' % name), encoding='utf-8'))
             va, vb = dict(a['vars']), dict(b['vars'])
-            var_diff = [k for k in sorted(set(va) | set(vb)) if va.get(k) != vb.get(k)]
+            keys = sorted(set(va) | set(vb))
+            # :root 自定义属性分三类：新增（本批新增 token，预期）/ 删除 / 值变化（后两类必须为 0）
+            var_added = [k for k in keys if k not in va]
+            var_removed = [k for k in keys if k not in vb]
+            var_changed = [k for k in keys if k in va and k in vb and va[k] != vb[k]]
+            var_diff = var_removed + var_changed
             ea_all, eb_all = _filt(a['els']), _filt(b['els'])
             aa_all, ab_all = _filt(a.get('anim', [])), _filt(b.get('anim', []))
             el_diff = 0
@@ -314,10 +351,11 @@ def compare(a_tag, b_tag):
                     break
                 if any(aa[3][p] != ab[3][p] for p in aa[3]):
                     anim_diff += 1
-            print('  %-16s 元素 %d/%d（渲染元素 %d/%d）  变量差异 %d  有差异元素 %d  动画属性差异元素 %d%s'
+            print('  %-16s 元素 %d/%d（渲染元素 %d/%d）  变量新增 %d / 变化 %d / 删除 %d  '
+                  '有差异元素 %d  动画属性差异元素 %d%s'
                   % (name, a['count'], b['count'], len(ea_all), len(eb_all),
-                     len(var_diff), el_diff, anim_diff,
-                     ('  << ' + struct) if struct else ''))
+                     len(var_added), len(var_changed), len(var_removed),
+                     el_diff, anim_diff, ('  << ' + struct) if struct else ''))
             if (var_diff or el_diff or anim_diff or struct
                     or len(ea_all) != len(eb_all) or len(aa_all) != len(ab_all)):
                 bad += 1
@@ -331,9 +369,17 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--tag')
     ap.add_argument('--compare', nargs=2, metavar=('A', 'B'))
+    ap.add_argument('--states', help='只拍/只比这些状态，逗号分隔（可选：%s）'
+                    % '、'.join(ALL_STATES))
     args = ap.parse_args()
+    states = None
+    if args.states:
+        states = [x.strip() for x in args.states.split(',') if x.strip()]
+        unknown = [x for x in states if x not in ALL_STATES]
+        if unknown:
+            ap.error('未知状态：%s' % '、'.join(unknown))
     if args.compare:
-        sys.exit(compare(args.compare[0], args.compare[1]))
+        sys.exit(compare(args.compare[0], args.compare[1], states))
     if not args.tag:
         ap.error('需要 --tag 或 --compare')
-    shoot(args.tag)
+    shoot(args.tag, states)
