@@ -190,15 +190,26 @@ def capture(tag):
                 pg.wait_for_timeout(250)
 
                 base = '%s-%s' % (state, theme)
-                # 归一运行期噪声：hero 卡里的「未读通知数」随本次会话触发的通知条数变化
-                # （notifyLog 是运行期状态，不是视图结构）。摘掉计数节点、归一 aria-label，
-                # 否则同一份产品代码连抓两次都会相差 1~2 条未读 —— 已实测。
+                # 归一运行期噪声（**两处未读角标**，都随本次会话触发的通知条数变化，
+                # 属运行期状态而非视图结构）：
+                #   ① #main 内 hero 卡的 .hero-nc-badge；
+                #   ② #main **之外**顶栏铃铛的 #shell-badge（实测 wide 档 PNG 差异
+                #      193px 正是它：baseline 有红点「1」、复拍没有）。
+                # 另把鼠标移到视口左上角并 blur，避免侧栏 nav 的 6% hover 遮罩
+                # 停在过渡中间帧（实测整行均匀 +2~+5 色差、文字与几何逐像素一致）。
                 pg.evaluate("""() => {
                   const b = document.querySelector('.hero-nc-badge');
                   if (b) b.remove();
                   const btn = document.querySelector('.hero-nc-btn');
                   if (btn) btn.setAttribute('aria-label', '通知中心');
+                  const sb = document.getElementById('shell-badge');
+                  if (sb) sb.remove();
+                  const bell = document.querySelector('.st-btn[data-act="shell-remind"]');
+                  if (bell) bell.setAttribute('aria-label', '提醒');
+                  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
                 }""")
+                pg.mouse.move(1, 1)
+                pg.wait_for_timeout(220)
                 html = pg.evaluate("() => document.getElementById('main').innerHTML")
                 with open(os.path.join(out, base + '.html'), 'w', encoding='utf-8', newline='') as f:
                     f.write(html)
@@ -219,6 +230,9 @@ def capture(tag):
                         prev = w
                         pg.wait_for_timeout(50)
                     pg.wait_for_timeout(260)   # 颜色/背景过渡（.15~.25s）也走完
+                    # 切换布局后光标下的元素会变，可能触发 nav hover 过渡；再兜一次。
+                    pg.mouse.move(1, 1)
+                    pg.wait_for_timeout(140)
                     dump = pg.evaluate(JS_DUMP, PROPS)
                     fn = 'dump-%s-%s.json' % (base, layname)
                     with open(os.path.join(out, fn), 'w', encoding='utf-8') as f:
