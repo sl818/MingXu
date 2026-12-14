@@ -7377,7 +7377,13 @@
     const arr = function (v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; };
     out.debts = arr(raw.debts).map(function (d) {
       const bal = moneyNum(d.balance);
-      return {
+      /* v110：0 = 没有具体还款日（不填或填 0）。以前缺省成 1 号，
+         会把亲友借款这种「没约定哪天还」的债硬塞进每月 1 号的提醒与日历。 */
+      const due = (function (v) {
+        const n = Math.round(Number(v));
+        return isFinite(n) && n >= 1 && n <= 31 ? n : 0;
+      })(d.due);
+      const rec = {
         id: String(d.id || uid()),
         name: String(d.name || '').slice(0, 24),
         type: MONEY_TYPES.some(function (t) { return t.key === d.type; }) ? d.type : 'card',
@@ -7386,15 +7392,26 @@
         start: moneyNum(d.start) || bal,
         apr: Math.min(200, Math.max(0, Number(d.apr) || 0)),
         min: Math.min(999999, Math.max(0, Number(d.min) || 0)),
-        /* v110：0 = 没有具体还款日（不填或填 0）。以前缺省成 1 号，
-           会把亲友借款这种「没约定哪天还」的债硬塞进每月 1 号的提醒与日历。 */
-        due: (function (v) {
-          const n = Math.round(Number(v));
-          return isFinite(n) && n >= 1 && n <= 31 ? n : 0;
-        })(d.due),
+        due: due,
         note: String(d.note || '').slice(0, 60),
+        /* 阶段 4 批 D-b：债务级通知三字段此前不在白名单里。
+           写入端 assets/ui/money.js:1235–1247 每次都写，但下一次 normalizeState
+           （core.js:676）/ repairBackup（core.js:488）/ 任一 money 写操作就被洗掉，
+           于是 api/schedule.php:1150 的 ($d['notify'] ?? true) 与 :1182 的
+           notifyPlan.channels 永远只读到「缺省」——债务级开关与渠道形同虚设。 */
+        /* 服务端是 ?? true（缺省即开），所以只能 !== false：
+           写成 !!d.notify 会把老数据的「缺省」洗成「关」，是行为回退。
+           没有还款日时与写入端 money.js:1239 同口径强制关（服务端 :1146 只是兜底）。 */
+        notify: due > 0 ? d.notify !== false : false,
+        notifyNote: String(d.notifyNote || '').slice(0, 60),
         u: Math.max(0, Math.round(Number(d.u) || 0))
       };
+      /* notifyPlan 走「无此键不写」（与 core.js:384/401 的 habits/tasks 同范式）。
+         空数组必须保留 —— money.js:1242 v261 定的「空勾也写进去，
+         空数组 = 此条一个渠道都不走」；sanitizeNotifyPlan 对 [] 会返回 {channels: []}。 */
+      const np = sanitizeNotifyPlan(d.notifyPlan);
+      if (np) rec.notifyPlan = np;
+      return rec;
     });
     out.log = arr(raw.log).map(function (x) {
       return {
