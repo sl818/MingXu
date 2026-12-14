@@ -85,7 +85,13 @@ function normDeps() {
     normalizeMoney: raw => (raw && typeof raw === 'object' ? raw : {}),
     schedOf: h => h,
     sanitizeNotifyPlan: np => np,
-    normalizeNavOrder: arr
+    normalizeNavOrder: arr,
+    /* 阶段 4 批 E1：新增顶层字段的归一键。repairBackup / normalizeState 的 deps
+       解构都要它，漏了会在调用时抛 TypeError（本批首轮 --full 就是这么红的）。 */
+    normalizeTodayLayout: raw => (raw && typeof raw === 'object' && !Array.isArray(raw))
+      ? { hidden: Array.isArray(raw.hidden) ? raw.hidden.slice() : [],
+          size: (raw.size && typeof raw.size === 'object') ? Object.assign({}, raw.size) : {} }
+      : { hidden: [], size: {} }
   };
 }
 
