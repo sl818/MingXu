@@ -34,6 +34,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import importlib.util
 import io
 import json
@@ -548,7 +549,7 @@ RE_OWNER_TAG = re.compile(r'\.([A-Za-z_][\w-]*)')
 RE_OWNER_TOKEN = re.compile(r'(?<![\w-])[A-Za-z_][\w-]*')
 
 
-def build_class_owners():
+def build_class_owners(include_ui_css=False):
     """app.css 类令牌 → 引用模块（源侧，取工作区版本）。
 
     模块口径：
@@ -559,6 +560,10 @@ def build_class_owners():
     shared（跨模块共用）只按 13 个 UI 模块判（main + 12 个 ui）；基础设施层不参与，
     否则 .archived / .rc 会让共用数虚增 2。
     CSS 文件本身不是模块，只提供候选集合；theme-v2.css 不计入（H1 只拆 task）。
+
+    include_ui_css=True（阶段 4 批 H1 之后）：把 assets/ui/*.css 也算进候选源——
+    搬走的类只存在于 assets/ui/task.css，只扫 app.css 会漏 76 个。
+    **默认 False，行为与扩源前逐字节一致。**
     """
     def read(p):
         try:
@@ -567,7 +572,10 @@ def build_class_owners():
         except OSError:
             return ''
 
-    css = RE_CSS_COMMENT.sub('', read(CSS_OWNER_SRC))
+    srcs = [CSS_OWNER_SRC]
+    if include_ui_css:
+        srcs += sorted(glob.glob(os.path.join(OWNER_UI_DIR, '*.css')))
+    css = ''.join(RE_CSS_COMMENT.sub('', read(p)) for p in srcs)
     candidates = {t for t in RE_OWNER_TAG.findall(css) if len(t) >= 2}
 
     corpus = [('main', os.path.join(ROOT, 'index.html'))]
@@ -598,6 +606,8 @@ def build_class_owners():
         'shared': {t for t, mods in owners.items() if len(mods & ui_scope) >= 2},
         'per_module': per,
         'unreferenced': sorted(t for t in candidates if t not in owners),
+        'source_label': ('assets/app.css + assets/ui/*.css' if include_ui_css
+                         else 'assets/app.css'),
     }
 
 
@@ -669,7 +679,7 @@ def render_owners(table, as_json=False):
     shared = table['shared']
     if as_json:
         return json.dumps({
-            'source': 'assets/app.css',
+            'source': table.get('source_label', 'assets/app.css'),
             'candidates': len(cands),
             'referenced': len(owners),
             'unreferenced': table['unreferenced'],
@@ -682,7 +692,8 @@ def render_owners(table, as_json=False):
         }, ensure_ascii=False, indent=1)
 
     lines = []
-    lines.append('明序 · 类归属（源侧：assets/app.css 的类令牌 × 引用模块）')
+    lines.append('明序 · 类归属（源侧：%s 的类令牌 × 引用模块）'
+                 % table.get('source_label', 'assets/app.css'))
     lines.append('')
     lines.append('候选 %d / 有引用 %d / 无引用 %d / 跨模块共用 %d'
                  % (len(cands), len(owners), len(table['unreferenced']), len(shared)))
@@ -1006,11 +1017,14 @@ def main(argv=None):
     ap.add_argument('--explain', action='store_true', help='展开每条建议的全部来源')
     ap.add_argument('--owners', action='store_true',
                     help='只输出类归属三张表（源侧推导，不需要索引；与 --json 连用给全量）')
+    ap.add_argument('--owners-ui-css', action='store_true',
+                    help='--owners 的候选源额外纳入 assets/ui/*.css（阶段 4 批 H1 之后用；'
+                         '默认不加，输出与扩源前逐字节一致）')
     args = ap.parse_args(argv)
 
     # --owners 走纯源码扫描，不依赖 contracts.json / PHP-CALLS.md，索引缺失也能出表。
     if args.owners:
-        print(render_owners(build_class_owners(), as_json=args.json))
+        print(render_owners(build_class_owners(args.owners_ui_css), as_json=args.json))
         return 0
 
     base, to = args.base, args.to

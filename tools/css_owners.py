@@ -263,47 +263,26 @@ def decl_map(decls):
 
 # ---------------------------------------------------------------- 归属
 def load_owners():
-    """复用 impact.py 的归属口径，候选源扩展到 app.css + assets/ui/*.css。"""
-    base = impact.build_class_owners()          # app.css 口径（与 --owners --json 一致）
-    cands = set(base['candidates'])
-    owners = {t: set(m) for t, m in base['owners'].items()}
+    """复用 impact.py 的归属口径，候选源扩展到 app.css + assets/ui/*.css。
 
-    extra_src = sorted(glob.glob(os.path.join(UI_DIR, '*.css')))
-    extra = set()
-    for p in extra_src:
-        css = impact.RE_CSS_COMMENT.sub('', read(p))
-        extra |= {t for t in impact.RE_OWNER_TAG.findall(css) if len(t) >= 2}
-    new = extra - cands
-    if new:
-        corpus = [('main', os.path.join(ROOT, 'index.html'))]
-        if os.path.isdir(UI_DIR):
-            for f in sorted(os.listdir(UI_DIR)):
-                if f.endswith('.js'):
-                    corpus.append((f[:-3], os.path.join(UI_DIR, f)))
-        corpus += impact.OWNER_INFRA
-        for mod, path in corpus:
-            toks = set(impact.RE_OWNER_TOKEN.findall(read(path)))
-            for t in new & toks:
-                owners.setdefault(t, set()).add(mod)
-    cands |= extra
-
-    ui_scope = set(base['ui_modules'])
-    shared = {t for t, mods in owners.items() if len(mods & ui_scope) >= 2}
-    per = {}
-    for mods in owners.values():
-        for m in mods:
-            per[m] = per.get(m, 0) + 1
+    扩展由 `impact.build_class_owners(include_ui_css=True)` 提供（阶段 4 批 H1 之后
+    新增的可选参数，默认 False 时输出与扩源前逐字节一致）。本函数只负责把两者的
+    差集算出来，供报告说明「impact.py --owners 默认口径漏了几个类」。
+    """
+    base = impact.build_class_owners()                    # app.css 口径（--selfcheck 对账用）
+    full = impact.build_class_owners(include_ui_css=True)  # 扩源口径
     return {
-        'candidates': cands,
-        'owners': owners,
-        'ui_modules': base['ui_modules'],
-        'infra_modules': base['infra_modules'],
-        'shared': shared,
-        'per_module': per,
-        'unreferenced': sorted(t for t in cands if t not in owners),
+        'candidates': full['candidates'],
+        'owners': full['owners'],
+        'ui_modules': full['ui_modules'],
+        'infra_modules': full['infra_modules'],
+        'shared': full['shared'],
+        'per_module': full['per_module'],
+        'unreferenced': full['unreferenced'],
         'app_only_candidates': len(base['candidates']),
-        'extended_from_ui_css': sorted(new),
-        'extra_sources': [os.path.relpath(p, ROOT).replace('\\', '/') for p in extra_src],
+        'extended_from_ui_css': sorted(full['candidates'] - base['candidates']),
+        'extra_sources': sorted(os.path.relpath(p, ROOT).replace('\\', '/')
+                                for p in glob.glob(os.path.join(UI_DIR, '*.css'))),
     }
 
 
