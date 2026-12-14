@@ -145,6 +145,10 @@
 | 30 | D-b | debts 白名单补 `notify`/`notifyPlan`/`notifyNote`；`normalizeEssayRecord` 的 `\|\| Date.now()` 改 `\|\| 0`；服药库存按业务日期（当天口径：业务日期 > 基线日，或相等且 `at` > 基线时刻；且 ≤ 今天） |
 | 31 | H1 | **只搬 task 独占类**；共用类留 `app.css`，不新建 `components.css`；**零改写**；新 CSS 用当前 `?v=332` 不 bump |
 | 32 | H2 | token 定义进 `theme-v2.css`（暗色走 `[data-theme="dark"]`）；新增 token 明色值必须与原硬编码**逐字相等**；**动效归位移出本批**；32 条阻塞本批不解 |
+| 33 | `impact.py` 扩候选源 | **授权**：加**可选**参数把 `assets/ui/*.css` 纳入候选源，**默认行为逐字节不变**；**单独一笔提交**；`--selfcheck` 口径是"以 `app.css` 单独为源时与 `impact.py` 默认参数一致"，不是扩源后两工具互相对账 |
+| 34 | 阻塞条数 | **39 条**（28 focus-visible + 7 共享类令牌 + 4 无引用类）；提示词原写的 32 条是漏算 7 条共享类。H2 本批仍一条不搬 |
+| 35 | token 数字四口径 | 88 = 行首 grep（**不作判据**）· **89 = `theme-v2.css` 根块唯一名（判据用这个）**· 90 = 两文件根块并集 · 165 = 根块内定义处次数。以后引用必须写明口径 |
+| 36 | H2 token 映射 | 新增 **5 个** token（`--task-prio-normal/medium/urgent/critical` + `--task-pill-st`）；`--task-pill-st` **只在 dark 块**；`#fff` **复用现有 `--on-accent`**（明暗同值已核实）；`--action` 暗色 `#2c68ff` ≠ `#7EA2FF`，**不得复用于 p-normal** |
 
 ---
 
@@ -153,8 +157,9 @@
 | 项 | 性质 |
 |---|---|
 | **H1 未跑 `--full`** | 见 §2.1，H2 交付 3 补 |
-| 28 条 `:focus-visible` 冲突 | **永久阻塞**，除非将来统一调整焦点环策略（根因 `app.css:2702` 全局规则，改它影响全站） |
+| **阻塞共 39 条**（H2 交付 1 实测更正，原记 32 条是漏算） | **28 条** `:focus-visible` —— **永久阻塞**，除非将来统一调整焦点环策略（根因 `app.css:2502` 全局规则，改它影响全站）；**7 条** 共享类令牌（`.ts-chip:hover`、`.bcal-d:hover`、`.arch-zone:hover`、`.arch-row .ar-btn:hover`、`.dtp-grid .d:hover`、`.dtp-time-box:hover`、`.dtp-tl button:hover`，9 对冲突）；**4 条** 无引用类（`.due-row .chip` ×2、`.task-sheet .tk-p:focus-within`、`#task-form .quick-due .chip`） |
 | `.chip` 4 条阻塞 | 需先清死代码（`.due-row`/`.quick-due`/`.tk-p` 实测只在 `app.css`），属另批 |
+| `impact.py` 只扫 `app.css` | H1 搬走后 76 个类只存在于 `task.css`；已授权加**可选**候选源参数（默认行为不变、单独一笔），见裁定 33 |
 | **D-c** | ID 清洗 + 52 行引用修正，已登记待排 |
 | money 六子集仍云端为主 | `debts` 等删除仍会复活，不在 9 类内 |
 | 墓碑 30 天清理 | 只落字段与口径注释，清理逻辑未实现 |

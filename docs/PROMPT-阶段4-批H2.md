@@ -153,3 +153,71 @@ token 化只动色值，28 条 `:focus-visible` 冲突的属性是 `border-radiu
 - **基线必须用 `e2e/shots/h1/baseline/`（搬运前那组）**，不能用 `after/` —— 用 after 等于只验 H2 单批，用 baseline 才是"H1+H2 合起来视觉零变化"。
 - **`--full` 的总数基线是 125**（D-a/D-b 加了 `verify-*`），不是 120。
 
+
+---
+
+## 8. 统筹裁定（2026-12-14 17:20 · 交付 1 已放行，优先于上文冲突处）
+
+交付 1 已核验通过，**放行进交付 2**。统筹独立重算（不接受自报数字）结果如下，**与你的报告逐项吻合**：
+
+| 项 | 你的数字 | 统筹重算 | 结论 |
+|---|---|---|---|
+| `app.css` md5 | `4d01b2f28d99` | `4d01b2f28d99ba21e31ca04a98ddfa2a` | 一致 |
+| `task.css` 严格色值 | 10 条 / 10 处 | 10 行（196–204、241）、hex 出现 10 次 | 一致 |
+| 宽口径（含 `color-mix()`） | 19 条 / 19 处 | 9 处 `color-mix()`，输入全为 `var()` | 一致 |
+| `task.css` animation | 0 | `grep -c animation` = 0 | 一致 |
+| `app.css` keyframes | 11 | 11 | 一致 |
+| `prefers-reduced-motion` | 4 处 | `app.css:1979/2523`、`theme-v2.css:1537/2177` | 一致 |
+| token 行首唯一名 | 88 | 88 | 一致 |
+| token 根块唯一名 | 89 | 89（`:root` ∪ `[data-theme="dark"]`） | 一致 |
+| 两文件根块并集 | 90 | 90（+ `app.css :root` 28 个） | 一致 |
+| 定义处次数 | 165 | **165 = 根块内定义处合计**（`:root` 89 + dark 76） | 一致 |
+| 可搬候选 → 不动点后 | 35 → 0 | 实跑 `css_owners.py`：35 → 0，剔除 35 | 一致 |
+| 阻塞总数 | 39 = 28 + 7 + 4 | 实跑：focus-visible 28 / 共享类 7（9 对）/ 无引用类 4 | 一致 |
+| `--selfcheck` 对账 | 四项一致 | 1247 / 1185 / 251 / 62 全 OK，退出码 0 | 一致 |
+| `--on-accent` 明暗同值 | `#ffffff` / `#ffffff` | `theme-v2.css:27` 与 `:136` | 一致 |
+| `--action` 暗色 | `#2c68ff` ≠ `#7EA2FF` | `:35` 与 `:142` 均 `#2c68ff` | 你的"不能复用"判断成立 |
+
+**交付 1 放行。** 以下为交付 2 的裁定：
+
+### 8.1 `impact.py` 是否扩 glob —— 授权，但单独一笔
+
+- **授权**给 `tools/impact.py` 加**可选**的候选源参数（把 `assets/ui/*.css` 纳入），**默认行为必须逐字节不变**（现有 e2e / 文档 / H1 口径零回归）。
+- **单独一笔提交**，不与 token 化混在一起（能独立回退）。
+- 扩完后 `css_owners.py --selfcheck` 仍须对账通过 —— 口径是"**以 `app.css` 单独为源时与 `impact.py` 默认参数一致**"，不是两工具在扩源后互相一致（那等于自己对自己）。
+- 理由：H1 搬走后有 76 个类只存在于 `task.css`，E2/E3 还要复用这套归属数据；两套候选源长期并存正是红线 5 的温床。
+
+### 8.2 阻塞口径改为 39 条（提示词的 32 条是漏算）
+
+提示词 §7.2 的"32 条"= 28 + 4，**漏了 7 条共享类令牌冲突**（9 对冲突、7 条候选规则）。台账与交接文档按 **39 条**记：
+
+- **28 条** `:focus-visible` —— 永久阻塞（除非将来统一调整焦点环策略）；
+- **7 条** 共享类令牌（`.ts-chip:hover`、`.bcal-d:hover`、`.arch-zone:hover`、`.arch-row .ar-btn:hover`、`.dtp-grid .d:hover`、`.dtp-time-box:hover`、`.dtp-tl button:hover`）；
+- **4 条** 无引用类（`.due-row .chip` ×2、`.task-sheet .tk-p:focus-within`、`#task-form .quick-due .chip`）。
+
+**本批仍一条不搬**，只做工具自检。交付 2 的报告里请按 39 条写。
+
+### 8.3 token 数字口径：以后必须写明用的是哪一个
+
+四个数都成立，但**口径不同**，混用必错：
+
+| 数 | 口径 | 用途 |
+|---|---|---|
+| 88 | 行首 `grep` 唯一名（漏 3 个非行首、多数 2 个根块外的） | **不作判据** |
+| 89 | `theme-v2.css` 根块内唯一名 | 判据用这个 |
+| 90 | 两文件根块并集（含 `app.css :root` 28 个） | 说明"有效池"时用 |
+| 165 | 根块内定义处次数 | 只作规模参考 |
+
+### 8.4 行号纠错（提示词 §7.2 写错）
+
+全局 `:focus-visible{border-radius:8px}` 的真实行号是 **`app.css:2502`**，不是 §7.2 写的 `2702`（H1 搬走 294 行后行号下移）。**不改产品、不改判据**，只作记录；交付里引用行号请用 2502。
+
+### 8.5 交付 2 的执行确认
+
+- token 映射照你 1.3 的表执行：新增 **5 个**（`--task-prio-normal/medium/urgent/critical` + `--task-pill-st`），`--task-pill-st` **只在 `[data-theme="dark"]` 块定义**；`#fff` → **复用现有 `--on-accent`**（明暗同值已核实，不必新增）。
+- 命名避开 `--pc` 语义（逐元素属性）—— 你的方案已满足。
+- **判据 3「硬编码归零」只统计 `assets/ui/task.css`**（`app.css:2138–2139` 的 `.pill-st.doing/.done` 属被阻塞家族，本批不动），交付里写明这条口径。
+- 判据 1 的基线用 **`e2e/shots/h1/baseline/`**；判据 1 **不覆盖动效**（基线是注入 `*{animation:none!important;transition:none!important}` 后拍的），交付里写明。
+- **版本不 bump**（阶段 4 全程不 bump，新 CSS 沿用 `?v=332`）。
+- 交付 3 须跑 **`--full --jobs 1`**，与 **125 绿**基线对比 —— 这同时补掉 **H1 未跑全量**的欠账。
+- 交付 3 的 `git status` 判据是 `git status --porcelain --untracked-files=no`（tracked 零改动）；**工作区有 108 个历史未跟踪项，不算改动、不要归置**。
