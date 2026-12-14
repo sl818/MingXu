@@ -11,11 +11,12 @@
 2. **动效归位**：`keyframes` 加 `kf-task-*` 前缀，并补 `prefers-reduced-motion` 降级；
 3. **处理 H1 遗留的 32 条阻塞**（28 条 `:focus-visible` + `.chip` 4 条）—— 用重跑的不动点判定决定它们能否搬。
 
-**不做**：改任何视觉（不调色、不改间距、不改圆角）、不动 `theme-v2.css` 的现有 token 值、不碰 `app.css` 里非 task 的规则、不 bump 版本、不出包、不推送。
+**不做**：改任何视觉（不调色、不改间距、不改圆角）、**不改** `theme-v2.css` 现有 token 的值（**允许追加**新 token，含 `[data-theme="dark"]` 块）、不碰 `app.css` 里非 task 的规则、不 bump 版本、不出包、不推送。
 
 ### 三条批次决定
 
 1. **token 定义放 `assets/theme-v2.css`**（唯一主题层），`task.css` 只引用。理由：暗色基调只改一处；若把 token 定义在 `task.css`，暗色要写两套。
+   **注意暗色机制不是 `prefers-color-scheme`，而是 `[data-theme="dark"]`**（`theme-v2.css:121` 起，全仓无 `prefers-color-scheme`）。新增 token 时必须同时在 `:root`（或现有明色定义处）与 `[data-theme="dark"]` 块里各给一条值。
 2. **新增 token 的明色值必须与原硬编码值逐字相等** —— 否则像素判据必然红。暗色值按现有覆盖规则给，**给不出就保持阻塞并报我**，不许为了让暗色"看起来差不多"而改明色。
 3. **提交三笔**：`tools/` 脚本一笔 → token 化与动效一笔 → 文档一笔。逐个 `git add`。
 
@@ -40,7 +41,7 @@ H1 的分析脚本在 `%TEMP%`（`h1_analyze.py` / `h1_risk.py` / `h1_doc.py`）
 | `task.css` 里硬编码色值多少处 | **先给口径**：严格（hex / `rgb()` / `rgba()` / `hsl()`）与宽口径（含 `color-mix()`）各多少；任务说明估的是"40–60 处"，我实测严格口径是 **10** 处，差异要能解释 |
 | 其中多少能直接映射到 `theme-v2.css` 现有 token | 逐条列 `原值 → 现有 token`，等值才允许映射 |
 | 多少需要新增 token | 列出语义名建议（见 1.3） |
-| 动效 | `task.css` 与 `app.css` 里被 task 规则引用的 `keyframes` 有几个、名字是什么、是否有 `prefers-reduced-motion` 降级 |
+| 动效 | `app.css` 现有 **11 个** `keyframes`（`fadeIn` / `popIn` / `barDrain` / `barOut` / `barIn` / `dwIn` / `bsShine` / `psUp` / `sync-pulse` / `holdGlow` / `holdRing`），`task.css` 里 **0 个**。先判定**哪些被 `task.css` 的 `animation` 引用** —— 只有这些才归位，其余留在 `app.css` 不动；并说明各自是否有 `prefers-reduced-motion` 降级 |
 
 ### 1.3 token 命名与映射表
 
@@ -66,7 +67,7 @@ H1 的分析脚本在 `%TEMP%`（`h1_analyze.py` / `h1_risk.py` / `h1_doc.py`）
 | 1 | **像素 0 差异**（容差 0） | 复用 H1 的 10 张基线（`e2e/shots/h1/baseline/`），搬/改完重拍 `--tag after` 再 `--compare baseline after`，**明暗两态都必须 0** |
 | 2 | **计算样式一致** | H1 的 10 份 dump 脚本；`getComputedStyle` 返回的是解析后的值，所以 `hex` → `var()` 只要等值就应当完全一致。若出现差异，说明某个 token 值不等值 |
 | 3 | **task 域硬编码色值归零** | 脚本统计 `assets/ui/task.css` 的严格口径色值 = 0（`color-mix()` 单列，若仍存在要逐条说明为什么不是色值） |
-| 4 | **动效归位** | `keyframes` 全部 `kf-task-*` 前缀；每个都有 `prefers-reduced-motion` 降级分支；`grep` 确认无其它文件引用旧名字 |
+| 4 | **动效归位** | **被 task 规则引用的** `keyframes` 全部搬进 `task.css` 并加 `kf-task-*` 前缀（不是把 `app.css` 里 11 个全改）；每个都有 `prefers-reduced-motion` 降级分支；`grep` 确认无其它文件引用旧名字 |
 | 5 | **闸门全绿** | `check_shell`、`node _check_script.mjs`、`check-doc-anchors.py`、`--quick`；交付 3 前跑 **`--full --jobs 1`**（约 55 分钟） |
 
 **造错必报**（沿用 H1 的两条，并加一条）：
