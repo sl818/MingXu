@@ -6606,6 +6606,12 @@
     return railRemindHtml();
   }
 
+  /* 天气卡骨架（阶段 4 批 E2 · 裁定 D/D-1）：渲染与数据都在 LB.ui.today，
+     默认关闭（仅占位 + 设置入口），不阻塞首屏、零外部请求。 */
+  function renderTodayWeather() {
+    return LB.ui.today.weatherCardHtml();
+  }
+
   /* 工具条 + 编辑面板（阶段 4 批 E2）。只在 .today-col 顶部输出，不占 TODAY_CARDS 槽位。 */
   function renderTodayLayoutBar() {
     return LB.ui.today.layoutBarHtml({
@@ -6620,6 +6626,7 @@
     { id: 'habits', region: 'main', kind: 'card', render: renderTodayHabits, label: '今日打卡' },
     { id: 'tasks', region: 'main', kind: 'card', render: renderTodayTasks, label: '今日待办' },
     { id: 'quick-add', region: 'main', kind: 'card', render: renderTodayQuickAdd, label: '快速添加' },
+    { id: 'weather', region: 'main', kind: 'card', render: renderTodayWeather, label: '天气' },
     { id: 'rule', region: 'main', kind: 'deco', render: renderTodayRule, label: '分隔线' },
     { id: 'week-mood', region: 'main', kind: 'card', render: renderTodayLower, label: '本周与心情' },
     { id: 'rail-remind', region: 'rail', kind: 'card', render: renderTodayRailRemind, label: '右栏提醒' }
@@ -10535,6 +10542,12 @@
     remindSync();
     /* v304：站内通知流水巡检（幂等，稳态下不写 state、不触发云同步） */
     try { notifyLogSync(); } catch (e) { /* 流水失败不能影响渲染 */ }
+    /* 阶段 4 批 E2：天气卡首屏后调度（默认关闭 → 不请求；被隐藏 → 不请求） */
+    try {
+      const tlHiddenW = (state.todayLayout && Array.isArray(state.todayLayout.hidden))
+        ? state.todayLayout.hidden : [];
+      LB.ui.today.onTodayRendered(view === 'today' && tlHiddenW.indexOf('weather') < 0);
+    } catch (e) { /* 天气调度失败不能影响渲染 */ }
   }
 
   function bindView() {
@@ -13009,6 +13022,15 @@
       todayLayoutApply(LB.ui.today.resetLayout());
       notify('ok', '已恢复默认布局');
     },
+
+    /* ---- 天气卡设置（阶段 4 批 E2 · D-1） ----
+       默认未启用：只渲染占位与「设置」；设置表单里保存时才 geocode，
+       geocode 成功才写 enabled=true 并发起一次请求；失败/停用/取消均不启用。 */
+    'weather-settings': () => { LB.ui.today.weatherToggleSettings(); },
+    'weather-cancel': () => { LB.ui.today.weatherCloseSettings(); },
+    'weather-disable': () => { LB.ui.today.weatherDisable(); },
+    'weather-retry': () => { LB.ui.today.weatherRetry(); },
+    'weather-save': el => { LB.ui.today.weatherSaveFromForm(el); },
 
     /* v2 卡片的主按钮：完成 / 未完成。
        养成：完成 = 记到目标值；未完成 = 打上「明确没做完」的标记（不清多目标已达成的进度）。

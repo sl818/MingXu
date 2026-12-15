@@ -69,8 +69,8 @@ chk('兜底仍在（显式列出 + 兜底 两层并存）',
 
 print('[2] 注册表（静态）')
 for cid, kind in [('hero', 'card'), ('habits', 'card'), ('tasks', 'card'),
-                  ('quick-add', 'card'), ('rule', 'deco'), ('week-mood', 'card'),
-                  ('rail-remind', 'card')]:
+                  ('quick-add', 'card'), ('weather', 'card'), ('rule', 'deco'),
+                  ('week-mood', 'card'), ('rail-remind', 'card')]:
     ok = ("id: '%s', region:" % cid) in IDX and ("id: '%s', region: 'main', kind: '%s'"
                                                   % (cid, kind) in IDX or
                                                   "id: '%s', region: 'rail', kind: '%s'"
@@ -79,7 +79,9 @@ for cid, kind in [('hero', 'card'), ('habits', 'card'), ('tasks', 'card'),
 BLOCK = ''
 if 'const TODAY_CARDS = [' in IDX:
     BLOCK = IDX.split('const TODAY_CARDS = [', 1)[1].split('];', 1)[0]
-chk('注册表正好 7 条', BLOCK.count('id:') == 7, str(BLOCK.count('id:')))
+chk('注册表正好 8 条（E1 七卡 + E2 weather）', BLOCK.count('id:') == 8, str(BLOCK.count('id:')))
+chk('weather 位于 quick-add 之后、rule 之前',
+    BLOCK.find("id: 'quick-add'") < BLOCK.find("id: 'weather'") < BLOCK.find("id: 'rule'"))
 chk('骨架不在注册表内', ('backfill' not in BLOCK and 'rail-sync' not in BLOCK
                       and 'today-grid' not in BLOCK and 'today-col' not in BLOCK))
 

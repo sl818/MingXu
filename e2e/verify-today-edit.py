@@ -120,8 +120,8 @@ with sync_playwright() as p:
         pg.locator('.today-layout-bar [data-act="today-edit"]').count() == 1 and
         '编辑布局' in (pg.locator('.today-layout-bar').inner_text() or ''))
     chk('默认无编辑面板', pg.locator('.tl-panel').count() == 0)
-    chk('默认主区顺序不变',
-        main_order(pg) == ['hero', 'habits', 'tasks', 'quick-add', 'rule', 'week-mood'],
+    chk('默认主区顺序不变（含 weather 在 quick-add 与 rule 之间）',
+        main_order(pg) == ['hero', 'habits', 'tasks', 'quick-add', 'weather', 'rule', 'week-mood'],
         str(main_order(pg)))
 
     print('[2] 进入编辑态：面板 / 禁用 / 不写不 bump 不 save')
@@ -135,16 +135,18 @@ with sync_playwright() as p:
         pg.locator('.tl-panel').get_attribute('aria-label') == '编辑今日页卡片')
     rows = [pg.locator('.tl-row').nth(i).get_attribute('data-tl-row')
             for i in range(pg.locator('.tl-row').count())]
-    chk('面板列出全部 kind=card 卡（6 张，含 rail-remind）',
-        rows == ['hero', 'habits', 'tasks', 'quick-add', 'week-mood', 'rail-remind'], str(rows))
+    chk('面板列出全部 kind=card 卡（7 张，含 weather 与 rail-remind）',
+        rows == ['hero', 'habits', 'tasks', 'quick-add', 'weather', 'week-mood', 'rail-remind'], str(rows))
+    chk('面板含 weather 且标出中文卡名「天气」',
+        '天气' in (pg.locator('[data-tl-row="weather"]').inner_text() or ''))
     chk('面板不含 deco rule / 不进注册表的 backfill-bar',
         'rule' not in rows and pg.locator('[data-tl-row="rule"]').count() == 0 and
         '补记' not in (pg.locator('.tl-panel').inner_text() or ''))
     chk('面板每行都有 ↑↓/隐藏/版式/列宽按钮',
-        pg.locator('.tl-row [data-act="today-move"]').count() == 12 and
-        pg.locator('.tl-row [data-act="today-hide"]').count() == 6 and
-        pg.locator('.tl-row [data-act="today-size"]').count() == 18 and
-        pg.locator('.tl-row [data-act="today-span"]').count() == 24)
+        pg.locator('.tl-row [data-act="today-move"]').count() == 14 and
+        pg.locator('.tl-row [data-act="today-hide"]').count() == 7 and
+        pg.locator('.tl-row [data-act="today-size"]').count() == 21 and
+        pg.locator('.tl-row [data-act="today-span"]').count() == 28)
     chk('主区第一张 ↑ 禁用、最后一张 ↓ 禁用',
         pg.locator('[data-tl-row="hero"] [data-dir="-1"]').is_disabled() and
         pg.locator('[data-tl-row="week-mood"] [data-dir="1"]').is_disabled())
@@ -195,26 +197,27 @@ with sync_playwright() as p:
     click_row(pg, 'tasks', 'today-move', '[data-dir="-1"]')
     s3 = snap(pg)
     chk('tasks 上移写入完整 order（main + rail）',
-        s3['lay']['order'] == ['hero', 'tasks', 'habits', 'quick-add', 'week-mood', 'rail-remind'],
+        s3['lay']['order'] == ['hero', 'tasks', 'habits', 'quick-add', 'weather', 'week-mood', 'rail-remind'],
         str(s3['lay']['order']))
-    chk('排序后 DOM 顺序为 hero,tasks,habits,quick-add,rule,week-mood',
-        main_order(pg) == ['hero', 'tasks', 'habits', 'quick-add', 'rule', 'week-mood'], str(main_order(pg)))
+    chk('排序后 DOM 顺序为 hero,tasks,habits,quick-add,weather,rule,week-mood',
+        main_order(pg) == ['hero', 'tasks', 'habits', 'quick-add', 'weather', 'rule', 'week-mood'],
+        str(main_order(pg)))
     chk('排序 bump At', s3['at'] > at_before)
-    # 把 week-mood 连续上移到主区第 1；rule 必须仍留在注册表槽位（第 5 槽，index 4），不被甩到首尾
-    for _ in range(4):
+    # 把 week-mood 连续上移到主区第 1；rule 必须仍留在注册表槽位（第 6 槽，index 5），不被甩到首尾
+    for _ in range(5):
         click_row(pg, 'week-mood', 'today-move', '[data-dir="-1"]')
     s4 = snap(pg)
     chk('week-mood 移到主区第 1',
-        s4['lay']['order'][:5] == ['week-mood', 'hero', 'tasks', 'habits', 'quick-add'],
+        s4['lay']['order'][:6] == ['week-mood', 'hero', 'tasks', 'habits', 'quick-add', 'weather'],
         str(s4['lay']['order']))
     mo = main_order(pg)
-    chk('自定义排序后 rule 仍在原槽位（主区第 5 槽，index 4）',
-        mo.index('rule') == 4, str(mo))
-    chk('rule 没有被排到首/尾（首 week-mood，rule 之后仍有卡）',
-        mo[0] == 'week-mood' and mo[-1] != 'rule' and len(mo) == 6, str(mo))
+    chk('自定义排序后 rule 仍在原槽位（主区第 6 槽，index 5，随 weather 插入前移一位）',
+        mo.index('rule') == 5, str(mo))
+    chk('rule 没有被排到首/尾（首 week-mood，rule 之后仍有 weather）',
+        mo[0] == 'week-mood' and mo[-1] != 'rule' and len(mo) == 7, str(mo))
     chk('排序后首张 ↑ 禁用 / 主区末张 ↓ 禁用',
         pg.locator('[data-tl-row="week-mood"] [data-dir="-1"]').is_disabled() and
-        pg.locator('[data-tl-row="quick-add"] [data-dir="1"]').is_disabled())
+        pg.locator('[data-tl-row="weather"] [data-dir="1"]').is_disabled())
     chk('rail 不参与跨区排序（order 末尾 rail-remind 位置不变）',
         s4['lay']['order'][-1] == 'rail-remind', str(s4['lay']['order']))
     pg.wait_for_timeout(1100)
@@ -225,7 +228,7 @@ with sync_playwright() as p:
     s5 = snap(pg)
     chk('span 写入 hero=2（数字）', s5['lay']['span'] == {'hero': 2}, str(s5['lay']['span']))
     chk('进入自定义包装模式：.today-grid.tl-grid + .today-cell',
-        pg.locator('.today-grid.tl-grid').count() == 1 and pg.locator('.today-cell').count() >= 6)
+        pg.locator('.today-grid.tl-grid').count() == 1 and pg.locator('.today-cell').count() == 7)
     chk('hero 卡片挂 tl-span-2', 'tl-span-2' in (cell_style(pg, 'hero') or {}).get('cls', ''))
     st0 = cell_style(pg, 'hero')
     stx = cell_style(pg, 'tasks')
@@ -286,7 +289,7 @@ with sync_playwright() as p:
     chk('恢复默认保持编辑态（面板仍在）', pg.locator('.tl-panel').count() == 1)
     chk('恢复默认后零 wrapper / 零 .tl-grid / 默认顺序',
         pg.locator('.today-cell').count() == 0 and pg.locator('.today-grid.tl-grid').count() == 0 and
-        main_order(pg) == ['hero', 'habits', 'tasks', 'quick-add', 'rule', 'week-mood'],
+        main_order(pg) == ['hero', 'habits', 'tasks', 'quick-add', 'weather', 'rule', 'week-mood'],
         str(main_order(pg)))
     pg.wait_for_timeout(1100)
     chk('恢复默认触发 save()', stats['saves'][0] > saves2)
