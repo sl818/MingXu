@@ -166,6 +166,9 @@ with sync_playwright() as p:
     chk('state.hidden 写入 tasks', s1['lay']['hidden'] == ['tasks'], str(s1['lay']))
     chk('todayLayoutAt 递增', s1['at'] > base['at'], '%s -> %s' % (base['at'], s1['at']))
     chk('隐藏后 DOM 真没有 tasks 卡（.task-list=0）', pg.locator('.today-col .task-list').count() == 0)
+    mo_h = main_order(pg)
+    chk('隐藏 tasks 后 rule 仍输出且槽位随过滤序列压缩（index 4）',
+        mo_h == ['hero', 'habits', 'quick-add', 'weather', 'rule', 'week-mood'], str(mo_h))
     chk('面板里已隐藏卡仍保留一行（标已隐藏 + 显示按钮）',
         pg.locator('[data-tl-row="tasks"]').count() == 1 and
         'is-hidden' in (pg.locator('[data-tl-row="tasks"]').get_attribute('class') or '') and
@@ -174,6 +177,17 @@ with sync_playwright() as p:
     chk('隐藏触发了 save()', stats['saves'][0] > saves0, '%s -> %s' % (saves0, stats['saves'][0]))
     chk('服务端快照存了 hidden', 'tasks' in (board['data'].get('todayLayout') or {}).get('hidden', []),
         str(board['data'].get('todayLayout')))
+    # rule 不受 hidden 影响：等本轮 save 落盘后再改内存脏值，即使 hidden 含 rule，deco 仍渲染、不消失
+    pg.evaluate("() => { window.LB.state.todayLayout.hidden = ['tasks', 'rule']; }")
+    pg.click('.today-layout-bar [data-act="today-edit"]')
+    pg.wait_for_timeout(300)
+    chk('hidden 含 rule 时 rule 仍渲染（deco 不参与隐藏）',
+        pg.locator('.today-col .today-rule').count() == 1 and
+        pg.locator('.today-col .hero').count() == 1 and
+        pg.locator('.today-col .task-list').count() == 0)
+    pg.evaluate("() => { window.LB.state.todayLayout.hidden = ['tasks']; }")
+    pg.click('[data-act="today-edit"]')
+    pg.wait_for_timeout(300)
     pg.reload(wait_until='networkidle')
     pg.wait_for_timeout(2500)
     chk('reload 后 hidden 仍生效（真不渲染）', pg.locator('.today-col .task-list').count() == 0)
