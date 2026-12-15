@@ -167,3 +167,176 @@
 @media (prefers-reduced-motion: reduce){
   .tl-btn,.tl-seg-btn,.tl-edit-btn{transition:none}
 }
+
+/* ===== 8. 视觉细化（阶段 4 批 E3 · 裁定 A2；剔除已跳过的天气卡 / 编辑面板 / 时钟） =====
+   颜色 100% 走 theme-v2 token（硬编码色值 = 0）；选择器全部限今日页作用域
+   （.today-grid .today-col ... / #main > .backfill-bar / .today-grid .rail）。
+   本文件加载在 theme-v2.css 之前，所以统一用 0,3,0 以上权重压过 app/theme-v2 的 0,1,0–0,2,0；
+   不改任何结构、文案、栅格或显示/隐藏。 ===== */
+.today-grid .today-col .hero{border-radius:16px;border-color:var(--line);}
+.today-grid .today-col .hero h1{line-height:1.35;letter-spacing:-.015em;}
+.today-grid .today-col .hero p{line-height:1.65;}
+.today-grid .today-col .hero-chips span{
+  background:var(--hero-chip-bg);border:1px solid var(--hero-chip-border);
+  color:var(--hero-chip-text);padding:4px 10px;border-radius:999px;
+}
+.today-grid .today-col .hero-pct b{font-variant-numeric:tabular-nums;}
+
+/* section-head：顶线 → 浅纸带标签（去金色顶线装饰，左侧 4px 红标） */
+.today-grid .today-col .section-head{
+  border-top:0;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--radius);padding:10px 14px;margin:26px 0 12px;
+  min-height:40px;box-sizing:border-box;
+}
+.today-grid .today-col .section-head::after{display:none;}
+.today-grid .today-col .section-head h2{font-size:14px;font-weight:650;letter-spacing:.01em;gap:8px;}
+.today-grid .today-col .section-head h2::before{
+  content:"";display:inline-block;width:4px;height:15px;border-radius:2px;
+  background:var(--accent);flex:none;
+}
+.today-grid .today-col .section-head .muted-sm{font-size:12px;}
+@media (max-width:560px){
+  .today-grid .today-col .section-head{margin:22px 0 10px;padding:9px 12px;}
+}
+
+/* 常驻卡 / 习惯卡：16px 圆角 + 顶部浅纸带（:not(.is-done) 保留既有完成态身份色/描边） */
+.today-grid .today-col .vital-card,
+.today-grid .today-col .habit-card{border-radius:16px;padding:16px 16px 14px;}
+.today-grid .today-col .vital-card:not(.is-done),
+.today-grid .today-col .habit-card:not(.is-done){
+  border-color:var(--line);
+  background:linear-gradient(180deg,var(--surface-2) 0%,var(--surface) 34%);
+}
+.today-grid .today-col .vital-card:not(.is-done):hover,
+.today-grid .today-col .habit-card:not(.is-done):hover{border-color:var(--line-strong);}
+.today-grid .today-col .vital-title b,
+.today-grid .today-col .habit-title b{font-size:15px;font-weight:600;}
+.today-grid .today-col .habit-card .habit-count,
+.today-grid .today-col .vital-status{font-variant-numeric:tabular-nums;}
+
+/* 待办：合并为一张「待办纸」+ 发丝分隔行 */
+.today-grid .today-col .task-list{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:16px;padding:4px 14px;gap:0;
+}
+.today-grid .today-col .task-list > .task-row{
+  border:0;border-radius:0;border-bottom:1px solid var(--line);
+  background:transparent;padding:12px 2px;box-shadow:none;
+}
+.today-grid .today-col .task-list > .task-row:last-child{border-bottom:0;}
+.today-grid .today-col .task-list > .task-row:hover{
+  background:var(--surface-2);border-radius:var(--radius-sm);
+}
+.today-grid .today-col .task-list > .task-row.done{background:transparent;}
+.today-grid .today-col .task-list > .today-group{margin:10px 2px 6px;}
+.today-grid .today-col .task-list > .done-sep{margin:12px 2px 4px;}
+.today-grid .today-col .task-list > .empty-box{border:0;background:transparent;padding:20px;}
+.today-grid .today-col .today-more{
+  border-radius:var(--radius-sm);border:1px dashed var(--line-strong);color:var(--muted);
+}
+.today-grid .today-col .today-more:hover{
+  color:var(--accent-2);border-color:var(--line-strong);background:var(--accent-soft);
+}
+
+/* 快速添加：浅底输入条 */
+.today-grid .today-col .quick-add{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:16px;
+  padding:8px;gap:8px;margin-top:18px;align-items:center;
+}
+.today-grid .today-col .quick-add input{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:10px 13px;
+}
+.today-grid .today-col .quick-add input::placeholder{color:var(--muted);opacity:1;}
+.today-grid .today-col .quick-add input:focus{
+  border-color:var(--accent);background:var(--surface);
+  box-shadow:0 0 0 3px var(--accent-soft);
+}
+.today-grid .today-col .quick-add .btn{border-radius:var(--radius-sm);height:34px;}
+
+/* 本周与心情：浅纸底面板 */
+.today-grid .today-col .today-lower .panel{
+  background:var(--surface-2);border:1px solid var(--line);
+  border-radius:16px;padding:18px 20px;
+}
+.today-grid .today-col .panel-head h3{font-size:14px;font-weight:650;}
+.today-grid .today-col .mood{border-radius:var(--radius);}
+.today-grid .today-col .mood-hint{font-size:11px;line-height:1.5;}
+
+/* 空态 / 补记条 */
+.today-grid .today-col .empty-box{
+  border-radius:var(--radius);background:var(--surface-2);
+  border:1px dashed var(--line-strong);color:var(--muted);font-size:13px;line-height:1.6;
+}
+#main > .backfill-bar{
+  border-radius:16px;padding:10px 14px;
+  border:1px solid var(--line-strong);background:var(--accent-soft);
+}
+#main > .backfill-bar .backfill-today{
+  color:var(--accent-2);border-radius:999px;padding:5px 12px;
+}
+#main > .backfill-bar .backfill-today:hover{
+  color:var(--on-accent);background:var(--accent);border-color:var(--accent);
+}
+
+/* 右栏（theme-v2 已强制隐藏，仅 token 修正；不动结构） */
+.today-grid .rail .rail-card{border-radius:16px;padding:14px 16px;}
+.today-grid .rail .rail-clock{color:var(--accent-2);}
+
+/* 焦点环：仅 A2 保留区块的控件（天气卡 / 编辑面板保持 E2 原样） */
+.today-grid .today-col .hero :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .section-head :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .vital-grid :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .habit-grid :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .task-list :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .quick-add :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .today-lower :is(button,a,[tabindex]):focus-visible,
+.today-grid .today-col .empty-box :is(button,a,[tabindex]):focus-visible,
+#main > .backfill-bar .backfill-today:focus-visible{outline:2px solid var(--action);outline-offset:2px;}
+
+/* ===== 9. 动效（阶段 4 批 E3 · 裁定 B2；逐条带 prefers-reduced-motion 降级） =====
+   M1 状态切换色过渡 140ms / M2 按压 scale(.97) 90ms / B2 视图+日期指纹入场 200ms；
+   只动 color/background-color/border-color/transform/opacity；入场只作用单个 .today-col；
+   无 infinite、≤400ms；天气卡 / 编辑面板 / 时钟（已跳过）不纳入。 ===== */
+.today-grid .today-col .hero-arrow,
+.today-grid .today-col .hero-today,
+.today-grid .today-col .vital-btn,
+.today-grid .today-col .vital-card,
+.today-grid .today-col .habit-card,
+.today-grid .today-col .task-row,
+.today-grid .today-col .today-more,
+.today-grid .today-col .quick-add input,
+.today-grid .today-col .quick-add .btn,
+.today-grid .today-col .section-head .btn,
+#main > .backfill-bar .backfill-today{transition:background-color .14s ease,border-color .14s ease,color .14s ease;}
+.today-grid .today-col .vital-btn:active,
+.today-grid .today-col .hero-arrow:active,
+.today-grid .today-col .hero-today:active,
+.today-grid .today-col .quick-add .btn:active,
+.today-grid .today-col .section-head .btn:active,
+#main > .backfill-bar .backfill-today:active{
+  transform:scale(.97);
+  transition:transform .09s ease-out,background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+@keyframes today-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.today-grid.is-entering .today-col{animation:today-enter .2s ease-out both;}
+@media (prefers-reduced-motion: reduce){
+  .today-grid .today-col .hero-arrow,
+  .today-grid .today-col .hero-today,
+  .today-grid .today-col .vital-btn,
+  .today-grid .today-col .vital-card,
+  .today-grid .today-col .habit-card,
+  .today-grid .today-col .task-row,
+  .today-grid .today-col .today-more,
+  .today-grid .today-col .quick-add input,
+  .today-grid .today-col .quick-add .btn,
+  .today-grid .today-col .section-head .btn,
+  #main > .backfill-bar .backfill-today{transition:none;}
+  .today-grid .today-col .vital-btn:active,
+  .today-grid .today-col .hero-arrow:active,
+  .today-grid .today-col .hero-today:active,
+  .today-grid .today-col .quick-add .btn:active,
+  .today-grid .today-col .section-head .btn:active,
+  #main > .backfill-bar .backfill-today:active{transform:none;transition:none;}
+  .today-grid.is-entering .today-col{animation:none;}
+}

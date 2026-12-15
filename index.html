@@ -1725,6 +1725,11 @@
   /* 今日页布局编辑态（阶段 4 批 E2）：纯视图状态，不进 state。
      与 cardSortMode 互斥（同一时刻最多一个为真），切走 today / 完成即退出。 */
   let todayEditMode = false;
+  /* 今日页视图指纹入场（阶段 4 批 E3 · 裁定 B2）：纯视图状态，不进 state。
+     仅当「视图+日期」key 变化时给 .today-grid 加 .is-entering（播 200ms 入场）；
+     同视图同日期（保存/打卡/编辑切换）重绘 #main 不重播；切走其它视图后回来会再播。 */
+  let todayEnterKey = '';
+  let todayEnterOn = false;
   /* 戒烟页月历的翻月锚点，和 calMonth 一样是纯视图状态，不进 state */
   let quitCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   /* 抽烟趋势折线图的时间范围：7=周 / 30=月 / 90=季 / 365=年，纯视图状态 */
@@ -6816,7 +6821,7 @@
           '<span>正在看 <b>' + (dd.getMonth() + 1) + ' 月 ' + dd.getDate() + ' 日</b> · 补记模式，改动会写进这一天</span>' +
           '<button type="button" class="backfill-today" data-act="date-today">回今天</button>' +
         '</div>') +
-      '<div class="today-grid' + (tlCustom ? ' tl-grid' : '') + (todayEditMode ? ' is-editing' : '') + '">' +
+      '<div class="today-grid' + (tlCustom ? ' tl-grid' : '') + (todayEditMode ? ' is-editing' : '') + (todayEnterOn ? ' is-entering' : '') + '">' +
       '<div class="today-col">' +
         renderTodayLayoutBar() +
         renderRegion('main') +
@@ -10535,6 +10540,11 @@
     }
     const themeBtn = $('#theme-btn');
     if (themeBtn) themeBtn.textContent = theme === 'dark' ? '切换浅色模式' : '切换深色模式';
+    /* 阶段 4 批 E3 · B2：算出本次「视图+日期」指纹，只有变化才让今日页播入场
+       （同视图同日期重写 #main 不加 .is-entering，不重播） */
+    const enterKeyNow = view === 'today' ? ('today|' + selectedDate) : ('view|' + view);
+    todayEnterOn = enterKeyNow !== todayEnterKey;
+    todayEnterKey = enterKeyNow;
     $('#main').innerHTML = remindBannerHtml() + installTipHtml() + (VIEWS[view] || viewToday)() + siteFooter();
     bindView();
     if (view === 'settings') mountNavDrag();
