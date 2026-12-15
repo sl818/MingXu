@@ -157,7 +157,15 @@ def login(pg):
 CSS = read('assets/ui/today.css')
 IDX = read('index.html')
 NC = strip_comments(CSS)
-TAIL_RAW = CSS.split('===== 8. 视觉细化', 1)[1] if '===== 8. 视觉细化' in CSS else ''
+def section_after(css, marker):
+    i = css.find(marker)
+    if i < 0:
+        return ''
+    end = css.find('*/', i)
+    return css[end + 2:] if end >= 0 else css[i:]
+
+
+TAIL_RAW = section_after(CSS, '===== 8. 视觉细化')
 TAIL = strip_comments(TAIL_RAW)
 
 print('[1] 静态：token / 作用域 / 动效约束 / 未改项')
@@ -200,6 +208,18 @@ reduce_blocks = re.findall(r'@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{'
 chk('含 prefers-reduced-motion: reduce 块（≥1）', len(reduce_blocks) >= 1)
 last_rm = NC.rsplit('@media (prefers-reduced-motion: reduce)', 1)[-1] if '@media (prefers-reduced-motion: reduce)' in NC else ''
 chk('reduce 块含 transition:none / animation:none', ('transition:none' in last_rm) and ('animation:none' in last_rm))
+MOTION_RAW = section_after(CSS, '===== 9. 动效')
+if '@media (prefers-reduced-motion: reduce)' in MOTION_RAW:
+    NORM_RAW, RM_RAW = MOTION_RAW.split('@media (prefers-reduced-motion: reduce)', 1)
+else:
+    NORM_RAW, RM_RAW = MOTION_RAW, ''
+NORM_SELS = all_selectors(NORM_RAW)
+RM_SELS = all_selectors('@media (prefers-reduced-motion: reduce)' + RM_RAW) if RM_RAW else []
+RM_MISSING = [x for x in NORM_SELS if x not in RM_SELS]
+chk('reduce 块覆盖全部新动效选择器（%d 组）+ 入场元素' % len(NORM_SELS),
+    len(NORM_SELS) > 0 and not RM_MISSING
+    and '.today-grid.is-entering .today-col{animation:none;}' in NC,
+    str(RM_MISSING[:4]))
 chk('app.css md5 不变', md5('assets/app.css') == '4d01b2f28d99ba21e31ca04a98ddfa2a')
 chk('task.css md5 不变', md5('assets/ui/task.css') == 'b7ed90368c2ca530e8d9a4d47d94e222')
 chk('theme-v2.css md5 不变', md5('assets/theme-v2.css') == '32d80ca10c6c504eb0a111bd3475710a')
