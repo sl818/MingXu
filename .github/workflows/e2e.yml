@@ -41,7 +41,7 @@ jobs:
           node _check_script.mjs
           node e2e/test-core.mjs
           node e2e/test-merge.mjs
-          for t in verify.py verify-notify-route.py verify-task-board.py \
+          for t in verify.py verify-notify-route.py verify-task-board-v2.py \
                    verify-habit-sched.py verify-med-page.py verify-calendar.py \
                    verify-money-v92.py verify-stats-v80.py verify-mobile-nav.py \
                    verify-countdown.py verify-essay-md-v185.py verify-quit-page.py; do
