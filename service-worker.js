@@ -27,6 +27,7 @@ const ASSETS = [
   './assets/ui/habit.js?v=' + VER,
   './assets/ui/move.js?v=' + VER,
   './assets/ui/notify.js?v=' + VER,
+  './assets/ui/today.js?v=' + VER,
   './icons/logo.svg',
   './icons/logo-compact.svg',
   './icons/favicon-32.png',

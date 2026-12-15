@@ -69,6 +69,8 @@ FIXED = [
     'assets/ui/habit.js',
     'assets/ui/move.js',
     'assets/ui/notify.js',
+    # 阶段 4 批 E2：今日页布局编辑 + 天气卡子系统
+    'assets/ui/today.js',
     'manifest.json',
     # 批 C（2026-12-13）：官网与 iOS 图标原先漏在清单外——SW ASSETS 里有 home.html
     # 却没有它，换机恢复会丢官网；apple-touch-icon-180.png 被 home.html 引用、磁盘上

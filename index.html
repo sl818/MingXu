@@ -131,6 +131,7 @@
 <script src="assets/ui/habit.js?v=332"></script>
 <script src="assets/ui/move.js?v=332"></script>
 <script src="assets/ui/notify.js?v=332"></script>
+<script src="assets/ui/today.js?v=332"></script>
 
 <script>
 (function () {
@@ -426,9 +427,13 @@
          组间固定（记录在前、回顾在后），只允许组内调。 */
       navOrder: [],
       navOrderAt: 0,
-      /* 今日页版式偏好（阶段 4 批 E1）。E1 只落骨架，UI 不读不写；
-         顺序仍归 cardOrder / cardOrderAt，所以这里**只有 hidden / size**。 */
-      todayLayout: { hidden: [], size: {} },
+      /* 今日页版式偏好（阶段 4 批 E1 落骨架、E2 扩为四键）。
+         顺序归本字段的 order（只管 TODAY_CARDS 页卡，与常驻习惯卡的
+         cardOrder / cardOrderAt 无关 —— 两个集合不相交：cardOrder 只存
+         PINNED_IDS 的 5 个习惯 id，TODAY_CARDS 是 hero/habits/... 等页卡）。
+         E1 §7.1-1 所说的「cardOrder → todayLayout.order 迁移」前提不成立，
+         故无迁移、cardOrder 行为一行不动（裁定 A / 2026-12-15）。 */
+      todayLayout: { hidden: [], order: [], size: {}, span: {} },
       todayLayoutAt: 0,
       /* 倒数日：只存一个日期 + 提醒档位，**不存「未来还是过去」**。
          今天是哪一天决定它往哪边数，存成状态明天就会不同步。 */
@@ -1682,6 +1687,8 @@
     };
     LB.ui.breathe.init(host);
     LB.ui.water.init(host);
+    /* 阶段 4 批 E2：今日页布局编辑模块（weather 子系统的 init 也由它持有 render/notify）。 */
+    LB.ui.today.init({ render: render, notify: notify });
   })();
   /* 刷新停在当前页：切页时写 hash（replaceState 不产生历史）。
      hash 的校验与恢复延后到启动段（VIEWS 是 const，这里有 TDZ），先存裸值。 */
@@ -1715,6 +1722,9 @@
   /* 常驻卡排序模式：纯视图状态，不进 state。退出页面就结束，
      不需要记「上次停在排序模式」。 */
   let cardSortMode = false;
+  /* 今日页布局编辑态（阶段 4 批 E2）：纯视图状态，不进 state。
+     与 cardSortMode 互斥（同一时刻最多一个为真），切走 today / 完成即退出。 */
+  let todayEditMode = false;
   /* 戒烟页月历的翻月锚点，和 calMonth 一样是纯视图状态，不进 state */
   let quitCalMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   /* 抽烟趋势折线图的时间范围：7=周 / 30=月 / 90=季 / 365=年，纯视图状态 */
@@ -5972,15 +5982,21 @@
     return out.slice(0, 32);
   }
 
-  /* 今日页版式偏好（阶段 4 批 E1）：**只存偏好，不存「有哪些卡」**。
-     卡片清单永远由 TODAY_CARDS 决定 —— 这里丢了某个 id，最坏只是那张卡回到
-     默认显隐/尺寸，不会让卡片消失（与 cardOrder「只存顺序、不存集合」同一思路）。
-     schema 故意**不含 order**：顺序仍归 cardOrder / cardOrderAt（统筹裁定①，
-     不留恒空字段）。将来若改判由 todayLayout 接管顺序，须单独写
-     cardOrder → todayLayout.order 的迁移，不与编辑态混在一笔。
+  /* 今日页版式偏好（阶段 4 批 E1 落骨架；E2 扩为四键 hidden / order / size / span）：
+     **只存偏好，不存「有哪些卡」**。卡片清单永远由 TODAY_CARDS 决定 ——
+     这里丢了某个 id，最坏只是那张卡回到默认显隐/尺寸/顺序，不会让卡片消失
+     （与 cardOrder「只存顺序、不存集合」同一思路）。
+     关于顺序（E2 裁定 A）：E1 §7.1-1 曾要求「若改判由 todayLayout 接管顺序须写
+     cardOrder → todayLayout.order 迁移」。E2 核实后该前提不成立：cardOrder 只存
+     PINNED_IDS :184 的 5 个常驻习惯卡 id（h_med/h_water/h_move/h_breathe/h_drink），
+     与 TODAY_CARDS 的页卡 id 不相交，两者不是同一个集合；`todayLayout.order`
+     接管的是外层页卡顺序，不是替代 cardOrder。因此 **不写迁移**，
+     cardOrder / cardOrderAt / orderedPinnedIds / cardSortMode 一行不动。
      hidden 只做字符串去重、**不按 TODAY_CARD_IDS 白名单过滤**：白名单会让
      「一端升级加了新卡、另一端是旧版本」时的相互规范化把有效设置抹掉。
-     size 只认 'compact' | 'wide'，其余丢弃。 */
+     order 同理：trim、丢非字符串/空串、去重、不白名单，长度上限 64 防无界增长。
+     size 只认 'compact' | 'wide'（两档版式，E1 原口径）；span 只认数字 1 | 2 | 4
+     （列宽跨度，半途字符串 '2' 丢弃）。未知键/非法值一律丢弃。 */
   function normalizeTodayLayout(raw) {
     const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
     const hidden = [];
@@ -5991,6 +6007,15 @@
         if (v && hidden.indexOf(v) < 0) hidden.push(v);
       });
     }
+    const order = [];
+    if (Array.isArray(src.order)) {
+      for (let i = 0; i < src.order.length && order.length < 64; i++) {
+        const id = src.order[i];
+        if (typeof id !== 'string') continue;
+        const v = id.trim();
+        if (v && order.indexOf(v) < 0) order.push(v);
+      }
+    }
     const size = {};
     if (src.size && typeof src.size === 'object' && !Array.isArray(src.size)) {
       Object.keys(src.size).forEach(function (id) {
@@ -5998,7 +6023,14 @@
         if (id && (v === 'compact' || v === 'wide')) size[id] = v;
       });
     }
-    return { hidden: hidden, size: size };
+    const span = {};
+    if (src.span && typeof src.span === 'object' && !Array.isArray(src.span)) {
+      Object.keys(src.span).forEach(function (id) {
+        const v = src.span[id];
+        if (id && (v === 1 || v === 2 || v === 4)) span[id] = v;
+      });
+    }
+    return { hidden: hidden, order: order, size: size, span: span };
   }
 
   /* 常驻卡的显示顺序：先按用户排过的，没排到的按 PINNED_IDS 原顺序补在后面。
@@ -6574,14 +6606,23 @@
     return railRemindHtml();
   }
 
+  /* 工具条 + 编辑面板（阶段 4 批 E2）。只在 .today-col 顶部输出，不占 TODAY_CARDS 槽位。 */
+  function renderTodayLayoutBar() {
+    return LB.ui.today.layoutBarHtml({
+      editing: todayEditMode,
+      cards: TODAY_CARDS,
+      layout: state.todayLayout
+    });
+  }
+
   const TODAY_CARDS = [
-    { id: 'hero', region: 'main', kind: 'card', render: renderTodayHero },
-    { id: 'habits', region: 'main', kind: 'card', render: renderTodayHabits },
-    { id: 'tasks', region: 'main', kind: 'card', render: renderTodayTasks },
-    { id: 'quick-add', region: 'main', kind: 'card', render: renderTodayQuickAdd },
-    { id: 'rule', region: 'main', kind: 'deco', render: renderTodayRule },
-    { id: 'week-mood', region: 'main', kind: 'card', render: renderTodayLower },
-    { id: 'rail-remind', region: 'rail', kind: 'card', render: renderTodayRailRemind }
+    { id: 'hero', region: 'main', kind: 'card', render: renderTodayHero, label: '今日概览' },
+    { id: 'habits', region: 'main', kind: 'card', render: renderTodayHabits, label: '今日打卡' },
+    { id: 'tasks', region: 'main', kind: 'card', render: renderTodayTasks, label: '今日待办' },
+    { id: 'quick-add', region: 'main', kind: 'card', render: renderTodayQuickAdd, label: '快速添加' },
+    { id: 'rule', region: 'main', kind: 'deco', render: renderTodayRule, label: '分隔线' },
+    { id: 'week-mood', region: 'main', kind: 'card', render: renderTodayLower, label: '本周与心情' },
+    { id: 'rail-remind', region: 'rail', kind: 'card', render: renderTodayRailRemind, label: '右栏提醒' }
   ];
 
   function viewToday() {
@@ -6713,9 +6754,49 @@
       pinned: pinned, pinnedIds: pinnedIds, others: others, habitHtml: habitHtml,
       habitMeta: habitMeta, taskHtml: taskHtml, mood: mood, moodPanel: moodPanel, sub: sub
     };
+    /* 阶段 4 批 E2：todayLayout 四键真正被消费。
+       - hidden：只作用于 kind:'card'（deco 永不隐藏）；隐藏 = 不输出（DOM 不存在）。
+       - order：只在同一 region 内生效（main / rail 各自排），不跨区。
+       - deco 槽位保持（裁定 A）：按该 region 注册表顺序过滤（hidden 只剔除 card），
+         deco 原样在它自己的槽位输出，card 依次从「按 order 排序后的队列」填入其余槽位。
+         空 order 时与现状顺序/HTML 一致；自定义排序后 rule 既不会消失，也不会被甩到首尾。
+       - size / span：只有任一非空时才进入自定义包装模式（.today-grid.tl-grid +
+         .today-cell），默认空 todayLayout 零 wrapper、零 .tl-grid（E1 快照/默认观感不变）。 */
+    const tlLay = (state.todayLayout && typeof state.todayLayout === 'object')
+      ? state.todayLayout : { hidden: [], order: [], size: {}, span: {} };
+    const tlHidden = Array.isArray(tlLay.hidden) ? tlLay.hidden : [];
+    const tlCustom = LB.ui.today.hasCustomLayout(tlLay);
     function renderRegion(region) {
-      return TODAY_CARDS.filter(function (c) { return c.region === region; })
-        .map(function (c) { return c.render(ctx); }).join('');
+      const regCards = TODAY_CARDS.filter(function (c) { return c.region === region; });
+      const byId = {};
+      regCards.forEach(function (c) { byId[c.id] = c; });
+      /* orderedIds 忽略 hidden；这里再剔掉隐藏的 card，得到待填槽的卡队列。 */
+      const queue = LB.ui.today.orderedIds(TODAY_CARDS, tlLay, region).filter(function (id) {
+        const c = byId[id];
+        return !!c && c.kind === 'card' && tlHidden.indexOf(id) < 0;
+      });
+      const slots = regCards.filter(function (c) {
+        return c.kind !== 'card' || tlHidden.indexOf(c.id) < 0;
+      });
+      let qi = 0;
+      const parts = [];
+      slots.forEach(function (slot) {
+        if (slot.kind !== 'card') { parts.push(slot.render(ctx)); return; }
+        const card = byId[queue[qi++]] || slot;
+        let html = card.render(ctx);
+        if (tlCustom) {
+          let cls = 'today-cell';
+          const sz = tlLay.size && tlLay.size[card.id];
+          if (sz === 'compact' || sz === 'wide') cls += ' tl-size-' + sz;
+          const sp = (card.region === 'main' && tlLay.span &&
+                      (tlLay.span[card.id] === 1 || tlLay.span[card.id] === 2 || tlLay.span[card.id] === 4))
+            ? tlLay.span[card.id] : 0;
+          if (sp) cls += ' tl-span-' + sp;
+          html = '<div class="' + cls + '" data-tl-card="' + esc(card.id) + '">' + html + '</div>';
+        }
+        parts.push(html);
+      });
+      return parts.join('');
     }
 
     return '' +
@@ -6728,8 +6809,9 @@
           '<span>正在看 <b>' + (dd.getMonth() + 1) + ' 月 ' + dd.getDate() + ' 日</b> · 补记模式，改动会写进这一天</span>' +
           '<button type="button" class="backfill-today" data-act="date-today">回今天</button>' +
         '</div>') +
-      '<div class="today-grid">' +
+      '<div class="today-grid' + (tlCustom ? ' tl-grid' : '') + (todayEditMode ? ' is-editing' : '') + '">' +
       '<div class="today-col">' +
+        renderTodayLayoutBar() +
         renderRegion('main') +
       '</div>' +
       '<aside class="rail">' +
@@ -10359,6 +10441,8 @@
     if (view !== 'board') { boardQuick = 'all'; boardTag = ''; }
     if (view !== 'stats' && statsLogOpen) statsLogOpen = false;
     if (view !== 'today' && todayTasksOpen) todayTasksOpen = false;
+    /* 阶段 4 批 E2：切走 today 时退出今日布局编辑态，不留编辑样式/禁点类 */
+    if (view !== 'today' && todayEditMode) todayEditMode = false;
     document.documentElement.dataset.theme = theme;
     const appEl = $('.app');
     if (appEl) appEl.classList.toggle('landing', mode === 'landing');
@@ -12406,6 +12490,16 @@
 
   function uncompleteRecurringTask(t) { return LB.ui.task.uncompleteRecurringTask(t); }
 
+  /* 阶段 4 批 E2：今日页布局写入统一出口 —— 整份更新 + bump + save() + render()。
+     进入/退出编辑态不走这里（不写 state、不 bump）；恢复默认走这里。 */
+  function todayLayoutApply(next) {
+    if (!next) return;
+    state.todayLayout = next;
+    state.todayLayoutAt = Date.now();
+    save();
+    render();
+  }
+
   const ACTIONS = {
     'date-shift': el => {
       const next = fmt(addDays(parseD(selectedDate), Number(el.dataset.delta) || 0));
@@ -12850,6 +12944,8 @@
     /* ---- 常驻卡排序（v75） ---- */
     'card-sort': () => {
       cardSortMode = !cardSortMode;
+      /* 与今日页布局编辑态互斥：进入常驻卡排序时先退出今日编辑态 */
+      if (cardSortMode) todayEditMode = false;
       render();
       if (cardSortMode) notify('info', '点卡片右上角的 ↑ ↓ 调整顺序');
     },
@@ -12877,6 +12973,41 @@
       save();
       render();
       notify('ok', '已恢复默认顺序');
+    },
+
+    /* ---- 今日页卡片布局编辑（阶段 4 批 E2） ----
+       入口 .today-layout-bar 在 .today-col 顶部；面板按 kind:'card' 过滤
+       （含 weather，不含 rule deco / backfill-bar）。每个改变动作写入整份
+       state.todayLayout → bump todayLayoutAt → save() → render()；即时保存。
+       today-edit 只切视图态（进入时若常驻卡排序开着先关掉），不写 state、不 bump。 */
+    'today-edit': () => {
+      todayEditMode = !todayEditMode;
+      if (todayEditMode && cardSortMode) cardSortMode = false;
+      render();
+    },
+    'today-move': el => {
+      todayLayoutApply(LB.ui.today.moveCard(
+        state.todayLayout, TODAY_CARDS, el.dataset.id || '', Number(el.dataset.dir) || 0));
+    },
+    'today-hide': el => {
+      todayLayoutApply(LB.ui.today.setHidden(
+        state.todayLayout, TODAY_CARDS, el.dataset.id || '', true));
+    },
+    'today-show': el => {
+      todayLayoutApply(LB.ui.today.setHidden(
+        state.todayLayout, TODAY_CARDS, el.dataset.id || '', false));
+    },
+    'today-size': el => {
+      todayLayoutApply(LB.ui.today.setSize(
+        state.todayLayout, TODAY_CARDS, el.dataset.id || '', el.dataset.size || ''));
+    },
+    'today-span': el => {
+      todayLayoutApply(LB.ui.today.setSpan(
+        state.todayLayout, TODAY_CARDS, el.dataset.id || '', el.dataset.span || ''));
+    },
+    'today-reset': () => {
+      todayLayoutApply(LB.ui.today.resetLayout());
+      notify('ok', '已恢复默认布局');
     },
 
     /* v2 卡片的主按钮：完成 / 未完成。
@@ -14311,6 +14442,7 @@
      免得三条路径各写一份状态同步逻辑 */
   function goView(next, noScroll) {
     if (!next || !VIEWS[next] || next === view) return;
+    if (next !== 'today') todayEditMode = false;
     if ($('#more-sheet')) closeModal();
     view = next;
     state.view = next;

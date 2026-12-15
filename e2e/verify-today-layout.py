@@ -49,7 +49,7 @@ IDX = read('index.html')
 CORE = read('assets/core.js')
 
 print('[1] 五处同步点（静态）')
-chk('seedState 有 todayLayout 默认值', 'todayLayout: { hidden: [], size: {} },' in IDX)
+chk('seedState 有 todayLayout 默认值', 'todayLayout: { hidden: [], order: [], size: {}, span: {} },' in IDX)
 chk('seedState 有 todayLayoutAt', 'todayLayoutAt: 0,' in IDX)
 chk('normalizeTodayLayout 已定义', 'function normalizeTodayLayout(raw)' in IDX)
 chk('LB.bind deps 已注入', 'normalizeTodayLayout: normalizeTodayLayout,' in IDX)
@@ -96,16 +96,34 @@ with sync_playwright() as p:
     print('[3] 钩子与归一')
     chk('window.__lbTodayLayout 已挂', pg.evaluate("() => !!window.__lbTodayLayout"))
     r = pg.evaluate("""() => window.__lbTodayLayout.norm(
-        { order: ['tasks'], hidden: ['tasks', 'tasks', '', null, 7],
-          size: { hero: 'huge', tasks: 'compact', bad: 3 } })""")
+        { order: ['tasks', 'tasks', '', null, 7, 'hero'], hidden: ['tasks', 'tasks', '', null, 7],
+          size: { hero: 'huge', tasks: 'compact', bad: 3 },
+          span: { hero: 2, tasks: '2', bad: 3, zero: 0, four: 4 } })""")
     chk('脏值归一：hidden 去重/去非字符串', r['hidden'] == ['tasks'], str(r['hidden']))
+    chk('脏值归一：order trim/去重/丢非字符串', r['order'] == ['tasks', 'hero'], str(r['order']))
     chk('脏值归一：size 只留 compact/wide', r['size'] == {'tasks': 'compact'}, str(r['size']))
-    chk('归一结果不含 order 键', list(r.keys()) == ['hidden', 'size'], str(list(r.keys())))
+    chk('脏值归一：span 只留数字 1/2/4', r['span'] == {'hero': 2, 'four': 4}, str(r['span']))
+    chk('归一结果固定四键 hidden/order/size/span',
+        list(r.keys()) == ['hidden', 'order', 'size', 'span'], str(list(r.keys())))
     for bad, label in (('null', 'null'), ("'x'", '字符串'), ('[1,2]', '数组')):
         rr = pg.evaluate("() => window.__lbTodayLayout.norm(%s)" % bad)
-        chk('非对象输入归一成空（%s）' % label, rr == {'hidden': [], 'size': {}}, str(rr))
+        chk('非对象输入归一成空（%s）' % label,
+            rr == {'hidden': [], 'order': [], 'size': {}, 'span': {}}, str(rr))
     d = pg.evaluate("() => window.__lbTodayLayout.snapshot()")
-    chk('新 state 默认是空偏好', d == {'hidden': [], 'size': {}}, str(d))
+    chk('新 state 默认是空偏好', d == {'hidden': [], 'order': [], 'size': {}, 'span': {}}, str(d))
+
+    print('[3b] 旧值兼容 / order 上限')
+    old = pg.evaluate("""() => window.__lbTodayLayout.norm(
+        { hidden: ['tasks'], size: { hero: 'wide' } })""")
+    chk('旧 {hidden,size} 自动补 order/span', old ==
+        {'hidden': ['tasks'], 'order': [], 'size': {'hero': 'wide'}, 'span': {}}, str(old))
+    cap = pg.evaluate("""() => {
+        const a = [];
+        for (let i = 0; i < 80; i++) a.push('c' + i);
+        const r = window.__lbTodayLayout.norm({ order: a });
+        return {n: r.order.length, first: r.order[0], last: r.order[r.order.length - 1]};
+    }""")
+    chk('order 长度上限 64', cap['n'] == 64 and cap['first'] == 'c0' and cap['last'] == 'c63', str(cap))
 
     print('[4] 合并口径（整份覆盖 + At 比较，禁并集）')
     m = pg.evaluate("""() => window.__lbTodayLayout.merge(
@@ -136,6 +154,23 @@ with sync_playwright() as p:
         return {same: before === JSON.stringify(out.todayLayout), before: before};
     }""")
     chk('深拷贝：改源对象不污染合并结果', dc['same'], str(dc))
+    dc2 = pg.evaluate("""() => {
+        const local = {habits: [], tasks: [],
+            todayLayout: {hidden: ['tasks'], order: ['tasks', 'hero'],
+                          size: {hero: 'wide'}, span: {hero: 2}},
+            todayLayoutAt: 600};
+        const remote = {habits: [], tasks: [],
+            todayLayout: {hidden: [], order: [], size: {}, span: {}}, todayLayoutAt: 1};
+        const out = window.LB.mergeStates(remote, local);
+        const before = JSON.stringify(out.todayLayout);
+        local.todayLayout.order.push('habits');
+        local.todayLayout.span.hero = 4;
+        local.todayLayout.size.hero = 'compact';
+        return {same: before === JSON.stringify(out.todayLayout),
+                lay: out.todayLayout};
+    }""")
+    chk('深拷贝：order/span 新键也不被源对象污染', dc2['same'] and dc2['lay']['order'] == ['tasks', 'hero']
+        and dc2['lay']['span'] == {'hero': 2} and dc2['lay']['size'] == {'hero': 'wide'}, str(dc2))
 
     print('[5] 归一进真实 state（含 At 是 ISO 字符串）')
     n = pg.evaluate("""() => {
@@ -145,7 +180,18 @@ with sync_playwright() as p:
         return {at: r.todayLayoutAt, lay: r.todayLayout};
     }""")
     chk('ISO 字符串 At 归一成 0', n['at'] == 0, str(n['at']))
-    chk('layout 被规范化', n['lay'] == {'hidden': ['tasks'], 'size': {'hero': 'wide'}}, str(n['lay']))
+    chk('layout 被规范化（四键）', n['lay'] ==
+        {'hidden': ['tasks'], 'order': [], 'size': {'hero': 'wide'}, 'span': {}}, str(n['lay']))
+    n2 = pg.evaluate("""() => {
+        const r = window.LB.normalizeState({habits: [], tasks: [],
+            todayLayout: {hidden: ['tasks'], order: ['tasks', 'hero', 'tasks'],
+                          size: {hero: 'wide'}, span: {hero: 2, tasks: '4', bad: 3}},
+            todayLayoutAt: 321});
+        return r.todayLayout;
+    }""")
+    chk('order/span 被规范化并保留有效值', n2 ==
+        {'hidden': ['tasks'], 'order': ['tasks', 'hero'],
+         'size': {'hero': 'wide'}, 'span': {'hero': 2}}, str(n2))
 
     print('[6] 导出 → 清空 → 导入')
     e = pg.evaluate("""() => {
@@ -160,8 +206,24 @@ with sync_playwright() as p:
         return {had: had, lay: back.todayLayout, at: back.todayLayoutAt};
     }""")
     chk('导出内容带着该字段', e['had'])
-    chk('导入后字段仍在', e['lay'] == {'hidden': ['tasks'], 'size': {'hero': 'wide'}}, str(e['lay']))
+    chk('导入后字段仍在（旧形态补四键）',
+        e['lay'] == {'hidden': ['tasks'], 'order': [], 'size': {'hero': 'wide'}, 'span': {}},
+        str(e['lay']))
     chk('导入后 At 保留', e['at'] == 123456, str(e['at']))
+    e2 = pg.evaluate("""() => {
+        window.LB.state.todayLayout = {hidden: ['quick-add'], order: ['tasks', 'hero'],
+                                       size: {tasks: 'compact'}, span: {tasks: 4}};
+        window.LB.state.todayLayoutAt = 777;
+        const dump = JSON.parse(JSON.stringify(window.LB.state));
+        window.LB.state.todayLayout = {hidden: [], order: [], size: {}, span: {}};
+        window.LB.state.todayLayoutAt = 0;
+        const back = window.LB.normalizeState(window.LB.repairBackup(dump));
+        return {lay: back.todayLayout, at: back.todayLayoutAt};
+    }""")
+    chk('新四键（order/span）导出→清空→导入后仍在',
+        e2['lay'] == {'hidden': ['quick-add'], 'order': ['tasks', 'hero'],
+                      'size': {'tasks': 'compact'}, 'span': {'tasks': 4}} and e2['at'] == 777,
+        str(e2))
 
     chk('无 JS 异常', not errs, str(errs))
     ctx.close()

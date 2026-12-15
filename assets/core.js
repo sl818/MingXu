@@ -342,7 +342,7 @@
     const rTLAt = Number(remote.todayLayoutAt) || 0;
     if (lTLAt > rTLAt) {
       const src = (local.todayLayout && typeof local.todayLayout === 'object')
-        ? local.todayLayout : { hidden: [], size: {} };
+        ? local.todayLayout : { hidden: [], order: [], size: {}, span: {} };
       out.todayLayout = JSON.parse(JSON.stringify(src));
       out.todayLayoutAt = lTLAt;
     }
