@@ -315,3 +315,48 @@
 - `normalizeTodayLayout` 的旧值兼容：旧 `{hidden,size}` 归一后自动补 `order: [], span: {}`；旧 `size:'compact'|'wide'` 全保留；`todayLayoutAt` 语义/合并语义不变。
 - 交付 2 的自检输出请直接贴命令与数字；交付 3 按 §3 十项，附 `--full --jobs 1` 汇总行（解释器完整路径）、退出码、日志目录。
 
+---
+
+## 8. 统筹裁定（2026-12-15 · 交付 3 · **E2 放行结项**）
+
+**E2 放行结项，进度 9 / 13。** 统筹独立复算（实跑/读日志，不采信自报）：
+
+| 项 | 你的报告 | 统筹重算 | 结论 |
+|---|---|---|---|
+| HEAD / 工作区 | `5105d36` · tracked 零改动 · 未跟踪 108 | `git log -1` = `5105d36`（19:11:29）；`--porcelain --untracked-files=no` 0 行；`git status --porcelain \| grep '^??'` = 108 | 一致 |
+| 规模 `7bbe6dc..HEAD` | 15 文件 +2,256 / −37 | `git diff --numstat` 合计 **15 文件 +2,270 / −37**（多 14 行＝`5105d36` 新增断言；你报的是该笔之前口径）；会话自有 12 文件 **+2,107 / −36**（除 CI 80/0 + 统筹 LEDGER 1/1 + 提示词 82/0）；逐文件与 §2 一致 | 订正（非阻塞） |
+| 行数 | index 14,825 · core 744 · today.css 169 · today.js 775 · SW 131 · make_release 270 | `wc -l` 逐项一致；`e2e/*.py` 183 → **186**；`app.css` 4,616 / `theme-v2.css` 2,238 / `task.css` 311 未变 | 一致 |
+| md5 零污染 | app/theme-v2/task 未变 | 复算 `4d01b2f2…` / `32d80ca1…` / `b7ed9036…` 均等于开工前 | 一致 |
+| 全量闸门 | 129 绿 / 0 黄 / 0 红 / 0 腐化，3810.4s，exit 0，日志 `20261215-180137`（129 份） | 日志目录 **129 份**；逐日志扫「非 0 失败」**0 命中**（仅 `verify-batch4` 的 socketserver Traceback 噪声，同日志 20/20 通过，与既有记录一致）；`git diff b3ed3b8..HEAD -- index.html assets/ service-worker.js tools/` 为空 → **全量之后的 2 笔只动测试/文档，产品树与全量时相同**；`5105d36` 新增断言由统筹实跑复验 **71/0** | 一致 |
+| `--quick` | 15 绿，52.1s，日志 `20261215-190714` | **统筹独立复跑：绿 15 / 黄 0 / 红 0 / 用时 63.1s / exit 0**（日志 `20261215-191918`） | 一致 |
+| 静态三件 | `check_shell` 通过（SW 30）、`_check_script` missing none、`check-doc-anchors` 通过 | 复跑：`check_shell` **SW 30 / 引用 20 / 必需 23 / FIXED 34**，断言 A/B/C 通过 exit 0；`node _check_script.mjs` exit 0 `missing handlers: none`（15 个动态 `data-act` 仅提示含新 `today-hide/show/size/span`）；锚点全部通过 exit 0 | 一致 |
+| 新增/修订测试 | edit 71/0 · layout 48/0 · weather 41/0 · css 19/0 · three-layouts 28/28 · card-sort 27/27 | **统筹逐条独立实跑**：71/0 · 48/0 · 41/0 · 19/0 · 28/28 · **27/0**，全部 exit 0 | 一致 |
+| 范围红线 | 不 bump、不出包、不推送、无新顶层 state、api 零改 | `?v=332`；`api.php`/`api/` 零改动；`todayEditMode` 纯视图变量；天气只进 localStorage；`cardOrder`/`cardSortMode` 零改（`verify-card-sort` 27/0、`verify-three-layouts` 28/28 实跑通过） | 合规 |
+| 造错 A–E | 逐一红→复原→绿 | 接受报告（结局断言由统筹实跑 71/0 覆盖）；产品树与造错前一致 | 采信 |
+
+### 8.1 环境假红与测试改动（已核，不追改）
+
+- run2（128/1）、run3（125/4）为环境/慢机假红（单独复跑均全绿）；run4 终态 **129/0/0/0**。未改测试消产品红；`verify-weather-card.py` 首屏等待放宽仅把判据改为「状态证明未阻塞」（0ddcedc），可接受。
+- 全量之后 `5105d36` 仅补 2 条 `rule`/deco 断言（产品零改动），统筹已单独实跑 71/0。
+
+### 8.2 落地确认（对照 §7 裁定）
+
+- A：`todayLayout` 四键 `{hidden, order, size, span}`；order 同 region、不白名单、上限 64；`cardOrder` 零改动无迁移；`rule` deco 槽位保持已实现并断言（隐藏卡压缩后仍在过滤序列槽位）。
+- B：`size` 保留 compact/wide（两档计算样式差异已断言：默认 padding 0/border 0、compact 10/12、wide 16/20）；`span` 数字 1/2/4 仅 main；`.tl-grid`/`.today-cell` 仅自定义时出现，默认零 wrapper；四档布局下高权重覆盖 `theme-v2:265–267` 生效；移动端 375–1440 无横向溢出、控件不重叠、`pointer:coarse` ≥40px。
+- C：工具条/面板按 `kind:'card'` 过滤 7 卡（含 weather，排除 rule/backfill）；隐藏=DOM 不存在且面板可找回；与 `cardSortMode` 双向互斥、切走 today 退出；即时写入 `todayLayoutApply` → bump → `save()` → `render()`；恢复默认清四键并保持编辑态。
+- D/D-1：默认 `enabled:false` 零外部请求；内置 Open-Meteo（geocode→当前天气、WMO 中文）+ 天气卡「设置」最小闭环（源下拉/城市/保存/停用，geocode 失败不启用）；缓存 `lifeboard.weather.cache.v1` TTL 30min、超时 5000ms；失败占位 + 手动重试 + 陈旧缓存「上次结果 HH:MM」；`min-height:96px`；隐藏不渲染不请求；`window.__lbWeather` 注入口保留。
+- E/F：`assets/ui/today.js` 挂 `LB.ui.today`（775 行），`<link>`/`<script>`/SW/FIXED 三处同步齐；提交链 P1 `59f6fea` → P2 `a6ea985` → P3 `699aec3` → P4 `b3ed3b8`，补笔 `0ddcedc`（测试加固）· `667d3dc`（文档补记）· `5105d36`（补断言）。并行 CI 提交 `fcc9eb5`/`44826dd` 非本批（不入本批台账）。
+
+### 8.3 遗留（照记，不阻塞结项）
+
+1. 浏览器定位权限未做（城市名 geocode 口径）。
+2. 真实 Open-Meteo 外网未实测：测试全走 `page.route` 桩；首次线上启用需实测 CORS/可达性（失败仅落占位，不影响默认零请求）。
+3. 观察到的小缺口（E3 或单笔顺手修）：同会话停留超过 TTL（30min）后若再次 render，卡面会显示「天气加载中…」并带旧值，但 `weatherAutoTried` 已为真不会自动重发请求（需刷新/重进）；建议过期时自动重拉或给「重试」。不影响验收判据。
+4. 既有遗留未动：`todayVisible()` 临时口径 · 39 条 CSS 阻塞 · `app.css` task 域残留 6 处 · 通知中心 701–1100px 无入口 · 浏览器定位。
+5. E2 产品代码随本批提交，**未 bump、未出包、未部署**；推送按陛下指示进行（本批结项后随本地历史推至 `origin/main`）。
+
+### 8.4 下一步
+
+- 阶段 4 剩：**E3（视觉细化 + 出预览）→ F1 → F2 → G**；候选 D-c / L / U / I 不排。
+- **E3 是新的一批**：请陛下开新对话，等到该环节且陛下说「写」再出 E3 提示词（按"不预先写下一批提示词"规则）。E3 必带：前后对比预览页（P2 改版必须出）、动效补 `prefers-reduced-motion`、token 复用（不硬编码色值）、不破坏默认零 wrapper 口径、可顺手处理 §8.3-3。
+
