@@ -1,0 +1,169 @@
+/* 明序 · 今日页布局 / 编辑态 / 天气卡（阶段 4 批 E2）
+   ------------------------------------------------------------
+   加载顺序：app.css → ui/task.css → 本文件 → theme-v2.css（唯一主题）。
+   本文件只定义 .today-grid.tl-grid / .today-layout-bar / .tl-* / .weather-* 新类；
+   颜色一律走 theme-v2 的 --* token，不写死任何色值，不写 prefers-color-scheme。
+   theme-v2.css:265-266 把非 top 档 .today-grid 强制为 display:block、.rail 隐藏，
+   所以 .tl-grid 规则用 :root:is(...) .today-grid.tl-grid 的高权重限定覆盖，
+   绝不写广域 !important，也不影响其它页面。
+   默认 todayLayout 为空时，DOM 不产生 .tl-grid / .today-cell；
+   仅当用户设置了 size 或 span 时才进入自定义包装模式。
+   ------------------------------------------------------------ */
+
+/* ===== 1. 顶部工具条（.today-col 顶部，不进 TODAY_CARDS） ===== */
+.today-layout-bar{
+  display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+  gap:8px;margin:0 0 10px;min-width:0;
+}
+.today-layout-bar.is-editing{justify-content:space-between}
+.tl-hint{font-size:12px;color:var(--muted);min-width:0;line-height:1.5}
+.tl-bar-acts{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.tl-edit-btn{min-width:0}
+
+/* ===== 2. 编辑面板 ===== */
+.tl-panel{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;margin:0 0 14px;min-width:0;max-width:100%;
+}
+.tl-panel-head{margin:0 0 6px;font-size:12px;color:var(--muted);line-height:1.5}
+.tl-row{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:8px 0;border-top:1px solid var(--line);min-width:0;
+}
+.tl-panel-head + .tl-row{border-top:0}
+.tl-row.is-hidden .tl-name{color:var(--muted)}
+.tl-name{font-size:13px;font-weight:600;color:var(--text);min-width:76px;min-height:1em}
+.tl-badge{
+  font-size:11px;line-height:1.4;color:var(--warn);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:1px 7px;
+}
+.tl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto;min-width:0;max-width:100%}
+.tl-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:28px;padding:0 9px;cursor:pointer;
+  font:inherit;font-size:12px;line-height:1;color:var(--text);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:7px;
+}
+.tl-btn:hover{border-color:var(--line-strong);background:var(--surface)}
+.tl-btn:disabled{opacity:.4;cursor:default}
+.tl-btn:disabled:hover{border-color:var(--line);background:var(--surface-2)}
+.tl-group{
+  display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;
+  padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);
+}
+.tl-group-label{font-size:11px;color:var(--muted);padding:0 3px;line-height:1.4}
+.tl-seg-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:24px;padding:0 7px;border:0;border-radius:6px;cursor:pointer;
+  font:inherit;font-size:11.5px;line-height:1;color:var(--muted);background:none;
+}
+.tl-seg-btn:hover{color:var(--text)}
+.tl-seg-btn.is-on{background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+.tl-seg-btn:disabled{opacity:.4;cursor:default}
+.tl-seg-btn:disabled:hover{color:var(--muted)}
+.tl-btn:focus-visible,.tl-seg-btn:focus-visible,.tl-edit-btn:focus-visible,
+.weather-card .btn:focus-visible,.weather-form select:focus-visible,.weather-form input:focus-visible{
+  outline:2px solid var(--action);outline-offset:2px;
+}
+
+/* ===== 3. 自定义包装模式（仅 size 或 span 非空时由 JS 挂载） =====
+   4 轨基础：桌面 ≥1181px 4 轨，≤1180px 2 轨，≤700px 1 轨（窄屏钳制）。
+   无 span 的卡占整行；span 只对 region:'main' 生效（rail 忽略）。
+   size 两档：compact = 更紧凑的内边距（10px 12px），
+   wide = 更舒展的内边距（16px 20px）+ 强调描边；默认（无类）= 无额外内边距/无边框。
+   这三者在计算样式上必须有可断言差异（padding-top / border-top-width / border-color）。 */
+.today-grid.tl-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px 16px;align-items:start;
+}
+:root[data-layout="top"] .today-grid.tl-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px 16px;align-items:start;
+}
+:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid.tl-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px 16px;align-items:start;
+}
+.today-grid.tl-grid .today-col{display:contents}
+.today-grid.tl-grid .today-cell{
+  min-width:0;grid-column:1/-1;padding:0;border:0 solid var(--line);border-radius:12px;
+}
+.today-grid.tl-grid .today-cell.tl-span-1{grid-column:span 1}
+.today-grid.tl-grid .today-cell.tl-span-2{grid-column:span 2}
+.today-grid.tl-grid .today-cell.tl-span-4{grid-column:span 4}
+.today-grid.tl-grid .today-cell.tl-size-compact{
+  padding:10px 12px;border:1px solid var(--line);background:var(--surface);
+}
+.today-grid.tl-grid .today-cell.tl-size-wide{
+  padding:16px 20px;border:1px solid var(--line-strong);background:var(--surface);
+}
+.today-grid.tl-grid .today-rule{grid-column:1/-1}
+.today-grid.tl-grid .today-layout-bar,
+.today-grid.tl-grid .tl-panel{grid-column:1/-1}
+@media (max-width:1180px){
+  .today-grid.tl-grid,
+  :root[data-layout="top"] .today-grid.tl-grid,
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid.tl-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .today-grid.tl-grid .today-cell.tl-span-4{grid-column:span 2}
+}
+@media (max-width:700px){
+  .today-grid.tl-grid,
+  :root[data-layout="top"] .today-grid.tl-grid,
+  :root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid.tl-grid{
+    grid-template-columns:1fr;
+  }
+  .today-grid.tl-grid .today-cell.tl-span-1,
+  .today-grid.tl-grid .today-cell.tl-span-2,
+  .today-grid.tl-grid .today-cell.tl-span-4{grid-column:1/-1}
+}
+
+/* ===== 4. 编辑态：卡内业务控件不响应误触，退出后立即恢复 ===== */
+.today-grid.is-editing .today-col > *:not(.today-layout-bar):not(.tl-panel) button,
+.today-grid.is-editing .today-col > *:not(.today-layout-bar):not(.tl-panel) input,
+.today-grid.is-editing .today-col > *:not(.today-layout-bar):not(.tl-panel) select,
+.today-grid.is-editing .today-col > *:not(.today-layout-bar):not(.tl-panel) textarea,
+.today-grid.is-editing .today-col > *:not(.today-layout-bar):not(.tl-panel) a{
+  pointer-events:none;
+}
+
+/* ===== 5. 天气卡（默认关闭，未启用只渲染占位；固定高度防 CLS） ===== */
+.weather-card{
+  min-height:96px;box-sizing:border-box;min-width:0;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:16px 18px;color:var(--text);
+}
+.weather-card.is-off{color:var(--muted)}
+.weather-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.weather-title{font-size:13px;font-weight:600;color:var(--text);min-width:0}
+.weather-main{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;margin-top:6px;min-width:0}
+.weather-temp{font-size:24px;font-weight:600;line-height:1.2;color:var(--text);font-variant-numeric:tabular-nums}
+.weather-desc{font-size:13px;color:var(--text)}
+.weather-meta{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:4px}
+.weather-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.weather-form{
+  display:flex;flex-direction:column;gap:8px;margin-top:10px;min-width:0;max-width:420px;
+}
+.weather-form label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted);min-width:0}
+.weather-form select,.weather-form input{
+  font:inherit;font-size:12.5px;line-height:1.4;color:var(--text);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:7px;
+  padding:7px 9px;min-width:0;max-width:100%;box-sizing:border-box;
+}
+.weather-form-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.weather-msg{font-size:11.5px;line-height:1.5;color:var(--muted)}
+.weather-msg.is-bad{color:var(--bad)}
+
+/* ===== 6. 触控命中区（coarse pointer ≥40px） ===== */
+@media (pointer:coarse){
+  .tl-btn,.tl-seg-btn{min-height:40px;min-width:40px;padding:0 10px}
+  .today-layout-bar .btn,.weather-card .btn{min-height:40px}
+  .weather-form select,.weather-form input{min-height:40px;font-size:16px}
+}
+
+/* ===== 7. 减少动态 ===== */
+.tl-btn,.tl-seg-btn,.tl-edit-btn{transition:background .15s,border-color .15s,color .15s}
+@media (prefers-reduced-motion: reduce){
+  .tl-btn,.tl-seg-btn,.tl-edit-btn{transition:none}
+}

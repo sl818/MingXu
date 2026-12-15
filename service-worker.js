@@ -10,6 +10,7 @@ const ASSETS = [
   './manifest.json',
   './assets/app.css?v=' + VER,
   './assets/ui/task.css?v=' + VER,
+  './assets/ui/today.css?v=' + VER,
   './assets/theme-v2.css?v=' + VER,
   './assets/tools.js?v=' + VER,
   './assets/domain/domain.js?v=' + VER,
