@@ -1,0 +1,80 @@
+name: e2e
+
+# 全量 e2e 并行跑：手动触发或每周一次，避免烧免费额度
+# 日常 push 只跑冒烟集（smoke job），全量在 Actions 页面手动点 Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'smoke=冒烟集 / full=全量并行'
+        type: choice
+        options: [smoke, full]
+        default: full
+  schedule:
+    - cron: '0 18 * * 0'   # 每周日 18:00 UTC = 周一凌晨 02:00 北京时间跑全量
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - 'api/**'
+      - 'api.php'
+
+jobs:
+  smoke:
+    if: github.event_name == 'push' || inputs.scope == 'smoke'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 缓存 Playwright 浏览器
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: 冒烟集
+        run: |
+          set -e
+          node _check_script.mjs
+          node e2e/test-core.mjs
+          node e2e/test-merge.mjs
+          for t in verify.py verify-notify-route.py verify-task-board.py \
+                   verify-habit-sched.py verify-med-page.py verify-calendar.py \
+                   verify-money-v92.py verify-stats-v80.py verify-mobile-nav.py \
+                   verify-countdown.py verify-essay-md-v185.py verify-quit-page.py; do
+            echo "== $t"
+            python3 "e2e/$t"
+          done
+
+  full:
+    if: github.event_name == 'schedule' || inputs.scope == 'full'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 缓存 Playwright 浏览器
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: 跑第 ${{ matrix.shard }} 组
+        run: |
+          # 把 verify-*.py 按文件名排序后轮流分到 8 组，每组约 20 个脚本
+          ls e2e/verify-*.py | sort | awk -v s=${{ matrix.shard }} 'NR % 8 == s' > /tmp/list.txt
+          wc -l /tmp/list.txt
+          fail=0
+          while read t; do
+            echo "== $t"
+            python3 "$t" || fail=1
+          done < /tmp/list.txt
+          exit $fail
