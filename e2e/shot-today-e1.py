@@ -30,6 +30,11 @@
     实例（2026-12-14）：去噪前拍的 `after`(20:42) 与去噪后的 `base2`(22:29) 比，
     dump 只有 4/32 相同；换成同一版脚本的 `base2` vs `af1` 后 32/32 全同。
     同理 PNG 只在**同会话背靠背**两拍才逐像素相同，跨会话必有稀疏文字抗锯齿差。
+
+★ E2（2026-12-15）之后默认态有意新增：`.today-layout-bar`（编辑布局入口）与
+    `#today-weather-card`（天气占位「天气 · 未启用」+ 设置按钮），空 todayLayout 仍
+    零 `.tl-grid` / 零 `.today-cell`。采集新基线必须用同一版脚本重拍；与 E1 baseline
+    的差异白名单见 docs/CHANGE-MAP.md E2 日志行（只作取证，不进闸门）。
 """
 import argparse
 import copy
