@@ -233,3 +233,85 @@
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-15 生成。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 7. 统筹裁定（2026-12-15 14:20 · 交付 1 已放行，进交付 2，优先于上文冲突处）
+
+**交付 1 放行。** 统筹独立重算（脚本/命令实跑，不采信自报）：
+
+| 项 | 你的报告 | 统筹重算 | 结论 |
+|---|---|---|---|
+| HEAD / 工作区 | `7bbe6dc` · tracked 零改动 · 未跟踪 108 | `git log -1` = `7bbe6dc`；`--porcelain --untracked-files=no` 空；未跟踪 108 | 一致 |
+| 行数 / md5 | 14,670 / 744 / 4,616 / 2,238 / 311 / 129，md5 五项未变 | 逐项复跑一致；`app.css` `4d01b2f2…` / `theme-v2.css` `32d80ca1…` / `task.css` `b7ed9036…` | 一致 |
+| **`theme-v2.css:265–267`** | 非 top 档强制 `.today-grid{display:block}`、`.rail{display:none!important}`，覆盖 `app.css:3160–3170` 两栏规则 | 实读 `assets/theme-v2.css` :265 `.rail{display:none!important;}`、:266 `:root:is([data-layout="wide"],[data-layout="flat"],[data-layout="framed"]) .today-grid{display:block;}`、:267 `… .today-lower .week-panel{display:block;}`；`verify-three-layouts.py:176` 断言 `todayGrid == 'block'`、:187 断言无右栏 | **成立（本批版式设计主约束）** |
+| e2e 触及面计数 | 16 脚本；今日文本 61 | 同口径复跑：today-grid 2 / vital-grid 3 / quick-form 1 / hero-ring 5 / today-col 2 / `.rail` 5 / habit-grid 1 / section-head 0 / card-sort 2；今日 61 | 一致 |
+| 网络面 | 172 脚本用 `networkidle`（239 处）、`route(` 0、`set_offline\|abort(` 0、`clock.install` 109 | 复跑：172 / 239 / 0 / 0；`clock.install` 计数未逐一复核（接受） | 一致（关键面已核） |
+| `check_shell` 计数 | SW 28 / 引用 18 / 必需 21 / FIXED 32 | 实跑：28 / 18 / 21 / 32，断言 A/B/C 通过 | 一致 |
+| `verify-today-layout.py` | 39 通过 / 0 失败（基线） | 实跑：39 通过 / 0 失败 | 一致 |
+| `--module today` | 未知模块，exit 2 | 复跑一致（`MODULES` :137 无 today） | 一致 |
+| `_check_script.mjs` 路径 | 在仓库根，`e2e/` 下不存在 | `ls e2e/_check_script.mjs` 不存在；根 `_check_script.mjs` 6,094B；`run_e2e.py:74` 调 `mjs('_check_script.mjs')`；其 `:19` `const dir='assets/ui'` 自动扫 `assets/ui/*.js` | **提示词笔误成立**（§7.6） |
+
+### 7.1 裁定 A —— 采纳 A1：`todayLayout` 新增独立 `order`，`cardOrder` 零改动、无迁移
+
+- **终态 schema**：`todayLayout = { hidden: [], order: [], size: {}, span: {} }` + 顶层 `todayLayoutAt`（不新增顶层 state 字段）。
+- `order`：字符串数组（`kind:'card'` 的 id）；`normalizeTodayLayout` 对 `order` 做「trim、丢非字符串/空串、去重、**不按白名单过滤**」（同 `hidden` 思路）；建议加长度上限（如 `slice(0, 64)`）防无界增长；渲染时未知 id 忽略。
+- **`cardOrder` / `cardOrderAt` / `orderedPinnedIds` / `cardSortMode` 一行不动**；E1 §7.1-1 的「`cardOrder → todayLayout.order` 迁移」前提经核实不成立（`cardOrder` 只存 `PINNED_IDS` :184 的 5 个习惯卡 id，与 7 个页卡 id 不相交、无迁移对象）。本裁定为对其前提的澄清：**不写迁移**，但必须把这句理由写进 `normalizeTodayLayout` 注释 + `docs/CHANGE-MAP.md`。
+- **排序作用域**：只在 **同一 region 内**生效——main 的卡按 `order` 排序、rail 的卡按 `order` 排序，不跨区移动；面板里 rail 只有单卡，跨区 ↑↓ disabled。
+- **排序算法（采纳你的表述）**：`region` 内先剔除 `kind:'card'` 且在 `hidden` 的卡 → 按 `order.indexOf(id)` 稳定排序 → 未出现在 `order` 的卡按注册表原顺序追加到尾部。
+- **deco（`rule`）位置（新增硬要求，交付 2 必须实现并断言）**：`order` 与 `hidden` 都不作用于 `kind:'deco'`；渲染时 **deco 保留槽位**——遍历该 region 注册表顺序的过滤序列（hidden 只剔除 card），`deco` 原样在该位置输出，`card` 依次从已排序队列填入其余槽位。效果：空 `order` 时顺序/HTML 与现状一致；自定义排序后 `rule` 既不消失、也不被排到末尾/开头。加断言：默认顺序不变；排序后 `rule` 仍在原槽位（主区第 5 个槽位，隐藏卡时随过滤序列压缩）；`rule` 不受 `hidden` 影响。
+- 运行时钩子 `window.__lbTodayLayout`（`norm`/`merge`/`snapshot`）保留，不改成产品逻辑。
+
+### 7.2 裁定 B —— 采纳 B-2：`size` 两档版式保留，新增 `span` 管 1/2/4 列
+
+- `size: { cardId: 'compact' | 'wide' }` 保持 E1 枚举/白名单与 `verify-today-layout.py:102` 原断言；含义＝**每卡版式两档**。
+- 新增 `span: { cardId: 1 | 2 | 4 }`：只接受**数字** `1`/`2`/`4`（其余丢）；含义＝**列宽跨度**；缺省不写＝占整行（现状）。
+- 1/2/4 映射与你的断点（桌面 ≥1180px 4 轨、701–1179px 2 轨、≤700px 1 轨；窄屏钳制）**认可**；`span` 只对 `region:'main'` 生效（rail 忽略）。
+- **`.tl-grid` / `.today-cell` 包装只在用户自定义（`size` 或 `span` 非空）时出现**：默认空 `todayLayout` 时**零 wrapper、零 `.tl-grid`**，`.today-grid` 仍 `display:block`（`verify-three-layouts.py:176/187` 必须继续通过；E1 快照默认 HTML 只多编辑入口与天气占位）。若只有 `size` 无 `span`，是否进 `.tl-grid` 由你定，但默认态必须不变。
+- **版式两档必须有可断言的计算样式/几何差异**（不能只是空类）：compact / wide 各自改变什么写进注释与文档；测试抽样断言 compact ≠ wide ≠ 默认（computed style/几何）；本批视觉保持克制，优先复用现有 token（`theme-v2.css` 预期 0 改动）。
+- **四档布局实测**：`span` 网格与样式必须在 `top` 与非 top（至少 `flat` 或 `wide` 之一）都生效（要盖过 `theme-v2.css:265–267`，用限定在 `.tl-*` 的高权重选择器，如 `:root:is(...) .today-grid.tl-grid`；不许用广域 `!important` 影响其它页）；`@media (max-width:700px)` / `≤960px` 不横向溢出。
+- `normalizeTodayLayout` 返回固定四键；`verify-today-layout.py` 的 `:52` 默认串、`:82` 卡数（P3 后 8）、`:103` 键集合、`:108` 快照默认值按新 schema 更新并新增 order/span 归一断言；**原 `[4]` 合并、深拷贝、`[5]` 归一、`[6]` 导入导出用例逐条保留**。
+
+### 7.3 裁定 C —— 采纳，编辑态按以下口径落地
+
+- **入口**：`.today-layout-bar` 放 `.today-col` 顶部（不进 `TODAY_CARDS`）；非编辑态只显示「编辑布局」按钮；编辑态显示提示 + 「恢复默认」+「完成」。`renderRegion` 在自定义包装模式下如 `.today-col{display:contents}`，工具条与面板必须 `grid-column:1/-1` 占整行。
+- **面板**：`div.tl-panel`（`role="region"`、中文 `aria-label`）按 `TODAY_CARDS.filter(c => c.kind === 'card')` 列出全部卡（**按 kind 过滤，不做 id 白名单**；含 weather；不含 `rule` deco、不含不进注册表的 `backfill-bar`）；可给注册表项加 `label` 字段（不改 id/kind/region）。每行：中文卡名、↑、↓、隐藏/显示、版式（默认/紧凑/宽）、列宽（默认/1 列/2 列/4 列）；首尾与跨区单卡对应按钮 `disabled`。
+- **隐藏 = 真不渲染**（`renderRegion` 不输出，DOM 不存在，不是 `display:none`）；被隐藏卡在面板里仍保留一行（标「已隐藏」+「显示」）可找回。
+- **互斥**：进入今日编辑态时若 `cardSortMode` 为真先置 `false`；点 `card-sort` 进入常驻卡排序时若今日编辑态为真先退出；**切走 today 视图时退出今日编辑态**；两者永不同时为真。默认态 `verify-card-sort.py` 行为不变。
+- **保存语义**：即时写入（采纳你的表）；每个改变动作：整份更新 `state.todayLayout` → `state.todayLayoutAt = Date.now()` → `save()` → `render()`；进入/退出编辑态不写、不 bump；「恢复默认」把四键清空 `{hidden:[],order:[],size:{},span:{}}` 并 bump + `save()`（保持编辑态）；`save()` 既有 600ms 防抖（`index.html:1870–1871`）复用，不另造定时器。
+- **可访问性**：全部按钮 `type="button"`、中文 `aria-label`/`title`；`:focus-visible` 可见；`@media (pointer:coarse)` 命中区 ≥40px；编辑态期间卡内业务按钮不可误触（参照 `app.css:1114–1120` 的 `is-sorting` 思路），完成/退出后恢复可点（要有断言）。
+- 离开 today 后不得残留编辑态样式/禁点类。
+
+### 7.4 裁定 D —— 骨架方案采纳；**追加 D-1：「数据源可选」必须有用户闭环（内置 1 个免密钥 provider + 最小设置入口）**
+
+- **采纳**：provider 注册表（`window.__lbWeather` 作注册/注入口，保留 e2e 注入）、配置 `localStorage` 键 `lifeboard.weather.v1`（`{enabled:false, provider:'', place:{name:'',lat:null,lon:null}}`）、缓存键 `lifeboard.weather.cache.v1`（`{provider, place, data:{text,tempC}, fetchedAt}`）、TTL 30 分钟、超时 5000ms + `AbortController` + 并发去重、首屏后宏任务发起、固定 `min-height:96px` 防 CLS、失败/超时/500/坏 JSON 落占位 +「重试」按钮（仅手动）、陈旧缓存显示 +「上次更新 HH:MM」、`pageerror` = 0、**默认 `enabled:false` 零外部请求**。不进 state、不走云同步。
+- **追加 D-1（硬要求）**：任务说明的「**数据源可选**」不能只有空注册表：
+  1. 内置 **≥1 个免密钥 HTTPS、浏览器直连的 provider**（推荐 Open-Meteo：城市名 → geocoding → 当前天气；不新增后端、不把任何 key 放前端；若换别的免密钥源，交付 2 说明理由与 CORS/可达性）。WMO 天气码 → 中文文案（晴/多云/阴/小雨/…）。
+  2. 提供一个**最小中文设置入口**（建议挂在天气卡未启用/未配置态内：「设置」→ 内联小表单：数据源下拉（未启用 / 已注册 provider）+ 城市名输入 + 保存/停用；位置用城市名 geocode，结果存 `place` 一并缓存；**不做浏览器定位权限**，记遗留）。选择启用并保存后才发请求；停用/清除回占位；geocode 无结果或失败 → 中文提示且不写入 enabled。
+  3. 天气卡默认登记位置：`TODAY_CARDS` 追加 `{ id:'weather', region:'main', kind:'card', label:'天气', render: renderTodayWeather }`，放在 `quick-add` 之后、`rule` 之前；未启用态占位文案中文（如「天气 · 未启用」+「设置」）。被 `hidden` 时既不渲染也不发请求。
+  4. 所有测试只走 `page.route` / 注入 provider，**不打真网**；默认路径断言非本机 host 请求数 = 0；启用内置源成功、缓存命中、TTL 过期、断网、超时、500、坏 JSON、geocode 失败各有用例。
+  - 说明：这是对交付 1「纯骨架、无内置源」的**追加裁定**，依据任务说明 E2「数据源可选、失败/超时占位、不阻塞首屏、结果本地缓存」中「可选」须用户可达；其余按你方案。真实源只在用户显式启用后请求，不影响默认零请求与现有 172 个 `networkidle` 脚本。
+
+### 7.5 裁定 E/F —— 采纳新文件 `assets/ui/today.js` 与 P1–P4 四笔
+
+- **JS 落点**：接受新建 `assets/ui/today.js`（`LB.ui.today`）；`<script src="assets/ui/today.js?v=332">` 插 `index.html:132`（notify.js）之后；SW `ASSETS` 在 `:28` 后加 `./assets/ui/today.js?v=' + VER`；`tools/make_release.FIXED` 在 `:69` 后加 `'assets/ui/today.js'`。`_check_script.mjs` 自动扫 `assets/ui/*.js`（:19）覆盖语法与 `data-act`。
+- **拆笔**：按你的 P1 → P2 → P3 → P4 执行，每笔 `git add <具体文件>`、独立可回退：
+  - **P1**：新建 `assets/ui/today.css` + `<link>`（task.css :48 后、theme-v2 :52 前）/ SW `ASSETS` / `FIXED` 三处 + `e2e/verify-today-css.py`；零行为变化、`check_shell` 绿。
+  - **P2**：`seedState` / `normalizeTodayLayout`（扩 `order`/`span`，保留 `size`）/ `renderRegion` 消费 / 编辑态动作 + 工具条/面板 + `assets/ui/today.js`（编辑面板与纯函数）+ `<script>` 三处同步；修订 `verify-today-layout.py` + 新增 `verify-today-edit.py`。
+  - **P3**：`weather` 登记 + `renderTodayWeather` + `today.js` 天气 provider/配置/缓存/超时 + D-1 内置源与设置入口 + 天气样式；`verify-today-layout.py` 卡数 7→8 + 新增 `verify-weather-card.py`。
+  - **P4**：`docs/CHANGE-MAP.md`（`:64`/`:65` + 新日志行）+ 文档（如 `AI-CONTEXT` 需更新先核对规则）+ `shot-today-e1.py` 新基线说明（不入库）。
+- 版本不 bump（`?v=332`）、不出包、不推送、不部署。
+
+### 7.6 提示词订正与判据补丁（交付 2 起生效）
+
+- **订正**：正文里 `node e2e/_check_script.mjs` 有误（`e2e/` 下无此文件）；正确命令是仓库根 `node _check_script.mjs`（`run_e2e.py:74` 即按根路径调）。交付 3/文档一律用正确命令。
+- **事实补记**：`theme-v2.css:265–267` 已把四档布局统一为单列、无右栏（E1 提示词里关于 `wide` 两栏的描述已被主题层覆盖；本批默认布局仍为单列，与 `verify-three-layouts.py` 一致）。
+- **判据补丁**：§2.1 第 2 条「默认观感差异仅有意新增」接受你在交付 1 列的白名单（编辑入口/天气占位/为自定义包装所必需但不出现于默认态的类）；第 3 条增加 **deco 槽位保持 / 跨区排序不串区 / 离开 today 退出编辑态** 断言；第 5 条增加 **四档布局下 span 网格生效（top + 至少一档非 top）、size 两档有可断言差异、`.tl-grid` 高权重覆盖 theme-v2**；第 4 条增加 **D-1 设置入口启用前 0 请求、启用后仅 1 次、geocode 失败不启用**；第 7 条 `--quick` 仍为 **15 绿**（新 `verify-*` 不进 `--quick`），`--full` 期望 **126 + 3 = 129 绿 / 0 红 / 0 已知腐化**（若增删脚本按实测数，交付 3 写明）。
+- 造错 A–D 按你草案执行（可选 E）；假时钟注意点同 §2.3。
+
+### 7.7 交付 2 前别再问的口径
+
+- 所有 `today.js` 新增符号挂 `LB.ui.today` 或被 `index.html` 引用前先确认 `LB.ui` 命名空间已有（其它 12 个 ui 模块同构）；新增 `data-act` 必须全部进 `ACTIONS`（`_check_script.mjs` 会抓 missing handlers）。
+- `normalizeTodayLayout` 的旧值兼容：旧 `{hidden,size}` 归一后自动补 `order: [], span: {}`；旧 `size:'compact'|'wide'` 全保留；`todayLayoutAt` 语义/合并语义不变。
+- 交付 2 的自检输出请直接贴命令与数字；交付 3 按 §3 十项，附 `--full --jobs 1` 汇总行（解释器完整路径）、退出码、日志目录。
+
