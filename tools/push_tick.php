@@ -55,6 +55,10 @@ try {
     $senders = [
         ['channel' => 'wecom', 'fn' => lb_push_wecom_adapter('lb_push_send')],
         ['channel' => 'mail', 'fn' => lb_mail_channel_sender($pdo)],
+        /* 阶段 4 · F1：新渠道（默认全 off；凭证为站点级三键） */
+        ['channel' => 'dingtalk', 'fn' => lb_notify_channel_sender($pdo, 'dingtalk')],
+        ['channel' => 'feishu', 'fn' => lb_notify_channel_sender($pdo, 'feishu')],
+        ['channel' => 'scmax', 'fn' => lb_notify_channel_sender($pdo, 'scmax')],
     ];
     $r = lb_push_tick_run($pdo, $date, $hm, $senders, $dry, 3);
     if (!$dry && !lb_column_exists($pdo, 'push_sent', 'channel')) {

@@ -2002,6 +2002,20 @@ function lb_push_tick_run(
     }
     $out['channels'] = count($senders);
 
+    /* F1：新渠道与旧渠道分开。旧渠道（wecom/mail）逐条发送、行为一字不动；
+       新渠道同 tick 同用户合并成 1 条（见下方 $pendingNew）。 */
+    $newIds = lb_notify_channel_ids();
+    $oldSenders = [];
+    $newSenders = [];
+    foreach ($senders as $ch) {
+        $cName = (string)($ch['channel'] ?? 'wecom');
+        if (in_array($cName, $newIds, true)) {
+            $newSenders[$cName] = $ch;
+        } else {
+            $oldSenders[] = $ch;
+        }
+    }
+
     /* 谁在等提醒：配了企业微信的，或者开了邮件提醒的（后者要表存在才查） */
     $hasMailTable = lb_table_exists($pdo, 'user_mail_config');
     $where = "(u.push_enabled = 1 AND u.push_webhook IS NOT NULL AND u.push_webhook <> '')";
@@ -2012,13 +2026,81 @@ function lb_push_tick_run(
         $mailCol = '(SELECT 1 FROM user_mail_config m WHERE m.user_id = u.id AND m.enabled = 1) AS mail_on';
     }
 
-    $rows = $pdo->query(
-        "SELECT u.id, u.push_webhook, " . $mailCol . ", b.data
-           FROM users u
-           INNER JOIN boards b ON b.user_id = u.id
-          WHERE u.status = 'active'
-            AND " . $where
-    )->fetchAll();
+    /* F1：只开新渠道（未配/未开 wecom、mail）的用户，旧 WHERE 选不出来。
+       从 app_settings 的 notify_prefs_<uid>（^notify_prefs_\d+$）里找 boards 任一板块
+       channels[新渠道] === true 或 move.instances[*].channels[新渠道] === true 的 uid，
+       追加 `OR u.id IN (…)`；集合为空时 SQL 与旧语句完全等价。 */
+    $newUids = [];
+    if ($newSenders) {
+        try {
+            $stN = $pdo->query("SELECT k, v FROM app_settings WHERE k LIKE 'notify_prefs_%'");
+            foreach ($stN->fetchAll() as $kv) {
+                if (preg_match('/^notify_prefs_(\d+)$/', (string)($kv['k'] ?? ''), $nm) !== 1) {
+                    continue;
+                }
+                $bj = json_decode((string)($kv['v'] ?? ''), true);
+                if (!is_array($bj) || !isset($bj['boards']) || !is_array($bj['boards'])) {
+                    continue;
+                }
+                $hit = false;
+                foreach ($bj['boards'] as $brow) {
+                    if (!is_array($brow)) {
+                        continue;
+                    }
+                    $bch = isset($brow['channels']) && is_array($brow['channels']) ? $brow['channels'] : [];
+                    foreach ($newIds as $nch) {
+                        if (($bch[$nch] ?? false) === true) {
+                            $hit = true;
+                            break;
+                        }
+                    }
+                    if ($hit) {
+                        break;
+                    }
+                    if (isset($brow['instances']) && is_array($brow['instances'])) {
+                        foreach ($brow['instances'] as $inst) {
+                            if (!is_array($inst)) {
+                                continue;
+                            }
+                            $ich = isset($inst['channels']) && is_array($inst['channels']) ? $inst['channels'] : [];
+                            foreach ($newIds as $nch) {
+                                if (($ich[$nch] ?? false) === true) {
+                                    $hit = true;
+                                    break;
+                                }
+                            }
+                            if ($hit) {
+                                break;
+                            }
+                        }
+                    }
+                    if ($hit) {
+                        break;
+                    }
+                }
+                if ($hit) {
+                    $newUids[] = (int)$nm[1];
+                }
+            }
+        } catch (PDOException $e) {
+            $newUids = [];
+        }
+    }
+    $newUids = array_values(array_unique($newUids));
+    $sqlTick = "SELECT u.id, u.push_webhook, " . $mailCol . ", b.data
+                  FROM users u
+                  INNER JOIN boards b ON b.user_id = u.id
+                 WHERE u.status = 'active'
+                   AND ";
+    if ($newUids) {
+        $stTick = $pdo->prepare(
+            $sqlTick . '(' . $where . ' OR u.id IN (' . implode(',', array_fill(0, count($newUids), '?')) . '))'
+        );
+        $stTick->execute($newUids);
+        $rows = $stTick->fetchAll();
+    } else {
+        $rows = $pdo->query($sqlTick . $where)->fetchAll();
+    }
 
     if (!$rows) {
         return $out;
@@ -2089,6 +2171,8 @@ function lb_push_tick_run(
             continue;
         }
         $due = lb_notify_merge_med($due);
+        $pendingNew = [];
+        $secrets = [];
 
         foreach ($due as $item) {
             $key = $date . '|' . $item['kind'] . '|' . $item['id'] . '|' . $item['time'];
@@ -2109,7 +2193,8 @@ function lb_push_tick_run(
                 continue;
             }
 
-            foreach ($senders as $ch) {
+            /* 旧渠道（企业微信 / 邮件）：逐条发送，行为一字不动 */
+            foreach ($oldSenders as $ch) {
                 $chan = (string)($ch['channel'] ?? 'wecom');
                 /* 板块没勾这个渠道 = 用户不想走它，静默跳过、不记日志 */
                 if (isset($eff['channels'][$chan]) && !$eff['channels'][$chan]) {
@@ -2174,6 +2259,120 @@ function lb_push_tick_run(
                     lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$item['kind'], $key, $text, 'fail', $why, $eff['board']);
                     /* 发失败必须撤掉占位，否则这条永远不会再试，提醒就永久丢了 */
                     $del->execute($hasChannel ? [$uid, $key, $chan] : [$uid, $key]);
+                }
+                $out['items'][] = $entry;
+            }
+
+            /* 新渠道（钉钉 / 飞书 / SCMax）：先收集，本用户本 tick 结束后按渠道合并成 1 条。
+               未勾该渠道 → 在 (isset && !$eff) 处静默跳过（默认全 off 零日志零噪声）。 */
+            foreach ($newSenders as $chan => $ch) {
+                if (isset($eff['channels'][$chan]) && !$eff['channels'][$chan]) {
+                    continue;
+                }
+                if (!array_key_exists($chan, $secrets)) {
+                    $sErr = '';
+                    $secrets[$chan] = lb_notify_secret_get($pdo, $chan, $sErr);
+                    $secrets[$chan . '|err'] = $sErr;
+                }
+                if ($secrets[$chan] === '') {
+                    $sWhy = (string)($secrets[$chan . '|err'] ?? '');
+                    if ($sWhy === '') {
+                        $sWhy = lb_notify_channel_cn($chan) . '未配置：请管理员在配置页填写凭证';
+                    }
+                    lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$item['kind'], $key,
+                        $text, 'fail', $sWhy, $eff['board'], true);
+                    continue;
+                }
+                $pendingNew[$chan][] = [
+                    'item' => $item,
+                    'key' => $key,
+                    'text' => $text,
+                    'board' => $eff['board'],
+                ];
+            }
+        }
+
+        /* 新渠道合并发送：同一用户同一渠道多条 due → 1 次发送（正文 ——— 拼接）。
+           逐 item 占位 / 记 ok；失败撤全部占位（下分钟重试）。限流在发送前扣一次。 */
+        foreach ($pendingNew as $chan => $batch) {
+            $ch = $newSenders[$chan];
+            if ($dry) {
+                foreach ($batch as $b) {
+                    $out['items'][] = ['user' => $uid, 'key' => $b['key'], 'kind' => $b['item']['kind'],
+                        'time' => $b['item']['time'], 'channel' => $chan, 'text' => $b['text'], 'ok' => true];
+                    $out['sent']++;
+                }
+                continue;
+            }
+            /* 逐 item 占位（唯一键去重）；已发过的跳过 */
+            $inserted = [];
+            foreach ($batch as $b) {
+                try {
+                    $vals = [$uid, $b['key'], $b['item']['kind'], $stamp];
+                    if ($hasContent) {
+                        $vals[] = $b['text'];
+                    }
+                    if ($hasChannel) {
+                        $vals[] = $chan;
+                    }
+                    $ins->execute($vals);
+                } catch (PDOException $e) {
+                    $out['failed']++;
+                    $out['items'][] = ['user' => $uid, 'key' => $b['key'], 'kind' => $b['item']['kind'],
+                        'time' => $b['item']['time'], 'channel' => $chan, 'text' => $b['text'],
+                        'ok' => false, 'why' => '写发送记录失败：' . $e->getMessage()];
+                    continue;
+                }
+                if ($ins->rowCount() < 1) {
+                    $out['skipped']++;
+                    continue;
+                }
+                $inserted[] = $b;
+            }
+            if (!$inserted) {
+                continue;
+            }
+            /* 先扣限流额度再发（一次发送动作计 1 次，重试不另计）；超限整批不发、撤占位、
+               记 once fail 防刷屏 → 窗口过后下分钟自动重试 */
+            $rateWhy = '';
+            if (!lb_notify_rate_take($pdo, $chan, $stamp, $rateWhy)) {
+                foreach ($inserted as $b) {
+                    $out['failed']++;
+                    $out['items'][] = ['user' => $uid, 'key' => $b['key'], 'kind' => $b['item']['kind'],
+                        'time' => $b['item']['time'], 'channel' => $chan, 'text' => $b['text'],
+                        'ok' => false, 'why' => $rateWhy];
+                    lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$b['item']['kind'], $b['key'],
+                        $b['text'], 'fail', $rateWhy, $b['board'], true);
+                    try {
+                        $del->execute($hasChannel ? [$uid, $b['key'], $chan] : [$uid, $b['key']]);
+                    } catch (PDOException $e) {
+                        /* 撤占位失败不影响本轮 */
+                    }
+                }
+                continue;
+            }
+            $merged = implode("\n\n———\n\n", array_map(static function ($b) {
+                return $b['text'];
+            }, $inserted));
+            $why = '';
+            $ok = (bool)($ch['fn'])($r, $merged, $why);
+            foreach ($inserted as $b) {
+                $entry = ['user' => $uid, 'key' => $b['key'], 'kind' => $b['item']['kind'],
+                          'time' => $b['item']['time'], 'channel' => $chan, 'text' => $b['text'], 'ok' => $ok];
+                if ($ok) {
+                    $out['sent']++;
+                    lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$b['item']['kind'], $b['key'],
+                        $b['text'], 'ok');
+                } else {
+                    $out['failed']++;
+                    $entry['why'] = $why;
+                    lb_push_log_add($pdo, $uid, $stamp, $chan, (string)$b['item']['kind'], $b['key'],
+                        $b['text'], 'fail', $why, $b['board']);
+                    try {
+                        $del->execute($hasChannel ? [$uid, $b['key'], $chan] : [$uid, $b['key']]);
+                    } catch (PDOException $e) {
+                        /* 撤占位失败不影响本轮 */
+                    }
                 }
                 $out['items'][] = $entry;
             }
