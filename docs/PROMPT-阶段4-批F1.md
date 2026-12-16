@@ -233,3 +233,50 @@
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-16 13:30 生成。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-16 13:50 · 交付 1 放行，进交付 2）
+
+> 交付 1 已核：基线 `f1e82c1`、工作区洁净；行数/锚点/脚本数与快照一致；`--quick` 15/0/0（日志 `e2e-logs/20261216-133348`，15 份）；`lb_notify_instances_norm` 缺键=true 规则（:998）、`schema.sql:52/65` `channel VARCHAR(16)`、`api/bootstrap.php:231 lb_admin()`、`bootstrap.php:290` MySQL upsert、`tools/local-dev.py:49/810`、`mailer.php:525–650`、12 个 py mock 均属实。**以下裁定优先于上文冲突处。**
+
+### 8.1 A–G 裁定
+
+- **A（凭证模型与接口）采纳 A① + 三 action，收紧鉴权**：
+  - 三键站点级全局：`notify_secret_dingtalk` / `notify_secret_feishu` / `notify_secret_scmax`，`app_settings` 存 AES-256-GCM 密文；不新增 per-uid 凭证。
+  - **三个 action 一律用 `lb_admin()` 鉴权**（站点级凭证影响全站，仿 `site_mail_*` :905–957 的管理员门禁）；`save`/`test` 另加 `lb_require_post()` + `lb_require_csrf()`；`status` 用 GET（非 GET → 405，仿 `push_status` :571）。
+  - `save` 入参 `{channel, value?, clear?}`：value 非空 → 校验 + `lb_secret_encrypt` 落库；value 空/缺且无 clear → 保留原值；`clear:true` → 删键；`value` 与 `clear:true` 同时出现 → 400；非法 channel → 400 中文（不回显输入值）。
+  - `status` 只回布尔：`{ok, ready, channels:{dingtalk:{configured, usable}, feishu:{…}, scmax:{…}}}`（`usable = configured && ready`）；**不得回显任何凭证片段、长度或哈希**。
+  - `notify_secret_test` 用已存凭证向该渠道目标发一条测试消息（含「明序 · 凭证测试」+ 北京时间），**不写 push_log / push_sent**；成功 200 回 ok + 脱敏目标；失败 502 + `lb_notify_redact` 后的中文原因。
+  - `lb_secret_ready()=false` fail-closed：save 带值 → 400「加密组件不可用，无法保存凭证」；发送/测试 → 中文「加密组件不可用」；status 可 `configured=true, usable=false`。
+  - 密钥来源：**不动 `api/secret_box.php`**；接受 `lb_secret_key()` 先读 `lb_config()['mail_secret']`（加密密钥非渠道凭证）——提示词「不读 config.php」红线仅约束渠道凭证来源。
+- **B（数据模型单一真源）采纳**：
+  - 后端 `lb_notify_channels()` 5 项顺序 `wecom, mail, dingtalk, feishu, scmax`；`lb_notify_boards()` 11 板块每板块 6 键顺序 `wecom, mail, browser, dingtalk, feishu, scmax`，新 3 键全 `false`；`lb_notify_defaults()` / `lb_notify_prefs_flat()` 保持旧 7 类只 `wecom/mail` 不动。
+  - 前端数据面：`CHS` :895、`CH` :1044 / `CH2` :1074 / `CH` :1113、`HABIT_NOTIFY_CHANNELS` :8177 各追加 3 个 id（顺序 `dingtalk, feishu, scmax`）；`NOTIFY_BOARD_FALLBACK` :8785–8797 每板块补 `dingtalk:false, feishu:false, scmax:false`；`NOTIFY_CHAN_CN` :8830 补中文名；`notify.js:670` 默认对象补 3 个 false。**纯 UI 列表（`MOVE_CHANS` :360、`NOTIFY_CHANNELS` :207、`NOTIFY_BOARDS` :9391、notify.js 渲染/标签/门禁 UI）本批零改动**。
+  - 一致性锁定进测试：PHP 断言后端 5 键序 / 6 键序 / 新键全 false；同一脚本（或新 `verify-` py）读 `index.html`/`notify.js` 静态断言前端白名单含三新 id、fallback 11×6 新键全 false、`NOTIFY_CHAN_CN` 含中文名。
+  - `test-notify-prefs.php:200` 更新为 6 键精确序断言 **+ 新增**「新 3 键默认 false」「`lb_notify_channels()` 5 项」断言；旧扁平迁移 / flat 2 键断言保留。
+- **C（协议与安全实现）采纳**：
+  - URL 白名单按提案：钉钉仅 https + `oapi.dingtalk.com` + `/robot/send` + query 仅 `access_token`（`^[A-Za-z0-9_-]{16,128}$`）；飞书仅 https + `open.feishu.cn` + `^/open-apis/bot/v2/hook/[A-Za-z0-9_-]{8,128}$` 无 query；SCMax `^sctp(\d{1,10})t[A-Za-z0-9]{8,64}$` → `https://{uid}.push.ft07.com/send/{key}.send`；兼容旧 `SCT[A-Za-z0-9]{10,80}` → `https://sctapi.ftqq.com/{key}.send`。一律拒绝 http、非 443 端口、userinfo、fragment、多余参数。
+  - 请求体：钉钉 `{"msgtype":"text","text":{"content":…}}`；飞书 `{"msg_type":"text","content":{"text":…}}`；SCMax JSON `{title, desp}`（title = 正文首行去换行截 32 字，采纳 G-10；desp ≤ 32KB）。**响应一律 HTTP + JSON 业务码双判**：钉钉 `errcode===0`、飞书 `code===0`（无 code 时看 `StatusCode===0`）、SCMax `code===0`；HTTP 200 带非 0 码按业务失败。
+  - 新渠道正文尾固定标记 `—— 明序`（常量单处定义；先按渠道上限截断正文再追加标记，最终不超限）；写进文档，F2 帮助文案说明「关键词填 明序」。
+  - `lb_push_http` 返回追加 `headers`（小写键名 map），**旧 3 键、旧签名、旧调用与旧测试不变**；curl 与 stream 两分支都要拿到响应头（curl 用 `CURLOPT_HEADERFUNCTION`，不得把响应头混进 body）。
+  - `lb_notify_redact()` 覆盖所有 `$why`、日志、`notify_secret_test` 与 CLI 输出：完整 URL、`access_token=`、hook 段、SendKey 一律打码。
+  - 不做加签（凭证只存 URL/Key）；替代口径「关键词 明序 / IP 白名单」写进文档与 F2。
+- **D（降噪 / 限流 / 重试）采纳**：
+  - 合并：同 tick、同用户、同新渠道多条 due 合并 1 次发送（正文 `\n\n———\n\n` 拼接）；逐 item 占位 `push_sent`，成功逐 item 记 ok，失败删全部占位下分钟重试；旧渠道仍逐条。
+  - 限流：`app_settings` 三键 `notify_rate_dingtalk` / `notify_rate_feishu` / `notify_rate_scmax`（JSON，固定分钟窗 + 固定日窗（北京时间日界））；限额钉钉 20/min、飞书 100/min、SCMax 50/min + 1000/24h；一次发送动作计 1 次（重试不另计）；超限不发 + 中文原因（once 记 fail 防刷屏）+ 撤销占位，窗口过后下分钟自动重试；时间注入可测。
+  - 重试：400/401/403/404/410 **只试 1 次**；429 读 `Retry-After`（秒）：≤2s 等待后重试 1 次，>2s 或缺失立即失败（下分钟自然重试）；5xx/网络错误/超时最多 2 次尝试、间隔 0.3s；总尝试 ≤2；等待走可注入 sleeper。
+- **E（tick 选人与门禁）采纳，补两条硬口径**：
+  - 选人：保留旧 WHERE，追加 `OR u.id IN (…)`；uid 集合来自 `app_settings` 键 `^notify_prefs_\d+$` 的 boards JSON：任一板块 `channels[新渠道] === true`（严格布尔 true）或 `boards.move.instances[*].channels[新渠道] === true`；坏 JSON/缺键容错跳过；集合为空则 SQL 不加 OR（等价旧语句）。仅开新渠道、无 wecom/mail 的用户必须能被选中。
+  - **`lb_notify_instances_norm`：旧 3 键保持 `!isset || !empty`（缺键=true），新 3 键改为 `!empty(...)`（缺键=false）**；`lb_notify_effective_row` 交集循环 6 渠道、新键缺失按 false；`channels` 空数组语义不变。
+  - 缺凭证预检：仅当 `$eff['channels'][$chan]` 为 true 且凭证缺/不可解密 → 记 1 条 fail（once，中文原因）不调 HTTP 不占位；未勾渠道在 `!$eff['channels'][$chan]` 处静默跳过（默认全 off 零日志零噪声）。
+  - 凭证全局一份语义：配置即全站该渠道可用，但用户级仍需在板块/条目显式开；旧 wecom/mail 的 `push_enabled`/`mail_enabled` 语义不动。
+- **F（拆笔）采纳 5 笔**：① 协议/发送器 + `test-notify-send.php`；② 凭证 + 3 action + `push_test.php` + `test-notify-secret.php`；③ 数据层 + 前端常量 + `notify.js:670` + `test-notify-prefs.php` 更新 + `test-notify-newch.php` + 12 py mock + `local-dev.py`；④ tick 集成 + `test-notify-tick-newch.php` + `run_e2e.py` 后端单测组加 4 个新单测；⑤ 文档。每笔后 `--quick` 绿（第 1–3 笔仍 15，第 4 笔起 19）。
+- **G（不符处）全部接受**：G-6 密钥来源按 A；G-7 instances_norm 按 E；G-8 driver-aware upsert 写 `push.php`（仿 :636），不动 `bootstrap.php`；G-9 `local-dev.py` 属 tracked 测试桩可改；G-10 SCMax title 32；G-11 双判；G-12 无迁移。
+
+### 8.2 判据数字（以此为准）
+
+- `--quick`：**19 绿**（15 + 4 个新 php 单测，进 `run_e2e.py` `('后端单测', …)`）；`--full --jobs 1`：**134 脚本 = 134 绿 / 0 红 / 0 已知腐化**（避开 23:45–次日 00:29；若落窗，唯一红 `verify-task-drawer` 窗外复跑 59/0 如实写）；退出码 0。
+- 判据 1–9 与造错 A–E 按 §1.4 执行；造错样本先自证能红。
+- 本裁定追加红线：三 action 必须 `lb_admin()`；status 响应不含任何凭证片段/长度/哈希；`notify_secret_test` 不写 `push_log`/`push_sent`；`lb_notify_instances_norm` 新 3 键缺键=false、旧 3 键规则不动。
+- 不写 `docs/LEDGER-阶段4.md`；不 bump、不出包、不推送、不部署；凭证零入仓/入日志。
