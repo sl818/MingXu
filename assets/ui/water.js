@@ -320,7 +320,8 @@
     const mode = m.notifyMode === 'daily' ? 'daily' : 'each';
     const dailyCount = [1, 2, 3].indexOf(Number(m.notifyDailyCount)) >= 0 ? Number(m.notifyDailyCount) : 2;
     const dt = isPlainObject(m.notifyDailyTimes) ? m.notifyDailyTimes : {};
-    const CHAN_ITEMS = [['browser', '🔔', '浏览器通知'], ['wecom', '💬', '企业微信群'], ['mail', '✉️', '邮件通知']];
+    const CHAN_ITEMS = [['browser', '🔔', '浏览器通知'], ['wecom', '💬', '企业微信群'], ['mail', '✉️', '邮件通知'],
+      ['dingtalk', '📌', '钉钉通知'], ['feishu', '🕊️', '飞书通知'], ['scmax', '📮', 'Server酱通知']];
     const chanHtml = CHAN_ITEMS.map(function (c) {
       const on = !!bc.ch[c[0]];
       return '<label class="w-chan' + (on ? ' on' : '') + '"><span class="ci">' + c[1] + '</span>' + c[2] +
@@ -480,7 +481,7 @@
     m.notify = !!form.querySelector('[name="notify"]').checked;
     /* v216：渠道不再写进模块快照（旧字段保留但不再使用），真源是通知路由板块矩阵。
        时间与频率仍归模块自己（schedule / ICS 读这里）。 */
-    const chOn = { wecom: false, mail: false, browser: false };
+    const chOn = { wecom: false, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false };
     form.querySelectorAll('[name="channels"]:checked').forEach(function (el) {
       if (chOn[el.value] !== undefined) chOn[el.value] = true;
     });

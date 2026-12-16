@@ -1190,7 +1190,8 @@
         '<div class="cols2">' +
           '<div class="field"><span>通知渠道</span>' +
             '<div class="chan-row" id="notifyExtra">' +
-              [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
+              [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器'],
+               ['dingtalk', '钉钉'], ['feishu', '飞书'], ['scmax', 'Server酱']].map(function (c) {
                 return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
                   (debtChan.length ? (debtChan.indexOf(c[0]) >= 0 ? ' checked' : '')
                                     : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';

@@ -308,7 +308,8 @@
     if (notify && !bc.synced && J.notifyRoute === undefined) notifyRouteLoad();
     const groups = breatheGroups(m);
     const times = (Array.isArray(m.notifyTimes) && m.notifyTimes.length) ? m.notifyTimes : breatheDefaultTimes(groups);
-    const CHAN_ITEMS = [['browser','🔔','浏览器通知'], ['wecom','💬','企业微信群'], ['mail','✉️','邮件通知']];
+    const CHAN_ITEMS = [['browser','🔔','浏览器通知'], ['wecom','💬','企业微信群'], ['mail','✉️','邮件通知'],
+      ['dingtalk','📌','钉钉通知'], ['feishu','🕊️','飞书通知'], ['scmax','📮','Server酱通知']];
     const chanHtml = CHAN_ITEMS.map(function (c) {
       const on = !!bc.ch[c[0]];
       return '<label class="w-chan' + (on ? ' on' : '') + '"><span class="ci">' + c[1] + '</span>' + c[2] +
@@ -451,7 +452,7 @@
     const m = LB.state.modules.breathe || moduleDefaults('breathe');
     m.notify = !!form.querySelector('[name="notify"]').checked;
     /* v216：渠道不再写进模块快照，真源是通知路由板块矩阵（breathe） */
-    const chOn = { wecom: false, mail: false, browser: false };
+    const chOn = { wecom: false, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false };
     form.querySelectorAll('[name="channels"]:checked').forEach(function (el) {
       if (chOn[el.value] !== undefined) chOn[el.value] = true;
     });

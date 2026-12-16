@@ -398,7 +398,8 @@
        未配置过渠道时默认勾企微+浏览器（与债务弹窗同口径）；
        渠道勾选是原生 checkbox（债务模式，保存时读取，不走 schedDraft 委托）。 */
     const cdChan = (cur.notifyPlan && Array.isArray(cur.notifyPlan.channels)) ? cur.notifyPlan.channels : [];
-    const cdChanHtml = [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
+    const cdChanHtml = [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器'],
+      ['dingtalk', '钉钉'], ['feishu', '飞书'], ['scmax', 'Server酱']].map(function (c) {
       return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
         (cdChan.length ? (cdChan.indexOf(c[0]) >= 0 ? ' checked' : '')
                           : (c[0] === 'wecom' || c[0] === 'browser' ? ' checked' : '')) + '> ' + c[1] + '</label>';

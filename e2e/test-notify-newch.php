@@ -215,10 +215,26 @@ chk('NOTIFY_BOARD_FALLBACK 每板块新 3 键全 false', $fbRows === 11 && $fbNe
 
 chk('notify.js 默认兜底对象含新 3 键 false',
     strpos($js, '|| { wecom: true, mail: false, browser: true, dingtalk: false, feishu: false, scmax: false }') !== false);
-chk('纯 UI 列表未动：notify.js NOTIFY_CHANNELS 仍 3 项',
-    strpos($js, "const NOTIFY_CHANNELS = [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']];") !== false);
-chk('纯 UI 列表未动：index.html MOVE_CHANS 仍 3 项',
-    strpos($html, "const MOVE_CHANS = [['browser', '浏览器通知'], ['wecom', '企业微信群'], ['mail', '邮件通知']];") !== false);
+chk('F2：notify.js NOTIFY_CHANNELS 6 项（顺序 wecom,mail,browser,dingtalk,feishu,scmax）',
+    strpos($js, "['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器'],") !== false
+    && strpos($js, "['dingtalk', '钉钉'], ['feishu', '飞书'], ['scmax', 'Server酱']") !== false);
+chk('F2：index.html MOVE_CHANS 6 项含新渠道中文名',
+    strpos($html, "const MOVE_CHANS = [['browser', '浏览器通知'], ['wecom', '企业微信群'], ['mail', '邮件通知'],") !== false
+    && strpos($html, "['dingtalk', '钉钉通知'], ['feishu', '飞书通知'], ['scmax', 'Server酱通知']];") !== false);
+$uiFiles = [
+    'assets/ui/water.js', 'assets/ui/breathe.js', 'assets/ui/habit.js', 'assets/ui/health.js',
+    'assets/ui/money.js', 'assets/ui/calendar.js', 'assets/ui/task.js',
+];
+foreach ($uiFiles as $uf) {
+    $srcU = (string)file_get_contents(__DIR__ . '/../' . $uf);
+    chk('F2 UI 渠道数组含三新渠道：' . $uf,
+        strpos($srcU, "'dingtalk'") !== false && strpos($srcU, "'feishu'") !== false && strpos($srcU, "'scmax'") !== false);
+}
+$jsF2 = (string)file_get_contents(__DIR__ . '/../assets/ui/notify.js');
+chk('F2 帮助文案含「明序」与「不支持加签，建议关键词或 IP 白名单」',
+    strpos($jsF2, '钉钉/飞书自定义关键词填 明序') !== false
+    && strpos($jsF2, '不支持加签，建议关键词或 IP 白名单') !== false);
+chk('F2 历史渠道标签映射含三新渠道', strpos($jsF2, "dingtalk: '钉钉', feishu: '飞书', scmax: 'Server酱'") !== false);
 
 echo PHP_EOL . "结果：通过 {$pass} / 失败 {$fail}" . PHP_EOL;
 exit($fail > 0 ? 1 : 0);

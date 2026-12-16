@@ -769,7 +769,8 @@
               '<div class="field"><span>通知备注</span><input name="notifyNote" maxlength="60" value="' + esc(m.notifyNote || '') + '" placeholder="例如：饭后半小时服用"></div>' +
               '<div class="field"><span>通知渠道</span>' +
                 '<div class="chan-row" id="notifyExtra">' +
-                  [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
+                  [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器'],
+                   ['dingtalk', '钉钉'], ['feishu', '飞书'], ['scmax', 'Server酱']].map(function (c) {
                     const cur = (m.notifyPlan && Array.isArray(m.notifyPlan.channels)) ? m.notifyPlan.channels : [];
                     return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
                       (cur.length ? (cur.indexOf(c[0]) >= 0 ? ' checked' : '')

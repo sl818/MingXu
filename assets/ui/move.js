@@ -96,7 +96,8 @@
   let moveChanCfg = null;        // null = 还没拿到；{ push, mail, offline }
   let moveChanLoading = false;
   let moveChanTipRefresher = null;  // 弹窗打开时挂上「重算渠道提示」的函数，异步拿到配置后回刷
-  const MOVE_CHAN_NAME = { browser: '浏览器通知', wecom: '企业微信群', mail: '邮件通知' };
+  const MOVE_CHAN_NAME = { browser: '浏览器通知', wecom: '企业微信群', mail: '邮件通知',
+    dingtalk: '钉钉通知', feishu: '飞书通知', scmax: 'Server酱通知' };
 
   /* ============================================================
      以下为自 index.html 原样搬入的 71 个函数（顺序与原文一致）
@@ -1346,6 +1347,22 @@
       if (c.enabled && c.host && c.user && c.hasSecret) return { ok: true };
       return { ok: false, reason: '还没配置邮箱与授权码，请到「配置」页的通知配置里填写' };
     }
+    if (['dingtalk', 'feishu', 'scmax'].indexOf(key) >= 0) {
+      /* F2：三新渠道复用通知域同一状态源（F1 notify_secret_status 只读布尔） */
+      const fn = (LB.ui && LB.ui.notify && LB.ui.notify.notifyChannelState) ? LB.ui.notify.notifyChannelState : null;
+      if (!fn) return { ok: false, pending: true, reason: '正在检测配置…' };
+      const st = fn(key);
+      if (st && st.pending) {
+        const load = LB.ui.notify.nrdLoadSecretStatus;
+        if (typeof load === 'function') {
+          load().then(function () {
+            if (moveChanTipRefresher) { try { moveChanTipRefresher(); } catch (e) {} }
+          }).catch(function () {});
+        }
+      }
+      if (st && st.pending) return { ok: false, pending: true, reason: st.reason || '正在检测配置…' };
+      return st || { ok: false, reason: '凭证未配置' };
+    }
     return { ok: true };
   }
 
@@ -1538,7 +1555,7 @@
         h += '<p class="sp-hint">勾选时会当场检测这条渠道是否已配置：能收到会提示「服务正常」，没配置会告诉你先去「配置」页开通。三个都不选，就等同于不提醒。</p>';
         h += '<div class="sp-chan">' + MOVE_CHANS.map(function (c) {
           const on = chanSel.indexOf(c[0]) >= 0;
-          return '<label class="sp-chan-opt' + (on ? ' on' : '') + '"><span class="ch-dot" data-k="' + c[0] + '"></span><span class="ci">' + ({ browser: '🔔', wecom: '💬', mail: '✉️' })[c[0]] + '</span>' + c[1] +
+          return '<label class="sp-chan-opt' + (on ? ' on' : '') + '"><span class="ch-dot" data-k="' + c[0] + '"></span><span class="ci">' + ({ browser: '🔔', wecom: '💬', mail: '✉️', dingtalk: '📌', feishu: '🕊️', scmax: '📮' })[c[0]] + '</span>' + c[1] +
             '<input type="checkbox" value="' + c[0] + '"' + (on ? ' checked' : '') + '></label>';
         }).join('') + '</div>';
         h += '<p class="sp-chan-tip" id="sp-chan-tip"></p>';
@@ -1762,7 +1779,7 @@
     /* v216：实例通知设置提交板块矩阵（部分更新，只动这一个运动） */
     const sportId = editing ? editing.id : (m.sports.length ? m.sports[m.sports.length - 1].id : '');
     if (sportId) {
-      const chOn = { wecom: false, mail: false, browser: false };
+      const chOn = { wecom: false, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false };
       (st.notifyOn ? st.notifyChannels : []).forEach(function (k) {
         if (chOn[k] !== undefined) chOn[k] = true;
       });

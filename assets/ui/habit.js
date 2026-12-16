@@ -940,7 +940,8 @@
       const cur = (Array.isArray(V.schedDraft.channels) && V.schedDraft.channels.length)
         ? V.schedDraft.channels : ['wecom', 'browser'];
       return '<div class="chan-row">' +
-        [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']].map(function (c) {
+        [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器'],
+         ['dingtalk', '钉钉'], ['feishu', '飞书'], ['scmax', 'Server酱']].map(function (c) {
           return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
             (cur.indexOf(c[0]) >= 0 ? ' checked' : '') + '> ' + c[1] + '</label>';
         }).join('') + '</div>' +

@@ -235,5 +235,36 @@ echo "[8] lb_secret_ready()=false 子进程实测" . PHP_EOL;
         'code=' . $r[0] . ' out=' . $r[1] . ' err=' . $r[2]);
 }
 
+echo "[9] A① 权限接线（status 只读 lb_auth / save·test 仍 lb_admin）" . PHP_EOL;
+{
+    $apiSrc = (string)file_get_contents(__DIR__ . '/../api.php');
+    $grab = function (string $caseName) use ($apiSrc): string {
+        $pos = strpos($apiSrc, "case '" . $caseName . "':");
+        if ($pos === false) {
+            return '';
+        }
+        $rest = substr($apiSrc, $pos);
+        $end = strpos($rest, 'break;');
+        return $end === false ? $rest : substr($rest, 0, $end + 6);
+    };
+    $blkStatus = $grab('notify_secret_status');
+    $blkSave = $grab('notify_secret_save');
+    $blkTest = $grab('notify_secret_test');
+    chk('status 分支存在且调 lb_auth() 不调 lb_admin()',
+        $blkStatus !== '' && strpos($blkStatus, 'lb_auth();') !== false
+        && strpos($blkStatus, 'lb_admin(') === false);
+    chk('status 仍 GET-only（非 GET 405）',
+        strpos($blkStatus, "lb_fail('请使用 GET', 405") !== false);
+    chk('save 仍 POST + lb_admin + CSRF',
+        $blkSave !== '' && strpos($blkSave, 'lb_require_post();') !== false
+        && strpos($blkSave, 'lb_admin();') !== false && strpos($blkSave, 'lb_require_csrf();') !== false);
+    chk('test 仍 POST + lb_admin + CSRF',
+        $blkTest !== '' && strpos($blkTest, 'lb_require_post();') !== false
+        && strpos($blkTest, 'lb_admin();') !== false && strpos($blkTest, 'lb_require_csrf();') !== false);
+    chk('status 响应只含 ok/ready/channels（不回显凭证）',
+        strpos($blkStatus, "'ok' => true") !== false && strpos($blkStatus, "'ready'") !== false
+        && strpos($blkStatus, "'channels'") !== false && strpos($blkStatus, 'value') === false);
+}
+
 echo PHP_EOL . "结果：通过 {$pass} / 失败 {$fail}" . PHP_EOL;
 exit($fail > 0 ? 1 : 0);

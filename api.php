@@ -903,12 +903,13 @@ try {
 
         /* ---------- 新通知渠道凭证（阶段 4 · F1）：站点级三键，管理员可配 ----------
            status 只回布尔（configured / usable），save 不回显，test 失败原因脱敏；
-           三个 action 一律 lb_admin()（站点级凭证影响全站）；save/test 加 POST + CSRF。 */
+           阶段 4 批 F2（裁定 A①）：status 放宽为 lb_auth() 只读（GET-only，无秘密），
+           save / test 一律 lb_admin() + POST + CSRF（站点级凭证影响全站）。 */
         case 'notify_secret_status':
             if ($method !== 'GET') {
                 lb_fail('请使用 GET', 405, 'method_not_allowed');
             }
-            lb_admin();
+            lb_auth();
             $secSt = lb_notify_secret_status(lb_db());
             lb_json([
                 'ok' => true,

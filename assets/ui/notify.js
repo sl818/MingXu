@@ -221,7 +221,10 @@
   let notifyGuardObserver = null;
   const notifyGuardedEls = new WeakSet();
 
-  const NOTIFY_CHANNELS = [['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器']];
+  const NOTIFY_CHANNELS = [
+    ['wecom', '企业微信'], ['mail', '邮件'], ['browser', '浏览器'],
+    ['dingtalk', '钉钉'], ['feishu', '飞书'], ['scmax', 'Server酱']
+  ];
 
   const NOTIFY_TPL_SCENES = [
     ['med', '用药'], ['task', '待办'], ['habit', '习惯'], ['water', '喝水'], ['move', '运动'],
@@ -998,7 +1001,8 @@
       return '<p class="nr-empty">没有符合筛选条件的记录。</p>';
     }
     const chanName = function (c) {
-      return c === 'wecom' ? '企微' : (c === 'mail' ? '邮件' : c);
+      const map = { wecom: '企微', mail: '邮件', browser: '浏览器', dingtalk: '钉钉', feishu: '飞书', scmax: 'Server酱' };
+      return map[c] || (NOTIFY_CHAN_CN && NOTIFY_CHAN_CN[c]) || c;
     };
     return list.map(function (g) {
       const st = NOTIFY_HIST_STATUS[g.status] || [g.status, 'quiet'];
@@ -1155,9 +1159,9 @@
     return notifyRoutePanel('板块总控 · 模块启用 + 通知通道矩阵', '模块类板块的启用跟随「功能模块」，这里只配渠道',
       '<p class="nr-note">停用 = 导航入口隐藏 + 提醒停止 + 数据保留；渠道留空 = 功能照常用、只是不推送。' +
         '标「同一份设置」的板块，在模块页和这里改渠道都生效（v216 起）。</p>' +
-      '<table class="nr-table"><thead><tr><th>板块</th><th>启用</th>' +
+      '<div class="nrd-matrix"><table class="nr-table"><thead><tr><th>板块</th><th>启用</th>' +
         NOTIFY_CHANNELS.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') +
-      '</tr></thead><tbody>' + rows + '</tbody></table>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="nr-global">' +
         '<span class="nr-gl">免打扰时间段</span>' +
         '<button type="button" class="nr-sw' + (q.on ? ' on' : '') + '" data-act="notify-quiet-toggle"></button>' +

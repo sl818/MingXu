@@ -1015,7 +1015,8 @@
     const subsDone = subs.filter(s => s.done).length;
     const chans = (t.notifyPlan && Array.isArray(t.notifyPlan.channels)) ? t.notifyPlan.channels : [];
     const chNames = chans.length
-      ? chans.map(c => ({ wecom: '企业微信', mail: '邮件', browser: '浏览器' }[c] || c)).join('、')
+      ? chans.map(c => ({ wecom: '企业微信', mail: '邮件', browser: '浏览器',
+          dingtalk: '钉钉', feishu: '飞书', scmax: 'Server酱' }[c] || c)).join('、')
       : '跟随板块默认';
 
     openModal('' +
@@ -1282,7 +1283,8 @@
               gtitleHtml('渠道与备注', '') +
               '<div class="field"><span>通知渠道 <span class="newtag">新</span></span>' +
                 '<div class="chan-row">' +
-                  [['wecom','企业微信'],['mail','邮件'],['browser','浏览器']].map(function (c) {
+                  [['wecom','企业微信'],['mail','邮件'],['browser','浏览器'],
+                   ['dingtalk','钉钉'],['feishu','飞书'],['scmax','Server酱']].map(function (c) {
                     const cur = (t.notifyPlan && Array.isArray(t.notifyPlan.channels)) ? t.notifyPlan.channels : [];
                     return '<label><input type="checkbox" data-channel="' + c[0] + '"' +
                       (cur.length ? (cur.indexOf(c[0]) >= 0 ? ' checked' : '')
