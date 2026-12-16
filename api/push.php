@@ -115,43 +115,79 @@ function lb_push_interpret(int $http, ?string $body): array
     return ['ok' => false, 'msg' => trim($why)];
 }
 
+/** 把响应头行解析成小写键名 map；遇到新的状态行就清空（只留最后一块）。 */
+function lb_push_parse_headers(array $lines): array
+{
+    $out = [];
+    foreach ($lines as $line) {
+        $line = rtrim((string)$line, "\r\n");
+        if ($line === '') {
+            continue;
+        }
+        if (preg_match('#^HTTP/\S+\s+\d{3}#i', $line) === 1) {
+            $out = [];
+            continue;
+        }
+        $p = strpos($line, ':');
+        if ($p === false) {
+            continue;
+        }
+        $k = strtolower(trim(substr($line, 0, $p)));
+        if ($k !== '') {
+            $out[$k] = trim(substr($line, $p + 1));
+        }
+    }
+    return $out;
+}
+
 /**
  * 真的发一次 HTTP POST。
  * 优先用 curl（线上必然有）；万一没装则退回 stream context。
  *
- * @return array{http:int, body:?string, error:string}
+ * v333（F1）：返回数组追加 headers（小写键名 map，含 Retry-After）。
+ * 旧键 http / body / error 与旧签名保持不变；curl 用 HEADERFUNCTION、stream 用
+ * $http_response_header 取头，两端都不把响应头混进 body。
+ *
+ * @return array{http:int, body:?string, error:string, headers:array<string,string>}
  */
 function lb_push_http(string $url, string $payload): array
 {
-    $headers = ['Content-Type: application/json; charset=utf-8'];
+    $reqHeaders = ['Content-Type: application/json; charset=utf-8'];
 
     if (function_exists('curl_init')) {
+        $respLines = [];
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => $payload,
-            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_HTTPHEADER => $reqHeaders,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_TIMEOUT => LB_PUSH_TIMEOUT,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$respLines): int {
+                $respLines[] = rtrim($line, "\r\n");
+                return strlen($line);
+            },
         ]);
         $body = curl_exec($ch);
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = (string)curl_error($ch);
         unset($ch);
+        $respHeaders = lb_push_parse_headers($respLines);
         if ($body === false) {
-            return ['http' => $http, 'body' => null, 'error' => $err !== '' ? $err : '请求失败'];
+            return ['http' => $http, 'body' => null, 'error' => $err !== '' ? $err : '请求失败',
+                    'headers' => $respHeaders];
         }
-        return ['http' => $http, 'body' => (string)$body, 'error' => ''];
+        return ['http' => $http, 'body' => (string)$body, 'error' => '', 'headers' => $respHeaders];
     }
 
     $ctx = stream_context_create([
         'http' => [
             'method' => 'POST',
-            'header' => implode("\r\n", $headers),
+            'header' => implode("\r\n", $reqHeaders),
             'content' => $payload,
             'timeout' => LB_PUSH_TIMEOUT,
             'ignore_errors' => true,
@@ -159,16 +195,18 @@ function lb_push_http(string $url, string $payload): array
         'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
     ]);
     $body = @file_get_contents($url, false, $ctx);
+    $rawLines = isset($http_response_header) && is_array($http_response_header) ? $http_response_header : [];
     $http = 0;
-    foreach ($http_response_header ?? [] as $line) {
+    foreach ($rawLines as $line) {
         if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
             $http = (int)$m[1];
         }
     }
+    $respHeaders = lb_push_parse_headers($rawLines);
     if ($body === false) {
-        return ['http' => $http, 'body' => null, 'error' => '请求失败（stream）'];
+        return ['http' => $http, 'body' => null, 'error' => '请求失败（stream）', 'headers' => $respHeaders];
     }
-    return ['http' => $http, 'body' => $body, 'error' => ''];
+    return ['http' => $http, 'body' => $body, 'error' => '', 'headers' => $respHeaders];
 }
 
 /**
@@ -217,6 +255,489 @@ function lb_push_send(string $webhook, string $content, ?string &$err = null, st
         return false;
     }
     return true;
+}
+
+/* ===== 新通知渠道：钉钉 / 飞书 / SCMax（阶段 4 · F1）=====
+   三个渠道都走「凭证白名单校验 → JSON 请求 → HTTP + 业务码双判」。
+   凭证是站点级一份（app_settings 密文，由 lb_notify_secret_get 读取），
+   这里只做纯发送，不判断该不该发（门禁/合并/限流在 lb_push_tick_run）。
+   旧企业微信 / 邮件路径一律不动。 */
+
+const LB_NOTIFY_CHANNEL_MARK = '—— 明序';
+const LB_NOTIFY_TEXT_MAX = 20000;
+const LB_NOTIFY_SCMAX_DESP_MAX = 32768;
+const LB_NOTIFY_SCMAX_TITLE_LEN = 32;
+
+/** 三个新渠道 id（顺序固定：dingtalk / feishu / scmax） */
+function lb_notify_channel_ids(): array
+{
+    return ['dingtalk', 'feishu', 'scmax'];
+}
+
+/** 新渠道中文名（错误文案 / 状态 / CLI 共用） */
+function lb_notify_channel_cn_map(): array
+{
+    return ['dingtalk' => '钉钉', 'feishu' => '飞书', 'scmax' => 'Server酱'];
+}
+
+function lb_notify_channel_cn(string $channel): string
+{
+    $m = lb_notify_channel_cn_map();
+    return $m[$channel] ?? $channel;
+}
+
+/** 按字符截断（标题 32 字之类），不依赖 mbstring 也能用 */
+function lb_notify_str_cut(string $s, int $chars): string
+{
+    if ($chars <= 0) {
+        return '';
+    }
+    if (function_exists('mb_substr')) {
+        return mb_substr($s, 0, $chars, 'UTF-8');
+    }
+    if (preg_match('/^.{0,' . $chars . '}/us', $s, $m) === 1) {
+        return $m[0];
+    }
+    return substr($s, 0, $chars);
+}
+
+/**
+ * 校验某渠道凭证格式。返回 {ok, error}；error 中文且绝不回显输入值。
+ * 白名单：钉钉只认 oapi.dingtalk.com/robot/send?access_token=…；
+ * 飞书只认 open.feishu.cn/open-apis/bot/v2/hook/<token>；
+ * SCMax 认 sctp<uid>t…（新）与 SCT…（旧）。拒 http / 非 443 / userinfo / fragment / 多余参数。
+ */
+function lb_notify_secret_check(string $channel, string $secret): array
+{
+    $secret = trim($secret);
+    if ($secret === '') {
+        return ['ok' => false, 'error' => '凭证为空'];
+    }
+    if (strlen($secret) > 600 || preg_match('/[\x00-\x20\x7F]/', $secret) === 1) {
+        return ['ok' => false, 'error' => '凭证里不能有空白或控制字符'];
+    }
+    if ($channel === 'dingtalk') {
+        $bad = '钉钉机器人地址不合法：必须是 https://oapi.dingtalk.com/robot/send?access_token=…（只填完整 Webhook 地址）';
+        $p = parse_url($secret);
+        if (!is_array($p) || strpos($secret, '#') !== false) {
+            return ['ok' => false, 'error' => $bad];
+        }
+        $ok = (($p['scheme'] ?? '') === 'https')
+            && (($p['host'] ?? '') === 'oapi.dingtalk.com')
+            && !isset($p['user']) && !isset($p['pass'])
+            && (!isset($p['port']) || (int)$p['port'] === 443)
+            && (($p['path'] ?? '') === '/robot/send')
+            && preg_match('/^access_token=[A-Za-z0-9_-]{16,128}$/', (string)($p['query'] ?? '')) === 1;
+        return $ok ? ['ok' => true, 'error' => ''] : ['ok' => false, 'error' => $bad];
+    }
+    if ($channel === 'feishu') {
+        $bad = '飞书机器人地址不合法：必须是 https://open.feishu.cn/open-apis/bot/v2/hook/…（只填完整 Webhook 地址）';
+        $p = parse_url($secret);
+        if (!is_array($p) || strpos($secret, '#') !== false || strpos($secret, '?') !== false) {
+            return ['ok' => false, 'error' => $bad];
+        }
+        $ok = (($p['scheme'] ?? '') === 'https')
+            && (($p['host'] ?? '') === 'open.feishu.cn')
+            && !isset($p['user']) && !isset($p['pass'])
+            && (!isset($p['port']) || (int)$p['port'] === 443)
+            && preg_match('#^/open-apis/bot/v2/hook/[A-Za-z0-9_-]{8,128}$#', (string)($p['path'] ?? '')) === 1;
+        return $ok ? ['ok' => true, 'error' => ''] : ['ok' => false, 'error' => $bad];
+    }
+    if ($channel === 'scmax') {
+        $bad = 'Server酱 SendKey 不合法：应为 sctp 开头的 SendKey（也兼容旧版 SCT 开头的 key）';
+        $ok = preg_match('/^sctp(\d{1,10})t[A-Za-z0-9]{8,64}$/', $secret) === 1
+            || preg_match('/^SCT[A-Za-z0-9]{10,80}$/', $secret) === 1;
+        return $ok ? ['ok' => true, 'error' => ''] : ['ok' => false, 'error' => $bad];
+    }
+    return ['ok' => false, 'error' => '未知的通知渠道'];
+}
+
+/** 由已校验凭证拼出发送 URL；不合法返回空串（调用方应先 check）。 */
+function lb_notify_target_url(string $channel, string $secret): string
+{
+    $secret = trim($secret);
+    if ($channel === 'dingtalk' || $channel === 'feishu') {
+        return $secret;
+    }
+    if ($channel === 'scmax') {
+        if (preg_match('/^sctp(\d{1,10})t[A-Za-z0-9]{8,64}$/', $secret, $m) === 1) {
+            return 'https://' . $m[1] . '.push.ft07.com/send/' . $secret . '.send';
+        }
+        if (preg_match('/^SCT[A-Za-z0-9]{10,80}$/', $secret) === 1) {
+            return 'https://sctapi.ftqq.com/' . $secret . '.send';
+        }
+    }
+    return '';
+}
+
+/** 脱敏目标（状态 / 测试 / CLI 输出用；不含任何凭证片段、长度或哈希） */
+function lb_notify_target_masked(string $channel, string $secret = ''): string
+{
+    if ($channel === 'dingtalk') {
+        return 'oapi.dingtalk.com/robot/send?access_token=****';
+    }
+    if ($channel === 'feishu') {
+        return 'open.feishu.cn/open-apis/bot/v2/hook/****';
+    }
+    if ($channel === 'scmax') {
+        return '<uid>.push.ft07.com/send/****.send';
+    }
+    return '****';
+}
+
+/** 把可能夹带凭证的字符串打码（错误原因 / 日志 / CLI 输出统一入口） */
+function lb_notify_redact(string $s, array $secrets = []): string
+{
+    if ($s === '') {
+        return '';
+    }
+    foreach ($secrets as $sec) {
+        $sec = trim((string)$sec);
+        if (strlen($sec) >= 4) {
+            $s = str_replace($sec, '****', $s);
+        }
+    }
+    $s = preg_replace('/(access_token=)[^&\s"\'<>]+/i', '$1****', $s);
+    $s = preg_replace('/([?&]key=)[^&\s"\'<>]+/i', '$1****', $s);
+    $s = preg_replace('#(open-apis/bot/v2/hook/)[A-Za-z0-9_-]+#', '$1****', $s);
+    $s = preg_replace('#(/send/)[A-Za-z0-9._-]+\.send#', '$1****.send', $s);
+    $s = preg_replace('/sctp\d+t[A-Za-z0-9]+/', 'sctp****', $s);
+    $s = preg_replace('/SCT[A-Za-z0-9]{10,80}/', 'SCT****', $s);
+    return is_string($s) ? $s : '';
+}
+
+/** 钉钉/飞书正文：先按上限截断原文，再追加固定标记（供关键词安全设置为「明序」） */
+function lb_notify_mark_text(string $text, int $limitBytes): string
+{
+    $mark = "\n" . LB_NOTIFY_CHANNEL_MARK;
+    $room = $limitBytes - strlen($mark);
+    if ($room < 16) {
+        $room = 16;
+    }
+    return lb_push_clip($text, $room) . $mark;
+}
+
+/** 拼请求 JSON；空内容或未知渠道返回 null */
+function lb_notify_payload(string $channel, string $text): ?string
+{
+    $text = trim($text);
+    if ($text === '') {
+        return null;
+    }
+    if ($channel === 'dingtalk') {
+        $content = lb_notify_mark_text($text, LB_NOTIFY_TEXT_MAX);
+        $j = json_encode(['msgtype' => 'text', 'text' => ['content' => $content]], JSON_UNESCAPED_UNICODE);
+        return is_string($j) ? $j : null;
+    }
+    if ($channel === 'feishu') {
+        $content = lb_notify_mark_text($text, LB_NOTIFY_TEXT_MAX);
+        $j = json_encode(['msg_type' => 'text', 'content' => ['text' => $content]], JSON_UNESCAPED_UNICODE);
+        return is_string($j) ? $j : null;
+    }
+    if ($channel === 'scmax') {
+        $parts = preg_split('/\R/u', $text, 2);
+        if (!is_array($parts)) {
+            $parts = explode("\n", $text, 2);
+        }
+        $title = trim((string)($parts[0] ?? ''));
+        $title = str_replace(["\r", "\n"], ' ', $title);
+        $title = lb_notify_str_cut($title, LB_NOTIFY_SCMAX_TITLE_LEN);
+        if ($title === '') {
+            $title = '明序提醒';
+        }
+        $rest = trim((string)($parts[1] ?? ''));
+        $mark = "\n" . LB_NOTIFY_CHANNEL_MARK;
+        $room = LB_NOTIFY_SCMAX_DESP_MAX - strlen($mark);
+        if ($room < 16) {
+            $room = 16;
+        }
+        $desp = $rest !== '' ? lb_push_clip($rest, $room) . $mark : LB_NOTIFY_CHANNEL_MARK;
+        $j = json_encode(['title' => $title, 'desp' => $desp], JSON_UNESCAPED_UNICODE);
+        return is_string($j) ? $j : null;
+    }
+    return null;
+}
+
+/**
+ * 响应解释（纯函数）：HTTP 状态 + JSON 业务码双判。
+ * 返回 {ok, msg, retryable, rate_limited, retry_after}。
+ */
+function lb_notify_interpret(string $channel, int $http, ?string $body, array $headers = []): array
+{
+    $out = ['ok' => false, 'msg' => '', 'retryable' => false, 'rate_limited' => false, 'retry_after' => 0];
+    $ra = (string)($headers['retry-after'] ?? '');
+    if (preg_match('/^\d{1,6}$/', $ra) === 1) {
+        $out['retry_after'] = (int)$ra;
+    }
+    if ($http === 429) {
+        $out['rate_limited'] = true;
+        $out['msg'] = 'HTTP 429 请求过快（限流）'
+            . ($out['retry_after'] > 0 ? '，Retry-After ' . $out['retry_after'] . ' 秒' : '');
+        return $out;
+    }
+    if ($http === 0) {
+        $out['retryable'] = true;
+        $out['msg'] = '网络不通';
+        return $out;
+    }
+    if (in_array($http, [400, 401, 403, 404, 410], true)) {
+        $out['msg'] = 'HTTP ' . $http . ' 请求被拒绝（不重试）';
+        return $out;
+    }
+    if ($http >= 500 || $http === 408) {
+        $out['retryable'] = true;
+        $out['msg'] = 'HTTP ' . $http . '（服务端或网络问题）';
+        return $out;
+    }
+    if ($http !== 200) {
+        $out['msg'] = 'HTTP ' . $http;
+        return $out;
+    }
+    $j = json_decode((string)$body, true);
+    if (!is_array($j)) {
+        $out['msg'] = '响应不是 JSON';
+        return $out;
+    }
+    if ($channel === 'dingtalk') {
+        if (!array_key_exists('errcode', $j)) {
+            $out['msg'] = '响应缺少 errcode';
+            return $out;
+        }
+        $code = (int)$j['errcode'];
+        if ($code === 0) {
+            $out['ok'] = true;
+            $out['msg'] = 'ok';
+            return $out;
+        }
+        $map = [
+            310000 => '安全校验未通过：关键词请填「明序」（本产品不支持加签，可改用关键词或 IP 白名单）',
+            400101 => 'access_token 无效（Webhook 地址不对或机器人已重建）',
+            400102 => '机器人已停用',
+            410100 => '发送太频繁（钉钉限流）',
+            400013 => '群已解散',
+            40035 => '缺少参数',
+            43004 => 'Content-Type 不受支持',
+        ];
+        if ($code === 410100) {
+            $out['rate_limited'] = true;
+        }
+        $out['msg'] = trim($map[$code] ?? ('errcode ' . $code . ' ' . (string)($j['errmsg'] ?? '')));
+        return $out;
+    }
+    if ($channel === 'feishu') {
+        $hasCode = array_key_exists('code', $j);
+        $hasStatus = array_key_exists('StatusCode', $j);
+        if (!$hasCode && !$hasStatus) {
+            $out['msg'] = '响应缺少 code/StatusCode';
+            return $out;
+        }
+        $code = $hasCode ? (int)$j['code'] : (int)$j['StatusCode'];
+        if ($code === 0) {
+            $out['ok'] = true;
+            $out['msg'] = 'ok';
+            return $out;
+        }
+        $map = [
+            19021 => '签名校验失败（本产品不支持加签，请关闭加签或改用关键词「明序」）',
+            19022 => 'IP 不在白名单',
+            19024 => '未命中关键词（请把机器人关键词设为「明序」）',
+            19001 => 'Webhook 地址无效',
+            9499 => '请求体格式错误',
+            11232 => '发送太频繁（飞书限流）',
+        ];
+        if ($code === 11232) {
+            $out['rate_limited'] = true;
+        }
+        $out['msg'] = trim($map[$code] ?? ('code ' . $code . ' ' . (string)($j['msg'] ?? '')));
+        return $out;
+    }
+    if ($channel === 'scmax') {
+        if (!array_key_exists('code', $j)) {
+            $out['msg'] = '响应缺少 code';
+            return $out;
+        }
+        if ((int)$j['code'] === 0) {
+            $out['ok'] = true;
+            $out['msg'] = 'ok';
+            return $out;
+        }
+        $m = trim((string)($j['message'] ?? ''));
+        $out['msg'] = 'Server酱返回 code ' . (int)$j['code'] . ($m !== '' ? '：' . $m : '');
+        return $out;
+    }
+    $out['msg'] = '未知的通知渠道';
+    return $out;
+}
+
+/**
+ * 发一帧（已校验/已拼包）：重试有界。
+ * - 400/401/403/404/410：只试 1 次；
+ * - 429：Retry-After ≤2s 等待后重试 1 次，>2s 或缺失立即失败（下分钟自然重试）；
+ * - 5xx / 408 / 网络错误 / 超时：最多 2 次尝试、间隔 0.3s；
+ * - 业务码限流（410100/11232）：同 429 处理。
+ * 所有等待走可注入 sleeper；$http 可注入假实现（测试不联网）。
+ */
+function lb_notify_dispatch(
+    string $channel,
+    string $secret,
+    string $text,
+    ?string &$why = null,
+    ?callable $http = null,
+    ?callable $sleep = null
+): bool {
+    $why = '';
+    $chk = lb_notify_secret_check($channel, $secret);
+    if (!$chk['ok']) {
+        $why = $chk['error'];
+        return false;
+    }
+    $secret = trim($secret);
+    $url = lb_notify_target_url($channel, $secret);
+    if ($url === '') {
+        $why = lb_notify_secret_check($channel, '')['error'];
+        return false;
+    }
+    $payload = lb_notify_payload($channel, $text);
+    if ($payload === null) {
+        $why = '内容为空或无法序列化';
+        return false;
+    }
+    if ($http === null) {
+        $http = 'lb_push_http';
+    }
+    if ($sleep === null) {
+        $sleep = static function (int $ms): void {
+            usleep($ms * 1000);
+        };
+    }
+    $maxAttempts = 2;
+    for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+        $r = $http($url, $payload);
+        $httpCode = (int)($r['http'] ?? 0);
+        $body = $r['body'] ?? null;
+        $netErr = (string)($r['error'] ?? '');
+        $hs = is_array($r['headers'] ?? null) ? $r['headers'] : [];
+        if ($netErr !== '') {
+            $why = lb_notify_redact('网络不通：' . $netErr, [$secret]);
+            if ($attempt < $maxAttempts) {
+                $sleep(300);
+                continue;
+            }
+            return false;
+        }
+        $v = lb_notify_interpret($channel, $httpCode, is_string($body) ? $body : null, $hs);
+        if (!empty($v['ok'])) {
+            return true;
+        }
+        $why = lb_notify_redact((string)$v['msg'], [$secret]);
+        if (!empty($v['rate_limited'])) {
+            $ra = (int)($v['retry_after'] ?? 0);
+            if ($attempt === 1 && $ra > 0 && $ra <= 2) {
+                $sleep($ra * 1000);
+                continue;
+            }
+            return false;
+        }
+        if (!empty($v['retryable']) && $attempt < $maxAttempts) {
+            $sleep(300);
+            continue;
+        }
+        return false;
+    }
+    return false;
+}
+
+/**
+ * 渠道限流计数：app_settings 三键 notify_rate_<channel>（固定分钟窗 + 固定日窗，北京时间日界）。
+ * 一次发送动作计 1 次（重试不另计）；超限返回 false + 中文原因（不发）。
+ * 返回 true 时已把计数 +1 落库（先扣额度再发，失败也不退——外方仍可能已计一次请求）。
+ */
+function lb_notify_rate_take(PDO $pdo, string $channel, string $stamp, ?string &$why = null): bool
+{
+    $why = '';
+    $limits = [
+        'dingtalk' => ['min' => 20, 'day' => 0],
+        'feishu' => ['min' => 100, 'day' => 0],
+        'scmax' => ['min' => 50, 'day' => 1000],
+    ];
+    if (!isset($limits[$channel])) {
+        $why = '未知的通知渠道';
+        return false;
+    }
+    $ts = strtotime($stamp);
+    if ($ts === false) {
+        $ts = time();
+    }
+    $minW = intdiv($ts, 60);
+    $dayW = (int)date('Ymd', $ts);
+    $key = 'notify_rate_' . $channel;
+    $raw = '';
+    try {
+        $st = $pdo->prepare('SELECT v FROM app_settings WHERE k = ? LIMIT 1');
+        $st->execute([$key]);
+        $raw = (string)$st->fetchColumn();
+    } catch (PDOException $e) {
+        $raw = '';
+    }
+    $j = $raw !== '' ? json_decode($raw, true) : null;
+    $minN = 0;
+    $dayN = 0;
+    if (is_array($j)) {
+        if ((int)($j['min']['w'] ?? -1) === $minW) {
+            $minN = (int)($j['min']['n'] ?? 0);
+        }
+        if ((int)($j['day']['w'] ?? -1) === $dayW) {
+            $dayN = (int)($j['day']['n'] ?? 0);
+        }
+    }
+    if ($minN + 1 > $limits[$channel]['min']) {
+        $why = '已达到该渠道每分钟上限（' . $limits[$channel]['min'] . ' 条/分），本分钟不再发送';
+        return false;
+    }
+    if ($limits[$channel]['day'] > 0 && $dayN + 1 > $limits[$channel]['day']) {
+        $why = '已达到该渠道 24 小时上限（' . $limits[$channel]['day'] . ' 条），明天再试';
+        return false;
+    }
+    $val = json_encode([
+        'min' => ['w' => $minW, 'n' => $minN + 1],
+        'day' => ['w' => $dayW, 'n' => $dayN + 1],
+    ], JSON_UNESCAPED_UNICODE);
+    $sql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+        ? 'INSERT INTO app_settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v'
+        : 'INSERT INTO app_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)';
+    try {
+        $pdo->prepare($sql)->execute([$key, (string)$val]);
+    } catch (PDOException $e) {
+        /* 计数写失败不拦发送（宁可多发一条也别丢提醒） */
+    }
+    return true;
+}
+
+/** 渠道发送（含限流 + 重试）：给 API 测试与单测用；tick 内部拆开先查限流再调 dispatch。 */
+function lb_notify_channel_send(
+    PDO $pdo,
+    string $channel,
+    string $secret,
+    string $stamp,
+    string $text,
+    ?string &$why = null,
+    ?callable $http = null,
+    ?callable $sleep = null
+): bool {
+    $why = '';
+    $chk = lb_notify_secret_check($channel, $secret);
+    if (!$chk['ok']) {
+        $why = $chk['error'];
+        return false;
+    }
+    if (trim($text) === '') {
+        $why = '内容为空';
+        return false;
+    }
+    if (!lb_notify_rate_take($pdo, $channel, $stamp, $why)) {
+        return false;
+    }
+    return lb_notify_dispatch($channel, $secret, $text, $why, $http, $sleep);
 }
 
 /**
