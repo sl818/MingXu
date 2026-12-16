@@ -20,7 +20,7 @@
   }
 
   /* 20 个宿主函数依赖（留 L0 的本域数据层 + 通用组件 + 已拆模块包装） */
-  const FN_KEYS = ['archivedTasks', 'closeConfirmPop', 'closeModal', 'cloudApi', 'cnDate', 'confettiDone', 'confirmPopOpen', 'dueText', 'gtitleHtml', 'liveTasks', 'mdInlineAll', 'mdRender', 'mdToolbarHtml', 'nextRepeatDate', 'notify', 'openModal', 'render', 'save', 'switchRowHtml', 'taskRepeatLabel'];
+  const FN_KEYS = ['archivedTasks', 'closeConfirmPop', 'closeModal', 'cloudApi', 'cnDate', 'confettiDone', 'confirmPopOpen', 'dueText', 'gtitleHtml', 'liveTasks', 'mdInlineAll', 'mdRender', 'mdToolbarHtml', 'nextRepeatDate', 'notify', 'openModal', 'render', 'sanitizeNotifyPlan', 'save', 'switchRowHtml', 'taskRepeatLabel'];
   /* 6 个常量：整表注入（不可变配置，与 quit.js 注入 CRAVE_TRIGGERS 同类） */
   const CONST_KEYS = ['MONTH_CN', 'PRIO', 'STATUS', 'STATUS_ORDER', 'TAGS', 'WEEK_CN'];
   /* 12 个宿主 accessor：5 只读 + 7 双向 */
@@ -44,6 +44,7 @@
   let openModal = notReady('openModal');
   let render = notReady('render');
   let save = notReady('save');
+  let sanitizeNotifyPlan = notReady('sanitizeNotifyPlan');
   let switchRowHtml = notReady('switchRowHtml');
   let taskRepeatLabel = notReady('taskRepeatLabel');
   let MONTH_CN = null;
@@ -931,6 +932,7 @@
       at: new Date().toISOString(),
       updatedAt: ''
     });
+    t.updatedAt = Date.now();     /* F2 · C4：评论新增也算任务编辑（uncomplete 改动判定） */
     save();
     render();
     input.value = '';
@@ -954,6 +956,7 @@
       b.addEventListener('click', () => {
         const cid = b.dataset.cmDel;
         t.comments = (t.comments || []).filter(c => c.id !== cid);
+        t.updatedAt = Date.now();     /* F2 · C4：评论删除也算任务编辑 */
         save();
         render();
         refreshTaskTimeline(t);
@@ -979,7 +982,7 @@
         acts.querySelector('[data-cm-cancel]').addEventListener('click', () => refreshTaskTimeline(t));
         acts.querySelector('[data-cm-save]').addEventListener('click', () => {
           const nv = ta.value.trim();
-          if (nv) { c.text = nv; c.updatedAt = new Date().toISOString(); save(); render(); }
+          if (nv) { c.text = nv; c.updatedAt = new Date().toISOString(); t.updatedAt = Date.now(); save(); render(); }
           refreshTaskTimeline(t);
         });
       });
@@ -1861,25 +1864,55 @@
     const dueDate = parseD(dueBase);
     const repeatWeekday = Number.isFinite(Number(t.repeatWeekday)) ? clamp(Number(t.repeatWeekday), 0, 6) : dueDate.getDay();
     const repeatDay = Number.isFinite(Number(t.repeatDay)) ? clamp(Number(t.repeatDay), 1, 31) : dueDate.getDate();
+    const nextDue = nextRepeatDate(dueBase, t.repeat, repeatWeekday, repeatDay);
+    const nowMs = Date.now();
+    /* F2 · C4 裁定 G：复制清单（深拷贝；subtasks 新 id + done=false；comments 新 id 保内容/顺序） */
+    const copySubs = (Array.isArray(t.subtasks) ? t.subtasks : [])
+      .filter(x => x && typeof x === 'object' && String(x.title || '').trim() !== '')
+      .map(x => ({ id: uid(), title: String(x.title).slice(0, 80), done: false }));
+    const copyComments = (Array.isArray(t.comments) ? t.comments : [])
+      .filter(x => x && typeof x === 'object' && String(x.text || '').trim() !== '')
+      .map(x => ({
+        id: uid(),
+        text: String(x.text).slice(0, 2000),
+        at: String(x.at || ''),
+        updatedAt: String(x.updatedAt || '')
+      }));
+    let copyPlan = null;
+    if (t.notifyPlan && typeof t.notifyPlan === 'object') {
+      const np = sanitizeNotifyPlan(t.notifyPlan);
+      if (np && Array.isArray(np.channels)) copyPlan = { channels: np.channels.slice() };
+    }
     const next = {
       id: uid(),
       title: t.title,
       note: t.note || '',
+      subtasks: copySubs,
+      comments: copyComments,
       tag: t.tag || '其他',
       priority: t.priority || '中等',
       status: 'todo',
-      due: nextRepeatDate(dueBase, t.repeat, repeatWeekday, repeatDay),
+      due: nextDue,
+      startDate: nextDue,
+      dueTime: t.dueTime || '',
+      startTime: t.startTime || '',
+      duration: Number.isFinite(Number(t.duration)) ? Number(t.duration) : 0,
       repeat: t.repeat,
       repeatTime: t.repeatTime || '20:00',
       repeatWeekday: repeatWeekday,
       repeatDay: repeatDay,
       repeatFrom: t.id,
       repeatNextId: '',
+      notify: t.notify !== false,
+      notifyTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.notifyTime || '')) ? String(t.notifyTime) : '09:00',
+      notifyNote: String(t.notifyNote || ''),
       createdAt: new Date().toISOString(),
-      updatedAt: Date.now(),            /* D-a/B2：复制出来的下一条也要带编辑戳 */
+      updatedAt: nowMs,
+      repeatGenAt: nowMs,
       doneAt: null,
       prevStatus: ''
     };
+    if (copyPlan) next.notifyPlan = copyPlan;
     t.repeatNextId = next.id;
     LB.state.tasks.unshift(next);
     return next;
@@ -1895,7 +1928,15 @@
     if (!nextId) return;
     const next = LB.state.tasks.find(x => x.id === nextId);
     if (!next) { t.repeatNextId = ''; return; }
-    if (next.status === 'done') return;
+    /* F2 · C4 裁定 G：下一条若已被用户改动过（status !== 'todo' 或 updatedAt > repeatGenAt）→ 保留，
+       只解除与父任务的联动（清 next.repeatFrom / t.repeatNextId），不再打墓碑 */
+    const edited = next.status !== 'todo'
+      || (!!next.repeatGenAt && Number(next.updatedAt) > Number(next.repeatGenAt));
+    if (edited) {
+      next.repeatFrom = '';
+      t.repeatNextId = '';
+      return;
+    }
     /* D-a/B1：取消完成时把「自动生成的下一条」打成墓碑，不再真删
        （真删的话另一端的旧副本会把它复活成一张凭空多出来的待办） */
     taskTomb(next.id, true);
@@ -1951,6 +1992,7 @@
     notify = host.notify;
     openModal = host.openModal;
     render = host.render;
+    sanitizeNotifyPlan = host.sanitizeNotifyPlan;
     save = host.save;
     switchRowHtml = host.switchRowHtml;
     taskRepeatLabel = host.taskRepeatLabel;
