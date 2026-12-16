@@ -105,6 +105,23 @@
   let NOTIFY_BOARDS = null;
   /* 本域私有数据（11b 随迁，不注入）：logo 内联 SVG 的自增序号 */
   let notifyLogoSvgSeq = 0;
+  /* 阶段 4 批 F2：通知抽屉 / 12 入口 / 三新渠道凭证卡（全部模块私有，不进 state） */
+  const NTD_NEW_CH = ['dingtalk', 'feishu', 'scmax'];
+  const NTD_VIEW_TO_BOARD = {
+    meds: 'med', water: 'water', move: 'move', breathe: 'breathe', quit: 'quit',
+    board: 'task', habits: 'habit', countdown: 'countdown', money: 'debt',
+    config: 'notice', notifyroute: 'report', today: 'today'
+  };
+  let nrdOpen = false;
+  let nrdBoard = '';
+  let nrdTodayBoard = 'task';
+  let nrdRouteBusy = false;
+  let nrdSecretStatus = null;      /* {ready:boolean, channels:{dingtalk:{configured,usable},...}} 只存布尔 */
+  let nrdSecretLoading = false;
+  let nrdSecretError = '';
+  let nrdCredMsg = {};             /* channel -> {ok:boolean|null, text:string} */
+  let nrdCredBusy = {};            /* channel -> 'save'|'clear'|'test' */
+  let nrdBoardMsg = { ok: null, text: '' };
 
   const V = {
     get notifyRoute() { throw new Error('LB.ui.notify.init 未调用：notifyRoute 尚未注入'); },
@@ -712,11 +729,32 @@
       if (V.mailCfg.enabled && V.mailCfg.host && V.mailCfg.user && V.mailCfg.hasSecret) return { ok: true };
       return { ok: false, reason: '还没配置邮箱与授权码，请到「配置」页的通知设置里填写' };
     }
+    if (NTD_NEW_CH.indexOf(ch) >= 0) {
+      const nm = nrdChanCn(ch);
+      if (nrdSecretError === 'forbidden') {
+        return { ok: false, reason: '凭证由管理员配置，请联系管理员在「通知设置」里填写' + nm + '凭证' };
+      }
+      if (!nrdSecretStatus) {
+        if (!nrdSecretLoading) { try { nrdLoadSecretStatus(); } catch (e) {} }
+        return { ok: false, pending: true, reason: '正在检测' + nm + '凭证配置…' };
+      }
+      if (nrdSecretStatus.ready === false) {
+        return { ok: false, reason: '加密组件不可用，' + nm + '凭证暂不可用' };
+      }
+      const sec = nrdSecretOf(ch) || { configured: false, usable: false };
+      if (sec.usable) return { ok: true };
+      if (!sec.configured) return { ok: false, reason: '还没配置' + nm + '凭证，请到「通知设置」里填写' };
+      return { ok: false, reason: nm + '凭证不可用，请到「通知设置」里检查' };
+    }
     return { ok: true };
   }
 
   /* index.html:8803–8807 */
   async function notifyChannelReady(ch) {
+    if (NTD_NEW_CH.indexOf(ch) >= 0) {
+      if (!nrdSecretStatus) await nrdLoadSecretStatus();
+      return notifyChannelState(ch);
+    }
     if (ch === 'wecom' && V.pushCfg === undefined) await pushLoad();
     if (ch === 'mail' && V.mailCfg === undefined) await mailLoad();
     return notifyChannelState(ch);
@@ -736,9 +774,17 @@
       return { ok: false, target: 'notifyroute', reason: name + '功能未开启通知，请前往通知路由开启通知' };
     }
     const bch = (row && row.channels) || null;
-    if (bch && bch[ch] === false) {
+    const isNew = NTD_NEW_CH.indexOf(ch) >= 0;
+    if (isNew) {
+      /* F1 口径：新 3 键缺键 = false（不能沿用旧渠道「缺键放行」） */
+      const eff = notifyBoardChannels(bid).ch || {};
+      if (eff[ch] !== true || !bch || bch[ch] !== true) {
+        return { ok: false, target: 'notifyroute',
+          reason: '该通知渠道（' + (nrdChanCn(ch)) + '）未启用，请前往通知路由开启此通知渠道' };
+      }
+    } else if (bch && bch[ch] === false) {
       return { ok: false, target: 'notifyroute',
-        reason: '该通知渠道（' + (NOTIFY_CHAN_CN[ch] || ch) + '）未启用，请前往通知路由开启此通知渠道' };
+        reason: '该通知渠道（' + nrdChanCn(ch) + '）未启用，请前往通知路由开启此通知渠道' };
     }
     return { ok: true };
   }
@@ -803,6 +849,8 @@
     /* 先做同步的两道（板块 + 已加载的配置），不等网络 */
     fresh.forEach(function (el) {
       const ch = String(el.dataset.channel || '');
+      /* F2：新三渠道默认 off（未勾选是正常态），只有被用户勾选时才过门，避免一进页面就刷告警 */
+      if (NTD_NEW_CH.indexOf(ch) >= 0 && !el.checked) return;
       const bid = notifyChannelBoardOf(el);
       const g = notifyBoardGate(bid, ch);
       if (!g.ok) {
@@ -2009,6 +2057,507 @@
     return out;
   }
 
+  /* ============================================================
+     阶段 4 批 F2：统一通知抽屉 + 12 入口 + 凭证卡（模块私有，不进 state）
+     - 入口统一由 notifyDrawerEntryHtml(board) 生成，data-act="notify-drawer-open" + data-board
+     - 抽屉复用既有 .dw + openModal()（不新建第二套遮罩；ESC/遮罩/焦点返回走既有弹层）
+     - 凭证输入 type=password autocomplete=off，任何时刻 value 为空（保存请求体由本域内存变量直传）
+     ============================================================ */
+  function nrdChanCn(ch) {
+    const map = { wecom: '企业微信', mail: '邮件', browser: '浏览器', dingtalk: '钉钉', feishu: '飞书', scmax: 'Server酱' };
+    return map[ch] || (NOTIFY_CHAN_CN && NOTIFY_CHAN_CN[ch]) || ch;
+  }
+
+  function nrdIsAdmin() {
+    return !!(V.cloud && V.cloud.user && V.cloud.user.is_admin);
+  }
+
+  function nrdAllChannelsOn() {
+    const out = {};
+    NOTIFY_CHANNELS.forEach(function (c) { out[c[0]] = true; });
+    NTD_NEW_CH.forEach(function (c) { out[c] = true; });
+    return out;
+  }
+
+  function notifyDrawerEntryHtml(board) {
+    if (V.mode === 'landing' || !V.cloud.user) return '';
+    const b = String(board || '');
+    if (!b) return '';
+    return '<button type="button" class="nr-entry" data-act="notify-drawer-open" data-board="' + esc(b) +
+      '" aria-label="通知设置" title="通知设置">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>' +
+      '<path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span>通知设置</span></button>';
+  }
+
+  /* render() 写完 #main.innerHTML 后调用：11 页进 .page-head（quit 空态回退 #main 顶部），今日页进 .today-layout-bar 末尾 */
+  function notifyDrawerMountEntry(currentView) {
+    if (V.mode === 'landing' || !V.cloud.user) return;
+    const v = String(currentView || V.view || '');
+    const board = NTD_VIEW_TO_BOARD[v];
+    if (!board) return;
+    const main = document.getElementById('main');
+    if (!main) return;
+    const html = notifyDrawerEntryHtml(board);
+    if (!html) return;
+    if (v === 'today') {
+      const bar = main.querySelector('.today-layout-bar');
+      if (bar) { bar.insertAdjacentHTML('beforeend', html); return; }
+      const col = main.querySelector('.today-col');
+      if (col) { col.insertAdjacentHTML('afterbegin', '<div class="nr-entry-row">' + html + '</div>'); return; }
+      main.insertAdjacentHTML('afterbegin', '<div class="nr-entry-row">' + html + '</div>');
+      return;
+    }
+    const head = main.querySelector('.page-head');
+    if (head) {
+      const acts = head.querySelector('.head-actions, .page-acts');
+      (acts || head).insertAdjacentHTML('beforeend', html);
+      return;
+    }
+    /* 空态页（如戒烟无戒烟习惯时无 page-head）：回退到 #main 顶部，保证页面仍有入口 */
+    main.insertAdjacentHTML('afterbegin', '<div class="nr-entry-row">' + html + '</div>');
+  }
+
+  async function nrdLoadSecretStatus(force) {
+    if (nrdSecretLoading) return;
+    if (!force && nrdSecretStatus) return;
+    if (V.mode === 'landing' || !V.cloud.user) return;
+    nrdSecretLoading = true;
+    nrdSecretError = '';
+    try {
+      const r = await cloudApi('notify_secret_status');
+      const chs = (r && r.channels && typeof r.channels === 'object') ? r.channels : {};
+      const norm = {};
+      NTD_NEW_CH.forEach(function (ch) {
+        const it = (chs[ch] && typeof chs[ch] === 'object') ? chs[ch] : {};
+        norm[ch] = { configured: !!it.configured, usable: !!it.usable };
+      });
+      nrdSecretStatus = { ready: !!(r && r.ready), channels: norm };
+    } catch (e) {
+      nrdSecretStatus = null;
+      nrdSecretError = (e && e.status === 403) ? 'forbidden'
+        : (e && e.message ? String(e.message) : '凭证状态读取失败');
+    }
+    nrdSecretLoading = false;
+  }
+
+  function nrdSecretOf(ch) {
+    if (!nrdSecretStatus || !nrdSecretStatus.channels) return null;
+    const it = nrdSecretStatus.channels[ch];
+    return it && typeof it === 'object' ? it : { configured: false, usable: false };
+  }
+
+  function nrdSecretStateText(ch) {
+    if (nrdSecretLoading && !nrdSecretStatus) return { cls: 'wait', txt: '读取中…' };
+    if (nrdSecretError === 'forbidden') {
+      return { cls: 'bad', txt: '需管理员查看凭证状态（凭证由管理员配置）' };
+    }
+    if (nrdSecretError) return { cls: 'bad', txt: '读取失败：' + nrdSecretError };
+    if (!nrdSecretStatus) return { cls: 'wait', txt: '读取中…' };
+    const st = nrdSecretOf(ch);
+    if (nrdSecretStatus.ready === false) {
+      return { cls: 'bad', txt: st && st.configured ? '已保存 · 加密组件不可用' : '未配置 · 加密组件不可用' };
+    }
+    if (st && st.usable) return { cls: 'ok', txt: '已配置 · 可用' };
+    if (st && st.configured) return { cls: 'bad', txt: '已配置 · 暂不可用' };
+    return { cls: 'bad', txt: '未配置' };
+  }
+
+  function nrdBoardDef(bid) {
+    return NOTIFY_BOARDS.filter(function (b) { return b.id === bid; })[0] || null;
+  }
+
+  function nrdBoardIsOn(bid) {
+    const def = nrdBoardDef(bid);
+    if (!def) return true;
+    if (def.module) return isModuleOn(def.module);
+    const row = V.notifyRoute && V.notifyRoute.boards ? V.notifyRoute.boards[bid] : null;
+    return !row || row.on !== false;
+  }
+
+  function nrdAllChannels() {
+    const list = NOTIFY_CHANNELS.map(function (c) { return c[0]; });
+    NTD_NEW_CH.forEach(function (c) { if (list.indexOf(c) < 0) list.push(c); });
+    return list;
+  }
+
+  function nrdChannelRowHtml(ch) {
+    const globalOn = !(V.notifyRoute && V.notifyRoute.global === false);
+    const pushOn = !!(V.pushCfg && V.pushCfg.enabled);
+    const mailOn = !!(V.mailCfg && V.mailCfg.enabled && V.mailCfg.hasSecret);
+    const perm = (typeof Notification !== 'undefined') ? Notification.permission : 'default';
+    let ok = false, okText = '', badText = '', act = '', actText = '';
+    if (ch === 'wecom') {
+      ok = pushOn; okText = '已配置，服务正常'; badText = '未配置：去「配置」页填机器人地址';
+      act = pushOn ? 'nr-wecom-toggle' : 'nrd-goto'; actText = pushOn ? '暂停' : '去配置';
+      if (!pushOn) return '<div class="nrd-chan-row" data-nrd-global-ch="wecom"><span class="nrd-dot bad"></span><b>企业微信</b>' +
+        '<span class="nrd-state">未配置：去「配置」页填机器人地址</span>' +
+        '<button type="button" class="btn sm" data-act="nrd-goto" data-view="config">去配置</button></div>';
+    } else if (ch === 'mail') {
+      ok = mailOn; okText = '已配置，服务正常'; badText = '未配置：去「配置」页配 SMTP';
+      act = 'nr-mail-goto'; actText = mailOn ? '去调整' : '去配置';
+    } else {
+      ok = perm === 'granted'; okText = '已授权'; badText = perm === 'denied' ? '被系统拦截' : '未授权';
+      act = perm === 'granted' ? '' : 'nr-browser-enable'; actText = perm === 'granted' ? '' : '开启通知';
+    }
+    return '<div class="nrd-chan-row" data-nrd-global-ch="' + ch + '">' +
+      '<span class="nrd-dot ' + (ok ? 'ok' : 'bad') + '"></span><b>' + esc(nrdChanCn(ch)) + '</b>' +
+      '<span class="nrd-state' + (ok ? '' : ' is-bad') + '">' + esc(ok ? okText : badText) + '</span>' +
+      (act ? '<button type="button" class="btn sm" data-act="' + act + '"' + (act === 'nr-mail-goto' ? ' data-view="config"' : '') + '>' + esc(actText) + '</button>' : '') +
+      '</div>';
+  }
+
+  function nrdCredCardHtml(ch) {
+    const st = nrdSecretStateText(ch);
+    const sec = nrdSecretOf(ch);
+    const admin = nrdIsAdmin();
+    const ready = !(nrdSecretStatus && nrdSecretStatus.ready === false);
+    const busy = nrdCredBusy[ch] || '';
+    const msg = nrdCredMsg[ch] || { ok: null, text: '' };
+    const configured = !!(sec && sec.configured);
+    const canEdit = admin && ready && !busy;
+    const loading = !nrdSecretStatus && !nrdSecretError;
+    let form = '';
+    if (admin) {
+      const disabled = (!canEdit) || loading;
+      const ph = nrdSecretLoading && !nrdSecretStatus ? '正在检测凭证状态…'
+        : (configured ? '已配置（留空保持不变，输入新值可覆盖）' : '未配置 · 粘贴' + nrdChanCn(ch) + '凭证');
+      form = '<div class="nrd-cred-form">' +
+        '<input class="nrd-cred-input" type="password" autocomplete="off" value=""' +
+          ' data-nrd-input="' + ch + '" placeholder="' + esc(ph) + '" aria-label="' + esc(nrdChanCn(ch) + '凭证') + '"' +
+          (disabled ? ' disabled' : '') + '>' +
+        '<div class="nrd-cred-acts">' +
+          '<button type="button" class="btn primary sm" data-act="nrd-cred-save" data-ch="' + ch + '"' +
+            (disabled ? ' disabled' : '') + '>' + (busy === 'save' ? '保存中…' : '保存') + '</button>' +
+          '<button type="button" class="btn sm" data-act="nrd-cred-clear" data-ch="' + ch + '"' +
+            ((!canEdit || !configured) ? ' disabled' : '') + '>' + (busy === 'clear' ? '清除中…' : '清除') + '</button>' +
+          '<button type="button" class="btn sm" data-act="nrd-cred-test" data-ch="' + ch + '"' +
+            ((!canEdit || !configured) ? ' disabled' : '') + '>' + (busy === 'test' ? '发送中…' : '测试') + '</button>' +
+        '</div>' +
+        (msg.text ? '<p class="nrd-cred-msg' + (msg.ok === true ? ' is-ok' : (msg.ok === false ? ' is-bad' : '')) + '">' + esc(msg.text) + '</p>' : '') +
+        (!ready ? '<p class="nrd-cred-ro">加密组件不可用：暂不能保存或测试凭证。</p>' : '') +
+      '</div>';
+    } else {
+      form = '<p class="nrd-cred-ro">凭证由管理员配置；' + esc(nrdChanCn(ch)) + '当前 ' +
+        (sec && sec.usable ? '可用' : '不可用') + '。</p>' +
+        (msg.text ? '<p class="nrd-cred-msg' + (msg.ok === true ? ' is-ok' : (msg.ok === false ? ' is-bad' : '')) + '">' + esc(msg.text) + '</p>' : '');
+    }
+    return '<div class="nrd-cred-card" data-nrd-cred="' + ch + '">' +
+      '<div class="nrd-cred-top"><span class="nrd-dot ' + st.cls + '"></span><b>' + esc(nrdChanCn(ch)) + '</b>' +
+      '<span class="nrd-cred-state' + (st.cls === 'ok' ? ' is-ok' : (st.cls === 'bad' ? ' is-bad' : '')) + '">' + esc(st.txt) + '</span></div>' +
+      form + '</div>';
+  }
+
+  function nrdSubscrHtml() {
+    const isToday = nrdBoard === 'today';
+    let actual = isToday ? nrdTodayBoard : nrdBoard;
+    if (!nrdBoardDef(actual)) actual = 'task';
+    let picker = '';
+    if (isToday) {
+      picker = '<div class="nrd-board-pick" role="tablist" aria-label="选择板块">' +
+        NOTIFY_BOARDS.map(function (b) {
+          const on = b.id === actual;
+          return '<button type="button" class="nrd-chip' + (on ? ' is-on' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') +
+            '" data-act="nrd-board-pick" data-b="' + esc(b.id) + '">' + esc(b.name) + '</button>';
+        }).join('') + '</div>';
+    }
+    const def = nrdBoardDef(actual);
+    const on = nrdBoardIsOn(actual);
+    const bc = notifyBoardChannels(actual).ch || {};
+    const chans = nrdAllChannels();
+    const grid = '<div class="nrd-chan-grid" role="group" aria-label="' + esc((def ? def.name : '板块') + '通知渠道') + '">' +
+      chans.map(function (ch) {
+        const isOn = !!bc[ch];
+        return '<button type="button" class="nrd-ch' + (isOn ? ' is-on' : '') + '" role="checkbox" aria-checked="' + (isOn ? 'true' : 'false') +
+          '" data-act="nrd-board-ch" data-board="' + esc(actual) + '" data-ch="' + ch + '"' +
+          (!on ? ' disabled' : '') + '>' +
+          '<span class="nrd-ch-dot" aria-hidden="true">' + (isOn ? '✓' : '') + '</span><span>' + esc(nrdChanCn(ch)) + '</span></button>';
+      }).join('') + '</div>';
+    const moveNote = actual === 'move'
+      ? '<p class="nrd-move-note">这里改的是运动板块的默认渠道；每个运动可单独开关与渠道，请到「运动」页的运动弹窗里设置。' +
+        '<button type="button" class="btn sm" data-act="nrd-goto" data-view="move">去运动页</button></p>' : '';
+    return '<section class="nrd-sec" data-nrd-sec="subscr">' +
+      '<div class="nrd-sec-h"><b>当前板块订阅</b>' +
+        '<small>' + esc((def ? def.name : actual) + (on ? '' : ' · 板块已停用')) + '</small></div>' +
+      picker +
+      '<p class="nrd-board-title">' + (isToday
+        ? '今日页是总览；选择一个板块查看并修改它的 6 渠道勾选。'
+        : '勾选即刻生效并保存，与「通知路由」页矩阵是同一份数据。') + '</p>' +
+      grid + moveNote +
+      '<p class="nrd-board-msg' + (nrdBoardMsg.ok === false ? ' is-bad' : '') + '" data-nrd-board-msg>' + esc(nrdBoardMsg.text || '') + '</p>' +
+    '</section>';
+  }
+
+  function notifyDrawerInnerHtml() {
+    const head = '<div class="dw-hd"><div class="t"><b>通知设置</b>' +
+      '<span class="nrd-sub" data-nrd-sub>' + esc(nrdBoard === 'today' ? '仪表盘 · 今日页' : ((nrdBoardDef(nrdBoard) || {}).name || nrdBoard || '全部')) +
+      ' · ' + ((V.notifyRoute && V.notifyRoute.global === false) ? '全站静默' : '按渠道设置发送') + '</span></div>' +
+      '<button type="button" class="dw-x" data-act="close-modal" aria-label="关闭">✕</button></div>';
+    if (nrdRouteBusy || V.notifyRoute === undefined) {
+      return head + '<div class="dw-body"><p class="nrd-empty">正在加载通知设置…</p></div>';
+    }
+    if (V.notifyRoute === null) {
+      return head + '<div class="dw-body"><p class="nrd-empty">通知设置读取失败，请稍后重试。</p>' +
+        '<div class="nrd-retry-row"><button type="button" class="btn" data-act="nrd-retry">重新读取</button></div></div>';
+    }
+    const route = V.notifyRoute || {};
+    const globalOn = route.global !== false;
+    const quiet = route.quiet || { on: false, start: '23:00', end: '07:00' };
+    const quietNow = notifyInQuietNow(quiet);
+    const globalHtml = '<section class="nrd-sec" data-nrd-sec="global">' +
+      '<div class="nrd-sec-h"><b>全局总控与渠道</b>' + (globalOn ? '' : '<span class="nrd-silent" data-nrd-silent>全站静默</span>') + '</div>' +
+      '<div class="nrd-row">' +
+        '<span class="grow"><b class="nrd-state" style="">通知总开关</b></span>' +
+        '<button type="button" class="nrd-switch' + (globalOn ? ' is-on' : '') + '" role="switch" aria-checked="' + (globalOn ? 'true' : 'false') +
+          '" aria-label="通知总开关" data-act="nrd-global-toggle"><span class="nrd-track"></span></button>' +
+      '</div>' +
+      '<p class="nrd-note">' + (globalOn ? '按下面的板块与渠道正常发送。' : '已全部暂停，板块与渠道配置保持不变。') + '</p>' +
+      '<div class="nrd-chan-rows" data-nrd-global-rows>' +
+        nrdChannelRowHtml('wecom') + nrdChannelRowHtml('mail') + nrdChannelRowHtml('browser') +
+      '</div>' +
+      '<div class="nrd-cred-grid">' +
+        NTD_NEW_CH.map(function (ch) { return nrdCredCardHtml(ch); }).join('') +
+      '</div>' +
+      '<p class="nrd-help">钉钉/飞书自定义关键词填 明序（正文末尾会自动附「—— 明序」）；不支持加签，建议关键词或 IP 白名单。Server酱 使用 SendKey。</p>' +
+      '</section>';
+    const quietHtml = '<section class="nrd-sec" data-nrd-sec="quiet">' +
+      '<div class="nrd-sec-h"><b>免打扰快捷</b><small>' + esc(quiet.on ? (quiet.start + ' – ' + quiet.end) : '未开启') + '</small></div>' +
+      '<div class="nrd-quiet-row">' +
+        '<span class="grow nrd-state">免打扰时段内不弹浏览器通知、服务端也跳过</span>' +
+        '<span class="nrd-quiet-times">' + esc((quiet.start || '23:00') + ' – ' + (quiet.end || '07:00')) + '</span>' +
+        '<button type="button" class="nrd-switch' + (quiet.on ? ' is-on' : '') + '" role="switch" aria-checked="' + (quiet.on ? 'true' : 'false') +
+          '" aria-label="免打扰" data-act="nrd-quiet-toggle"><span class="nrd-track"></span></button>' +
+      '</div>' +
+      (quiet.on && quietNow ? '<p class="nrd-note">当前正处于免打扰时段：命中时段跳过、不补发。</p>' : '') +
+      '</section>';
+    const historyHtml = '<section class="nrd-sec nrd-history" data-nrd-history="slot" aria-label="历史通知">' +
+      '<div class="nrd-sec-h"><b>历史通知</b><small>预留位</small></div>' +
+      '<!-- 历史通知流水预留位：本批只留容器与说明，不接入 notifyLog 数据 -->' +
+      '<div class="nrd-history-box">历史通知流水将在后续版本接入；本批次只保留分区，不读取站内流水。</div>' +
+      '</section>';
+    return head + '<div class="dw-body">' + globalHtml + nrdSubscrHtml() + quietHtml + historyHtml + '</div>';
+  }
+
+  function nrdRefresh() {
+    if (!nrdOpen) return;
+    const box = document.getElementById('notify-drawer');
+    if (!box) { nrdOpen = false; return; }
+    box.innerHTML = notifyDrawerInnerHtml();
+  }
+
+  async function notifyDrawerOpen(board) {
+    if (V.mode === 'landing' || !V.cloud.user) { notify('info', '登录后可用'); return; }
+    nrdBoard = String(board || '');
+    nrdBoardMsg = { ok: null, text: '' };
+    nrdCredMsg = {};
+    nrdCredBusy = {};
+    nrdOpen = true;
+    nrdRouteBusy = V.notifyRoute === undefined;
+    openModal('<div class="dw nr-drawer" id="notify-drawer" role="dialog" aria-modal="true" aria-label="通知设置">' +
+      notifyDrawerInnerHtml() + '</div>');
+    setTimeout(function () {
+      const x = document.querySelector('#notify-drawer .dw-x');
+      if (x && !x.disabled) { try { x.focus({ preventScroll: true }); } catch (e) {} }
+    }, 45);
+    const jobs = [];
+    if (V.notifyRoute === undefined) jobs.push(notifyRouteLoad());
+    if (V.pushCfg === undefined) jobs.push(pushLoad());
+    if (V.mailCfg === undefined) jobs.push(mailLoad());
+    if (jobs.length) {
+      try { await Promise.all(jobs); } catch (e) {}
+    }
+    nrdRouteBusy = false;
+    if (V.notifyRoute === undefined) V.notifyRoute = null;
+    nrdRefresh();
+    await nrdLoadSecretStatus(true);
+    if (nrdOpen) nrdRefresh();
+  }
+
+  async function nrdRetry() {
+    V.notifyRoute = undefined;
+    nrdRouteBusy = true;
+    nrdRefresh();
+    await notifyRouteLoad();
+    nrdRouteBusy = false;
+    if (V.notifyRoute === undefined) V.notifyRoute = null;
+    nrdRefresh();
+    if (V.notifyRoute && V.notifyRoute !== null) {
+      await nrdLoadSecretStatus(true);
+      if (nrdOpen) nrdRefresh();
+    }
+  }
+
+  function nrdBoardPick(bid) {
+    let b = String(bid || '');
+    if (!nrdBoardDef(b)) return;
+    nrdTodayBoard = b;
+    nrdBoardMsg = { ok: null, text: '' };
+    nrdRefresh();
+  }
+
+  async function nrdBoardCh(el) {
+    if (!el || el.disabled) return;
+    const bid = String(el.dataset.board || '');
+    const ch = String(el.dataset.ch || '');
+    if (!nrdBoardDef(bid) || !ch) return;
+    if (!notifyBoardChannels(bid).synced && V.notifyRoute === undefined) await notifyRouteLoad();
+    const cur = {};
+    const src = notifyBoardChannels(bid).ch || {};
+    nrdAllChannels().forEach(function (c) { cur[c] = !!src[c]; });
+    const turningOn = !cur[ch];
+    nrdBoardMsg = { ok: null, text: '' };
+    if (turningOn) {
+      const st = await notifyChannelReady(ch);
+      if (!st.ok) {
+        nrdBoardMsg = { ok: false, text: (nrdChanCn(ch)) + '渠道暂不可开启：' + (st.reason || '未配置') };
+        nrdRefresh();
+        try { notifyGateToast(st.reason || '渠道未配置', st.denied ? '' : 'config'); } catch (e) {}
+        return;
+      }
+    }
+    const g = notifyBoardGate(bid, ch);
+    if (turningOn && !g.ok) {
+      nrdBoardMsg = { ok: false, text: g.reason };
+      nrdRefresh();
+      try { notifyGateToast(g.reason, g.target); } catch (e) {}
+      return;
+    }
+    cur[ch] = turningOn;
+    try {
+      await saveModuleNotifyChannels(bid, cur);
+      nrdBoardMsg = { ok: true, text: nrdChanCn(ch) + '渠道已' + (turningOn ? '开启' : '关闭') + '并保存' };
+      nrdRefresh();
+      try { render(); } catch (e) {}
+      nrdRefresh();
+    } catch (e) {
+      nrdBoardMsg = { ok: false, text: '保存失败：' + (e && e.message ? e.message : '网络错误') };
+      nrdRefresh();
+    }
+  }
+
+  async function nrdGlobalToggle() {
+    if (!V.notifyRoute) return;
+    const next = V.notifyRoute.global === false;
+    try {
+      const r = await cloudApi('notify_prefs_save', { global: next });
+      if (r && typeof r.global === 'boolean') V.notifyRoute.global = r.global;
+      else V.notifyRoute.global = next;
+      nrdRefresh();
+      try { render(); } catch (e) {}
+      nrdRefresh();
+      notify('ok', V.notifyRoute.global === false ? '已开启全站静默' : '已恢复通知');
+    } catch (e) {
+      nrdBoardMsg = { ok: false, text: '保存失败：' + (e && e.message ? e.message : '网络错误') };
+      nrdRefresh();
+    }
+  }
+
+  async function nrdQuietToggle() {
+    if (!V.notifyRoute) return;
+    const q = V.notifyRoute.quiet || { on: false, start: '23:00', end: '07:00' };
+    const next = { on: !q.on, start: q.start || '23:00', end: q.end || '07:00' };
+    try {
+      const r = await cloudApi('notify_prefs_save', { quiet: next });
+      if (r && r.quietCfg) V.notifyRoute.quiet = r.quietCfg;
+      else V.notifyRoute.quiet = next;
+      nrdRefresh();
+      try { render(); } catch (e) {}
+      nrdRefresh();
+      notify('ok', V.notifyRoute.quiet.on ? '免打扰已开启' : '免打扰已关闭');
+    } catch (e) {
+      nrdBoardMsg = { ok: false, text: '保存失败：' + (e && e.message ? e.message : '网络错误') };
+      nrdRefresh();
+    }
+  }
+
+  async function nrdCredSaveDo(ch) {
+    const input = document.querySelector('#notify-drawer [data-nrd-input="' + ch + '"]');
+    const val = input ? String(input.value || '') : '';
+    if (!val) {
+      nrdCredMsg[ch] = { ok: false, text: '请先填写' + nrdChanCn(ch) + '凭证' };
+      nrdRefresh();
+      return;
+    }
+    nrdCredBusy[ch] = 'save';
+    nrdCredMsg[ch] = { ok: null, text: '' };
+    nrdRefresh();
+    try {
+      const r = await cloudApi('notify_secret_save', { channel: ch, value: val });
+      const chs = (r && r.channels && typeof r.channels === 'object') ? r.channels : {};
+      const norm = {};
+      NTD_NEW_CH.forEach(function (c) {
+        const it = (chs[c] && typeof chs[c] === 'object') ? chs[c] : {};
+        norm[c] = { configured: !!it.configured, usable: !!it.usable };
+      });
+      nrdSecretStatus = { ready: !!(r && r.ready), channels: norm };
+      nrdCredMsg[ch] = { ok: true, text: nrdChanCn(ch) + '凭证已保存（不回显）' };
+      nrdCredBusy[ch] = '';
+      nrdRefresh();
+      notify('ok', nrdChanCn(ch) + '凭证已保存');
+    } catch (e) {
+      nrdCredBusy[ch] = '';
+      nrdCredMsg[ch] = { ok: false, text: e && e.status === 403 ? '仅管理员可保存凭证' : (e && e.message ? e.message : '保存失败') };
+      nrdRefresh();
+    }
+  }
+
+  async function nrdCredClearDo(ch) {
+    nrdCredBusy[ch] = 'clear';
+    nrdCredMsg[ch] = { ok: null, text: '' };
+    nrdRefresh();
+    try {
+      const r = await cloudApi('notify_secret_save', { channel: ch, clear: true });
+      const chs = (r && r.channels && typeof r.channels === 'object') ? r.channels : {};
+      const norm = {};
+      NTD_NEW_CH.forEach(function (c) {
+        const it = (chs[c] && typeof chs[c] === 'object') ? chs[c] : {};
+        norm[c] = { configured: !!it.configured, usable: !!it.usable };
+      });
+      nrdSecretStatus = { ready: !!(r && r.ready), channels: norm };
+      nrdCredBusy[ch] = '';
+      nrdCredMsg[ch] = { ok: true, text: nrdChanCn(ch) + '凭证已清除' };
+      nrdRefresh();
+      notify('ok', nrdChanCn(ch) + '凭证已清除');
+    } catch (e) {
+      nrdCredBusy[ch] = '';
+      nrdCredMsg[ch] = { ok: false, text: e && e.status === 403 ? '仅管理员可清除凭证' : (e && e.message ? e.message : '清除失败') };
+      nrdRefresh();
+    }
+  }
+
+  function nrdCredClear(ch, el) {
+    const nm = nrdChanCn(ch);
+    openConfirmPop(el, function () { nrdCredClearDo(ch); },
+      { title: '清除' + nm + '凭证？', desc: '清除后该渠道不再可用，需要时得重新填写。', yes: '清除' });
+  }
+
+  async function nrdCredTestDo(ch) {
+    nrdCredBusy[ch] = 'test';
+    nrdCredMsg[ch] = { ok: null, text: '正在发送测试消息…' };
+    nrdRefresh();
+    try {
+      const r = await cloudApi('notify_secret_test', { channel: ch });
+      nrdCredBusy[ch] = '';
+      const target = r && r.target ? ('（目标 ' + r.target + '）') : '';
+      nrdCredMsg[ch] = { ok: true, text: nrdChanCn(ch) + '测试消息已发出' + target };
+      nrdRefresh();
+      notify('ok', nrdChanCn(ch) + '测试消息已发出');
+    } catch (e) {
+      nrdCredBusy[ch] = '';
+      nrdCredMsg[ch] = { ok: false, text: e && e.status === 403 ? '仅管理员可测试凭证' : (e && e.message ? e.message : '测试发送失败') };
+      nrdRefresh();
+    }
+  }
+
+  async function nrdCredSave(el) {
+    if (el && el.disabled) return;
+    await nrdCredSaveDo(String(el && el.dataset.ch || ''));
+  }
+
+  function nrdCredTest(el) {
+    if (!el || el.disabled) return;
+    nrdCredTestDo(String(el.dataset.ch || ''));
+  }
+
   w.LB.ui = w.LB.ui || {};
   w.LB.ui.notify = {
     init: init,
@@ -2094,6 +2643,20 @@
     notifyTplResetAll: notifyTplResetAll,
     notifyRouteRefreshPlan: notifyRouteRefreshPlan,
     siteTplVarsFor: siteTplVarsFor,
-    siteTplHtmlBody: siteTplHtmlBody
+    siteTplHtmlBody: siteTplHtmlBody,
+    /* 阶段 4 批 F2：抽屉 / 12 入口 / 凭证卡 */
+    notifyDrawerEntryHtml: notifyDrawerEntryHtml,
+    notifyDrawerMountEntry: notifyDrawerMountEntry,
+    notifyDrawerOpen: notifyDrawerOpen,
+    nrdBoardCh: nrdBoardCh,
+    nrdBoardPick: nrdBoardPick,
+    nrdGlobalToggle: nrdGlobalToggle,
+    nrdQuietToggle: nrdQuietToggle,
+    nrdCredSave: nrdCredSave,
+    nrdCredClear: nrdCredClear,
+    nrdCredTest: nrdCredTest,
+    nrdRetry: nrdRetry,
+    nrdLoadSecretStatus: nrdLoadSecretStatus,
+    nrdSecretSnapshot: function () { return nrdSecretStatus ? JSON.parse(JSON.stringify(nrdSecretStatus)) : null; }
   };
 })(window);

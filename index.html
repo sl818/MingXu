@@ -10549,6 +10549,8 @@
     todayEnterKey = enterKeyNow;
     $('#main').innerHTML = remindBannerHtml() + installTipHtml() + (VIEWS[view] || viewToday)() + siteFooter();
     bindView();
+    /* 阶段 4 批 F2：12 入口集中挂载（11 板块页 .page-head / 今日页 .today-layout-bar 末尾） */
+    try { LB.ui.notify.notifyDrawerMountEntry(view); } catch (e) { /* 入口挂载失败不影响页面 */ }
     if (view === 'settings') mountNavDrag();
     updateSyncIndicator();
     remindSync();
@@ -13845,6 +13847,17 @@
     'mail-save': () => { mailSave(true); },
     /* v211 通知路由页 */
     'notify-route-save': () => { notifyRouteSave(); },
+    /* 阶段 4 批 F2：通知抽屉 + 12 入口 + 凭证卡 */
+    'notify-drawer-open': el => { LB.ui.notify.notifyDrawerOpen(el.dataset.board || ''); },
+    'nrd-board-pick': el => { LB.ui.notify.nrdBoardPick(el.dataset.b || ''); },
+    'nrd-board-ch': el => { LB.ui.notify.nrdBoardCh(el); },
+    'nrd-global-toggle': () => { LB.ui.notify.nrdGlobalToggle(); },
+    'nrd-quiet-toggle': () => { LB.ui.notify.nrdQuietToggle(); },
+    'nrd-cred-save': el => { LB.ui.notify.nrdCredSave(el); },
+    'nrd-cred-clear': el => { LB.ui.notify.nrdCredClear(el.dataset.ch || '', el); },
+    'nrd-cred-test': el => { LB.ui.notify.nrdCredTest(el); },
+    'nrd-retry': () => { LB.ui.notify.nrdRetry(); },
+    'nrd-goto': el => { closeModal(); goView(el.dataset.view || 'config'); },
     'notify-global-toggle': () => {
       if (!notifyRoute) return;
       notifyRoute.global = notifyRoute.global === false;
