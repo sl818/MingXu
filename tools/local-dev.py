@@ -46,7 +46,8 @@ NOTIFY_KIND_LABEL = {
     'countdown': '倒数日', 'notice': '自定义提醒', 'debt': '还款提醒',
     'report': '每日小结',
 }
-NOTIFY_CHANNELS = {'wecom': '企业微信', 'mail': '邮件'}
+NOTIFY_CHANNELS = {'wecom': '企业微信', 'mail': '邮件', 'dingtalk': '钉钉',
+                   'feishu': '飞书', 'scmax': 'Server酱'}
 
 
 def notify_defaults():

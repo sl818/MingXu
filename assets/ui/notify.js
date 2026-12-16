@@ -667,7 +667,7 @@
   /* index.html:8727–8732 */
   function notifyBoardChannels(bid) {
     const b = (V.notifyRoute && V.notifyRoute.boards && V.notifyRoute.boards[bid]) || null;
-    const def = NOTIFY_BOARD_FALLBACK[bid] || { wecom: true, mail: false, browser: true };
+    const def = NOTIFY_BOARD_FALLBACK[bid] || { wecom: true, mail: false, browser: true, dingtalk: false, feishu: false, scmax: false };
     if (!b || !b.channels) return { ch: def, synced: false };
     return { ch: b.channels, synced: true };
   }

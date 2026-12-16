@@ -1147,9 +1147,17 @@ function lb_notify_kinds(): array
     ];
 }
 
+/** 可发送渠道表（服务端真源）：5 项，顺序固定 wecom, mail, dingtalk, feishu, scmax。
+    browser 只是板块矩阵的数据列（服务端不发），不进这里。 */
 function lb_notify_channels(): array
 {
-    return ['wecom' => '企业微信', 'mail' => '邮件'];
+    return [
+        'wecom' => '企业微信',
+        'mail' => '邮件',
+        'dingtalk' => '钉钉',
+        'feishu' => '飞书',
+        'scmax' => 'Server酱',
+    ];
 }
 
 /** 默认：习惯与每日小结只走企业微信——它们每天好几条，发邮件太吵 */
@@ -1165,7 +1173,8 @@ function lb_notify_defaults(): array
 }
 
 /* ===== 通知板块矩阵（v211，方案 B）=====
-   11 个板块 × 3 个渠道。浏览器只是数据列（服务端不发送），不进 lb_notify_channels()。
+   11 个板块 × 6 键（wecom/mail/browser + 阶段 4 F1 新增 dingtalk/feishu/scmax，新 3 键默认全 false）。
+   浏览器只是数据列（服务端不发送），不进 lb_notify_channels()。
    模块类五板块（med/water/move/breathe/quit）**不存 on**：启用真源是
    state.modules.<key>.on / state.modulePrefs.meds.on（前端 isModuleOn、服务端 $modOn）。
    老数据是 7 类扁平结构（med/task/habit/…）：读取时原地迁移，habit 的渠道继承给
@@ -1174,21 +1183,21 @@ function lb_notify_defaults(): array
 function lb_notify_boards(): array
 {
     return [
-        'med' => ['channels' => ['wecom' => true, 'mail' => true, 'browser' => true]],
-        'water' => ['channels' => ['wecom' => true, 'mail' => false, 'browser' => false]],
+        'med' => ['channels' => ['wecom' => true, 'mail' => true, 'browser' => true, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'water' => ['channels' => ['wecom' => true, 'mail' => false, 'browser' => false, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
         /* v216：instances = 每个运动实例自己的通知设置（运动弹窗写入）。
-           结构：{<sportId>: {on: bool, channels: {wecom,mail,browser}}}；没有实例配置时回落板块。 */
-        'move' => ['channels' => ['wecom' => true, 'mail' => false, 'browser' => false], 'instances' => []],
-        'breathe' => ['channels' => ['wecom' => true, 'mail' => false, 'browser' => false]],
-        'quit' => ['channels' => ['wecom' => false, 'mail' => false, 'browser' => false]],
-        'task' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => true]],
-        'habit' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => false, 'browser' => true]],
-        'notice' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => true]],
-        'countdown' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => true]],
+           结构：{<sportId>: {on: bool, channels: {wecom,mail,browser,dingtalk,feishu,scmax}}}；没有实例配置时回落板块。 */
+        'move' => ['channels' => ['wecom' => true, 'mail' => false, 'browser' => false, 'dingtalk' => false, 'feishu' => false, 'scmax' => false], 'instances' => []],
+        'breathe' => ['channels' => ['wecom' => true, 'mail' => false, 'browser' => false, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'quit' => ['channels' => ['wecom' => false, 'mail' => false, 'browser' => false, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'task' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => true, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'habit' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => false, 'browser' => true, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'notice' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => true, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'countdown' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => true, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
         /* debt 的「默认关」由 money.notify.on 控制；板块 on 保持 true，避免升级后
            用户已经打开还款提醒却因为板块默认关而收不到。 */
-        'debt' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => false]],
-        'report' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => false, 'browser' => true]],
+        'debt' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => true, 'browser' => false, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
+        'report' => ['on' => true, 'channels' => ['wecom' => true, 'mail' => false, 'browser' => true, 'dingtalk' => false, 'feishu' => false, 'scmax' => false]],
     ];
 }
 
@@ -1670,7 +1679,8 @@ function lb_notify_board_of(array $ev): string
     return $map[$kind] ?? 'habit';
 }
 
-/** 清洗 move 板块的实例设置：id 键任意（sportId），值只认 on + 三渠道布尔 */
+/** 清洗 move 板块的实例设置：id 键任意（sportId），值只认 on + 六渠道布尔。
+    F1：旧 3 键（wecom/mail/browser）保持「缺键=true」老规则；新 3 键缺键=false。 */
 function lb_notify_instances_norm(array $in): array
 {
     $out = [];
@@ -1681,8 +1691,12 @@ function lb_notify_instances_norm(array $in): array
         }
         $item = ['on' => !isset($row['on']) || !empty($row['on'])];
         $ch = [];
-        foreach (['wecom', 'mail', 'browser'] as $chName) {
-            $ch[$chName] = !isset($row['channels'][$chName]) || !empty($row['channels'][$chName]);
+        foreach (['wecom', 'mail', 'browser', 'dingtalk', 'feishu', 'scmax'] as $chName) {
+            if (in_array($chName, ['wecom', 'mail', 'browser'], true)) {
+                $ch[$chName] = !isset($row['channels'][$chName]) || !empty($row['channels'][$chName]);
+            } else {
+                $ch[$chName] = !empty($row['channels'][$chName]);
+            }
         }
         $item['channels'] = $ch;
         $out[$sid] = $item;
@@ -1707,6 +1721,12 @@ function lb_notify_effective_row(array $boards, array $item): array
         $ch = is_array($inst['channels'] ?? null) ? $inst['channels'] : $ch;
         $level = 'instance';
     }
+    /* F1：新 3 键缺键按 false（旧数据 / 老调用方只传 3 键时不能默认变 true） */
+    foreach (lb_notify_channel_ids() as $newCh) {
+        if (!array_key_exists($newCh, $ch)) {
+            $ch[$newCh] = false;
+        }
+    }
     /* 小习惯 2.0：事件自带模块级渠道（notifyPlan.channels）→ 与板块渠道取交集，
        交集空则全关。板块是账号级总闸，模块级是单条微调，两者都开才发。
        v242：med（用药弹窗渠道此前没接交集，弹窗勾选不生效）与 countdown（倒数日）
@@ -1715,11 +1735,8 @@ function lb_notify_effective_row(array $boards, array $item): array
        只有 channels 键不存在（isset=false，老数据）才走板块默认。 */
     if (in_array($bid, ['habit', 'task', 'debt', 'med', 'countdown'], true)
         && isset($item['channels']) && is_array($item['channels'])) {
-        foreach (['wecom', 'mail', 'browser'] as $chName) {
-            if (!empty($ch[$chName]) && in_array($chName, array_map('strval', $item['channels']), true)) {
-                continue;
-            }
-            $ch[$chName] = false;
+        foreach (['wecom', 'mail', 'browser', 'dingtalk', 'feishu', 'scmax'] as $chName) {
+            $ch[$chName] = !empty($ch[$chName]) && in_array($chName, array_map('strval', $item['channels']), true);
         }
         $level = 'habit';
     }

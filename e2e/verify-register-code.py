@@ -87,7 +87,9 @@ class H(http.server.BaseHTTPRequestHandler):
                                                 'user': 'a@b.com', 'from': 'a@b.com', 'name': '明序',
                                                 'hasSecret': True}, 'ready': True, 'admin_email': 'a@b.com'})
             elif a == 'notify_prefs':
-                self._j({'ok': True, 'kinds': {}, 'channels': {}, 'prefs': {}, 'quiet': False, 'report': {}})
+                self._j({'ok': True, 'kinds': {}, 'channels': {
+                    'wecom': '企业微信', 'mail': '邮件', 'dingtalk': '钉钉',
+                    'feishu': '飞书', 'scmax': 'Server酱'}, 'prefs': {}, 'quiet': False, 'report': {}})
             else:
                 self._j({'ok': False, 'error': 'unknown'}, 404)
             return

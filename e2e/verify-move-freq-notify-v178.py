@@ -162,13 +162,24 @@ class H(http.server.SimpleHTTPRequestHandler):
                 sub = body.get('boards') or {}
                 for bid, row in sub.items():
                     cur = boards_store.setdefault(bid, {})
-                    curCh = cur.setdefault('channels', {})
-                    curCh.update(row.get('channels') or {})
+                    curCh = cur.setdefault('channels', {'wecom': False, 'mail': False, 'browser': False,
+                                                        'dingtalk': False, 'feishu': False, 'scmax': False})
+                    for k, v in (row.get('channels') or {}).items():
+                        if k in curCh:
+                            curCh[k] = bool(v)
                     if 'on' in row:
                         cur['on'] = row['on']
                     if bid == 'move' and isinstance(row.get('instances'), dict):
                         insts = cur.setdefault('instances', {})
-                        insts.update(row['instances'])
+                        for sid, irow in row['instances'].items():
+                            ir = dict(irow) if isinstance(irow, dict) else {}
+                            ich = ir.get('channels') or {}
+                            ir['channels'] = {
+                                'wecom': bool(ich.get('wecom')), 'mail': bool(ich.get('mail')),
+                                'browser': bool(ich.get('browser')), 'dingtalk': bool(ich.get('dingtalk')),
+                                'feishu': bool(ich.get('feishu')), 'scmax': bool(ich.get('scmax')),
+                            }
+                            insts[sid] = ir
                 self._j({'ok': True, 'boards': boards_store})
             elif a in ('save', 'force'):
                 board['data'] = body['data']
@@ -270,7 +281,8 @@ with sync_playwright() as pw:
     inst0 = boards_store.get('move', {}).get('instances', {}).get(s0.get('id', ''), {})
     chk('v216 实例开关提交到板块矩阵（on=false）', inst0.get('on') is False, str(inst0))
     chk('v216 实例渠道提交到板块矩阵（全空）',
-        inst0.get('channels') == {'wecom': False, 'mail': False, 'browser': False},
+        inst0.get('channels') == {'wecom': False, 'mail': False, 'browser': False,
+                                  'dingtalk': False, 'feishu': False, 'scmax': False},
         str(inst0.get('channels')))
     card_txt = pg.inner_text('.mv-card')
     chk('卡片频率写「每天 2 次」', '每天 2 次' in card_txt, card_txt[:120])
@@ -349,7 +361,8 @@ with sync_playwright() as pw:
     # v216：快照不再写这两个字段；断言板块矩阵里的实例状态
     inst1 = boards_store.get('move', {}).get('instances', {}).get(sports_now()[0].get('id', ''), {})
     chk('v216 保存后实例 on=true（开关是开的）', inst1.get('on') is True, str(inst1))
-    chk('v216 保存后实例渠道全不选', inst1.get('channels') == {'wecom': False, 'mail': False, 'browser': False},
+    chk('v216 保存后实例渠道全不选', inst1.get('channels') == {'wecom': False, 'mail': False, 'browser': False,
+                                                              'dingtalk': False, 'feishu': False, 'scmax': False},
         str(inst1.get('channels')))
     # 刷一次页面确认不会自己冒出 browser
     pg.reload(wait_until='networkidle')

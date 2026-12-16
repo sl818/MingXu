@@ -95,7 +95,9 @@ class H(http.server.BaseHTTPRequestHandler):
                                                 'user': 'a@b.com', 'from': 'a@b.com', 'name': '明序',
                                                 'hasSecret': True}, 'ready': True, 'admin_email': 'a@b.com'})
             elif a == 'notify_prefs':
-                self._j({'ok': True, 'kinds': {}, 'channels': {}, 'prefs': {}, 'quiet': False,
+                self._j({'ok': True, 'kinds': {}, 'channels': {
+                    'wecom': '企业微信', 'mail': '邮件', 'dingtalk': '钉钉',
+                    'feishu': '飞书', 'scmax': 'Server酱'}, 'prefs': {}, 'quiet': False,
                          'report': {}, 'boards': {}, 'quietCfg': {'on': False, 'start': '23:00', 'end': '07:00'},
                          'templates': {}, 'global': True})
             elif a == 'push_preview':

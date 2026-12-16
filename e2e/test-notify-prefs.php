@@ -197,7 +197,17 @@ chk('11 个板块齐全', count($bd) === 11, (string)count($bd));
 chk('模块五板块不存 on',
     !isset($bd['med']['on']) && !isset($bd['water']['on']) && !isset($bd['quit']['on']));
 chk('基础板块有 on 且默认开', $bd['task']['on'] === true && $bd['notice']['on'] === true);
-chk('三个渠道列齐全（含浏览器）', array_keys($bd['notice']['channels']) === ['wecom', 'mail', 'browser']);
+chk('六个渠道列齐全（含浏览器）', array_keys($bd['notice']['channels']) === ['wecom', 'mail', 'browser', 'dingtalk', 'feishu', 'scmax']);
+chk('可发送渠道表 5 项（不含浏览器）', array_keys(lb_notify_channels()) === ['wecom', 'mail', 'dingtalk', 'feishu', 'scmax']);
+$newOff = true;
+foreach ($bd as $row) {
+    foreach (['dingtalk', 'feishu', 'scmax'] as $nch) {
+        if (!array_key_exists($nch, $row['channels']) || $row['channels'][$nch] !== false) {
+            $newOff = false;
+        }
+    }
+}
+chk('11 板块新三渠道默认全 false', $newOff === true);
 chk('还款板块渠道默认开（是否发送由 money.notify 管）', $bd['debt']['channels']['wecom'] === true);
 
 echo '[15] 旧扁平结构原地迁移' . PHP_EOL;

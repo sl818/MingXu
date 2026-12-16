@@ -152,13 +152,24 @@ class H(http.server.SimpleHTTPRequestHandler):
                 sub = body.get('boards') or {}
                 for bid, row in sub.items():
                     cur = boards_store.setdefault(bid, {})
-                    curCh = cur.setdefault('channels', {})
-                    curCh.update(row.get('channels') or {})
+                    curCh = cur.setdefault('channels', {'wecom': False, 'mail': False, 'browser': False,
+                                                        'dingtalk': False, 'feishu': False, 'scmax': False})
+                    for k, v in (row.get('channels') or {}).items():
+                        if k in curCh:
+                            curCh[k] = bool(v)
                     if 'on' in row:
                         cur['on'] = row['on']
                     if bid == 'move' and isinstance(row.get('instances'), dict):
                         insts = cur.setdefault('instances', {})
-                        insts.update(row['instances'])
+                        for sid, irow in row['instances'].items():
+                            ir = dict(irow) if isinstance(irow, dict) else {}
+                            ich = ir.get('channels') or {}
+                            ir['channels'] = {
+                                'wecom': bool(ich.get('wecom')), 'mail': bool(ich.get('mail')),
+                                'browser': bool(ich.get('browser')), 'dingtalk': bool(ich.get('dingtalk')),
+                                'feishu': bool(ich.get('feishu')), 'scmax': bool(ich.get('scmax')),
+                            }
+                            insts[sid] = ir
                 self._j({'ok': True, 'boards': boards_store})
             elif a in ('save', 'force'):
                 board['data'] = body['data']

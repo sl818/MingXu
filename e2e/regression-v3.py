@@ -64,9 +64,11 @@ class H(http.server.SimpleHTTPRequestHandler):
             elif a == 'push_history': self._j({'ok': True, 'items': []})
             elif a == 'mail_status': self._j({'ok': True, 'config': {'enabled': False, 'hasSecret': False}})
             elif a == 'notify_prefs':
-                bd = {k: {'channels': {'wecom': True, 'mail': False, 'browser': False}}
+                bd = {k: {'channels': {'wecom': True, 'mail': False, 'browser': False,
+                                       'dingtalk': False, 'feishu': False, 'scmax': False}}
                       for k in ('med', 'water', 'move', 'breathe', 'quit')}
-                bd.update({k: {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True}}
+                bd.update({k: {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True,
+                                                        'dingtalk': False, 'feishu': False, 'scmax': False}}
                            for k in ('task', 'habit', 'notice', 'countdown', 'debt', 'report')})
                 scenes = {k: {'title': '{标题}', 'body': '{正文}', 'browser': '{浏览器文案}'}
                           for k in ('med', 'task', 'habit', 'water', 'move', 'breathe',
@@ -75,7 +77,8 @@ class H(http.server.SimpleHTTPRequestHandler):
                          'kinds': {'med': '用药提醒', 'task': '待办到点', 'habit': '习惯提醒',
                                    'countdown': '倒数日', 'notice': '自定义提醒',
                                    'debt': '还款提醒', 'report': '每日小结'},
-                         'channels': {'wecom': '企业微信', 'mail': '邮件'},
+                         'channels': {'wecom': '企业微信', 'mail': '邮件', 'dingtalk': '钉钉',
+                                      'feishu': '飞书', 'scmax': 'Server酱'},
                          'prefs': {k: {'wecom': True, 'mail': k not in ('habit', 'report')}
                                    for k in ('med', 'task', 'habit', 'countdown', 'notice', 'debt', 'report')},
                          'quiet': False,

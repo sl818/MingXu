@@ -71,7 +71,9 @@ class H(http.server.BaseHTTPRequestHandler):
             elif a == 'site_mail_status':
                 self._j({'ok': True, 'config': SITE_MAIL, 'ready': True, 'admin_email': USER['email']})
             elif a == 'notify_prefs':
-                self._j({'ok': True, 'kinds': {}, 'channels': {}, 'prefs': {}, 'quiet': False, 'report': {}})
+                self._j({'ok': True, 'kinds': {}, 'channels': {
+                    'wecom': '企业微信', 'mail': '邮件', 'dingtalk': '钉钉',
+                    'feishu': '飞书', 'scmax': 'Server酱'}, 'prefs': {}, 'quiet': False, 'report': {}})
             elif a in ('push_status', 'ics_status'):
                 self._j({'ok': True, 'enabled': False, 'webhook_set': False, 'token': 'x', 'url': 'x'})
             elif a == 'mail_status':

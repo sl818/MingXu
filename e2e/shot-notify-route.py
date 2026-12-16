@@ -23,17 +23,17 @@ board = {'data': {'habits': [], 'tasks': [], 'meds': [], 'checks': {}, 'doses': 
                               'breathe': {'on': True}, 'quit': {'on': False}},
                   'modulePrefs': {'meds': {'on': True}}}, 'rev': 1}
 BOARDS = {
-    'med': {'channels': {'wecom': True, 'mail': True, 'browser': True}},
-    'water': {'channels': {'wecom': True, 'mail': False, 'browser': False}},
-    'move': {'channels': {'wecom': True, 'mail': False, 'browser': False}},
-    'breathe': {'channels': {'wecom': True, 'mail': False, 'browser': False}},
-    'quit': {'channels': {'wecom': False, 'mail': False, 'browser': False}},
-    'task': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True}},
-    'habit': {'on': True, 'channels': {'wecom': True, 'mail': False, 'browser': True}},
-    'notice': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True}},
-    'countdown': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True}},
-    'debt': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': False}},
-    'report': {'on': True, 'channels': {'wecom': True, 'mail': False, 'browser': True}},
+    'med': {'channels': {'wecom': True, 'mail': True, 'browser': True, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'water': {'channels': {'wecom': True, 'mail': False, 'browser': False, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'move': {'channels': {'wecom': True, 'mail': False, 'browser': False, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'breathe': {'channels': {'wecom': True, 'mail': False, 'browser': False, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'quit': {'channels': {'wecom': False, 'mail': False, 'browser': False, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'task': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'habit': {'on': True, 'channels': {'wecom': True, 'mail': False, 'browser': True, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'notice': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'countdown': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': True, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'debt': {'on': True, 'channels': {'wecom': True, 'mail': True, 'browser': False, 'dingtalk': False, 'feishu': False, 'scmax': False}},
+    'report': {'on': True, 'channels': {'wecom': True, 'mail': False, 'browser': True, 'dingtalk': False, 'feishu': False, 'scmax': False}},
 }
 SCENES = {k: {'title': '{标题}', 'body': '{正文}', 'browser': '{浏览器文案}'}
           for k in ('med', 'task', 'habit', 'water', 'move', 'breathe',
@@ -103,7 +103,8 @@ def make_handler(root):
                          'kinds': {'med': '用药提醒', 'task': '待办到点', 'habit': '习惯提醒',
                                    'countdown': '倒数日', 'notice': '自定义提醒',
                                    'debt': '还款提醒', 'report': '每日小结'},
-                         'channels': {'wecom': '企业微信', 'mail': '邮件'},
+                         'channels': {'wecom': '企业微信', 'mail': '邮件', 'dingtalk': '钉钉',
+                                      'feishu': '飞书', 'scmax': 'Server酱'},
                          'prefs': {k: {'wecom': True, 'mail': k not in ('habit', 'report')}
                                    for k in ('med', 'task', 'habit', 'countdown', 'notice', 'debt', 'report')},
                          'quiet': False, 'quietCfg': {'on': False, 'start': '23:00', 'end': '07:00'},

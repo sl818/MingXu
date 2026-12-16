@@ -130,8 +130,11 @@ class H(http.server.SimpleHTTPRequestHandler):
                 sub = body.get('boards') or {}
                 for bid, row in sub.items():
                     cur = boards_store.setdefault(bid, {})
-                    curCh = cur.setdefault('channels', {})
-                    curCh.update(row.get('channels') or {})
+                    curCh = cur.setdefault('channels', {'wecom': False, 'mail': False, 'browser': False,
+                                                        'dingtalk': False, 'feishu': False, 'scmax': False})
+                    for k, v in (row.get('channels') or {}).items():
+                        if k in curCh:
+                            curCh[k] = bool(v)
                     if 'on' in row:
                         cur['on'] = row['on']
                 self._j({'ok': True, 'boards': boards_store})

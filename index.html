@@ -892,7 +892,7 @@
     /* v178：每个运动自己的通知开与渠道（之前渠道只有模块级一份，弹窗里关不掉）。
        channels 显式给了空数组就保留空 —— 表示「这个运动不要任何渠道」，
        不能强行塞回 browser，否则用户怎么点都关不掉。 */
-    const CHS = ['browser', 'wecom', 'mail'];
+    const CHS = ['browser', 'wecom', 'mail', 'dingtalk', 'feishu', 'scmax'];
     /* v216：实例通知设置的真源是板块矩阵 move.instances，快照不再生成默认值；
        输入里已有的旧值原样透传（老数据兼容），没有就不写。 */
     const channels = Array.isArray(s.channels)
@@ -1041,7 +1041,7 @@
          一 max 就把 2300 永久改成 3000（改杯数后）并写回库。读取时由 waterGoalMl 兜底即可。 */
       out.goalMl = clamp(Math.round(Number(m.goalMl) || d.goalMl), 200, 8000);
       /* 喝水通知：渠道多选 + 频率双模式（v173） */
-      const CH = ['browser', 'wecom', 'mail'];
+      const CH = ['browser', 'wecom', 'mail', 'dingtalk', 'feishu', 'scmax'];
       const ch = Array.isArray(m.notifyChannels) ? m.notifyChannels.filter(function (x) { return CH.indexOf(x) >= 0; }) : [];
       out.notifyChannels = ch.length ? ch : ['browser'];
       out.notifyMode = m.notifyMode === 'daily' ? 'daily' : 'each';
@@ -1071,7 +1071,7 @@
         : [];
       /* v177 修：notifyChannels / notifyScenes 原本没进白名单，每次 normalize 都被丢掉，
          结果弹窗里选好的渠道一保存就没了。这里补上（渠道多选 + 三个提醒场景）。 */
-      const CH2 = ['browser', 'wecom', 'mail'];
+      const CH2 = ['browser', 'wecom', 'mail', 'dingtalk', 'feishu', 'scmax'];
       const ch2 = Array.isArray(m.notifyChannels)
         ? m.notifyChannels.filter(function (x) { return CH2.indexOf(x) >= 0; })
         : [];
@@ -1110,7 +1110,7 @@
        v200：上限收到 5，并统一走 breatheFillTimes 去重 —— 老数据里如果有重复时刻，
        这里也一并修掉（重复时刻会让后端推送去重把后一条吃掉，那一组就收不到提醒）。 */
     if (key === 'breathe') {
-      const CH = ['browser', 'wecom', 'mail'];
+      const CH = ['browser', 'wecom', 'mail', 'dingtalk', 'feishu', 'scmax'];
       const ch = Array.isArray(m.notifyChannels) ? m.notifyChannels.filter(function (x) { return CH.indexOf(x) >= 0; }) : [];
       out.notifyChannels = ch.length ? ch : ['browser'];
       const raw = Array.isArray(m.notifyTimes) ? m.notifyTimes : null;
@@ -8174,7 +8174,7 @@
   /* ===== 通知计划（notifyPlan）=====
      渠道 + 各节奏的时间矩阵。无此键 = 老数据，notifyPlanOf 按节奏回落默认。
      铁律：channels 与路由板块矩阵取交集后发送（板块是账号级总闸，习惯级是单习惯微调）。 */
-  const HABIT_NOTIFY_CHANNELS = ['wecom', 'mail', 'browser'];
+  const HABIT_NOTIFY_CHANNELS = ['wecom', 'mail', 'browser', 'dingtalk', 'feishu', 'scmax'];
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
   function sanitizeNotifyPlan(np) {
@@ -8783,17 +8783,17 @@
   /* v216：模块页（喝水/478/运动）的渠道 = 通知路由板块矩阵的另一个入口。
      一份数据两个视图，谁改都生效，不存在「互相同步」。默认值兜底与后端 lb_notify_boards 一致。 */
   const NOTIFY_BOARD_FALLBACK = {
-    med: { wecom: true, mail: true, browser: true },
-    water: { wecom: true, mail: false, browser: false },
-    move: { wecom: true, mail: false, browser: false },
-    breathe: { wecom: true, mail: false, browser: false },
-    quit: { wecom: false, mail: false, browser: false },
-    task: { wecom: true, mail: true, browser: true },
-    habit: { wecom: true, mail: false, browser: true },
-    notice: { wecom: true, mail: true, browser: true },
-    countdown: { wecom: true, mail: true, browser: true },
-    debt: { wecom: true, mail: true, browser: false },
-    report: { wecom: true, mail: false, browser: true }
+    med: { wecom: true, mail: true, browser: true, dingtalk: false, feishu: false, scmax: false },
+    water: { wecom: true, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false },
+    move: { wecom: true, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false },
+    breathe: { wecom: true, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false },
+    quit: { wecom: false, mail: false, browser: false, dingtalk: false, feishu: false, scmax: false },
+    task: { wecom: true, mail: true, browser: true, dingtalk: false, feishu: false, scmax: false },
+    habit: { wecom: true, mail: false, browser: true, dingtalk: false, feishu: false, scmax: false },
+    notice: { wecom: true, mail: true, browser: true, dingtalk: false, feishu: false, scmax: false },
+    countdown: { wecom: true, mail: true, browser: true, dingtalk: false, feishu: false, scmax: false },
+    debt: { wecom: true, mail: true, browser: false, dingtalk: false, feishu: false, scmax: false },
+    report: { wecom: true, mail: false, browser: true, dingtalk: false, feishu: false, scmax: false }
   };
 
   function notifyBoardChannels(bid) { return LB.ui.notify.notifyBoardChannels(bid); }
@@ -8827,7 +8827,7 @@
      判定口径与后端一致：企微＝地址非空且启用；邮件＝启用＋host＋user＋授权码；
      浏览器＝系统权限已授予（未授权与被系统拒绝分开说）。
      ============================================================ */
-  const NOTIFY_CHAN_CN = { wecom: '企业微信', mail: '邮件', browser: '浏览器' };
+  const NOTIFY_CHAN_CN = { wecom: '企业微信', mail: '邮件', browser: '浏览器', dingtalk: '钉钉', feishu: '飞书', scmax: 'Server酱' };
 
   /* ① 渠道配置检测（同步版：只看已经加载好的配置） */
   function notifyChannelState(ch) { return LB.ui.notify.notifyChannelState(ch); }
