@@ -1317,6 +1317,11 @@
         hasSecret: !!c.hasSecret
       };
     } catch (e) { out.mail = null; }
+    /* F2：三新渠道凭证状态复用通知域只读接口（A①），一次拉齐后再刷新提示 */
+    try {
+      const loadSec = (LB.ui && LB.ui.notify) ? LB.ui.notify.nrdLoadSecretStatus : null;
+      if (typeof loadSec === 'function') await loadSec();
+    } catch (e) {}
     moveChanCfg = out;
     moveChanLoading = false;
     /* 配置拿到后，把弹窗里的渠道提示就地刷新一遍（用户可能已经看到「正在检测」） */
@@ -1352,14 +1357,6 @@
       const fn = (LB.ui && LB.ui.notify && LB.ui.notify.notifyChannelState) ? LB.ui.notify.notifyChannelState : null;
       if (!fn) return { ok: false, pending: true, reason: '正在检测配置…' };
       const st = fn(key);
-      if (st && st.pending) {
-        const load = LB.ui.notify.nrdLoadSecretStatus;
-        if (typeof load === 'function') {
-          load().then(function () {
-            if (moveChanTipRefresher) { try { moveChanTipRefresher(); } catch (e) {} }
-          }).catch(function () {});
-        }
-      }
       if (st && st.pending) return { ok: false, pending: true, reason: st.reason || '正在检测配置…' };
       return st || { ok: false, reason: '凭证未配置' };
     }

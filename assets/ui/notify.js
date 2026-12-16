@@ -655,9 +655,9 @@
      opts.skipChannel=true（force 验证推送）：仅跳过 ⑤ 渠道门，仍受 ①②③④ 约束。 */
   function notifyEffectiveFor(it, opts) {
     const item = (it && typeof it === 'object') ? it : {};
-    const route = V.notifyRoute;
+    const route = (opts && opts.route) ? opts.route : V.notifyRoute;
     if (route && route.global === false) return { ok: false, reason: 'global', board: '' };
-    if (route && notifyInQuietNow(route.quiet)) return { ok: false, reason: 'quiet', board: '' };
+    if (route && notifyInQuietNow(route.quiet, opts && opts.nowHm)) return { ok: false, reason: 'quiet', board: '' };
     const bid = String(item.board || remindKind(item) || '');
     const def = NOTIFY_BOARDS.filter(function (b) { return b.id === bid; })[0] || null;
     let boardOn = true;
@@ -668,12 +668,13 @@
     }
     if (!boardOn) return { ok: false, reason: 'board', board: bid };
     let inst = null;
+    const rOverride = (opts && opts.route) ? opts.route : undefined;
     if (bid === 'move' && item.sport) {
-      inst = notifyMoveInstance(item.sport);
+      inst = notifyMoveInstance(item.sport, rOverride);
       if (inst && inst.on === false) return { ok: false, reason: 'instance', board: bid };
     }
     const effCh = {};
-    const base = notifyBoardChannels(bid).ch || {};
+    const base = notifyBoardChannels(bid, rOverride).ch || {};
     NOTIFY_CHANNELS.forEach(function (c) { effCh[c[0]] = !!base[c[0]]; });
     if (inst && inst.channels && typeof inst.channels === 'object') {
       const ich = inst.channels;
@@ -732,8 +733,9 @@
   }
 
   /* index.html:8727–8732 */
-  function notifyBoardChannels(bid) {
-    const b = (V.notifyRoute && V.notifyRoute.boards && V.notifyRoute.boards[bid]) || null;
+  function notifyBoardChannels(bid, route) {
+    const R = route || V.notifyRoute;
+    const b = (R && R.boards && R.boards[bid]) || null;
     const def = NOTIFY_BOARD_FALLBACK[bid] || { wecom: true, mail: false, browser: true, dingtalk: false, feishu: false, scmax: false };
     if (!b || !b.channels) return { ch: def, synced: false };
     return { ch: b.channels, synced: true };
@@ -750,9 +752,10 @@
   }
 
   /* index.html:8746–8750 */
-  function notifyMoveInstance(sportId) {
-    const inst = (V.notifyRoute && V.notifyRoute.boards && V.notifyRoute.boards.move &&
-      V.notifyRoute.boards.move.instances && V.notifyRoute.boards.move.instances[sportId]) || null;
+  function notifyMoveInstance(sportId, route) {
+    const R = route || V.notifyRoute;
+    const inst = (R && R.boards && R.boards.move &&
+      R.boards.move.instances && R.boards.move.instances[sportId]) || null;
     return inst && typeof inst === 'object' ? inst : null;
   }
 
@@ -783,6 +786,9 @@
       const nm = nrdChanCn(ch);
       if (nrdSecretError === 'forbidden') {
         return { ok: false, reason: '凭证由管理员配置，请联系管理员在「通知设置」里填写' + nm + '凭证' };
+      }
+      if (nrdSecretError) {
+        return { ok: false, reason: '凭证状态读取失败：' + nrdSecretError + '（请到「通知设置」重试）' };
       }
       if (!nrdSecretStatus) {
         if (!nrdSecretLoading) { try { nrdLoadSecretStatus(); } catch (e) {} }
@@ -1524,10 +1530,13 @@
   }
 
   /* index.html:9584–9592 */
-  function notifyInQuietNow(q) {
+  function notifyInQuietNow(q, hmOverride) {
     if (!q || !q.on) return false;
-    const d = new Date();
-    const hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    let hm = String(hmOverride || '');
+    if (!/^\d{2}:\d{2}$/.test(hm)) {
+      const d = new Date();
+      hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    }
     const s = q.start || '23:00';
     const e = q.end || '07:00';
     if (s === e) return false;
@@ -2457,6 +2466,11 @@
     const turningOn = !cur[ch];
     nrdBoardMsg = { ok: null, text: '' };
     if (turningOn) {
+      if (!nrdBoardIsOn(bid)) {
+        nrdBoardMsg = { ok: false, text: (nrdBoardDef(bid) ? nrdBoardDef(bid).name : '板块') + '已停用，请先启用板块' };
+        nrdRefresh();
+        return;
+      }
       const st = await notifyChannelReady(ch);
       if (!st.ok) {
         nrdBoardMsg = { ok: false, text: (nrdChanCn(ch)) + '渠道暂不可开启：' + (st.reason || '未配置') };
@@ -2464,13 +2478,6 @@
         try { notifyGateToast(st.reason || '渠道未配置', st.denied ? '' : 'config'); } catch (e) {}
         return;
       }
-    }
-    const g = notifyBoardGate(bid, ch);
-    if (turningOn && !g.ok) {
-      nrdBoardMsg = { ok: false, text: g.reason };
-      nrdRefresh();
-      try { notifyGateToast(g.reason, g.target); } catch (e) {}
-      return;
     }
     cur[ch] = turningOn;
     try {

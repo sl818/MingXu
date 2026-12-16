@@ -237,7 +237,10 @@ with sync_playwright() as pw:
     chk('板块表 11 行', pg.locator('.nr-table tbody tr').count() == 11, str(pg.locator('.nr-table tbody tr').count()))
     chk('模块类行标注「跟随功能模块开关」',
         pg.locator('.nr-table tbody tr', has_text='用药').first.inner_text().find('跟随功能模块') >= 0)
-    chk('存在三渠道列', pg.locator('.nr-table thead th').count() == 5)
+    chk('F2 存在 6 渠道列（表头 = 2 固定 + 6 渠道 = 8）', pg.locator('.nr-table thead th').count() == 8)
+    ths = [x.strip() for x in pg.locator('.nr-table thead th').all_inner_texts()]
+    chk('F2 表头 6 渠道中文名与顺序',
+        ths[2:] == ['企业微信', '邮件', '浏览器', '钉钉', '飞书', 'Server酱'], str(ths))
 
     print('\n[2] 板块开关与渠道')
     row_task = pg.locator('.nr-table tbody tr', has_text='待办').first
@@ -276,11 +279,13 @@ with sync_playwright() as pw:
 
     print('\n[3c] 渠道一键总开关（v284）')
     masters = pg.locator('[data-act="notify-channel-master"]')
-    chk('三个渠道一键开关都存在', masters.count() == 3, str(masters.count()))
+    chk('F2 六个渠道一键开关都存在', masters.count() == 6, str(masters.count()))
     def master_on(ch):
         return 'on' in (pg.locator('[data-act="notify-channel-master"][data-ch="%s"]' % ch).get_attribute('class') or '')
     chk('初始三渠道开关都灭（各有板块未全开）',
         not master_on('wecom') and not master_on('mail') and not master_on('browser'))
+    chk('F2 新 3 渠道一键开关也全灭（默认全 false）',
+        not master_on('dingtalk') and not master_on('feishu') and not master_on('scmax'))
     # 点「邮件」一键开关 → 走开启 → 邮箱未配置 → 被配置门拦下，开关保持灭
     pg.click('[data-act="notify-channel-master"][data-ch="mail"]')
     pg.wait_for_timeout(700)
@@ -618,8 +623,12 @@ with sync_playwright() as pw:
     if pg.locator('#task-form').count() == 0:
         pg.click('#modal-root [data-act="task-edit"]')
         pg.wait_for_timeout(1000)
-    chk('抽屉里有渠道勾选框', pg.locator('#task-form [data-channel]').count() == 3,
+    chk('抽屉里有渠道勾选框（F2：6 个）', pg.locator('#task-form [data-channel]').count() == 6,
         str(pg.locator('#task-form [data-channel]').count()))
+    chk('F2 任务抽屉含新 3 渠道勾选框（钉钉/飞书/Server酱）',
+        pg.locator('#task-form [data-channel="dingtalk"]').count() == 1
+        and pg.locator('#task-form [data-channel="feishu"]').count() == 1
+        and pg.locator('#task-form [data-channel="scmax"]').count() == 1)
     mail_box = pg.locator('#task-form [data-channel="mail"]')
     chk('被板块拦下的渠道自动取消勾选', mail_box.count() == 1 and not mail_box.is_checked(),
         str(mail_box.is_checked() if mail_box.count() else 'missing'))

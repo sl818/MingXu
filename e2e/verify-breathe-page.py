@@ -185,6 +185,7 @@ PAGE = """() => {
     algoText: (q('.w-algo') || {}).textContent.replace(/\\s+/g, ' ').trim() || '',
     notifySwitch: !!notifyForm && !!notifyForm.querySelector('[name="notify"]'),
     chanCount: notifyForm ? notifyForm.querySelectorAll('[name="channels"]').length : 0,
+    chanVals: notifyForm ? Array.from(notifyForm.querySelectorAll('[name="channels"]')).map(x => x.value) : [],
     timeCount: notifyForm ? notifyForm.querySelectorAll('#breathe-times input[type="time"]').length : 0,
     timeVals: notifyForm ? Array.from(notifyForm.querySelectorAll('#breathe-times input[type="time"]')).map(x => x.value) : [],
     freqNote: (q('.w-freq-note') || {}).textContent.replace(/\\s+/g, ' ').trim() || '',
@@ -251,7 +252,9 @@ with sync_playwright() as p:
     rec('算法说明写清达标与次数口径',
         '每天几组' in c['algoText'] and '循环次数' in c['algoText'], c['algoText'][:50])
     rec('提醒区有开关', c['notifySwitch'], '')
-    rec('提醒渠道 3 个', c['chanCount'] == 3, '%d 个' % c['chanCount'])
+    rec('提醒渠道 6 个（F2）', c['chanCount'] == 6, '%d 个' % c['chanCount'])
+    rec('F2 新渠道复选框存在（钉钉/飞书/Server酱）',
+        c['chanVals'] == ['browser', 'wecom', 'mail', 'dingtalk', 'feishu', 'scmax'], str(c['chanVals']))
     rec('时间点数量 = 每天几组（3）', c['timeCount'] == 3, '%d 个' % c['timeCount'])
     rec('时间点回显已存的值', c['timeVals'] == ['07:00', '13:00', '21:00'], str(c['timeVals']))
     rec('提醒说明写明按组数生成', '每天 3 组' in c['freqNote'] and '3 个提醒时间' in c['freqNote'], c['freqNote'])

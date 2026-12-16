@@ -72,6 +72,9 @@ def main():
         chan = pg.evaluate("""() => [...document.querySelectorAll('#cd-form [data-channel]')].map(c => [c.dataset.channel, c.defaultChecked])""")
         cd = dict(chan)
         chk('渠道默认：企微+浏览器勾选', cd.get('wecom') is True and cd.get('browser') is True and cd.get('mail') is False, str(cd))
+        chk('F2 六渠道：新 3 渠道默认不勾选（钉钉/飞书/Server酱）',
+            len(chan) == 6 and cd.get('dingtalk') is False and cd.get('feishu') is False and cd.get('scmax') is False,
+            str(cd))
         chk('通知备注输入框存在', pg.is_visible('#cd-form [name="notifyNote"]'))
         chk('旧「每次提醒的时刻」仍在', pg.is_visible('#cd-form [name="time"]'))
 
@@ -105,7 +108,8 @@ def main():
         chk('保存落库一条倒数日', len(saved) == 1, json.dumps(saved, ensure_ascii=False)[:200])
         c0 = saved[0] if saved else {}
         chk('落库 notify=true', c0.get('notify') is True, str(c0.get('notify')))
-        chk('落库 notifyPlan.channels 三渠道', (c0.get('notifyPlan') or {}).get('channels') == ['wecom', 'mail', 'browser'],
+        chk('落库 notifyPlan.channels 六渠道（F2 全选）',
+            (c0.get('notifyPlan') or {}).get('channels') == ['wecom', 'mail', 'browser', 'dingtalk', 'feishu', 'scmax'],
             str(c0.get('notifyPlan')))
         chk('落库 notifyNote', c0.get('notifyNote') == '记得带准考证', str(c0.get('notifyNote')))
 
@@ -117,7 +121,7 @@ def main():
         pg.wait_for_timeout(100)
         chk('回填：开关 on', pg.evaluate("() => document.querySelector('#cd-form [data-role=\"notify-switch\"]').classList.contains('on')"))
         cd2 = dict(pg.evaluate("""() => [...document.querySelectorAll('#cd-form [data-channel]')].map(c => [c.dataset.channel, c.defaultChecked])"""))
-        chk('回填：三渠道全勾', all(cd2.values()), str(cd2))
+        chk('回填：六渠道全勾', len(cd2) == 6 and all(cd2.values()), str(cd2))
         chk('回填：通知备注', pg.input_value('#cd-form [name="notifyNote"]') == '记得带准考证')
         # 关开关 + 只留邮件 → 保存
         pg.evaluate("() => document.querySelector('#cd-form [data-role=\"notify-switch\"]').click()")

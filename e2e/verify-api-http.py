@@ -228,6 +228,81 @@ try:
     st, _, _ = req(BASE + '?action=nosuch')
     chk('未知 action 仍是 404', st == 404, 'status=%d' % st)
 
+    print('\n[6] 新渠道凭证权限（F2 · A①：status 只读 lb_auth / save·test 仍 lb_admin）')
+    import http.cookiejar
+
+    def mk_user(email, is_admin):
+        pw = 'testpass123'
+        h = subprocess.run([PHP, '-r', "echo password_hash('" + pw + "', PASSWORD_DEFAULT);"],
+                           capture_output=True, text=True).stdout.strip()
+        db2 = sqlite3.connect(os.path.join(SITE, 't.db'))
+        cur = db2.execute(
+            "INSERT INTO users (email,password_hash,display_name,is_admin,status,created_at) VALUES (?,?,?,?,?,?)",
+            (email, h, '用户', is_admin, 'active', '2026-10-01'))
+        uid = cur.lastrowid
+        db2.commit()
+        db2.close()
+        # 直接写 PHP session 文件（api.php 的 login 用了 MySQL NOW()，SQLite 里会 500；
+        # 这里只验权限分支，不需要走登录接口）
+        csrf = ('f2csrf_' + ('admin' if is_admin else 'user')).ljust(32, 'x')[:32]
+        sid = ('f2sess' + ('a' if is_admin else 'b')).ljust(26, 'c')[:26]
+        sess_file = os.path.join(SESS_DIR, 'sess_' + sid)
+        with io.open(sess_file, 'w', encoding='utf-8') as sf:
+            sf.write('uid|i:%d;epoch|i:0;csrf|s:32:"%s";' % (uid, csrf))
+        cookie = ['lbhttptest=' + sid]
+
+        def call(path, method='GET', payload=None, csrf_hdr=''):
+            data = None
+            hdr = {'Cookie': cookie[0]}
+            if payload is not None:
+                data = json.dumps(payload).encode('utf-8')
+                hdr['Content-Type'] = 'application/json'
+            if csrf_hdr:
+                hdr['X-CSRF-Token'] = csrf_hdr
+            r = urllib.request.Request(BASE + path, data=data, headers=hdr, method=method)
+            try:
+                with urllib.request.urlopen(r) as resp:
+                    return resp.status, json.loads(resp.read().decode('utf-8'))
+            except urllib.error.HTTPError as e:
+                try:
+                    return e.code, json.loads(e.read().decode('utf-8'))
+                except Exception:
+                    return e.code, {}
+
+        return call, csrf
+
+    non_call, non_csrf = mk_user('nonadmin@example.com', 0)
+    st, j = non_call('/api.php?action=notify_secret_status')
+    chs = j.get('channels') or {}
+    ch_ok = all(
+        isinstance(chs.get(c), dict) and set(chs[c].keys()) == {'configured', 'usable'}
+        and isinstance(chs[c]['configured'], bool) and isinstance(chs[c]['usable'], bool)
+        for c in ('dingtalk', 'feishu', 'scmax'))
+    chk('非管理员 GET notify_secret_status 返回 200 + ready/channels 布尔形状',
+        st == 200 and j.get('ok') is True and isinstance(j.get('ready'), bool) and ch_ok,
+        'status=%s body=%s' % (st, json.dumps(j, ensure_ascii=False)[:160]))
+    chk('status 响应不含任何凭证片段/长度/哈希字段',
+        not any(k in json.dumps(j, ensure_ascii=False) for k in ('value', 'len', 'hash', 'access_token', 'hook')))
+    st, j = non_call('/api.php?action=notify_secret_save', 'POST',
+                     {'channel': 'dingtalk', 'value': 'placeholder-value'}, non_csrf)
+    chk('非管理员 POST notify_secret_save 仍 403', st == 403 and j.get('code') == 'forbidden',
+        'status=%s body=%s' % (st, j))
+    st, j = non_call('/api.php?action=notify_secret_test', 'POST',
+                     {'channel': 'dingtalk'}, non_csrf)
+    chk('非管理员 POST notify_secret_test 仍 403', st == 403 and j.get('code') == 'forbidden',
+        'status=%s body=%s' % (st, j))
+    st, j = non_call('/api.php?action=notify_secret_status', 'POST', {})
+    chk('status 仍 GET-only（POST 405）', st == 405, 'status=%s' % st)
+
+    adm_call, adm_csrf = mk_user('admin@example.com', 1)
+    st, j = adm_call('/api.php?action=notify_secret_status')
+    chk('管理员 GET notify_secret_status 200 + 同形状',
+        st == 200 and j.get('ok') is True and isinstance((j.get('channels') or {}).get('dingtalk'), dict),
+        'status=%s' % st)
+    st, j = adm_call('/api.php?action=notify_secret_save', 'POST', {'channel': 'sms'}, adm_csrf)
+    chk('管理员 save 过权限与 CSRF 后进业务校验（未知渠道 400）',
+        st == 400 and j.get('code') == 'bad_channel', 'status=%s body=%s' % (st, j))
+
 finally:
     proc.terminate()
     try:

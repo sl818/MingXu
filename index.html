@@ -4467,7 +4467,7 @@
     if (t.status === 'cancelled') return md;
     if (t.due === todayStr()) return '今天';
     if (t.due === fmt(addDays(new Date(), 1))) return '明天';
-    if (t.due < todayStr()) {
+    if (t.due < todayStr() && LB.domain.taskIsOverdue(t, todayStr())) {
       const diff = Math.round((parseD(todayStr()) - parseD(t.due)) / 86400000);
       return '逾期 ' + diff + ' 天';
     }
