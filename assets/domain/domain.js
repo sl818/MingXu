@@ -42,6 +42,44 @@
     return d.getDate() === Math.min(md, last);
   }
 
+  /* 阶段 4 批 F2 · C3 单一谓词（五处对齐；PHP 镜像在 api/schedule.php / tools）：
+     - taskIsOverdue：非归档 / 非 done / 非 cancelled、单次任务（repeat 归一 none）、有效 due < d
+     - taskOverdueNotifyDay：逾期通知只在「进入逾期首日」due+1 当天成立一次
+     - taskFirstHitOnOrAfter：ICS 月度重复首轮 DTSTART 对齐 repeatDay（单次仅 due 本身） */
+  function taskIsOverdue(t, d) {
+    if (!t || t.archivedAt) return false;
+    if (t.status === 'done' || t.status === 'cancelled') return false;
+    const repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
+    if (repeat !== 'none') return false;
+    const due = String(t.due || '');
+    return /^\d{4}-\d{2}-\d{2}$/.test(due) && due < String(d);
+  }
+
+  function taskOverdueNotifyDay(t, d) {
+    if (!taskIsOverdue(t, d)) return false;
+    const due = String(t.due || '');
+    return fmt(addDays(new Date(due + 'T00:00:00'), 1)) === String(d);
+  }
+
+  function taskFirstHitOnOrAfter(t, from) {
+    if (!t || t.archivedAt || t.status === 'done' || t.status === 'cancelled') return '';
+    const fromD = /^\d{4}-\d{2}-\d{2}$/.test(String(from || '')) ? String(from) : todayStr();
+    const repeat = t.repeat === 'monthly' ? 'monthly' : 'none';
+    const due = String(t.due || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return '';
+    if (repeat === 'none') return due >= fromD ? due : '';
+    const floor = due > fromD ? due : fromD;
+    const base = parseD(floor);
+    const md = clamp(Number(t.repeatDay) || 1, 1, 31);
+    for (let i = 0; i < 14; i++) {
+      const ym = new Date(base.getFullYear(), base.getMonth() + i, 1);
+      const last = new Date(ym.getFullYear(), ym.getMonth() + 1, 0).getDate();
+      const cand = fmt(new Date(ym.getFullYear(), ym.getMonth(), Math.min(md, last)));
+      if (cand >= floor && cand >= due) return cand;
+    }
+    return '';
+  }
+
   function cdDiff(date) {
     const d = parseD(date);
     if (!d || isNaN(d.getTime())) return 0;
@@ -218,6 +256,9 @@
     weekStartOf: weekStartOf,
     hhmmMin: hhmmMin,
     taskHitsDay: taskHitsDay,
+    taskIsOverdue: taskIsOverdue,
+    taskOverdueNotifyDay: taskOverdueNotifyDay,
+    taskFirstHitOnOrAfter: taskFirstHitOnOrAfter,
     cdDiff: cdDiff,
     cdProgress: cdProgress,
     cnDate: cnDate,

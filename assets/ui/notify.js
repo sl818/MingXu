@@ -620,7 +620,7 @@
 
   /* index.html:5678–5706 */
   function notifyBrowserTpl(it) {
-    const kind = remindKind(it);
+    const kind = String((it && it.board) || remindKind(it));
     const t = V.notifyRoute && V.notifyRoute.templates;
     const scene = (t && t.scenes) ? t.scenes[kind] : null;
     if (!scene) return { title: '明序', body: String(it.text || '') };
@@ -649,6 +649,53 @@
     };
   }
 
+  /* 阶段 4 批 F2 · C2 五道门（镜像 api/push.php lb_notify_effective_row）：
+     ① global===false → 全静默；② 免打扰命中 → 不弹；③ 板块 on（模块按 isModuleOn，其余 row.on!==false）；
+     ④ move 实例 on；⑤ channels 交集（仅 item.channels 为数组时；[]=全关；新 3 键缺键=false；实例优先）。
+     opts.skipChannel=true（force 验证推送）：仅跳过 ⑤ 渠道门，仍受 ①②③④ 约束。 */
+  function notifyEffectiveFor(it, opts) {
+    const item = (it && typeof it === 'object') ? it : {};
+    const route = V.notifyRoute;
+    if (route && route.global === false) return { ok: false, reason: 'global', board: '' };
+    if (route && notifyInQuietNow(route.quiet)) return { ok: false, reason: 'quiet', board: '' };
+    const bid = String(item.board || remindKind(item) || '');
+    const def = NOTIFY_BOARDS.filter(function (b) { return b.id === bid; })[0] || null;
+    let boardOn = true;
+    if (def && def.module) boardOn = isModuleOn(def.module);
+    else {
+      const row = (route && route.boards && route.boards[bid]) || null;
+      boardOn = !row || row.on !== false;
+    }
+    if (!boardOn) return { ok: false, reason: 'board', board: bid };
+    let inst = null;
+    if (bid === 'move' && item.sport) {
+      inst = notifyMoveInstance(item.sport);
+      if (inst && inst.on === false) return { ok: false, reason: 'instance', board: bid };
+    }
+    const effCh = {};
+    const base = notifyBoardChannels(bid).ch || {};
+    NOTIFY_CHANNELS.forEach(function (c) { effCh[c[0]] = !!base[c[0]]; });
+    if (inst && inst.channels && typeof inst.channels === 'object') {
+      const ich = inst.channels;
+      NOTIFY_CHANNELS.forEach(function (c) {
+        const k = c[0];
+        /* 服务端 effective_row：实例 channels 覆盖板块；旧 3 键缺键沿旧语义视为放行，新 3 键缺键 false */
+        effCh[k] = Object.prototype.hasOwnProperty.call(ich, k)
+          ? !!ich[k] : (NTD_NEW_CH.indexOf(k) < 0);
+      });
+    }
+    if (Array.isArray(item.channels)) {
+      const allow = item.channels.map(String);
+      NOTIFY_CHANNELS.forEach(function (c) {
+        effCh[c[0]] = !!effCh[c[0]] && allow.indexOf(c[0]) >= 0;
+      });
+    }
+    if (!(opts && opts.skipChannel) && !effCh.browser) {
+      return { ok: false, reason: 'channel', board: bid, channels: effCh };
+    }
+    return { ok: true, reason: '', board: bid, channels: effCh };
+  }
+
   /* index.html:5708–5740 */
   async function notifyPing(force) {
     if (!notifySupported() || !notifyWanted() || Notification.permission !== 'granted') return;
@@ -659,8 +706,8 @@
     const sent = notifySentKeys();
     const items = remindItems().filter(function (i) {
       if (!force && sent.indexOf(i.key) >= 0) return false;
-      /* force = 授权后的验证推送，不受渠道开关限制；日常通知按板块浏览器渠道过滤 */
-      return force || notifyBrowserChannelOn(remindKind(i));
+      /* force = 授权后的验证推送：只跳过去重与 ⑤ 渠道门，仍受 ①②③④ 约束 */
+      return force ? notifyEffectiveFor(i, { skipChannel: true }).ok : notifyEffectiveFor(i).ok;
     });
     if (!items.length) return;
     let reg = null;
@@ -2661,6 +2708,7 @@
     nrdCredTest: nrdCredTest,
     nrdRetry: nrdRetry,
     nrdLoadSecretStatus: nrdLoadSecretStatus,
-    nrdSecretSnapshot: function () { return nrdSecretStatus ? JSON.parse(JSON.stringify(nrdSecretStatus)) : null; }
+    nrdSecretSnapshot: function () { return nrdSecretStatus ? JSON.parse(JSON.stringify(nrdSecretStatus)) : null; },
+    notifyEffectiveFor: notifyEffectiveFor
   };
 })(window);

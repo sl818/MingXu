@@ -4956,31 +4956,66 @@
     const hm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
     const items = [];
 
+    /* F2（C2）：条目直接携带 board / channels（仅原始 notifyPlan.channels 为数组时带，含 []），
+       不再靠 key 前缀猜板块；策略与后端 lb_notify_effective_row 一致。 */
+    const planChannelsOf = function (obj) {
+      const np = obj && obj.notifyPlan;
+      return (np && Array.isArray(np.channels)) ? np.channels.map(String) : null;
+    };
+    const unionChannelsIfAll = function (list, getter) {
+      if (!Array.isArray(list) || !list.length) return null;
+      const union = [];
+      for (let i = 0; i < list.length; i++) {
+        const arr = getter(list[i]);
+        if (!Array.isArray(arr)) return null;
+        arr.forEach(function (c) { if (union.indexOf(c) < 0) union.push(c); });
+      }
+      return union;
+    };
+    const withCh = function (item, arr) {
+      if (Array.isArray(arr)) item.channels = arr;
+      return item;
+    };
+
     let overdue = 0, pending = 0;
+    const medOverMeds = [];
+    const medPendMeds = [];
     medScheduledFor(d).forEach(s => {
       if (doseAt(d, s.med.id, s.slot)) return;
-      if (s.slot < hm) overdue++; else pending++;
+      if (s.slot < hm) { overdue++; medOverMeds.push(s.med); }
+      else { pending++; medPendMeds.push(s.med); }
     });
-    if (overdue) items.push({ key: 'med-overdue', text: overdue + ' 次用药已过时间', view: 'meds' });
-    if (pending) items.push({ key: 'med-pending', text: pending + ' 次用药待服', view: 'meds' });
+    if (overdue) {
+      items.push(withCh({ key: 'med-overdue', text: overdue + ' 次用药已过时间', view: 'meds', board: 'med' },
+        unionChannelsIfAll(medOverMeds, planChannelsOf)));
+    }
+    if (pending) {
+      items.push(withCh({ key: 'med-pending', text: pending + ' 次用药待服', view: 'meds', board: 'med' },
+        unionChannelsIfAll(medPendMeds, planChannelsOf)));
+    }
 
     /* 待办 1：重复任务过了今天的提醒时刻还没做（repeatTime 之前只在表单里存着，没人读） */
-    const open = aliveTasks().filter(t => t && !t.archivedAt && t.status !== 'done');
+    const open = aliveTasks().filter(t => t && !t.archivedAt && t.status !== 'done' && t.status !== 'cancelled');
     const repeatDue = open.filter(t =>
-      t.repeat && t.repeat !== 'none' && String(t.repeatTime || '20:00') <= hm);
+      t.repeat && t.repeat !== 'none' && taskHitsDay(t, d) && String(t.repeatTime || '20:00') <= hm);
     if (repeatDue.length) {
-      items.push({
+      items.push(withCh({
         key: 'task-' + repeatDue[0].id,
         text: '「' + String(repeatDue[0].title || '待办') + '」到时间了' +
           (repeatDue.length > 1 ? '，另有 ' + (repeatDue.length - 1) + ' 件' : ''),
-        view: 'board'
-      });
+        view: 'board',
+        board: 'task'
+      }, planChannelsOf(repeatDue[0])));
     }
-    /* 待办 2：过截止日的单次任务合并成一条，别一个任务一条把横幅撑爆 */
-    const lateCount = open.filter(t =>
-      t.due && String(t.due) < d && (!t.repeat || t.repeat === 'none')).length;
-    if (lateCount) {
-      items.push({ key: 'task-late', text: lateCount + ' 件待办已逾期', view: 'today' });
+    /* 待办 2：过截止日的单次任务只在「进入逾期首日（due+1）」当天合并提醒一次，之后静默 */
+    const lateNew = open.filter(t => taskOverdueNotifyDay(t, d));
+    if (lateNew.length) {
+      items.push(withCh({
+        key: 'task-late',
+        text: lateNew.length + ' 件待办已逾期',
+        view: 'today',
+        board: 'task'
+      }, unionChannelsIfAll(lateNew, planChannelsOf)));
     }
 
     /* 习惯：只有填了「建议时间」的才会被催
@@ -5003,13 +5038,14 @@
         return /^\d{2}:\d{2}$/.test(s) && s <= hm;
       });
       if (!hit) return;
-      items.push({
+      items.push(withCh({
         key: 'habit2-' + h.id,
         text: '「' + String(h.name || '习惯') + '」' +
           (target > 1 ? '已完成 ' + count + '/' + target + ' · 还差 ' + (target - count)
                       : '还没打卡'),
-        view: 'habits'
-      });
+        view: 'habits',
+        board: 'habit'
+      }, planChannelsOf(h)));
     });
     const habitDue = assessmentHabits(d).filter(function (h) {
       if (h.med || isQuitSemantics(h) || h.notifyPlan) return false;
@@ -5038,7 +5074,8 @@
         text: h0.id === 'h_breathe'
           ? '「' + String(h0.name || '478呼吸法') + '」今天还差 ' + left0 + ' 组'
           : '「' + String(h0.name || '习惯') + '」还没打卡',
-        view: h0.id === 'h_breathe' ? 'breathe' : 'habits'
+        view: h0.id === 'h_breathe' ? 'breathe' : 'habits',
+        board: 'habit'
       });
     }
 
@@ -5057,7 +5094,8 @@
             key: 'water',
             text: '喝水还差 ' + (target - done) + ' ' + (water.unit || '杯') +
               (gap === null ? '，今天还没记' : '，已 ' + Math.floor(gap) + ' 小时没记'),
-            view: 'today'
+            view: 'today',
+            board: 'water'
           });
         }
       }
@@ -5086,7 +5124,7 @@
         hit = now.getDate() === Math.min(md, dim);
       }
       if (!hit) return;
-      items.push({ key: 'notice-' + id, text: text, view: 'config', time: time });
+      items.push({ key: 'notice-' + id, text: text, view: 'config', time: time, board: 'notice' });
     });
 
     /* v242：倒数日的浏览器本地通知——口径与后端 lb_schedule_countdowns 一致
@@ -5104,11 +5142,12 @@
       if (days < 0) return;
       const rd = Array.isArray(n.remindDays) ? n.remindDays.map(Number) : [];
       if (rd.indexOf(days) < 0) return;
-      items.push({
+      items.push(withCh({
         key: 'cd-' + id,
         text: '「' + title + '」' + (days === 0 ? '就是今天' : '还有 ' + days + ' 天'),
-        view: 'countdown'
-      });
+        view: 'countdown',
+        board: 'countdown'
+      }, planChannelsOf(n)));
     });
     return items;
   }
@@ -7073,6 +7112,10 @@
      ——周视图要能看到「每月 24 日的体检」，否则未来几周全是空的。
      规则与 nextRepeatDate 保持一致（monthly 取当月最后一天兜底）。 */
   function taskHitsDay(t, ds) { return LB.domain.taskHitsDay(t, ds); }
+  /* 阶段 4 批 F2 · C3：逾期 / 逾期首日 / 首个命中日的单一谓词包装（与 domain.js / PHP 镜像同口径） */
+  function taskIsOverdue(t, d) { return LB.domain.taskIsOverdue(t, d); }
+  function taskOverdueNotifyDay(t, d) { return LB.domain.taskOverdueNotifyDay(t, d); }
+  function taskFirstHitOnOrAfter(t, from) { return LB.domain.taskFirstHitOnOrAfter(t, from); }
 
   /* 一天里的所有安排：blocks 是有时间的，allday 是没时间的待办 */
   function weekDayBlocks(ds) { return LB.ui.calendar.weekDayBlocks(ds); }
