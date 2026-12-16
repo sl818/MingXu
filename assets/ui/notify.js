@@ -2143,7 +2143,7 @@
     if (V.mode === 'landing' || !V.cloud.user) return '';
     const b = String(board || '');
     if (!b) return '';
-    return '<button type="button" class="nr-entry" data-act="notify-drawer-open" data-board="' + esc(b) +
+    return '<button type="button" class="nrd-entry" data-act="notify-drawer-open" data-board="' + esc(b) +
       '" aria-label="通知设置" title="通知设置">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>' +
       '<path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span>通知设置</span></button>';
@@ -2163,8 +2163,8 @@
       const bar = main.querySelector('.today-layout-bar');
       if (bar) { bar.insertAdjacentHTML('beforeend', html); return; }
       const col = main.querySelector('.today-col');
-      if (col) { col.insertAdjacentHTML('afterbegin', '<div class="nr-entry-row">' + html + '</div>'); return; }
-      main.insertAdjacentHTML('afterbegin', '<div class="nr-entry-row">' + html + '</div>');
+      if (col) { col.insertAdjacentHTML('afterbegin', '<div class="nrd-entry-row">' + html + '</div>'); return; }
+      main.insertAdjacentHTML('afterbegin', '<div class="nrd-entry-row">' + html + '</div>');
       return;
     }
     const head = main.querySelector('.page-head');
@@ -2174,7 +2174,7 @@
       return;
     }
     /* 空态页（如戒烟无戒烟习惯时无 page-head）：回退到 #main 顶部，保证页面仍有入口 */
-    main.insertAdjacentHTML('afterbegin', '<div class="nr-entry-row">' + html + '</div>');
+    main.insertAdjacentHTML('afterbegin', '<div class="nrd-entry-row">' + html + '</div>');
   }
 
   async function nrdLoadSecretStatus(force) {

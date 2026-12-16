@@ -1,13 +1,13 @@
 /* 明序 · 通知抽屉 / 12 入口 / 凭证卡 / 矩阵容器（阶段 4 批 F2）
    ------------------------------------------------------------
-   作用域：.nr-entry* / .nr-drawer / .nrd-*；不碰 app.css / today.css / theme-v2.css。
+   作用域：.nrd-entry* / .nr-drawer / .nrd-*；不碰 app.css / today.css / theme-v2.css。
    颜色一律走 theme-v2 的 --* token（硬编码色值 0）；不随系统配色模式切换；
    含 prefers-reduced-motion 与 pointer:coarse（命中区 ≥40px）。
    加载顺序：app.css → ui/task.css → ui/today.css → 本文件 → theme-v2.css。
    ------------------------------------------------------------ */
 
 /* ===== 1. 12 入口按钮（页头 / 今日布局条） ===== */
-.nr-entry{
+.nrd-entry{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   height:32px;padding:0 10px;flex:none;box-sizing:border-box;
   font:inherit;font-size:12.5px;line-height:1;white-space:nowrap;
@@ -15,13 +15,13 @@
   border:1px solid var(--line-strong);border-radius:8px;cursor:pointer;
   transition:background .15s ease,border-color .15s ease,color .15s ease;
 }
-.nr-entry:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
-.nr-entry:active{transform:scale(.97)}
-.nr-entry:focus-visible{outline:2px solid var(--action);outline-offset:2px}
-.nr-entry svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;
+.nrd-entry:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
+.nrd-entry:active{transform:scale(.97)}
+.nrd-entry:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.nrd-entry svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;
   stroke-linecap:round;stroke-linejoin:round;flex:none}
-.today-layout-bar .nr-entry{margin-left:2px}
-.nr-entry-row{display:flex;justify-content:flex-end;margin:0 0 12px}
+.today-layout-bar .nrd-entry{margin-left:2px}
+.nrd-entry-row{display:flex;justify-content:flex-end;margin:0 0 12px}
 
 /* ===== 2. 抽屉容器（复用 .dw 的定宽与阴影；本文件只补宽度与内距） ===== */
 .dw.nr-drawer{width:min(480px,100vw)}
@@ -150,23 +150,23 @@
 @media (max-width:560px){
   .nr-drawer .dw-body{padding:6px 14px 22px}
   .nrd-chan-grid{grid-template-columns:1fr}
-  .nr-entry{height:34px;padding:0 9px;font-size:12px}
+  .nrd-entry{height:34px;padding:0 9px;font-size:12px}
 }
 
 /* ===== 9. 触控命中区（coarse pointer ≥40px） ===== */
 @media (pointer:coarse){
-  .nr-entry{min-height:40px;padding:0 12px}
+  .nrd-entry{min-height:40px;padding:0 12px}
   .nrd-chip{min-height:40px;padding:0 12px}
   .nrd-cred-acts .btn{min-height:40px;padding:8px 12px}
   .nrd-move-note .btn{min-height:40px}
   .nrd-chan-row .btn{min-height:40px;padding:6px 10px}
 }
 @media (max-width:1100px){
-  .today-layout-bar .nr-entry{flex:0 0 auto}
+  .today-layout-bar .nrd-entry{flex:0 0 auto}
 }
 
 /* ===== 10. 减少动态 ===== */
 @media (prefers-reduced-motion: reduce){
-  .nr-entry,.nrd-switch .nrd-track,.nrd-switch .nrd-track::after,
+  .nrd-entry,.nrd-switch .nrd-track,.nrd-switch .nrd-track::after,
   .nrd-chip,.nrd-ch{transition:none}
 }

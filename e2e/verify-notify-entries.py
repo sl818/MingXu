@@ -84,7 +84,7 @@ def main():
             const old = main.innerHTML;
             main.innerHTML = '<div class="panel"><h3>戒烟</h3><div class="empty-box">还没有戒烟习惯。</div></div>';
             LB.ui.notify.notifyDrawerMountEntry('quit');
-            const row = main.querySelector('.nr-entry-row');
+            const row = main.querySelector('.nrd-entry-row');
             const btn = main.querySelector('[data-act="notify-drawer-open"]');
             const ok = !!btn && btn.getAttribute('data-board') === 'quit'
                 && !!row && row.firstElementChild === btn && !main.querySelector('.page-head');
