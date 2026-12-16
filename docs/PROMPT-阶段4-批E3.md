@@ -218,3 +218,53 @@
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-15 生成。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-16 12:40 · 交付 3 · **E3 放行结项**）
+
+**E3 放行结项，进度 10 / 13。** 本批按陛下裁定**只保留 A2 视觉 + B2 动效 + 前后对比预览**；C 时钟卡 / D 天气视觉+TTL / E 编辑态视觉由陛下「先不做这三个」跳过，转遗留（不阻塞结项，不视为交付缺项）。统筹独立复算（实跑/读日志，不采信自报）：
+
+| 项 | 你的报告 | 统筹重算 | 结论 |
+|---|---|---|---|
+| HEAD / 工作区 | `94a26ff` · tracked 零改动 · 未跟踪 108 | `git log -1` = `94a26ff`；`--porcelain --untracked-files=no` 0；未跟踪 108；三笔 `889f919` → `82394a0` → `94a26ff` | 一致 |
+| 规模 `51e64fe..HEAD` | 5 文件 +993/−3 | `git diff --stat` 复算 **5 files +993/−3**：`today.css` +173（169→**342**）· `index.html` +11/−1（14,825→**14,835**）· `verify-today-visual.py` 675 · `shot-today-e3.py` 130 · `CHANGE-MAP.md` +4/−2（→770）；`e2e/*.py` 186→**188** | 一致 |
+| 零污染 | app/task/theme-v2/today.js 未改 | md5 复算：`app.css` `4d01b2f2…`、`task.css` `b7ed9036…`、`theme-v2.css` `32d80ca1…`、`today.js` `bdd8c46e…`、`core.js` `3e888bcb…`；`today.css` 引用的 token（`--hero-chip-bg/border/text` `--radius` `--radius-sm` `--line-strong` `--accent-2` `--accent-soft` `--on-accent` `--action`）在 `theme-v2.css` 均存在（各 1–2 处定义） | 一致 |
+| `--quick` | 15/0/0，57.9s | 统筹独立复跑：**绿 15 / 黄 0 / 红 0**，74.1s，exit 0（日志 `e2e-logs/20261216-124140`） | 一致 |
+| 静态三件 | `check_shell` / `_check_script` / 锚点全过 | 复跑：SW 30 / 引用 20 / 必需 23 / FIXED 34 全 PASS；`node _check_script.mjs` exit 0 `missing handlers: none`；`check-doc-anchors` 全部通过 | 一致 |
+| 全量 | 129 绿 / 0 黄 / 1 红（`verify-task-drawer` 时段假红）；日志 130 份 | 日志目录 `e2e-logs/20261215-230608` **130 份**；红项扫描仅 `verify-task-drawer.py.log`；该日志末行 `- 没动过通知时间时自动跟随开始时间 << 00:30 → 00:30 (开始 00:30)`（通过 58 / 失败 1）；**统筹 12:41 窗内独立复跑：通过 59 / 失败 0，exit 0** → 时段假红成立，等价 **130 绿 / 0 红 / 0 已知腐化** | 一致（见 §8.1） |
+| 今日页测试 | visual 62/0；css 19 / layout 48 / edit 71 / weather 41 / three-layouts 28 / card-sort 27 | **独立复跑 `verify-today-visual.py`：62 通过 / 0 失败 exit 0；`verify-today-css.py`：19/0 exit 0**；其余 5 项日志核对通过 | 一致 |
+| 预览页 | 4.7MB，16 帧 base64 | `_preview-阶段4-E3-今日页视觉对比-2026-12-15.html` **4,831,228 B**，含 **16 个 `data:image`**、`http(s)://` 出现 **0 次**（无外链/CDN）；`e2e/shots/e3/before|after/` 各 **21 项**（20 jpg + meta）；均 gitignore | 一致 |
+| 跳过项 | C/D/E 未做 | `TODAY_CARDS` 仍 8 条（无 clock）、`today.js` md5 未变（TTL 未修）、编辑面板原样 —— 与陛下裁定一致 | 合规 |
+
+### 8.1 时窗订正（本轮又一发现，写入记忆与台账）
+
+`verify-task-drawer.py` 的时段性假红窗**不是**旧记的 23:30–23:59，也**不止** 00:00–00:29；按当前代码两条断言各自触发：
+
+1. **23:45–23:59**：`时间自动填下一个半小时整点`（`e2e/verify-task-drawer.py:152`）。`dtpNextHalf()`（`assets/ui/task.js:1362–1368`）把 23:45 之后的“下一个半小时”夹到 `23:45`，不再严格晚于当前时刻 → 断言必失败（23:44 及之前、00:00–23:44 正常）。
+2. **00:00–00:29**：`没动过通知时间时自动跟随开始时间`（`:229`）。此时 `dtpNextHalf()` 得 `00:30`，且测试选的是当月 10 号（非今天）→ 时间列表从 `00:00` 起，第 3 槽正是 `00:30`；前置自动跟随把 `notifyTime` 也写成 `00:30`，于是 `nt_before != st_now` 必失败。00:30 起 `dtpNextHalf` 变 `01:00`，恢复。
+
+→ **验收避开每日 23:45–次日 00:29**（跨午夜连续窗）。本次全量 23:06 起跑、约 00:12 跑到该脚本，正好落入 00:00–00:29 所以红；00:32 与 12:41 两次窗外独立复跑均 59/0。**未改测试、未改产品**，按假红记录。
+
+### 8.2 落地确认（A2 + B2）
+
+- **A2 保留范围**：`section-head` 改浅纸带（去金线、左 4px 红标）、hero 16px + chips token 化、常驻/习惯卡 16px + 顶部浅纸带（`:not(.is-done)` 保留完成态）、待办合并为一张纸 + 发丝行、quick-add 浅底托槽、周/心情 `--surface-2` 16px、空态/补记条、rail token 修正、保留区块焦点环 `--action`；明暗 11 对对比度全达标（报告值抽样：hero h1 15.92/13.35、按钮 4.83/4.83、焦点环 4.63/3.16；修复占位 2.76→5.69、补记按钮暗 2.26→5.29）；`today.css` 硬编码色值 0、`!important` 0、无 `prefers-color-scheme`；选择器全具名且限今日页（造错 D 实证裸 `.section-head` 会红 + 探针泄漏）。
+- **B2 动效**：M1 状态色过渡 140ms、M2 按压 `scale(.97)` 90ms、B2 入场 200ms（单元素 `.today-col`，key=`today|selectedDate` / `view|view`）；只动合成器/色属性、≤400ms、无 infinite；`prefers-reduced-motion: reduce` 覆盖全（造错 B 实证缺一组即红）；`todayEnterKey/todayEnterOn` 是纯视图变量（不进 state；同视图同日期重绘不重播；切日期/切回播 200ms——造错 C′ 实证恒 true 会红）。
+- **造错 A–D（+C′ 替代时钟组）** 予采信：最终态均由统筹实跑 visual 62/0 覆盖。
+- **预览页**：已由执行会话以 present_files 打开过一次；本会话收尾由统筹再次 present 给陛下。
+
+### 8.3 遗留（照记，不阻塞结项）
+
+1. **时钟卡（C）未做**：陛下裁定先不做；`TODAY_CARDS` 仍 8 条、无 clock。待点名再启动（原 E3 判据 §2.1-6 保存备用）。
+2. **天气卡视觉细化 + E2 §8.3-3 TTL 缺口（D）未做**：天气卡保持 E2 原版（12px/白底实线/96px）；`onTodayRendered` 同会话超 30min 后 `weatherAutoTried` 已真不重发（卡面「加载中…」带旧值）仍在。
+3. **编辑态视觉细化（E）未做**：`.today-layout-bar` / `.tl-panel` / 天气设置表单保持 E2 原样；测试发现暗色 `.tl-seg-btn.is-on` 对比度 **1.97:1**（E2 既有，留待视觉批次修）。
+4. `verify-task-drawer` 时段假红仍在（窗：每日 23:45–次日 00:29，见 §8.1）；未修测试/产品。
+5. 既有遗留照旧：`todayVisible()` 临时口径 · 39 条 CSS 阻塞 · `app.css` task 域残留 6 处 · 动效归位 · 通知中心 701–1100px 入口 · 天气定位权限。
+6. E3 产品代码未 bump（`?v=332`）、未出包、未部署；提交 `889f919` / `82394a0` / `94a26ff`。
+
+### 8.4 下一步
+
+- 阶段 4 剩：**F1（三渠道后端 + 数据层：钉钉/飞书/SCMax）→ F2（抽屉 12 入口接线）→ G（`schema_migrations` + `migrate.php`）**；候选 D-c / L / U / I 不排。
+- F2 等 E3 已满足。E3 只新增 `.today-grid.is-entering` 类名、无 DOM 结构改动；F2 挂稳定壳层（`.shell-top .st-right` 或 `.today-col .today-layout-bar` 同级真实节点），不要挂会被 `.today-cell` 包裹的卡内。
+- F1 注意：一切通知渠道必须并入通知路由（CHS + 路由矩阵 + 注册表），禁止绕过直发；每渠道 mock 路由与单测。
+- **F1 是新的一批**：请陛下开新对话；提示词按「不预先写下一批」等陛下说「写」再出。
