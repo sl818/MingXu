@@ -1,0 +1,172 @@
+/* 明序 · 通知抽屉 / 12 入口 / 凭证卡 / 矩阵容器（阶段 4 批 F2）
+   ------------------------------------------------------------
+   作用域：.nr-entry* / .nr-drawer / .nrd-*；不碰 app.css / today.css / theme-v2.css。
+   颜色一律走 theme-v2 的 --* token（硬编码色值 0）；不随系统配色模式切换；
+   含 prefers-reduced-motion 与 pointer:coarse（命中区 ≥40px）。
+   加载顺序：app.css → ui/task.css → ui/today.css → 本文件 → theme-v2.css。
+   ------------------------------------------------------------ */
+
+/* ===== 1. 12 入口按钮（页头 / 今日布局条） ===== */
+.nr-entry{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:32px;padding:0 10px;flex:none;box-sizing:border-box;
+  font:inherit;font-size:12.5px;line-height:1;white-space:nowrap;
+  color:var(--text);background:var(--surface);
+  border:1px solid var(--line-strong);border-radius:8px;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.nr-entry:hover{background:var(--surface-2);border-color:var(--line-strong);color:var(--text)}
+.nr-entry:active{transform:scale(.97)}
+.nr-entry:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.nr-entry svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.today-layout-bar .nr-entry{margin-left:2px}
+.nr-entry-row{display:flex;justify-content:flex-end;margin:0 0 12px}
+
+/* ===== 2. 抽屉容器（复用 .dw 的定宽与阴影；本文件只补宽度与内距） ===== */
+.dw.nr-drawer{width:min(480px,100vw)}
+.nr-drawer .dw-hd{padding:16px 16px 13px 18px}
+.nr-drawer .dw-hd .t b{font-size:17px}
+.nr-drawer .nrd-sub{display:block;font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+.nr-drawer .dw-body{padding:6px 18px 26px}
+
+/* ===== 3. 抽屉分区 ===== */
+.nrd-sec{padding:14px 0;border-top:1px solid var(--line);min-width:0}
+.nrd-sec:first-child{border-top:0}
+.nrd-sec-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.nrd-sec-h b{font-size:13px;font-weight:650;color:var(--text);letter-spacing:.01em}
+.nrd-sec-h small{font-size:11.5px;color:var(--muted);font-weight:400;margin-left:auto}
+.nrd-note{font-size:11.5px;line-height:1.6;color:var(--muted);margin:8px 0 0}
+.nrd-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.nrd-row .grow{flex:1;min-width:0}
+.nrd-empty{padding:18px 0;font-size:13px;color:var(--muted);line-height:1.7}
+.nrd-retry-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+
+/* 开关：按钮本体 44×40（coarse 命中区），视觉轨道 42×24 */
+.nrd-switch{position:relative;display:inline-grid;place-items:center;width:44px;height:40px;flex:none;
+  padding:0;border:0;background:transparent;cursor:pointer}
+.nrd-switch:focus-visible{outline:2px solid var(--action);outline-offset:1px;border-radius:10px}
+.nrd-switch .nrd-track{position:relative;display:block;width:42px;height:24px;border-radius:999px;
+  border:1px solid var(--line-strong);background:var(--surface-3);
+  transition:background .15s ease,border-color .15s ease}
+.nrd-switch .nrd-track::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+  background:var(--surface);box-shadow:0 1px 3px var(--line-strong);
+  transition:left .15s ease}
+.nrd-switch.is-on .nrd-track{background:var(--good);border-color:var(--good)}
+.nrd-switch.is-on .nrd-track::after{left:20px}
+.nrd-switch:disabled{opacity:.45;cursor:default}
+
+.nrd-silent{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
+  font-size:11.5px;font-weight:600;line-height:1.5;
+  color:var(--bad);background:var(--surface-2);border:1px solid var(--line-strong)}
+.nrd-state{font-size:12px;color:var(--muted);line-height:1.5}
+.nrd-state.is-bad{color:var(--bad)}
+.nrd-state.is-ok{color:var(--good)}
+.nrd-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--line-strong)}
+.nrd-dot.ok{background:var(--good)}
+.nrd-dot.bad{background:var(--bad)}
+.nrd-dot.wait{background:var(--warn)}
+
+/* 全局渠道现状行 */
+.nrd-chan-rows{display:flex;flex-direction:column;gap:7px}
+.nrd-chan-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;
+  padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.nrd-chan-row b{font-size:12.5px;font-weight:600;color:var(--text);flex:none}
+.nrd-chan-row .nrd-state{flex:1;min-width:0}
+.nrd-chan-row .btn{padding:4px 9px;font-size:11.5px}
+
+/* ===== 4. 三新渠道凭证卡 ===== */
+.nrd-cred-grid{display:flex;flex-direction:column;gap:9px;margin-top:10px}
+.nrd-cred-card{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);
+  padding:10px 11px;min-width:0}
+.nrd-cred-top{display:flex;align-items:center;gap:7px;min-width:0}
+.nrd-cred-top b{font-size:12.5px;font-weight:650;color:var(--text)}
+.nrd-cred-state{font-size:11.5px;color:var(--muted);margin-left:auto;line-height:1.5;text-align:right}
+.nrd-cred-state.is-ok{color:var(--good)}
+.nrd-cred-state.is-bad{color:var(--bad)}
+.nrd-cred-form{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.nrd-cred-input{width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;line-height:1.4;
+  color:var(--text);background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:8px;padding:9px 10px;min-height:40px}
+.nrd-cred-input::placeholder{color:var(--muted)}
+.nrd-cred-input:focus{outline:2px solid var(--action);outline-offset:0;border-color:var(--action)}
+.nrd-cred-input:disabled{opacity:.55;cursor:not-allowed}
+.nrd-cred-acts{display:flex;flex-wrap:wrap;gap:6px}
+.nrd-cred-acts .btn{min-height:36px;padding:6px 12px;font-size:12px}
+.nrd-cred-acts .btn:disabled{opacity:.45}
+.nrd-cred-msg{font-size:11.5px;line-height:1.55;color:var(--muted);margin:0;min-height:1em;word-break:break-word}
+.nrd-cred-msg.is-bad{color:var(--bad)}
+.nrd-cred-msg.is-ok{color:var(--good)}
+.nrd-cred-ro{font-size:11.5px;line-height:1.55;color:var(--muted);margin:7px 0 0}
+.nrd-help{font-size:11.5px;line-height:1.65;color:var(--muted);margin:10px 0 0;
+  padding:8px 10px;border:1px dashed var(--line-strong);border-radius:9px;background:var(--surface)}
+
+/* ===== 5. 当前板块订阅 ===== */
+.nrd-board-pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.nrd-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:32px;padding:0 10px;box-sizing:border-box;
+  font:inherit;font-size:12px;line-height:1;white-space:nowrap;
+  color:var(--muted);background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:999px;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.nrd-chip:hover{color:var(--text);background:var(--surface-2)}
+.nrd-chip.is-on{color:var(--accent-strong);background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.nrd-chip:focus-visible{outline:2px solid var(--action);outline-offset:1px}
+.nrd-board-title{font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.5}
+.nrd-chan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.nrd-ch{display:flex;align-items:center;gap:8px;min-height:40px;box-sizing:border-box;
+  padding:7px 10px;text-align:left;
+  font:inherit;font-size:12.5px;line-height:1.3;color:var(--text);
+  background:var(--surface);border:1px solid var(--line);border-radius:9px;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease}
+.nrd-ch:hover{background:var(--surface-2)}
+.nrd-ch.is-on{border-color:var(--good);background:var(--accent-soft)}
+.nrd-ch:focus-visible{outline:2px solid var(--action);outline-offset:1px}
+.nrd-ch:disabled{opacity:.45;cursor:default}
+.nrd-ch-dot{width:16px;height:16px;border-radius:5px;flex:none;display:grid;place-items:center;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--surface);
+  font-size:11px;font-weight:700;line-height:1}
+.nrd-ch.is-on .nrd-ch-dot{background:var(--good);border-color:var(--good)}
+.nrd-move-note{font-size:11.5px;line-height:1.6;color:var(--muted);margin:9px 0 0}
+.nrd-move-note .btn{min-height:32px;padding:5px 10px;font-size:11.5px;margin-left:4px}
+.nrd-board-msg{font-size:11.5px;line-height:1.5;margin:8px 0 0;min-height:1em;color:var(--muted)}
+.nrd-board-msg.is-bad{color:var(--bad)}
+.nrd-quiet-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.nrd-quiet-times{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* ===== 6. 历史位（本批只留容器与说明，不接 notifyLog） ===== */
+.nrd-history{margin-top:2px}
+.nrd-history-box{border:1px dashed var(--line-strong);border-radius:10px;background:var(--surface-2);
+  padding:10px 11px;font-size:11.5px;line-height:1.6;color:var(--muted)}
+
+/* ===== 7. 矩阵页 6 列容器（新命名空间下做窄屏横向滚动；不改旧表规则本体） ===== */
+.nrd-matrix{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;min-width:0}
+@media (max-width:640px){
+  .nrd-matrix .nr-table{min-width:520px;font-size:11px}
+  .nrd-matrix .nr-table th,.nrd-matrix .nr-table td{padding:6px 3px}
+  .nrd-matrix .nr-table .nr-name small{display:none}
+}
+
+/* ===== 8. 移动端（≤560px）：抽屉内分区压缩 ===== */
+@media (max-width:560px){
+  .nr-drawer .dw-body{padding:6px 14px 22px}
+  .nrd-chan-grid{grid-template-columns:1fr}
+  .nr-entry{height:34px;padding:0 9px;font-size:12px}
+}
+
+/* ===== 9. 触控命中区（coarse pointer ≥40px） ===== */
+@media (pointer:coarse){
+  .nr-entry{min-height:40px;padding:0 12px}
+  .nrd-chip{min-height:40px;padding:0 12px}
+  .nrd-cred-acts .btn{min-height:40px;padding:8px 12px}
+  .nrd-move-note .btn{min-height:40px}
+  .nrd-chan-row .btn{min-height:40px;padding:6px 10px}
+}
+@media (max-width:1100px){
+  .today-layout-bar .nr-entry{flex:0 0 auto}
+}
+
+/* ===== 10. 减少动态 ===== */
+@media (prefers-reduced-motion: reduce){
+  .nr-entry,.nrd-switch .nrd-track,.nrd-switch .nrd-track::after,
+  .nrd-chip,.nrd-ch{transition:none}
+}

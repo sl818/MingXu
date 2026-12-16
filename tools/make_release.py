@@ -51,6 +51,8 @@ FIXED = [
     'assets/ui/task.css',
     # 阶段 4 批 E2：今日页布局 / 编辑态 / 天气卡样式
     'assets/ui/today.css',
+    # 阶段 4 批 F2：通知抽屉 / 12 入口 / 凭证卡 / 矩阵容器
+    'assets/ui/notify.css',
     'assets/theme-v2.css',
     # 阶段 3（v320–v331）把函数拆进模块后，这些 js 是页面运行的必要文件；
     # 旧清单只列了两个 css，按它出包 = 线上 404 → 白屏（v331 部署前查出的缺陷）。
