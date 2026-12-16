@@ -6,7 +6,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v317 + 工具链（2026-12-08）
+最后更新：v332 + 阶段 4（2026-12-16）
 
 ---
 
@@ -24,7 +24,7 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | 仓库 HEAD **v312**；线上 **v311**（2026-12-06）。v312 = 清债三修（幽灵行 / 跨年年份 / 已还口径）；v311 = 紧凑版「记一笔」不再生成；v310 = 买烟统计；v309 = 戒烟周期对比重做。线上判版本用 `tools/smoke_test.py` 或比 md5 |
+| 代码版本 | 仓库 HEAD **v332**；线上 **v332**（2026-12-13 14:27 生效）。**阶段 4 全程不 bump（`?v=332`）**，仅本地提交未上线；当前进度 11 / 13（A0/C/S/D-a/D-b/H1/H2/E1/E2/E3/F1 已放行，F2 提示词已出，G 待排）。线上判版本用 `tools/smoke_test.py` 或比 md5 |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
 | 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |
@@ -576,3 +576,19 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 | 工具（无版本号） | 12-08 | **`run_e2e.py` 脚本级并行 + 内存自适应 + 超时重试**：实测 `--full --jobs 5` 用时 **1411.3s = 23.5 分钟**（串行基线 75.4 分钟，**提速 3.2 倍**）。①**前置检查抓到一处真冲突**：固定端口 `38558` 被 `verify-breathe-page.py` 与 `verify-weight-chart.py` 共用，两脚本都在开头起服务器 → 并行必 `Address already in use`；已改 `port=0` 探测 + `srv.server_address[1]` 读回并删掉写死的死代码，实测两脚本同时启动无冲突。②**并行跑出 2 个新红并定位根因**：`test-layout.py`（`Page.click` 等不到 element stable）与 `verify-modal-mobile-2a.py` **串行单独跑均 exit=0**，5 路小规模复现也绿 → 非 CPU 争抢而是长时间高并发累积（机器总内存 7.9GB、可用仅 0.9GB）。③**对策**：新增 `_free_mem_gb()`（Windows 走 `GlobalMemoryStatusEx`、Linux 读 `/proc/meminfo`）按可用内存封顶并发（每路预留 0.9GB，实测可用 0.84GB → 封顶 2 路）；新增 `--retry` 只对「超时 / 启动失败」类假红重试一次（**断言失败不重试**）。④实现用 `ThreadPoolExecutor`（子进程 I/O 密集，无需 multiprocessing），`--jobs 1` 退化为原串行行为（**默认仍串行**）；实时打印 `[n/总数]` + `flush=True`；汇总前按「组 + 脚本名」排稳（并行完成顺序不固定，便于与基线逐项对照）。验证 `--quick --jobs 4 --retry` 绿 14 / 30.0s、`--quick` 串行绿 14 / 退出码 0 | 会话：run_e2e 并行化 |
 | 测试（无版本号） | 12-08 | **清红 16 条（31 → 15 登记）+ 修截图污染源码目录**：口径是陛下当日定的 B 方案——**只修「产品行为没变/有意变更且性质明确」的，绝不动产品代码；遇到产品设计需重新定义验证口径的停下报陛下**。**修好 10 条**（脚本跟上产品变更，`index.html`/`api.php`/`assets/` 零改动）：`verify-stats-v80`（统计五格「待办」→「未开始」，`by_label` 返回 None 致 `None + int` 抛 TypeError）·`test-merge.mjs`（v304 起 `mergeStates` 调 `notifyLogMerge`，脚本 `new Function` 未注入它 → ReferenceError；**测的是 v31 库存/v78 导入删数据/v198 记录复活三次事故的核心函数**，补抠 `notifyLogNorm`/`notifyLogLater`/`notifyLogMerge` 三个注入后 15/15）·`verify-weight-chart`（四档文案加「近」字，`7 天`→`近 7 天`）·`verify-archive`（v276 待办日志的 `task_log_add`/`task_log_list` 两个 action 没给 mock 加路由 → 前端 404 → console error 触发「无 JS 异常」断言）·`verify-algo-modal`（**断言口径本身错**：比 `bottom` 差却命名为「垂直居中」，按钮 28px vs 分段控件 38.4px、父容器 `align-items:center` 时中心对齐但 bottom 必然差 10.4px；改比中心点后实测差 0.0px）·`verify-import-keep`/`verify-delete-undo`（v313 倒数日独立成页 `data-nav="countdown"`、`.cd-item`→`.cd-card`）·`test-conflict`（任务弹窗 `modal-card`→`task-sheet`；v317 起登录会 `cloudSyncFromServer` 写一次库，rev 基线从写死 5/6/7 改为动态取，冲突合并逻辑仍验证通过）·`verify-move-modes-v179`（卡片文案「记录数据」→「含 N 项数据」，`index.html:10700` 注释写明原文案线上实测会误导）·`verify-task-comments`（**原先被我误判成「产品缺陷」，实测是脚本时序**：`task-done-toggle` 的 handler 末尾本来就有 `taskLogAdd(t.id, 'status', {from,to})`、`taskLogLoad` 也会 `refreshTaskTimeline`；原脚本固定等 700ms 不够——v308 过渡动画 → save/render/taskLogAdd → POST → GET 回读 → 重绘，四段异步串联约 1.2s，改成 `wait_for_function` 等条件最多 8s，20/20 全绿，产品代码零改动）。**删除 5 条**（「该删而非该修」，与 `verify-cloud-skins.py` 同类）：`verify-cloud-skins` + 4 个 `audit-*`（`audit-board-rail`/`audit-contrast`/`audit-details1`/`audit-v15-contrast`）——全都测 v135 已下线的「9 皮肤 × 明暗」（`SKINS = paper/slate/mono/clay/mist/forest/neu/cyber/retro`），现只剩浅/深两态；实测失败形态：board-rail 27/36（对不存在的 `[data-skin]` 取样）、details1 `IndexError`（`rows2` 为空）、v15-contrast 等 `.mobile-tab:has-text("设置")` 超时。**移出 1 条**见下条。顺带修 `e2e/verify-logo.py`：截图原来写到 `docs/images/logo-sidebar.png`（**被 git 跟踪的源码目录**），每跑一次覆写一次、`git status` 永远显示「已修改」；改输出到未跟踪的 `_shots/` 并 `git checkout` 还原图片，27/27 通过且跑完工作区干净 | 会话：清红 B 方案 |
 | 工具（无版本号） | 12-08 | **修「测试偷偷连线上站」的规则漏洞 + 清误提交产物**：①`e2e/verify-online-habits2.py` 真连 `https://todo.csl88.top/index.html` 并用测试账号 `test@sl00.top` 登录，但文件名**没有 `live-` 前缀**，逃过了 `run_e2e.py` 的过滤（该过滤只认 `fn.startswith(('live-','shot-','shots-','audit-archive'))`）→ 按铁律「连线上站永不自动跑」把它加进 `RECON_ONLY`，`--full` 脚本数 121 → 119、`--with-audit` 136 → 130。②上一个提交用 `git add -A` 把 `e2e/out-v33.ics`（`verify-ics-v33.py` 运行时写的导出文件）带进版本库，已 `git rm --cached` 并从跟踪移除，同时在 `.gitignore` 加 `e2e/out-*.ics` 兜底。**教训：提交一律 `git add <具体文件>`，不用 `-A`/`.`** | 会话：清红 B 方案 |
+| v318 | 12-10 | **阶段 2 批 1：数据函数命名空间骨架（`LB.domain` / `LB.ui`）+ SW 离线匹配修复**。阶段 2 五批不逐批 bump、批 5 统一升 v319（见 `docs/PLAN-阶段2-数据函数抽取.md`） |
+| v319 | 12-10 | **阶段 2 收尾（批 5）：版本号 7 点同步升 v319**。数据函数抽取完成（`assets/domain/domain.js`；交接见 `docs/HANDOFF-2026-12-10-阶段2-数据函数抽取.md`） |
+| v320 | 12-10 | **阶段 3 批 1：L4 地基三文件 + bind 改可写绑定**（`assets/ui/*.js` 13 个模块拆分的起点） |
+| v321 | 12-10 | **阶段 3 批 2：水 / 呼吸域搬入 `assets/ui/water.js`、`breathe.js`（36 函数）** |
+| v322 | 12-10 | **阶段 3 批 3：日历 / 周视图 / 倒数日搬入 `assets/ui/calendar.js`（16 函数）** |
+| v323 | 12-10 | **阶段 3 批 4：金钱域搬入 `assets/ui/money.js`（34 函数）+ 修 SW 版本串双 v** |
+| v324 | 12-11 | **阶段 3 批 5：健康域（用药 / 体重 / 依从率）搬入 `assets/ui/health.js`（32 函数）** |
+| v325 | 12-11 | **阶段 3 批 6：统计 + 月度回顾搬入 `assets/ui/stats.js`（14 函数）** |
+| v326 | 12-11 | **阶段 3 批 7：戒烟域搬入 `assets/ui/quit.js`（45 函数）** |
+| v327 | 12-11 | **阶段 3 批 8：任务看板域（79 函数）搬入 `assets/ui/task.js`** |
+| v328 | 12-11 | **阶段 3 批 9：习惯域（27 函数 + 节奏编辑器）搬入 `assets/ui/habit.js`** |
+| v329 | 12-12 | **阶段 3 批 10：运动域搬入 `assets/ui/move.js`** |
+| v330 | 12-12 | **阶段 3 批 11a：通知域（中心 / 日志 / 渠道 / 门禁）搬入 `assets/ui/notify.js`** |
+| v331 | 12-12 | **阶段 3 批 11b：通知域（路由矩阵 / 模板 / 计划 / 历史）搬入 `assets/ui/notify.js`**；打包清单 FIXED 补齐 15 个 js + 出包自校验；生成器口径修复（纳入 `assets/ui/*.js`、行数 `wc -l`） |
+| v332 | 12-12/13 | **阶段 3 收尾**：`habitPulse` 选择器跟上习惯卡 v2 + `siteMailLoad` 补 `render()`；台账 / 地图 / 三索引重生成；**2026-12-13 14:27 上线（线上 v332）** |
+| 阶段 4（无版本号） | 12-13→16 | **全程不 bump（`?v=332`）**：13 段流水线 `A0→C→S→D-a→D-b→H1→H2→E1→E2→E3→F1→F2→G`，**11 / 13 完成**（E3 与 F1 已放行；F2 提示词已出待开工；G 待排）。阶段成果：今日页卡片注册表 + 编辑态 + 天气卡骨架 + A2 视觉 / B2 动效；新建 `assets/ui/today.css` / `today.js` / `task.css`；通知三渠道（钉钉 / 飞书 / SCMax）后端 + 路由数据层（`api/push.php` 1495→2397、`api.php` 1664→1736；`--quick` 19 绿、`--full --jobs 1` 134 绿 / 0 红）。台账 `docs/LEDGER-阶段4.md`、统筹交接 `docs/PROMPT-阶段4-统筹接手-4.md` |
