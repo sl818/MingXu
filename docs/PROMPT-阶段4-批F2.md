@@ -260,3 +260,45 @@
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-16 16:10 生成。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-16 17:35 · 交付 1 放行，进交付 2）
+
+> 交付 1 已核：开工 HEAD `1fb7fa7`、工作区洁净、未跟踪 108；`--quick` 日志 `e2e-logs/20261216-162749` 19 份（test-notify-send 87/0）；关键事实抽查属实：`schedule.php` 早报在 :792–867（旧快照 778–833 漂移）、`task.js` `payload` :1773 起（旧 1747–1801 漂移）、`theme-v2.css:1965` flat/framed ≤1100px 隐藏 `.shell-top`、`remindItems` `open` filter :4965 仅排 done、`task-late` :4980 对所有单次逾期每天产、`viewToday` `overdueList` :6716 用 `t.due < now` 未排重复、`notifyBoardGate` :726 `bch && bch[ch] === false`（缺键放行）、`api.php:911` `lb_admin()` 在 `notify_secret_status` 内。§1.3 的 8 条不符处全部接受。**以下裁定优先于上文冲突处。**
+
+### 8.1 A–H 裁定
+
+- **A 采纳 A①（覆盖 F1 §8「三 action 一律 lb_admin」中的 status 条款）**：
+  - `notify_secret_status`（`api.php:911`）由 `lb_admin()` 改为 `lb_auth()`，**仍 GET-only**（非 GET 405），响应只 `{ok, ready, channels:{dingtalk:{configured,usable}, feishu:{…}, scmax:{…}}}` 布尔，**不含任何片段/长度/哈希**；`notify_secret_save`/`notify_secret_test` **保持 `lb_admin()` + POST + `lb_require_csrf()`** 不动。
+  - 同步改 `test-notify-secret.php`：非管理员调 status 断言 200 + 形状/无片段；**新增**非管理员调 save/test 仍 403 断言（不得删旧用例）。
+  - F2 新 py 断言：普通用户矩阵/抽屉能显示三渠道状态（只读布尔），且看不到输入/保存/清除/测试控件；管理员两种状态（`ready` 真/假、`usable` 真/假）都渲染。
+- **B 采纳集中注入 B1 + 复用 `.dw`/`openModal()`**：
+  - `notifyDrawerMountEntry(view)` 在 `render()` 写完 `#main.innerHTML` 后调用；`VIEW_TO_BOARD`：`meds→med, water→water, move→move, breathe→breathe, quit→quit, board→task, habits→habit, countdown→countdown, money→debt, config→notice, notifyroute→report, today→today`；其它视图/landing/未登录不挂。
+  - `notifyDrawerEntryHtml(board)` 统一 `data-act="notify-drawer-open"` + `data-board`；11 页注入 `.page-head` 末尾（quit 空态回退 `#main` 顶部）；今日页注入 `.today-layout-bar` 末尾（不包 `.today-cell`、不破坏 E2 零 wrapper/编辑态互斥；编辑态 `.today-col > *:not(.today-layout-bar):not(.tl-panel) button` 禁点不波及该栏）；**`shell-remind` / `.hero-nc-btn` / `heroNotifyEntryHtml` 零改动、并存**（它们开通知中心，新入口开抽屉）。
+  - 抽屉复用 `.dw` + `openModal()`（`role="dialog" aria-modal="true"` 中文 aria-label、`.dw-x`/ESC/遮罩关闭、焦点回入口）；今日页 `board='today'` 订阅区含 11 板块 chip 切换器（初选 `task`）；加载/失败中文态 + 重试；**内部状态一律不进 state**。
+  - 交付 2 必须证明入口在今日页 `todayLayout` 自定义（`.tl-grid`+`.today-cell` 包裹）与 `todayEditMode=true` 时仍可点开抽屉；quit 空态页同样有入口。
+- **C 采纳 + 数字**：新建 `assets/ui/notify.css`，`<link>` 在 `today.css`（:50）之后、`theme-v2.css`（:53）之前；SW ASSETS **30→31**、`make_release.FIXED` **34→35**；`check_shell` 预期 **SW 31 / 页面引用 21 / 必需 24 / FIXED 35**；类命名空间 `.nr-entry*`/`.nr-drawer`/`.nrd-*`；硬编码色值 **0**、无 `prefers-color-scheme`、含 `prefers-reduced-motion` + `pointer:coarse`（命中区 ≥40px）；`app.css`/`today.css`/`theme-v2.css` md5 不变；新增类在旧 CSS 碰撞计数 0。
+- **D 采纳凭证卡方案 + 硬要求**：输入 `type="password"`、`autocomplete="off"`、**任何时刻 value 为空**（不回显/不预填）；placeholder 状态文案；保存（`.btn.primary`）成功清空并刷新状态；清除走 `openConfirmPop` 二次确认后 POST `{channel,clear:true}`；测试按钮 loading + 200 脱敏 target / 502 中文脱敏 error 直显；`ready=false` 禁用输入/保存/测试并中文提示；非管理员只读 + 「凭证由管理员配置」，不得调 save/test；帮助文案含「钉钉/飞书自定义关键词填 明序」「不支持加签，建议关键词或 IP 白名单」；DOM/响应/console 无明文断言。
+- **E 采纳 `notifyEffectiveFor(it)` 镜像 `lb_notify_effective_row`**：
+  - 判定顺序：①`V.notifyRoute.global === false` → 不弹；②`notifyInQuietNow(V.notifyRoute.quiet)` 命中 → 不弹；③板块 on（模块类板块按 `isModuleOn`，其余 `row.on === false`）；④move 实例 on（`board==='move' && it.sport && 实例存在 && inst.on === false`）；⑤channels 交集（仅当 `item.channels` 为数组时交集，**`[]`=全关**；新 3 键缺键=false；渠道来源按服务端 effective_row：move 实例优先，否则板块）。
+  - `remindItems` 每条带 `board`：`med-overdue`/`med-pending`→`med`、`task-*`/`task-late`→`task`、`habit2-*`/`habit-*`→`habit`、`water`→`water`、`notice-*`→`notice`、`cd-*`→`countdown`（现无 move 条目；用合成 fixture 覆盖实例门）；**适用条目（habit/task/debt/med/countdown 对应来源）仅当原始 `channels` 为数组时带 `channels`（含 `[]`）；否则不带该键**（与服务端 `isset && is_array` 语义一致）。
+  - `notifyBrowserTpl` 用 `it.board || remindKind(it)`（`remindKind` 仅兜底保留）；`notifyPing` 保持「未加载先静默 load」；load 失败 fail-open（同旧默认行为）；`force` 采纳：只跳过「已发送去重」与 ⑤渠道勾选门，**仍受 ①②③④ 约束**。
+  - 导出 `LB.ui.notify.notifyEffectiveFor` 等供 e2e；PHP `test-notify-gates.php` 与 JS 用**同一 fixture 表**对照（global off / quiet 边界 start・end・s===e / 板块 on false / 模块关 / 实例 on false / 实例 channels browser false / item.channels=[] / 缺键默认）。
+- **F 采纳 C3 五处落地 + 口径钉死**：
+  - 单一谓词进 `assets/domain/domain.js` + PHP 镜像：`taskIsOverdue(t,d)`（非归档/非 done/非 cancelled 且 `repeat==='none'` 且有效 `due<d`）、`taskOverdueNotifyDay(t,d)`（`taskIsOverdue && addDays(due,1)===d`）、`taskFirstHitOnOrAfter(t,from)`（ICS 月度首轮对齐）；`taskHitsDay` 不改。
+  - **「逾期当天」= `due+1`（进入逾期首日）**：单次任务在 `due+1===today` 的 `notifyTime` 推一次（`schedule.php`），前端 `remindItems` 亦只在 `due+1===today` 产生 `task-late`（之后静默）；今日待办常驻 + 红色催办保留（`todayTodoItems` 已对齐；`viewToday` `overdueList` 与 `taskRow` 改用 `taskIsOverdue`——**重复任务不再进逾期组/不误标红**）。
+  - 五处：①`remindItems` 补 `status !== 'cancelled'`、重复任务提醒改用 `taskHitsDay`、`task-late` 只做 `due+1===today`；②`api/schedule.php` 待办改 PHP `taskHitsDay` 镜像（月度重复按月内 repeatDay 命中，尊重 `notify:false` 与 `notifyTime`）+ 逾期首日单条，早报 `overdue` 只计单次；③谓词；④ICS：单次逾期仍不进日历（写口径表、保留 `test-ics.php:115` 断言），月度 DTSTART 用 `taskFirstHitOnOrAfter` 对齐 repeatDay（前端 `buildICS` + `api/ics.php` 同步）；⑤`viewToday` 逾期组 + `taskRow` 共享谓词。
+  - 旧测试有意更新 + 新增断言：`test-schedule.php`（逾期不提醒→逾期首日一次/次日不推 + 月度命中）、`test-ics.php`（月度 DTSTART 首轮、逾期不进日历）、`verify-remind-v33.py`（初始条数/逾期条仅当日）；不删原用例、逐条说明。
+- **G 采纳 C4 清单 + `repeatGenAt`**：
+  - 复制：`notify`、`notifyPlan`（深拷贝 channels，经 `sanitizeNotifyPlan` 保合法 6 键，`[]` 保留）、`notifyTime`、`notifyNote`、`startTime`、`duration`、`dueTime`、`subtasks`（深拷贝、新 id、`done=false`）、`comments`（深拷贝保内容/时间/顺序、id 重新生成）、`startDate`=新 `due`；不复制/新值：`id`、`status:'todo'`、`createdAt`、`updatedAt`、`doneAt:null`、`prevStatus:''`、`repeatNextId:''`、`repeatFrom: t.id`、无 `archivedAt/deletedAt`；写 `repeatGenAt = Date.now()` 且 `updatedAt` 同值。
+  - `uncompleteRecurringTask`：下一条视为已改动若 `next.status !== 'todo'` **或** (`next.repeatGenAt && next.updatedAt > next.repeatGenAt`) → **保留**（清 `next.repeatFrom=''`、清 `t.repeatNextId=''`，不打墓碑）；否则照旧 `taskTomb(next.id,true)` + 清 `t.repeatNextId`。任务评论新增/编辑/删除路径必须更新 `t.updatedAt = Date.now()`（交付 2 先核实 :920–990，缺则补）。
+  - **`repeatGenAt` 新字段持久化证明**：交付 2 必须验证导出→导入、`normalizeState` / `mergeStates` / `repairBackup` / 云端往返均保留 `repeatGenAt`（若 normalize 有字段白名单会抹掉，须补保留或改方案并在交付 2 报告）；交付 3 加断言。深拷贝断言：改新任务 `notifyPlan.channels` 不污染旧任务。
+- **H 采纳 7 笔顺序 + 修正脚本数**：交付 1 正文写「5 py + 1 PHP」，但 §1.4 表列 **6 个新 py**（`verify-notify-drawer` / `verify-notify-entries` / `verify-notify-matrix-creds` / `verify-notify-gates` / `verify-task-overdue-v2` / `verify-task-recurring-c4`）+ 1 PHP（`e2e/test-notify-gates.php`，进 `后端单测` 组）。**按 6 py + 1 PHP = 7 新脚本计：`--quick` 19 → 20 绿；`--full --jobs 1` 终态期望 134 + 7 = 141 脚本 / 0 红 / 0 已知腐化**（若最终改数须逐条说明实际脚本名数与原因）。每笔后 `--quick` 绿；第 7 笔文档 + 预览。`docs/LEDGER-阶段4.md` 不改；不越界到 G / E3 跳过项 / F1 发送器（A① 的 `api.php:911` 一行 + `test-notify-secret.php` 权限断言更新属本批范围）。
+
+### 8.2 与交付 1 不符处之外的补充要求
+
+- 交付 2 的 `git diff` 自查须能证明：`api/push.php` 零改动（md5 或 numstat 0）、`assets/domain/domain.js` 仅新增谓词（`taskHitsDay` 原逻辑不动）、`docs/LEDGER-阶段4.md` 零改动、`db/` 零改动、未 bump（`?v=332`）。
+- 预览页 before 用 `1fb7fa7` 代码面（或明确记录实际 before 基线 SHA），after 终态；明暗 × 抽屉闭/开 × 桌面 1440/移动 390 + 矩阵 6 列 + 今日入口默认/自定义布局；单文件离线自包含（零外链、无 `http(s)://` 资源引用），体积目标 ≤6MB。
+- 造错 A–E（可选 F）全部先自证「能红」→ 复原 → 复跑绿；对应脚本见 §1.4 表。
+- 三新渠道真实发送仍为 F1 遗留（待陛下现场执行），不阻塞本批；`push_diag.php` 不做适配记遗留。
