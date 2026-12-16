@@ -6755,8 +6755,8 @@
     /* 待办列表：逾期单独成组置顶，今天到期超过 TODAY_REST_LIMIT 条折叠。
        逾期按「是否早于真正的今天」判定，补记历史某天时同样成立。 */
     const now = todayStr();
-    const overdueList = pend.filter(t => t.due && t.due < now);
-    const restList = pend.filter(t => !(t.due && t.due < now));
+    const overdueList = pend.filter(t => taskIsOverdue(t, now));
+    const restList = pend.filter(t => !taskIsOverdue(t, now));
     const taskParts = [];
     if (overdueList.length) {
       taskParts.push(
@@ -12236,15 +12236,23 @@
         ? Number(t.duration) : 15;
       let start, rrule = '';
       if (repeat === 'none') {
-        if (String(t.due) < today) return;       /* 已经逾期的由横幅去催，别塞满日历 */
+        if (String(t.due) < today) return;       /* 已经逾期的由今日待办去催，不进日历（与 api/ics.php 同口径） */
         start = new Date(dueD.getFullYear(), dueD.getMonth(), dueD.getDate(), hm[0], hm[1]);
         if (start <= now) return;
       } else {
-        start = new Date(dueD.getFullYear(), dueD.getMonth(), dueD.getDate(), hm[0], hm[1]);
-        rrule = 'FREQ=MONTHLY;BYMONTHDAY=' + clamp(Number(t.repeatDay) || dueD.getDate(), 1, 31);
-        while (start <= now) {
-          start = new Date(start.getFullYear(), start.getMonth() + 1, start.getDate(), hm[0], hm[1]);
+        /* F2 · C3：月度重复 DTSTART 对齐 repeatDay（taskFirstHitOnOrAfter，不再沿用 due 的日） */
+        let from = today;
+        start = null;
+        for (let gi = 0; gi < 60; gi++) {
+          const hit = taskFirstHitOnOrAfter(t, from);
+          if (!hit) break;
+          const hd = parseD(hit);
+          const cand = new Date(hd.getFullYear(), hd.getMonth(), hd.getDate(), hm[0], hm[1]);
+          if (cand > now) { start = cand; break; }
+          from = fmt(addDays(hd, 1));
         }
+        if (!start) return;
+        rrule = 'FREQ=MONTHLY;BYMONTHDAY=' + clamp(Number(t.repeatDay) || dueD.getDate(), 1, 31);
       }
       out.push(icsEvent('task-' + t.id, start, new Date(start.getTime() + durMin * 60000),
         '📌 ' + String(t.title || '待办'), t.note || '', rrule));

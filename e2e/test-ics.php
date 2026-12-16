@@ -113,6 +113,40 @@ chk('待办：5 条（月重复 ×3 + 未来单次 + 时间块）',
 chk('已完成的不进日历', strpos($text, '已完成') === false);
 chk('已取消的不进日历（与推送同口径，别只排除 done）', strpos($text, '已取消任务') === false);
 chk('逾期的单次任务不进日历', strpos($text, '逾期任务') === false);
+
+/* F2 · C3：月度重复 DTSTART 对齐 repeatDay（t1 due 25/rd25 07:30 今天已过 → 11-25；
+   t2 due 25/rd20 → 11-20；t3 due 25/rd1 → 11-01），且单次逾期仍不进日历 */
+$vev = static function (string $text, string $uid): string {
+    $pos = strpos($text, 'UID:' . $uid);
+    if ($pos === false) {
+        return '';
+    }
+    $s = strrpos(substr($text, 0, $pos), 'BEGIN:VEVENT');
+    $e = strpos($text, 'END:VEVENT', $pos);
+    return ($s !== false && $e !== false) ? substr($text, $s, $e - $s) : '';
+};
+$b1 = $vev($text, 'task-t1');
+$b2 = $vev($text, 'task-t2');
+$b3 = $vev($text, 'task-t3');
+chk('月度首轮 t1（repeatDay=25，今日时刻已过）DTSTART=20261125T073000',
+    strpos($b1, 'DTSTART;TZID=Asia/Shanghai:20261125T073000') !== false, substr($b1, 0, 160));
+chk('月度首轮 t2（repeatDay=20 ≠ due 日）DTSTART 对齐 20261120T180000',
+    strpos($b2, 'DTSTART;TZID=Asia/Shanghai:20261120T180000') !== false, substr($b2, 0, 160));
+chk('月度首轮 t3（repeatDay=1）DTSTART 对齐 20261101T103000',
+    strpos($b3, 'DTSTART;TZID=Asia/Shanghai:20261101T103000') !== false, substr($b3, 0, 160));
+chk('年度/月度谓词：taskHitsDay / overdue（PHP 镜像）',
+    lb_task_hits_day(['id' => 'x', 'status' => 'todo', 'due' => '2026-09-28', 'repeat' => 'monthly', 'repeatDay' => 29], '2026-10-29') === true
+    && lb_task_hits_day(['id' => 'x', 'status' => 'todo', 'due' => '2026-09-28', 'repeat' => 'monthly', 'repeatDay' => 28], '2026-10-29') === false);
+chk('F2 逾期谓词：单次 due+1 才成立、重复/取消不成立',
+    lb_task_is_overdue(['status' => 'todo', 'due' => '2026-10-24'], '2026-10-25') === true
+    && lb_task_overdue_notify_day(['status' => 'todo', 'due' => '2026-10-24'], '2026-10-25') === true
+    && lb_task_overdue_notify_day(['status' => 'todo', 'due' => '2026-10-24'], '2026-10-26') === false
+    && lb_task_is_overdue(['status' => 'cancelled', 'due' => '2026-10-24'], '2026-10-25') === false
+    && lb_task_is_overdue(['status' => 'todo', 'due' => '2026-10-20', 'repeat' => 'monthly', 'repeatDay' => 24], '2026-10-25') === false);
+chk('F2 首个命中日：单次未来 due / 过去空；月度对齐 repeatDay',
+    lb_task_first_hit_on_or_after(['status' => 'todo', 'due' => '2026-10-28'], '2026-10-25') === '2026-10-28'
+    && lb_task_first_hit_on_or_after(['status' => 'todo', 'due' => '2026-10-20'], '2026-10-25') === ''
+    && lb_task_first_hit_on_or_after(['status' => 'todo', 'due' => '2026-10-25', 'repeat' => 'monthly', 'repeatDay' => 20], '2026-10-25') === '2026-11-20');
 /* 时间块：日历按「开始时间」画，不是通知时间；长度按 duration，不是固定 15 分钟 */
 $ev8 = '';
 if (preg_match('/BEGIN:VEVENT.*?项目评审会.*?END:VEVENT/s', $text, $mm8)) {

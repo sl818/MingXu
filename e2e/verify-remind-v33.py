@@ -43,6 +43,11 @@ board['data']['tasks'].append({
 for h in board['data']['habits']:
     if h['id'] == 'h_plan':
         h['suggestTime'] = '09:00'
+# F2 · C3：逾期提醒只在 due+1（进入逾期首日）当天出现一次。
+# o1 设为 2026-10-24 → 今天(10-25) 正好 due+1，仍进提醒条；o2 保持 2026-10-23（due+2）→ 今天不再重复提醒。
+for t in board['data']['tasks']:
+    if t and t.get('id') == 'o1':
+        t['due'] = '2026-10-24'
 
 STUB = """
 window.__notes = [];
@@ -117,9 +122,12 @@ with sync_playwright() as p:
     # 反向验证：把两件逾期任务勾掉，逾期那一条应自己消失
     late_btn = pg.locator('[data-act="task-toggle"][data-id="o1"]')
     chk('逾期任务出现在今日页（可直接勾选）', late_btn.count() >= 1, 'count=%d' % late_btn.count())
-    late_btn.first.click()
-    pg.wait_for_timeout(400)
+    # F2：o2 due=2026-10-23（今天 due+2）不属于「逾期首日」，勾掉它不改变提醒条（仍 6 条）
     pg.locator('[data-act="task-toggle"][data-id="o2"]').first.click()
+    pg.wait_for_timeout(1200)
+    chk('F2：勾掉 due+2 的旧逾期任务，提醒条仍为 6 条（不重复提醒）',
+        total() == 6, ' | '.join(items()))
+    late_btn.first.click()
     # 勾选任务 → save() 防抖 + render + 横幅重算，是一串异步。
     # 固定等 600ms 在机器忙时不够（实测间歇性拿到还没重算的 6 条）。
     # 本脚本装了假时钟，**不能用 wait_for_function**（rAF 被接管，等条件必超时），
@@ -129,7 +137,7 @@ with sync_playwright() as p:
         if total() == 5:
             break
         pg.wait_for_timeout(200)
-    chk('完成逾期任务后降到 5 条', total() == 5, ' | '.join(items()))
+    chk('完成 due+1 首日逾期任务后降到 5 条', total() == 5, ' | '.join(items()))
 
     # 习惯打卡后，习惯那条也应该消失（打卡按钮在今日页的习惯卡里）
     # 目标 1 次的习惯卡渲染的是 habit-ok；用精确选择器，避免前缀匹配点到编辑/撤销

@@ -163,6 +163,98 @@ function lb_ics_is_date($v): bool
     return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
 }
 
+/* ===== 阶段 4 批 F2 · C3 单一任务谓词（PHP 镜像 assets/domain/domain.js; 五处对齐） ===== */
+
+function lb_task_repeat_norm(array $t): string
+{
+    return ((string)($t['repeat'] ?? '')) === 'monthly' ? 'monthly' : 'none';
+}
+
+/** 非归档 / 非 done / 非 cancelled、单次任务（repeat=none）、有效 due < d */
+function lb_task_is_overdue(array $t, string $d): bool
+{
+    if (!empty($t['archivedAt'])) {
+        return false;
+    }
+    $st = (string)($t['status'] ?? '');
+    if ($st === 'done' || $st === 'cancelled') {
+        return false;
+    }
+    if (lb_task_repeat_norm($t) !== 'none') {
+        return false;
+    }
+    $due = (string)($t['due'] ?? '');
+    return lb_ics_is_date($due) && $due < $d;
+}
+
+/** 逾期通知日 = 进入逾期首日（due + 1 天），之后静默 */
+function lb_task_overdue_notify_day(array $t, string $d): bool
+{
+    if (!lb_task_is_overdue($t, $d)) {
+        return false;
+    }
+    $due = (string)($t['due'] ?? '');
+    return date('Y-m-d', strtotime($due . ' +1 day')) === $d;
+}
+
+/** 任务是否命中某天：单次 due === ds；每月重复 ds >= due 且日 = min(repeatDay, 当月最后一天) */
+function lb_task_hits_day(array $t, string $ds): bool
+{
+    if (empty($t) || !empty($t['archivedAt'])) {
+        return false;
+    }
+    $st = (string)($t['status'] ?? '');
+    if ($st === 'done' || $st === 'cancelled') {
+        return false;
+    }
+    $due = (string)($t['due'] ?? '');
+    if (lb_task_repeat_norm($t) === 'none') {
+        return $due === $ds;
+    }
+    if (!lb_ics_is_date($due) || $ds < $due) {
+        return false;
+    }
+    $md = max(1, min(31, (int)($t['repeatDay'] ?? 1)));
+    $ym = substr($ds, 0, 7);
+    $last = (int)date('t', strtotime($ym . '-01'));
+    return (int)substr($ds, 8, 2) === min($md, $last);
+}
+
+/** 第一个 >= from 的命中日（ICS 月度 DTSTART 对齐 repeatDay 用；单次仅 due 本身） */
+function lb_task_first_hit_on_or_after(array $t, string $from): string
+{
+    if (empty($t) || !empty($t['archivedAt'])) {
+        return '';
+    }
+    $st = (string)($t['status'] ?? '');
+    if ($st === 'done' || $st === 'cancelled') {
+        return '';
+    }
+    $fromD = lb_ics_is_date($from) ? $from : date('Y-m-d');
+    $due = (string)($t['due'] ?? '');
+    if (!lb_ics_is_date($due)) {
+        return '';
+    }
+    if (lb_task_repeat_norm($t) === 'none') {
+        return $due >= $fromD ? $due : '';
+    }
+    $floor = $due > $fromD ? $due : $fromD;
+    $md = max(1, min(31, (int)($t['repeatDay'] ?? 1)));
+    $y = (int)substr($floor, 0, 4);
+    $m = (int)substr($floor, 5, 2);
+    for ($i = 0; $i < 14; $i++) {
+        $ts = strtotime(sprintf('%04d-%02d-01', $y, $m + $i));
+        $mm = (int)date('n', $ts);
+        $yy = (int)date('Y', $ts);
+        $last = (int)date('t', $ts);
+        $cand = sprintf('%04d-%02d-%02d', $yy, $mm, min($md, $last));
+        if ($cand >= $floor && $cand >= $due) {
+            return $cand;
+        }
+    }
+    return '';
+}
+
 function lb_ics_day(string $date): DateTimeImmutable
 {
     $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date, lb_ics_tz());
@@ -427,7 +519,7 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
         }
         $due = (string)$t['due'];
         $dueDate = lb_ics_day($due);
-        $repeat = (($t['repeat'] ?? 'none') === 'monthly') ? 'monthly' : 'none';
+        $repeat = lb_task_repeat_norm($t);
         $title = (string)($t['title'] ?? '待办');
         $note = (string)($t['note'] ?? '');
 
@@ -445,7 +537,7 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
 
         if ($repeat === 'none') {
             if ($due < $today) {
-                continue;   // 逾期的交给页内提醒，别塞满日历
+                continue;   // 单次逾期仍不进日历（交给今日待办催办 + 逾期首日一次通知）
             }
             $start = $dueDate->setTime($hh, $mm);
             if ($start <= $now) {
@@ -453,16 +545,28 @@ function lb_ics_build(array $state, ?DateTimeImmutable $now = null): array
             }
             $rrule = '';
         } else {
-            $start = $dueDate->setTime($hh, $mm);
+            /* F2 · C3：月度重复 DTSTART 用 taskFirstHitOnOrAfter 对齐 repeatDay（不再沿用 due 的日） */
+            $start = null;
+            $fromD = $today;
+            for ($gi = 0; $gi < 60; $gi++) {
+                $hit = lb_task_first_hit_on_or_after($t, $fromD);
+                if ($hit === '') {
+                    break;
+                }
+                $cand = lb_ics_day($hit)->setTime($hh, $mm);
+                if ($cand > $now) {
+                    $start = $cand;
+                    break;
+                }
+                $fromD = (new DateTimeImmutable($hit, lb_ics_tz()))->modify('+1 day')->format('Y-m-d');
+            }
+            if ($start === null) {
+                continue;
+            }
             $dom = isset($t['repeatDay']) && is_numeric($t['repeatDay'])
                 ? (int)$t['repeatDay'] : (int)$dueDate->format('j');
             $dom = max(1, min(31, $dom));
             $rrule = 'FREQ=MONTHLY;BYMONTHDAY=' . $dom;
-            $guard = 0;
-            while ($start <= $now && $guard < 400) {
-                $start = $start->modify('+1 month');
-                $guard++;
-            }
         }
         $out[] = lb_ics_event(
             'task-' . (string)($t['id'] ?? ''),

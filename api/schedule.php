@@ -14,7 +14,8 @@
  * 过滤条件对齐前端 index.html：
  *   medActiveOn()  备用药跳过、非 active 跳过、startDate 之前跳过、
  *                  只有 courseType=short 才看 endDate
- *   pendingTasks() 已归档 / done / cancelled 跳过；只有 due 正好是今天才提醒
+ *   pendingTasks() 已归档 / done / cancelled 跳过；单次 due === 今天、月度重复按 repeatDay 命中
+ *                  （F2 · C3：taskHitsDay 同口径）；单次逾期只在 due+1 当天推一次
  *   activeHabits() optional / 已归档 / 用药类习惯 跳过
  */
 
@@ -178,8 +179,11 @@ function lb_schedule_day(array $state, string $date): array
         if (!lb_ics_is_date($t['due'] ?? '')) {
             continue;
         }
-        /* 只提醒「今天到期」的。逾期的不按点提醒，否则过了三天还在响 */
-        if ((string)$t['due'] !== $date) {
+        /* F2 · C3：单次任务 due===今天；月度重复按 taskHitsDay 镜像（repeatDay 命中）；
+           逾期单次任务只在 due+1（进入逾期首日）提醒一次，之后静默 */
+        $isDueDay = lb_task_hits_day($t, $date);
+        $isOverdueFirst = lb_task_overdue_notify_day($t, $date);
+        if (!$isDueDay && !$isOverdueFirst) {
             continue;
         }
         /* 通知开关：默认开，显式关掉才不提醒 */
@@ -213,7 +217,7 @@ function lb_schedule_day(array $state, string $date): array
                 $slotLabel .= '–' . sprintf('%02d:%02d', intdiv($endMin, 60) % 24, $endMin % 60);
             }
         }
-        $body = $title . ($slotLabel !== '' ? "\n" . $slotLabel : '')
+        $body = $title . ($isOverdueFirst ? "\n已逾期" : '') . ($slotLabel !== '' ? "\n" . $slotLabel : '')
             . ($note !== '' ? "\n" . $note : '')
             . ($notifyNote !== '' ? "\n" . $notifyNote : '');
         /* v295：模板变量 {子任务进度} 用。空标题的子任务不计（与前端清洗同口径） */
@@ -816,7 +820,8 @@ function lb_schedule_reports(array $state, string $date, ?array $times = null): 
         }
         /* 未完成 */
         $total++;
-        if ($due !== '' && $due < $date) {
+        /* F2 · C3：早报逾期只计单次任务（重复任务 due 是本轮起点，不算逾期） */
+        if (lb_task_is_overdue($t, $date)) {
             $overdue++;
         }
         if ($due === $tomorrowDate) {

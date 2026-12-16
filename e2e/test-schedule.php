@@ -118,8 +118,31 @@ chk('正文带上备注', strpos($plan[0]['body'], '别忘了') !== false);
 
 $overdue = $once;
 $overdue['due'] = '2026-10-27';
-chk('逾期任务不按点提醒（否则会天天响）',
+chk('逾期超过首日（due+2）不再提醒（之后静默）',
     count(lb_schedule_day(['tasks' => [$overdue]], D)) === 0);
+
+/* F2 · C3：逾期只在 due+1（进入逾期首日）当天推一次 */
+$overdueFirst = $once;
+$overdueFirst['due'] = '2026-10-28';   // D=2026-10-29 = due+1
+$ofPlan = lb_schedule_day(['tasks' => [$overdueFirst]], D);
+chk('逾期首日 due+1 提醒一次', has($ofPlan, '09:00 task:t1') && count($ofPlan) === 1,
+    implode(' | ', times($ofPlan)));
+chk('逾期首日正文标明已逾期', $ofPlan && strpos($ofPlan[0]['body'], '已逾期') !== false,
+    $ofPlan ? $ofPlan[0]['body'] : '');
+chk('逾期次日不再提醒', count(lb_schedule_day(['tasks' => [$overdueFirst]], '2026-10-30')) === 0);
+$overdueRepeat = $overdue;
+$overdueRepeat['repeat'] = 'monthly';
+$overdueRepeat['repeatDay'] = 1;
+chk('重复任务不按逾期首日提醒', count(lb_schedule_day(['tasks' => [$overdueRepeat]], D)) === 0);
+
+/* F2 · C3：月度重复按 repeatDay 命中（due 停在过去也算本期挂着） */
+$mHit = ['id' => 'tm', 'title' => '月度复盘', 'status' => 'todo', 'due' => '2026-09-28',
+    'repeat' => 'monthly', 'repeatTime' => '20:00', 'notifyTime' => '09:00', 'repeatDay' => 29];
+$mPlan = lb_schedule_day(['tasks' => [$mHit]], D);
+chk('月度重复：repeatDay 命中当月 29 日', has($mPlan, '09:00 task:tm'), implode(' | ', times($mPlan)));
+$mMiss = $mHit;
+$mMiss['repeatDay'] = 28;
+chk('月度重复：非命中日不提醒', count(lb_schedule_day(['tasks' => [$mMiss]], D)) === 0);
 
 $tomorrow = $once;
 $tomorrow['due'] = '2026-10-30';
@@ -232,6 +255,12 @@ chk('早报统计未完成 3 项', $morning && strpos($morning['body'], '未完�
     $morning['body']);
 chk('早报统计逾期 1 项', $morning && strpos($morning['body'], '已逾期 1 项') !== false,
     $morning['body']);
+$repRep = $find(lb_schedule_reports(['tasks' => [[
+    'id' => 'rm', 'title' => '月度复盘', 'status' => 'todo', 'due' => '2026-10-20',
+    'tag' => '工作', 'repeat' => 'monthly', 'repeatDay' => 25,
+]]], D), 'morning');
+chk('F2：早报逾期只计单次任务（月度重复 due 过时不计数）',
+    $repRep && strpos($repRep['body'], '已逾期') === false, $repRep ? $repRep['body'] : '');
 chk('早报按 tag 分组', $morning
     && strpos($morning['body'], '工作 1 项') !== false
     && strpos($morning['body'], '生活 2 项') !== false, $morning['body']);

@@ -116,7 +116,7 @@
   }
 
   function taskRow(t, d) {
-    const overdue = t.status !== 'done' && t.due && t.due < d;
+    const overdue = LB.domain.taskIsOverdue(t, d);
     const tagColor = TAGS[t.tag] || TAGS['其他'];
     const repeat = taskRepeatLabel(t);
     return '<div class="task-row ' + (t.status === 'done' ? 'done' : '') + '">' +
@@ -257,7 +257,7 @@
     let label = '', cls = '';
     if (t.due === today) { label = '今天'; cls = 'today'; }
     else if (t.due === fmt(addDays(new Date(), 1))) { label = '明天'; }
-    else if (t.due < today && t.status !== 'done' && t.status !== 'cancelled') {
+    else if (LB.domain.taskIsOverdue(t, today)) {
       const diff = Math.round((parseD(today) - d) / 86400000);
       label = '逾期 ' + diff + ' 天'; cls = 'over';
     } else {
@@ -268,7 +268,7 @@
   }
 
   function taskCard(t) {
-    const overdue = t.status !== 'done' && t.status !== 'cancelled' && t.due && t.due < todayStr();
+    const overdue = LB.domain.taskIsOverdue(t, todayStr());
     const tagColor = TAGS[t.tag] || TAGS['其他'];
     const prio = PRIO[t.priority] || PRIO['中等'];
     const cancelled = t.status === 'cancelled';
