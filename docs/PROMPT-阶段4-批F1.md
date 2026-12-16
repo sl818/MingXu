@@ -280,3 +280,29 @@
 - 判据 1–9 与造错 A–E 按 §1.4 执行；造错样本先自证能红。
 - 本裁定追加红线：三 action 必须 `lb_admin()`；status 响应不含任何凭证片段/长度/哈希；`notify_secret_test` 不写 `push_log`/`push_sent`；`lb_notify_instances_norm` 新 3 键缺键=false、旧 3 键规则不动。
 - 不写 `docs/LEDGER-阶段4.md`；不 bump、不出包、不推送、不部署；凭证零入仓/入日志。
+
+---
+
+## 9. 统筹裁定（2026-12-16 15:45 · 交付 3 · **F1 放行结项**）
+
+> 独立复核：HEAD `af18f24`；五笔 `b2ab105` → `482a3a6` → `d53b300` → `b62c894` → `af18f24`；已跟踪零改动、未跟踪 108；`a79f569..HEAD` = 24 文件 **+2,380 / −112**（与自报一致）；`--quick` 独立复跑 **19 / 0 / 0**（72.5s，退出码 0，日志 `e2e-logs/20261216-154143`）；全量日志 `e2e-logs/20261216-142310` 134 份、`verify-task-drawer` 59/0、`verify-batch4` Traceback 为既有 socketserver 噪声（20/20）；静态三件全过（SW 30 / 引用 20 / 必需 23 / FIXED 34；缺 handler 0；锚点通过）。抽查代码与裁定一致：三 action 均 `lb_admin()`（status GET 非 GET→405、save/test POST+CSRF，`api.php:907/920/941`）；`lb_notify_channels()` 5 项序；`lb_notify_boards()` 11×6 新键全 false；`instances_norm` 旧 3 键缺键=true / 新 3 键缺键=false；tick 选人 `^notify_prefs_\d+$` + `OR u.id IN`；`notify_rate_*` 三键；`lb_push_http` 追加 `headers`；`push.php` 无 `getenv/$_ENV/$_SERVER` 读取；`secret_box.php`/`schedule.php`/`ics.php`/`db/`/`service-worker.js` 零改动；`index.html` 仅 17 行数据常量（无 DOM）。
+
+### 9.1 验收结论
+
+- 判据 1–9 全部通过：send 87/0、secret 39/0、newch 39/0、tick-newch 32/0、prefs 98/0；旧单测 push 28/0、push-tick 63/0、notify-channel 27/0、habit-notify 111/0。
+- 造错 A-1 / A-2 / B-1 / B-2 / C-1 / C-2 / D-1 / D-2 / E 全部「红 → 复原 → 绿」证据齐全。
+- 闸门：`--quick` **19 绿**（4 个新单测进 `后端单测` 组）；`--full --jobs 1` **134 脚本 = 134 绿 / 0 红 / 0 已知腐化**，4,129.5s，退出码 0（日志 `20261216-142310`）。
+- 范围：未越界到 F2 UI；`docs/LEDGER-阶段4.md` 未改；未 bump（`?v=332`）；未出包/未推送/未部署；凭证零入仓。
+
+### 9.2 遗留（不阻塞）
+
+1. **三渠道真实发送待陛下现场执行**（本机无凭证）：`printf '%s' "$SECRET" | <PHP> tools/push_test.php --channel dingtalk|feishu|scmax --secret-stdin`（可先加 `--check` 只验格式）；输出仅脱敏目标/结果/耗时。
+2. F2 未做：凭证配置/测试 UI、矩阵列（`NOTIFY_CHANNELS` 6 项）、`notifyChannelState/Ready` 新渠道分支、`MOVE_CHANS` 与各模块 UI 渠道列表、历史/标签中文名、`push_diag.php` 只读适配、11 入口接线。
+3. `notify_rate_*` 为固定分钟窗 + 北京时间自然日窗（本地前置保护，非滚动 24h）；免费版 5 条/日等服务侧额度以服务端返回为准。
+4. 已修：`tools/push_test.php` 原缺 `LIFEBOARD_API` 定义导致 CLI 静默退出，笔 2 补 `define('LIFEBOARD_API', 1)`。
+5. 既有遗留照记（通知中心 701–1100px 无入口、E3 跳过三项、39 条 CSS 阻塞等）。
+
+### 9.3 下一步
+
+- 进度 **11 / 13**；剩余 **F2**（抽屉 12 入口接线 + 凭证/矩阵 UI）→ **G**（迁移机制）。
+- F2 是新的一批：**请陛下开新对话**；F2 提示词等陛下说「写」再出（将带本批接口契约：`notify_secret_status/save/test` 形状、`NOTIFY_CHANNELS` 6 列、`notifyChannelState` 三分支、`—— 明序` 关键词提示、11 入口清单、不破坏默认零请求）。
