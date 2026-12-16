@@ -901,6 +901,78 @@ try {
             lb_json(['ok' => true, 'to' => $to]);
             break;
 
+        /* ---------- 新通知渠道凭证（阶段 4 · F1）：站点级三键，管理员可配 ----------
+           status 只回布尔（configured / usable），save 不回显，test 失败原因脱敏；
+           三个 action 一律 lb_admin()（站点级凭证影响全站）；save/test 加 POST + CSRF。 */
+        case 'notify_secret_status':
+            if ($method !== 'GET') {
+                lb_fail('请使用 GET', 405, 'method_not_allowed');
+            }
+            lb_admin();
+            $secSt = lb_notify_secret_status(lb_db());
+            lb_json([
+                'ok' => true,
+                'ready' => $secSt['ready'],
+                'channels' => $secSt['channels'],
+            ]);
+            break;
+
+        case 'notify_secret_save':
+            lb_require_post();
+            lb_admin();
+            lb_require_csrf();
+            $secIn = lb_body();
+            $secCh = (string)($secIn['channel'] ?? '');
+            if (!in_array($secCh, lb_notify_channel_ids(), true)) {
+                lb_fail('未知的通知渠道', 400, 'bad_channel');
+            }
+            $secRes = lb_notify_secret_apply(lb_db(), $secCh, $secIn);
+            if (!$secRes['ok']) {
+                lb_fail($secRes['error'], 400, 'secret_save_failed');
+            }
+            $secSt = lb_notify_secret_status(lb_db());
+            lb_json([
+                'ok' => true,
+                'ready' => $secSt['ready'],
+                'channels' => $secSt['channels'],
+            ]);
+            break;
+
+        case 'notify_secret_test':
+            lb_require_post();
+            lb_admin();
+            lb_require_csrf();
+            $secIn = lb_body();
+            $secCh = (string)($secIn['channel'] ?? '');
+            if (!in_array($secCh, lb_notify_channel_ids(), true)) {
+                lb_fail('未知的通知渠道', 400, 'bad_channel');
+            }
+            $secErr = '';
+            $secPlain = lb_notify_secret_get(lb_db(), $secCh, $secErr);
+            if ($secPlain === '') {
+                lb_fail($secErr !== '' ? $secErr : '该渠道尚未配置凭证', 400, 'secret_missing');
+            }
+            $secNow = new DateTimeImmutable('now', lb_ics_tz());
+            $secText = '明序 · 凭证测试' . "\n"
+                . '发送时间：' . $secNow->format('Y-m-d H:i:s') . "\n"
+                . '收到这条消息说明该渠道凭证可用。';
+            $secWhy = '';
+            $secOk = lb_notify_dispatch($secCh, $secPlain, $secText, $secWhy);
+            if (!$secOk) {
+                lb_fail(
+                    '没发出去：' . lb_notify_redact($secWhy, [$secPlain]),
+                    502,
+                    'notify_test_failed'
+                );
+            }
+            /* 成功只回脱敏后的目标，不回凭证；本接口不写 push_log / push_sent */
+            lb_json([
+                'ok' => true,
+                'channel' => $secCh,
+                'target' => lb_notify_target_masked($secCh, $secPlain),
+            ]);
+            break;
+
         /* ===== 站点邮件（管理员配置，只用于注册确认与找回密码）===== */
         case 'site_mail_status':
             lb_admin();

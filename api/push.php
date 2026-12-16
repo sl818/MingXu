@@ -740,6 +740,171 @@ function lb_notify_channel_send(
     return lb_notify_dispatch($channel, $secret, $text, $why, $http, $sleep);
 }
 
+/* ===== 新渠道凭证（站点级三键，app_settings 存 AES-256-GCM 密文） =====
+   键：notify_secret_dingtalk / notify_secret_feishu / notify_secret_scmax。
+   只经 lb_secret_encrypt / lb_secret_decrypt（api/secret_box.php），不读环境变量、
+   不读 config.php；不新增表。错误文案不回显任何凭证片段/长度/哈希。 */
+
+function lb_notify_secret_key_name(string $channel): string
+{
+    $map = [
+        'dingtalk' => 'notify_secret_dingtalk',
+        'feishu' => 'notify_secret_feishu',
+        'scmax' => 'notify_secret_scmax',
+    ];
+    return $map[$channel] ?? '';
+}
+
+/** app_settings 键值写/删（driver-aware upsert，sqlite 单测也能跑） */
+function lb_notify_app_set(PDO $pdo, string $key, ?string $value): bool
+{
+    try {
+        if ($value === null) {
+            $pdo->prepare('DELETE FROM app_settings WHERE k = ?')->execute([$key]);
+            return true;
+        }
+        $sql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+            ? 'INSERT INTO app_settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v'
+            : 'INSERT INTO app_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)';
+        $pdo->prepare($sql)->execute([$key, $value]);
+        return true;
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+/**
+ * 读凭证明文。返回空串时 $err 给中文原因；$configured 表示库里是否存有密文。
+ * 加密组件不可用 / 密文解不开均 fail-closed（返回空串 + 原因），绝不回退到明文当密文用。
+ */
+function lb_notify_secret_get(PDO $pdo, string $channel, ?string &$err = null, ?bool &$configured = null): string
+{
+    $err = '';
+    $configured = false;
+    $key = lb_notify_secret_key_name($channel);
+    if ($key === '') {
+        $err = '未知的通知渠道';
+        return '';
+    }
+    $enc = '';
+    try {
+        $st = $pdo->prepare('SELECT v FROM app_settings WHERE k = ? LIMIT 1');
+        $st->execute([$key]);
+        $enc = (string)$st->fetchColumn();
+    } catch (PDOException $e) {
+        $enc = '';
+    }
+    if ($enc === '') {
+        $err = lb_notify_channel_cn($channel) . '未配置：请管理员在配置页填写凭证';
+        return '';
+    }
+    $configured = true;
+    if (!function_exists('lb_secret_ready') || !function_exists('lb_secret_decrypt') || !lb_secret_ready()) {
+        $err = '加密组件不可用，无法读取凭证';
+        return '';
+    }
+    $plain = lb_secret_decrypt($enc);
+    if ($plain === '') {
+        $err = '凭证无法解密（加密密钥可能已更换），请重新填写';
+        return '';
+    }
+    return $plain;
+}
+
+/** 三渠道状态（只回布尔：configured / usable，不含任何凭证片段/长度/哈希） */
+function lb_notify_secret_status(PDO $pdo): array
+{
+    $ready = function_exists('lb_secret_ready') && lb_secret_ready();
+    $channels = [];
+    foreach (lb_notify_channel_ids() as $ch) {
+        $err = '';
+        $conf = false;
+        $plain = lb_notify_secret_get($pdo, $ch, $err, $conf);
+        $channels[$ch] = ['configured' => $conf, 'usable' => ($conf && $ready && $plain !== '')];
+    }
+    return ['ready' => $ready, 'channels' => $channels];
+}
+
+/** 保存一条凭证（校验 → 加密 → 落库）。 */
+function lb_notify_secret_set(PDO $pdo, string $channel, string $value): array
+{
+    $key = lb_notify_secret_key_name($channel);
+    if ($key === '') {
+        return ['ok' => false, 'error' => '未知的通知渠道'];
+    }
+    $chk = lb_notify_secret_check($channel, $value);
+    if (!$chk['ok']) {
+        return ['ok' => false, 'error' => $chk['error']];
+    }
+    if (!function_exists('lb_secret_ready') || !function_exists('lb_secret_encrypt') || !lb_secret_ready()) {
+        return ['ok' => false, 'error' => '加密组件不可用，无法保存凭证'];
+    }
+    $enc = lb_secret_encrypt(trim($value));
+    if ($enc === '') {
+        return ['ok' => false, 'error' => '凭证加密失败，配置未保存'];
+    }
+    if (!lb_notify_app_set($pdo, $key, $enc)) {
+        return ['ok' => false, 'error' => '保存失败，请稍后再试'];
+    }
+    return ['ok' => true, 'error' => ''];
+}
+
+/** 清除一条凭证（删键）。 */
+function lb_notify_secret_clear(PDO $pdo, string $channel): array
+{
+    $key = lb_notify_secret_key_name($channel);
+    if ($key === '') {
+        return ['ok' => false, 'error' => '未知的通知渠道'];
+    }
+    if (!lb_notify_app_set($pdo, $key, null)) {
+        return ['ok' => false, 'error' => '清除失败，请稍后再试'];
+    }
+    return ['ok' => true, 'error' => ''];
+}
+
+/**
+ * 保存接口的语义层（供 API 与单测共用）：
+ *   value 非空 → 校验+加密落库；clear:true → 删键；两者同传 → 400；
+ *   value 空/缺且无 clear → 保留原值（成功、不写库）。
+ */
+function lb_notify_secret_apply(PDO $pdo, string $channel, array $in): array
+{
+    if (!in_array($channel, lb_notify_channel_ids(), true)) {
+        return ['ok' => false, 'error' => '未知的通知渠道'];
+    }
+    $valueRaw = array_key_exists('value', $in) ? trim((string)$in['value']) : '';
+    $hasValue = $valueRaw !== '';
+    $clear = !empty($in['clear']);
+    if ($hasValue && $clear) {
+        return ['ok' => false, 'error' => '不能同时填写凭证和清除'];
+    }
+    if ($clear) {
+        return lb_notify_secret_clear($pdo, $channel);
+    }
+    if ($hasValue) {
+        return lb_notify_secret_set($pdo, $channel, $valueRaw);
+    }
+    return ['ok' => true, 'error' => ''];
+}
+
+/**
+ * 给 lb_push_tick_run 的统一发送器：签名 ($row, $text, &$why)。
+ * 凭证从 app_settings 解密取；限流在 tick 里先扣（见 lb_push_tick_run），这里只查凭证 + 发。
+ */
+function lb_notify_channel_sender(PDO $pdo, string $channel, ?callable $http = null, ?callable $sleep = null): callable
+{
+    return function (array $row, string $text, ?string &$why) use ($pdo, $channel, $http, $sleep) {
+        $why = '';
+        $err = '';
+        $secret = lb_notify_secret_get($pdo, $channel, $err);
+        if ($secret === '') {
+            $why = $err !== '' ? $err : '凭证未配置';
+            return false;
+        }
+        return lb_notify_dispatch($channel, $secret, $text, $why, $http, $sleep);
+    };
+}
+
 /**
  * 检测 push_sent 有没有 content 列。
  * 旧库没跑迁移时不写正文就好，绝不能因为一个可选列让整轮推送崩掉——
