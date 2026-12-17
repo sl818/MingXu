@@ -256,3 +256,61 @@
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-17 12:50 生成（G1）。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-17 13:16 · G1 交付 1 放行；**G1 拆为 G1a / G1b**，先做 G1a）
+
+> 交付 1 已核：开工 HEAD `5051ba1`、tracked 空、未跟踪折叠 108（文件级 560）；`--quick` 20 绿（日志 `e2e-logs/20261217-130747/`，解释器路径与提示词一致）；独立复核 **12 表共 82 列**（与交付 1 列签名一致，`users` 12 / `boards` 4 / `board_revisions` 6 / `push_sent` 7 / `push_log` 10 / `user_mail_config` 13 / `app_settings` 2 / `login_attempts` 4 / `register_attempts` 3 / `email_codes` 8 / `password_resets` 6 / `task_logs` 7）；历史 10 文件产物 vs `schema.sql` 对照 0 缺失；实测切分（行注释分号 2 条、块注释 1 条、字符串内分号 3 条会切坏 → 支持「新写切分器、不动安装器」）；`db_is_empty` :97–101、`create_tables` :103–117、`push_tick` :17–24、`run_e2e` :134 与提示词快照一致。**以下裁定优先于上文冲突处。**
+
+### 8.1 裁定 A–H（全部采纳，附澄清条款）
+
+- **A 表结构：采纳建议 DDL**（`schema_migrations`：`version VARCHAR(64)` / `filename VARCHAR(190)` PK / `checksum CHAR(64)` / `source VARCHAR(16) DEFAULT 'migration'` / `applied_at DATETIME` / `exec_ms INT UNSIGNED DEFAULT 0` / `KEY idx_schema_migrations_version(version)`，`InnoDB utf8mb4 utf8mb4_unicode_ci`）；基线 = 单条 `version='0000_baseline'`、`filename='__baseline__'`、`source='baseline'`、`checksum` = 当时 `schema.sql` 的 sha256（**仅留痕、永不校验**；`--status` 显示前 12 位）。基线行只在缺失时插入。
+- **B 历史处置与签名：采纳 B① + 82 列全签名**：历史 10 文件原位不动，`migrate_lib.php` 内置 `LEGACY_FILES`（10 个精确文件名），扫 `db/migrations/*.sql` 非递归、排除清单。基线签名 = 12 表 + 全部 82 列（表/列清单以上表与交付 1 为准）；缺任一项 → 中文列 `缺表：x` / `缺列：x.y`，exit 1，**零写入**。结构读取用可注入闭包；MySQL 用 `SHOW TABLES` + ``SHOW COLUMNS FROM `表` ``（5.7/8.0 通用）。
+- **C 空库路径：采纳 C①**：`migrate.php` 空库（业务表数 0，忽略 `schema_migrations` 自身）→ 新切分器执行 `db/schema.sql`（13 表）→ 校验 12 表签名 → 写基线行 → 跑增量。`install/index.php` **0 改动**（安装器建 13 表 0 行后，首次 `migrate.php` 识别基线齐全只补基线行）。
+- **D 执行语义：采纳，加 3 条澄清**：
+  - 逐文件逐条执行、不用事务包裹 DDL；失败即停不写该文件 applied、不跑后续、exit 1，消息含「文件名 + 第 N 条语句 + 脱敏原因」；重跑从该失败文件头重试，作者负责幂等（README 写明；`ALTER` 尽量单语句单文件）。
+  - **checksum 校验在计划阶段（任何执行前）完成**：已应用文件 sha256 与记录不符 → 整轮拒跑、零执行、exit 1（中文「已应用迁移文件被修改：<filename>」）；不提供 `--force-checksum`。
+  - **顺序与锁**：先只读探测库状态/签名；**残缺库拒绝时零写入（不得先建表）**；仅在空库/基线路径才 `CREATE TABLE IF NOT EXISTS schema_migrations`。锁名**带库名**：`lifeboard_migrate_<库名>`（>64 截断）`GET_LOCK(…, 10)`，仅 `up` 与 `--baseline` 加锁（`--status`/`--dry-run` 只读不加锁）；拒锁 → 中文「另一个迁移进程正在运行，请稍后重试」exit 1。SQLite 桩用 `sqliteCreateFunction` 注册 `GET_LOCK`/`RELEASE_LOCK`。`applied_at` 用 PHP `date('Y-m-d H:i:s')` 绑定，`exec_ms` 用 `hrtime`。
+- **E 命令面与组织：采纳，加 4 条澄清**：
+  - 退出码：`0` 成功/无待办；`--status` 连接成功并读完库状态**一律 0**（残缺在正文醒目列出缺项；仅连接/查询失败 1）；`1` 执行失败/校验失败（残缺库 `up`/`--dry-run`、checksum、禁止语句、非法文件名、锁失败、连接失败）；`2` 参数互斥/未知参数。
+  - **`--baseline` 只打标、不执行增量**：仅对签名齐全的库有效（无基线行→写行 exit 0；已有→幂等 0 动作 exit 0）；空库 → exit 1 提示用 `up`；残缺库 → exit 1。
+  - **`--dry-run` 对空库**也要输出「将执行 db/schema.sql（13 表）+ baseline + N 条待应用增量」摘要、零写入、exit 0。
+  - **`api/config.php` 缺失**：`lb_db()` 之前 `is_file` 检查，中文「未找到 api/config.php…」exit 1，不得裸 fatal；输出格式、脱敏（不打印 PDO 原始消息/DSN/用户名/密码；SQL 失败消息把 `user`/`pass` 出现处替换 `***`）按建议。双文件组织 `tools/migrate_lib.php`（纯函数 + 可注入 PDO/reader，不依赖 bootstrap）+ `tools/migrate.php`（CLI 壳）采纳；函数名按建议即可。
+- **F 切分与校验：采纳 + 补 2 项禁止**：新写切分器在 `migrate_lib.php`、不动 `install/index.php`；单测同时断言「新切分器 13 条」「安装器算法 13 条」；文件名正则 + `checkdate` 合法性；同日多文件按完整文件名字典序；非 `.sql` 子目录忽略、顶层不合法 `.sql` 拒跑。禁止清单在原 5 类基础上**补 `LOAD DATA`、`INTO OUTFILE`、`INTO DUMPFILE`**；`/*! … */` 条件注释直接拒跑。
+- **G CLI 与安全：采纳**：引导顺序 `define('LIFEBOARD_API', 1)` → `PHP_SAPI !== 'cli'` 404 → `require bootstrap` → `require migrate_lib`；**先解析 argv（`--help` 不连库）再调 `lb_db()`**；不动 `api/`、不新增 action。
+- **H 测试与拆段：采纳进 `--quick`（20 → 21；`--full` 141 → 142），但加 2 条硬修**：
+  - **`test-migrate.php` 不得断言文档内容**（如「DEPLOY 写 13 张表」）——文档在 G1b 才改，断言文档会让 G1a 的 quick 变红；文档一致性由 G1b 自查与 `check-doc-anchors.py` 担保。
+  - 4 组造错按 §1.4 在 G1a 做完（红→复原→绿），不连真实 MySQL；`test-migrate.php` 仅用 SQLite 内存 + 闭包/假 PDO 桩。
+
+### 8.2 拆段决定：**G1 = G1a（本会话继续）+ G1b（另开新会话）**
+
+依据新规「交付 1 探明体量超预算当场拆段」：`--full --jobs 1` 单项实测约 66.7 分钟，整批 2.5–3h 超 2h 目标 → 拆。**本会话现在只做 G1a，做完停批等核；G1b 另开新会话，其提示词待 G1a 交付后由陛下说「写」再出。**
+
+**G1a（本会话续做，目标 ≤1.5h）**
+1. 笔 1：`db/schema.sql`（追加 `schema_migrations`，+13 行；头注释表数说明）+ `tools/migrate_lib.php` + `tools/migrate.php`。提交后跑 `--quick`（应仍 **20 绿**）。
+2. 笔 2：`e2e/test-migrate.php` + `tools/run_e2e.py` `('后端单测')` 注册一行。提交后跑 `--quick`（应 **21 绿**，贴汇总行 + 解释器完整路径 + 日志目录）。
+3. 造错 4 组（§1.4 ①②③④）在笔 2 后做：造错→红（给输出）→复原→绿。
+4. **G1a 不做的**：不跑 `--full`（留给 G1b）；**不改任何 `docs/*.md`**（含 `DEPLOY.md` / `README.md` / `CHANGE-MAP.md` / `DATA-MODEL.md`，全部留给 G1b，这是对「触及地图当场更新」的显式豁免）；不改 `docs/LEDGER-阶段4.md`；不 bump、不出包、不推送。
+5. **G1a 交付 2 报告（非结项）**：两笔提交号 + 开工/终态 HEAD + `git diff --stat` 规模 + `--quick` 20 → 21 两次汇总行（含解释器路径与日志目录）+ 判据 **G1-1..G1-7** 的脚本输出（G1-8 的 `--full` 与 G1-9 文档项留给 G1b）+ 造错 4 组证据 + 判据表逐条打勾/未做项 + 未解决/与提示词不符处 + **给 G1b 的接续点**（笔 1–2 的 SHA、待改文档清单与锚点行号、`--full` 前置注意）+ `git status --porcelain --untracked-files=no` 空 + 未跟踪 108（折叠口径）。
+
+**G1b（另开新会话，待写提示词）**
+- 范围：笔 3（`docs/DEPLOY.md` 全部同步处——至少 `:26–28`、`:51`、`:107`、`:150`、`:423`、`:436`、`:527–555`、`:649`、`:656`；逐处列修改前后行号）+ `db/migrations/README.md`；笔 4（`docs/CHANGE-MAP.md` 条目 + 日志一行（补记 G1a 笔 1–2 SHA）+ 可选 `docs/DATA-MODEL.md` §9 开头 1 句，不动正文）。
+- 闸门：`--quick` 21 绿复跑 + **`--full --jobs 1` 142 脚本**绿/0 红/0 已知腐化（避开 23:45–次日 00:29 假红窗）+ `check_shell`（31/35 不变）+ `_check_script` + `check-doc-anchors`；**G1 交付 3 十项回报**（含真实 MySQL 6 条待验命令与期望输出、G2 建议）+ 结项核验。
+
+### 8.3 数字口径（以此为准）
+
+- `--quick`：G1a 笔 1 后 **20** → 笔 2 后 **21**（含 `test-migrate.php`）；G1b 复跑 **21**。
+- `--full --jobs 1`：G1b 终态 **142 脚本**（141 + `test-migrate.php`）= 142 绿 / 0 红 / 0 已知腐化，exit 0。
+- 规模：约 1,300–1,600 行（含测试与文档），4 笔；G1a 2 笔（约 1,200 行）。
+- 新增红线（G1a/G1b 共同）：`tools/migrate.php` 非 CLI 404；不动 `api/`、`assets/`、`index.html`、`home.html`、`service-worker.js`、`install/`；不重放/不改历史 10 文件；`--status`/`--dry-run` 零写入；残缺库拒绝时零写入（含不建 `schema_migrations` 表）；凭证/口令零泄露。
+
+### 8.4 交付 1 不符处/留意项裁定
+
+1. 「体量超 2h」→ 采纳拆 G1a/G1b（见 §8.2）；不按单批 2.5–3h 执行。
+2. `DEPLOY.md` 与新流程矛盾点多于提示词列举（`:51`、`:107`、`:423`、`:436`、`:649`）→ 采纳，全部纳入 G1b 笔 3 清单；G1a 不动文档。
+3. 其余快照锚点「均无漂移」→ 统筹已抽核一致，接受。
+
+---
+
+*统筹裁定写入时间：2026-12-17 13:16。G1a 执行会话在「请批」后按 §8.2 继续，无需重读全部提示词——以 §8 为准。*
