@@ -42,17 +42,17 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="assets/app.css?v=332">
+<link rel="stylesheet" href="assets/app.css?v=333">
 <!-- 阶段 4 批 H1：task 模块样式从 app.css 搬出。加载顺序必须 app.css → ui/task.css → theme-v2.css，
      放到 theme-v2.css 之后会让暗色局部失效。 -->
-<link rel="stylesheet" href="assets/ui/task.css?v=332">
+<link rel="stylesheet" href="assets/ui/task.css?v=333">
 <!-- 阶段 4 批 E2：今日页布局 / 编辑态 / 天气卡样式，必须在 theme-v2.css 之前加载 -->
-<link rel="stylesheet" href="assets/ui/today.css?v=332">
+<link rel="stylesheet" href="assets/ui/today.css?v=333">
 <!-- 阶段 4 批 F2：通知抽屉 / 12 入口 / 凭证卡 / 矩阵容器，必须在 theme-v2.css 之前加载 -->
-<link rel="stylesheet" href="assets/ui/notify.css?v=332">
+<link rel="stylesheet" href="assets/ui/notify.css?v=333">
 
 
-<link rel="stylesheet" href="assets/theme-v2.css?v=332">
+<link rel="stylesheet" href="assets/theme-v2.css?v=333">
 </head>
 <body>
 <header class="shell-top" id="shell-top">
@@ -118,22 +118,22 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 备份导入：隐藏的真实 file input，由 data-act="import-json" 触发点击 -->
 <input type="file" id="import-file" accept=".json,application/json" hidden>
-<script src="assets/tools.js?v=332"></script>
-<script src="assets/domain/domain.js?v=332"></script>
-<script src="assets/core.js?v=332"></script>
-<script src="assets/ui/essay.js?v=332"></script>
-<script src="assets/ui/breathe.js?v=332"></script>
-<script src="assets/ui/water.js?v=332"></script>
-<script src="assets/ui/calendar.js?v=332"></script>
-<script src="assets/ui/money.js?v=332"></script>
-<script src="assets/ui/health.js?v=332"></script>
-<script src="assets/ui/stats.js?v=332"></script>
-<script src="assets/ui/quit.js?v=332"></script>
-<script src="assets/ui/task.js?v=332"></script>
-<script src="assets/ui/habit.js?v=332"></script>
-<script src="assets/ui/move.js?v=332"></script>
-<script src="assets/ui/notify.js?v=332"></script>
-<script src="assets/ui/today.js?v=332"></script>
+<script src="assets/tools.js?v=333"></script>
+<script src="assets/domain/domain.js?v=333"></script>
+<script src="assets/core.js?v=333"></script>
+<script src="assets/ui/essay.js?v=333"></script>
+<script src="assets/ui/breathe.js?v=333"></script>
+<script src="assets/ui/water.js?v=333"></script>
+<script src="assets/ui/calendar.js?v=333"></script>
+<script src="assets/ui/money.js?v=333"></script>
+<script src="assets/ui/health.js?v=333"></script>
+<script src="assets/ui/stats.js?v=333"></script>
+<script src="assets/ui/quit.js?v=333"></script>
+<script src="assets/ui/task.js?v=333"></script>
+<script src="assets/ui/habit.js?v=333"></script>
+<script src="assets/ui/move.js?v=333"></script>
+<script src="assets/ui/notify.js?v=333"></script>
+<script src="assets/ui/today.js?v=333"></script>
 
 <script>
 (function () {
@@ -369,7 +369,7 @@
   const SKIN_KEY = 'lifeboard.skin';
   const LAYOUT_KEY = 'lifeboard.layout';
   /* 应用版本号：设置页「系统版本」显示它；每次打包 bump 时与 ?v= / SW 的 CACHE、VER 同步递增 */
-  const APP_VERSION = 'v332';
+  const APP_VERSION = 'v333';
   /* 主题 v2：单一主题（暖纸 / 白卡 / 一支红），六套皮肤已删除。
      规范见 DESIGN.md；样式层见 assets/theme-v2.css。 */
 
@@ -14873,7 +14873,7 @@
       /* v131：注册 URL 带版本串 + updateViaCache:'none'。
          原来直接注册裸地址，浏览器按 HTTP 缓存判断「脚本没变」就不更新 SW，
          于是新 HTML 配着旧 SW、旧 CSS——发版后怎么刷都不对。 */
-      navigator.serviceWorker.register('service-worker.js?v=332', { updateViaCache: 'none' }).catch(() => {});
+      navigator.serviceWorker.register('service-worker.js?v=333', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

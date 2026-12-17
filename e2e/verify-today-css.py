@@ -80,11 +80,14 @@ chk('make_release.FIXED 含 today.css', "'assets/ui/today.css'" in mk)
 
 if os.path.isfile(os.path.join(ROOT, 'assets/ui/today.js')):
     print('[4b] today.js 三处同步')
-    chk('index.html 引用 today.js（?v=332）', '<script src="assets/ui/today.js?v=332"></script>' in idx)
+    m_today = re.search(r'<script src="assets/ui/today\.js\?v=\d+"></script>', idx)
+    chk('index.html 引用 today.js（带 ?v= 版本串）', bool(m_today), '未找到 today.js 带版本串的 script')
     chk('SW ASSETS 含 today.js', "'./assets/ui/today.js?v=' + VER" in sw)
     chk('make_release.FIXED 含 today.js', "'assets/ui/today.js'" in mk)
-    chk('today.js 插在 notify.js 之后', idx.find('assets/ui/today.js?v=332') >
-        idx.find('assets/ui/notify.js?v=332'))
+    m_tj = re.search(r'assets/ui/today\.js\?v=\d+', idx)
+    m_nj = re.search(r'assets/ui/notify\.js\?v=\d+', idx)
+    chk('today.js 插在 notify.js 之后', bool(m_tj and m_nj) and m_tj.start() > m_nj.start(),
+        'today=%s notify=%s' % (m_tj.start() if m_tj else None, m_nj.start() if m_nj else None))
 
 print()
 print('===== 今日页 CSS 归属：%d 通过 / %d 失败 =====' % (PASS, FAIL))

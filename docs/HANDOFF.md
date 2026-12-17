@@ -6,7 +6,7 @@
 
 > 这份文档记录**当前状态和版本流水**。想理解代码怎么跑，先看 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-最后更新：v332 + 阶段 4（2026-12-16）
+最后更新：v333（2026-12-17；阶段 4 完成 13 / 13，已出包待上线）
 
 ---
 
@@ -24,10 +24,10 @@
 | 项 | 值 |
 |---|---|
 | 地址 | `https://your-domain.example/` |
-| 代码版本 | 仓库 HEAD **v332**；线上 **v332**（2026-12-13 14:27 生效）。**阶段 4 全程不 bump（`?v=332`）**，仅本地提交未上线；当前进度 12 / 13（A0/C/S/D-a/D-b/H1/H2/E1/E2/E3/F1/F2 已放行，剩 G 拟拆 G1/G2）。线上判版本用 `tools/smoke_test.py` 或比 md5 |
+| 代码版本 | 仓库 HEAD **v333**（已出包，本地提交未推送）；线上 **v332**（2026-12-13 14:27 生效）。**阶段 4 = 13 / 13 段全部完成（2026-12-17）**；v333 为阶段 4 首次发版（`?v=333` / `APP_VERSION='v333'` / SW `VER='333'`），待上传。线上判版本用 `tools/smoke_test.py` 或比 md5 |
 | 服务器 | 阿里云轻量 + 宝塔，Nginx + PHP 8.2 + MySQL |
 | 站点目录 | `/www/wwwroot/todo` |
-| 数据库迁移 | 已执行到 `2026-10-30_push_content.sql`；**`2026-11-19_smtp.sql` 待部署时先执行** |
+| 数据库迁移 | **v333 起唯一入口 `php tools/migrate.php`**（空库按 `db/schema.sql` 初始化 13 表 / 旧站首次 `--baseline` 只打标 / 只跑待应用增量；历史 10 个 SQL 已含于基线不重放；`--status`/`--dry-run` 只读）；写法规范 `db/migrations/README.md`；现场 6 步 SOP `docs/MIGRATION-VERIFY.md`；**真实 MySQL 四场景未验 · 待现场** |
 | 定时任务 | 宝塔 Shell 脚本，**每分钟**一次：`/www/server/php/82/bin/php .../tools/push_tick.php`（**不带 `--dry`**） |
 | 手机推送 | 已配企业微信机器人，实测可达 |
 | HTTPS | 已配，`ssl_protocols TLSv1.2 TLSv1.3` |
@@ -591,4 +591,4 @@ v142 曾出现「本周 7/7 + 七个空圈 + 今日待打卡」并存，根因�
 | v330 | 12-12 | **阶段 3 批 11a：通知域（中心 / 日志 / 渠道 / 门禁）搬入 `assets/ui/notify.js`** |
 | v331 | 12-12 | **阶段 3 批 11b：通知域（路由矩阵 / 模板 / 计划 / 历史）搬入 `assets/ui/notify.js`**；打包清单 FIXED 补齐 15 个 js + 出包自校验；生成器口径修复（纳入 `assets/ui/*.js`、行数 `wc -l`） |
 | v332 | 12-12/13 | **阶段 3 收尾**：`habitPulse` 选择器跟上习惯卡 v2 + `siteMailLoad` 补 `render()`；台账 / 地图 / 三索引重生成；**2026-12-13 14:27 上线（线上 v332）** |
-| 阶段 4（无版本号） | 12-13→16 | **全程不 bump（`?v=332`）**：13 段流水线 `A0→C→S→D-a→D-b→H1→H2→E1→E2→E3→F1→F2→G`，**11 / 13 完成**（E3 与 F1 已放行；F2 提示词已出待开工；G 待排）。阶段成果：今日页卡片注册表 + 编辑态 + 天气卡骨架 + A2 视觉 / B2 动效；新建 `assets/ui/today.css` / `today.js` / `task.css`；通知三渠道（钉钉 / 飞书 / SCMax）后端 + 路由数据层（`api/push.php` 1495→2397、`api.php` 1664→1736；`--quick` 19 绿、`--full --jobs 1` 134 绿 / 0 红）；F2 通知 UI（统一抽屉 + 12 入口 + 凭证卡/矩阵 6 列 + C2/C3/C4；新建 `notify.css` 172 行、`notify.js` 2099→2721、`index.html` 14835→14902；`--quick` 20 绿、`--full` 141 脚本 = 140 绿 + `verify-task-drawer` 时段假红 → 窗外 59/0 = 等价 141 绿）。**12 / 13**，剩 G（拟拆 G1/G2）。台账 `docs/LEDGER-阶段4.md`、统筹交接 `docs/PROMPT-阶段4-统筹接手-5.md` |
+| **v333** | 12-17 | **阶段 4 全部完成（13 / 13）并出包（待上线）**：A0 · C · S · D-a · D-b · H1 · H2 · E1 · E2 · E3 · F1 · F2 · G（G1 迁移机制：`schema_migrations` + `tools/migrate.php`/`migrate_lib.php` + `db/migrations/README.md`；G2 只读审计 `tools/migrate_audit.php`/`migrate_audit_lib.php` + `docs/MIGRATION-VERIFY.md` SOP）；`db/schema.sql` 178 行 13 表；`--quick` **21 绿**、`--full --jobs 1` **142 脚本全绿**（日志 `e2e-logs/20261217-154102`）；bump `?v=333` / `APP_VERSION='v333'` / SW `VER='333'`；`Todo-update.zip` **66 文件**（FIXED 37 + 自动 29，含 `db/schema.sql` / `db/migrations/`）；真实 MySQL 四场景待现场（`docs/MIGRATION-VERIFY.md` 6 步）。台账 `docs/LEDGER-阶段4.md` |

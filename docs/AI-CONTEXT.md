@@ -26,7 +26,7 @@
 @@AUTO:FACTS@@
 | 项目 | 实测值 |
 | --- | --- |
-| 代码版本 | **v332**（`APP_VERSION`） |
+| 代码版本 | **v333**（`APP_VERSION`） |
 | `index.html` 行数 | 14,902 |
 | 模块级函数 | 883（有注释 322，覆盖率 36%） |
 | `data-act` 键 | 277（在 ACTIONS 表找到 handler 277，100%） |

@@ -73,6 +73,11 @@ FIXED = [
     'assets/ui/notify.js',
     # 阶段 4 批 E2：今日页布局编辑 + 天气卡子系统
     'assets/ui/today.js',
+    # 阶段 4 批 G1/G2（v333）：迁移机制随包——schema.sql 是基线（migrate.php 算基线校验和 / 空库初始化都要读它；
+    # 不含它线上 `--baseline` 会报「无法读取基线文件」）。migrations/README.md 是写法规范；
+    # 历史 10 个 .sql 由 AUTO 的 db/migrations/*.sql 收集。
+    'db/schema.sql',
+    'db/migrations/README.md',
     'manifest.json',
     # 批 C（2026-12-13）：官网与 iOS 图标原先漏在清单外——SW ASSETS 里有 home.html
     # 却没有它，换机恢复会丢官网；apple-touch-icon-180.png 被 home.html 引用、磁盘上
@@ -91,7 +96,7 @@ FIXED = [
 ]
 
 # 后端：自动收集，不手写（这次就是手写漏了两个文件）
-AUTO = ['api.php', 'api/*.php', 'tools/*.php']
+AUTO = ['api.php', 'api/*.php', 'tools/*.php', 'db/migrations/*.sql']
 # 这些是环境相关或非运行时代码，不能进包
 AUTO_EXCLUDE = {'api/config.php', 'api/config.example.php'}
 
