@@ -966,6 +966,382 @@ chk(
     'code=' . $code2
 );
 
+/* ------------------------------------------------------------------ 8 */
+section('8. 只读审计 / 归一化 / dump / compare / 白名单');
+
+require_once __DIR__ . '/../tools/migrate_audit_lib.php';
+
+$auditSchema = $ROOT . '/db/schema.sql';
+
+/* 8.1 归一化夹具：5.7 版 vs 8.0 版 */
+$ddl57 = "CREATE TABLE `users` (\r\n"
+    . "  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,\r\n"
+    . "  `email` varchar(190) NOT NULL,\r\n"
+    . "  `status` enum('active','disabled') NOT NULL DEFAULT 'active',\r\n"
+    . "  `flag` tinyint(1) NOT NULL DEFAULT '0',\r\n"
+    . "  `score` tinyint(4) NOT NULL DEFAULT '0',  \r\n"
+    . "  `big` bigint(20) unsigned NOT NULL DEFAULT '0',\r\n"
+    . "  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\r\n"
+    . "  PRIMARY KEY (`id`),\r\n"
+    . "  UNIQUE KEY `uniq_email` (`email`)\r\n"
+    . ") ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\r\n";
+$ddl80 = "CREATE TABLE `users` (\n"
+    . "  `id` int unsigned NOT NULL AUTO_INCREMENT,\n"
+    . "  `email` varchar(190) NOT NULL,\n"
+    . "  `status` enum('active','disabled') NOT NULL DEFAULT 'active',\n"
+    . "  `flag` tinyint(1) NOT NULL DEFAULT '0',\n"
+    . "  `score` tinyint NOT NULL DEFAULT '0',\n"
+    . "  `big` bigint unsigned NOT NULL DEFAULT '0',\n"
+    . "  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n"
+    . "  PRIMARY KEY (`id`),\n"
+    . "  UNIQUE KEY `uniq_email` (`email`)\n"
+    . ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+$n57 = lb_migrate_audit_normalize_ddl($ddl57);
+$n80 = lb_migrate_audit_normalize_ddl($ddl80);
+chk('归一化：5.7 版与 8.0 版 DDL 归一后相等', $n57 === $n80, "57:\n" . $n57 . "\n80:\n" . $n80);
+chk('归一化：tinyint(1) 原样保留', strpos($n57, '`flag` tinyint(1) NOT NULL') !== false, $n57);
+chk(
+    '归一化：tinyint(4) / bigint(20) / int(11) 显示宽度被抹平',
+    strpos($n57, 'tinyint(4)') === false && strpos($n57, 'bigint(20)') === false && strpos($n57, 'int(11)') === false,
+    $n57
+);
+chk('归一化：AUTO_INCREMENT=12 被去掉', strpos($n57, 'AUTO_INCREMENT=12') === false, $n57);
+chk(
+    '归一化：CRLF 与行尾空白被抹平、无末尾空行',
+    strpos($n57, "\r") === false && strpos($n57, "  \n") === false && $n57 !== '' && substr($n57, -1) !== "\n",
+    $n57
+);
+chk(
+    '归一化：ENUM / CHARSET / COLLATE / 主键唯一键不被破坏',
+    strpos($n57, "enum('active','disabled')") !== false
+    && strpos($n57, 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci') !== false
+    && strpos($n57, 'PRIMARY KEY (`id`)') !== false
+    && strpos($n57, 'UNIQUE KEY `uniq_email` (`email`)') !== false,
+    $n57
+);
+chk('归一化：幂等（二次归一化不变）', lb_migrate_audit_normalize_ddl($n57) === $n57);
+$nUpper = lb_migrate_audit_normalize_ddl('CREATE TABLE t (a INT(11), b BIGINT(20) UNSIGNED, c TINYINT(4), d TINYINT(1))');
+chk(
+    '归一化：整型显示宽度大小写不敏感、TINYINT(1) 保留',
+    $nUpper === 'CREATE TABLE t (a INT, b BIGINT UNSIGNED, c TINYINT, d TINYINT(1))',
+    $nUpper
+);
+$nNoAuto = lb_migrate_audit_normalize_ddl('CREATE TABLE t (id INT) ENGINE=InnoDB AUTO_INCREMENT=99 DEFAULT CHARSET=utf8mb4');
+chk(
+    '归一化：去掉 AUTO_INCREMENT=N 后不残留双空格',
+    $nNoAuto === 'CREATE TABLE t (id INT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+    $nNoAuto
+);
+
+/* 8.2 dump 拼装 */
+$dumpUnsorted = lb_migrate_audit_build_dump([
+    'users' => "CREATE TABLE `users` (\n  `id` bigint(20) unsigned NOT NULL\n) ENGINE=InnoDB AUTO_INCREMENT=5",
+    'boards' => "CREATE TABLE `boards` (\n  `id` int(11) NOT NULL\n) ENGINE=InnoDB",
+    'app_settings' => "CREATE TABLE `app_settings` (\n  `k` varchar(64) NOT NULL\n) ENGINE=InnoDB",
+]);
+$dumpLines = explode("\n", $dumpUnsorted);
+chk('dump：首行文件头 -- lb-migrate-audit dump v1', ($dumpLines[0] ?? '') === '-- lb-migrate-audit dump v1', $dumpLines[0] ?? '');
+$posApp = strpos($dumpUnsorted, '-- table: app_settings');
+$posBoards = strpos($dumpUnsorted, '-- table: boards');
+$posUsers = strpos($dumpUnsorted, '-- table: users');
+chk(
+    'dump：表按表名排序（app_settings < boards < users）',
+    $posApp !== false && $posBoards !== false && $posUsers !== false && $posApp < $posBoards && $posBoards < $posUsers
+);
+chk(
+    'dump：每表 -- table: <name> + 归一化 DDL + 空行分隔',
+    strpos($dumpUnsorted, "-- table: boards\nCREATE TABLE `boards` (\n  `id` int NOT NULL\n) ENGINE=InnoDB\n\n-- table: users\n") !== false,
+    $dumpUnsorted
+);
+chk('dump：0 表（空库）只输出文件头', lb_migrate_audit_build_dump([]) === "-- lb-migrate-audit dump v1\n", lb_migrate_audit_build_dump([]));
+
+/* 8.3 compare：等价 / 缺表 / 多表 / 改列 / 改索引 / 异常 */
+$dumpCur = lb_migrate_audit_build_dump([
+    'boards' => "CREATE TABLE `boards` (\n  `id` int NOT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB",
+    'users' => "CREATE TABLE `users` (\n  `id` bigint NOT NULL,\n  `name` varchar(80) NOT NULL,\n  KEY `idx_name` (`name`)\n) ENGINE=InnoDB",
+]);
+$rSame = lb_migrate_audit_compare($dumpCur, $dumpCur);
+chk(
+    'compare：同文等价 exit 0 且文案逐字',
+    $rSame['equivalent'] === true && $rSame['exit'] === 0 && $rSame['message'] === "等价：2 张表逐表一致。\n",
+    $rSame['message']
+);
+$rEmpty = lb_migrate_audit_compare(lb_migrate_audit_build_dump([]), lb_migrate_audit_build_dump([]));
+chk(
+    'compare：0 表对 0 表 → 等价：0 张表逐表一致。 exit 0',
+    $rEmpty['equivalent'] === true && $rEmpty['exit'] === 0 && $rEmpty['message'] === "等价：0 张表逐表一致。\n",
+    $rEmpty['message']
+);
+$rCrlf = lb_migrate_audit_compare($dumpCur, str_replace("\n", "\r\n", rtrim($dumpCur, "\n")));
+chk('compare：文件 CRLF 且无末尾换行仍判等价', $rCrlf['equivalent'] === true && $rCrlf['exit'] === 0, $rCrlf['message']);
+
+$curMap = lb_migrate_audit_parse_dump($dumpCur);
+$onlyBoards = $curMap;
+unset($onlyBoards['users']);
+$rMissing = lb_migrate_audit_compare($dumpCur, lb_migrate_audit_build_dump($onlyBoards));
+chk(
+    'compare：缺表 → 差异 exit 1 且摘要含表名',
+    $rMissing['equivalent'] === false && $rMissing['exit'] === 1 && strpos($rMissing['message'], '仅当前库有表：users') !== false,
+    $rMissing['message']
+);
+$withExtra = $curMap;
+$withExtra['legacy_tmp'] = "CREATE TABLE `legacy_tmp` (\n  `id` int NOT NULL\n)";
+$rExtra = lb_migrate_audit_compare($dumpCur, lb_migrate_audit_build_dump($withExtra));
+chk(
+    'compare：多表 → 差异 exit 1 且摘要含表名',
+    $rExtra['equivalent'] === false && $rExtra['exit'] === 1 && strpos($rExtra['message'], '仅文件有表：legacy_tmp') !== false,
+    $rExtra['message']
+);
+$colChanged = $curMap;
+$colChanged['users'] = str_replace('varchar(80)', 'varchar(64)', $curMap['users']);
+$rCol = lb_migrate_audit_compare($dumpCur, lb_migrate_audit_build_dump($colChanged));
+chk(
+    'compare：改列 → 差异 exit 1 且含表名 / 首个不同行 / 两边片段',
+    $rCol['equivalent'] === false && $rCol['exit'] === 1
+    && strpos($rCol['message'], '差异表：users') !== false
+    && strpos($rCol['message'], '（第 3 行）') !== false
+    && strpos($rCol['message'], '当前：') !== false
+    && strpos($rCol['message'], '文件：') !== false
+    && strpos($rCol['message'], 'varchar(64)') !== false,
+    $rCol['message']
+);
+$idxChanged = $curMap;
+$idxChanged['users'] = str_replace('KEY `idx_name` (`name`)', 'KEY `idx_name` (`name`(16))', $curMap['users']);
+$rIdx = lb_migrate_audit_compare($dumpCur, lb_migrate_audit_build_dump($idxChanged));
+chk(
+    'compare：改索引 → 差异 exit 1 且含表名',
+    $rIdx['equivalent'] === false && $rIdx['exit'] === 1 && strpos($rIdx['message'], '差异表：users') !== false,
+    $rIdx['message']
+);
+expect_throw(static fn() => lb_migrate_audit_parse_dump("CREATE TABLE `x` (id INT) ENGINE=InnoDB\n"), '缺少文件头', 'compare：文件缺文件头 → 中文异常拒绝');
+expect_throw(static fn() => lb_migrate_audit_parse_dump("-- lb-migrate-audit dump v0\n"), '缺少文件头', 'compare：文件头版本不符 → 中文异常拒绝');
+expect_throw(static fn() => lb_migrate_audit_read_dump_file($tmpRoot . '/no_such_dump.sql'), '无法读取比对文件', 'compare：文件缺失 → 中文异常');
+
+/* 8.4 read_ddls + 只读白名单（桩 PDO 把 SHOW 翻译到 SQLite，日志保留原始 SQL） */
+class AuditStubPdo extends LoggingPdo
+{
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+    {
+        $this->log[] = $query;
+        $u = strtoupper(trim($query));
+        if ($u === 'SHOW TABLES') {
+            return parent::query(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+                $fetchMode,
+                ...$fetchModeArgs
+            );
+        }
+        if (preg_match('/^SHOW CREATE TABLE `(.+)`$/i', $query, $m)) {
+            $name = str_replace('``', '`', $m[1]);
+            $safe = str_replace("'", "''", $name);
+            return parent::query(
+                "SELECT name, sql FROM sqlite_master WHERE type='table' AND name='" . $safe . "'",
+                $fetchMode,
+                ...$fetchModeArgs
+            );
+        }
+        return parent::query($query, $fetchMode, ...$fetchModeArgs);
+    }
+}
+
+$stubPdo = new AuditStubPdo();
+$stubPdo->exec('CREATE TABLE b_tbl (`id` INTEGER, `flag` TINYINT(1))');
+$stubPdo->exec('CREATE TABLE a_tbl (`id` INTEGER)');
+$stubPdo->log = [];
+$ddls = lb_migrate_audit_read_ddls($stubPdo);
+chk(
+    'read_ddls：返回按表名排序的 2 张表 DDL',
+    array_keys($ddls) === ['a_tbl', 'b_tbl'] && strpos($ddls['a_tbl'], 'CREATE TABLE a_tbl') !== false,
+    json_encode($ddls)
+);
+$readonlyOk = $stubPdo->log !== [];
+$hasShowCreate = false;
+$hasWrite = false;
+foreach ($stubPdo->log as $sql) {
+    $s = (string)$sql;
+    $u = strtoupper(ltrim($s));
+    if (strpos($u, 'SHOW CREATE TABLE') === 0) {
+        $hasShowCreate = true;
+        continue;
+    }
+    if (strpos($u, 'SHOW TABLES') === 0 || strpos($u, 'SELECT ') === 0) {
+        continue;
+    }
+    $readonlyOk = false;
+    if (preg_match('/^(INSERT|UPDATE|DELETE|REPLACE|ALTER|CREATE|DROP|TRUNCATE|LOCK|UNLOCK|SET)\b/', $u)) {
+        $hasWrite = true;
+    }
+}
+chk('read_ddls：日志只含 SHOW TABLES / SHOW CREATE TABLE / SELECT', $readonlyOk && $hasShowCreate, json_encode($stubPdo->log, JSON_UNESCAPED_UNICODE));
+chk('read_ddls：日志零写语句（SQL 白名单）', !$hasWrite, json_encode($stubPdo->log, JSON_UNESCAPED_UNICODE));
+
+$guardOk = true;
+foreach (['SHOW TABLES', 'SHOW CREATE TABLE `users`', 'SELECT version FROM schema_migrations', 'DESCRIBE users', 'DESC users'] as $allowedSql) {
+    try {
+        lb_migrate_audit_sql_guard($allowedSql);
+    } catch (Throwable $e) {
+        $guardOk = false;
+    }
+}
+chk('只读守卫：SHOW / SELECT / DESCRIBE / DESC 放行', $guardOk);
+foreach ([
+    'INSERT INTO t VALUES (1)',
+    'UPDATE t SET a=1',
+    'DELETE FROM t',
+    'REPLACE INTO t VALUES (1)',
+    'ALTER TABLE t ADD c INT',
+    'CREATE TABLE t (id INT)',
+    'DROP TABLE t',
+    'TRUNCATE TABLE t',
+    'SET @a = 1',
+    'LOCK TABLES t WRITE',
+] as $forbiddenSql) {
+    expect_throw(static fn() => lb_migrate_audit_sql_guard($forbiddenSql), '审计工具只读', '只读守卫：拒绝 ' . explode(' ', $forbiddenSql)[0]);
+}
+
+/* 8.5 默认报告（空库 / 基线库 + 多出的表列 + schema_migrations 摘要） */
+$pdoEmpty = sqlite_pdo();
+$stEmpty = lb_migrate_collect_status($pdoEmpty, $ROOT . '/db/migrations', $auditSchema, sqlite_reader());
+$repEmpty = lb_migrate_audit_format_report($stEmpty);
+chk(
+    '报告：空库复用 --status 原文（空库 + 基线不适用 + 0/0）',
+    strpos($repEmpty, '数据库状态：空库（0 张业务表）') !== false
+    && strpos($repEmpty, '基线标记：不适用（空库，运行 php tools/migrate.php 将按 db/schema.sql 初始化）') !== false
+    && strpos($repEmpty, '已应用迁移：0 条') !== false
+    && strpos($repEmpty, '待应用迁移：0 条') !== false,
+    $repEmpty
+);
+chk(
+    '报告：空库多出表 0 / 列 0、schema_migrations 表不存在、附 dump/compare 提示',
+    strpos($repEmpty, '多出的表（信息性，不阻断——「至少包含」语义）：0 张') !== false
+    && strpos($repEmpty, '多出的列（信息性，不阻断——「至少包含」语义）：0 列') !== false
+    && strpos($repEmpty, 'schema_migrations：表不存在（空库）') !== false
+    && strpos($repEmpty, 'php tools/migrate_audit.php --dump > online.sql') !== false
+    && strpos($repEmpty, 'php tools/migrate_audit.php --compare online.sql') !== false,
+    $repEmpty
+);
+
+$pdoB = baseline_db($auditSchema);
+$pdoB->exec('ALTER TABLE users ADD COLUMN extra_col TEXT');
+$pdoB->exec('CREATE TABLE extra_tbl (id INTEGER)');
+$pdoB->exec('CREATE TABLE zz_extra2 (id INTEGER)');
+$schemaB = sqlite_schema($pdoB);
+$pdoB->log = [];
+$readerB = static fn (PDO $p): array => $schemaB;
+$stB = lb_migrate_collect_status($pdoB, $ROOT . '/db/migrations', $auditSchema, $readerB);
+$repB = lb_migrate_audit_format_report($stB);
+chk(
+    '报告：基线库复用 --status 原文（基线库 / 已打标 / 已应用 0 / 待应用 0）',
+    strpos($repB, '数据库状态：基线库（12 张业务表 / 82 列签名齐全）') !== false
+    && strpos($repB, '基线标记：0000_baseline / __baseline__ / 2026-12-17 13:00:00 / 校验 ') !== false
+    && strpos($repB, '已应用迁移：0 条') !== false
+    && strpos($repB, '待应用迁移：0 条') !== false,
+    $repB
+);
+chk(
+    '报告：多出的表（有序）与多出的列（信息性，不阻断）',
+    strpos($repB, '多出的表（信息性，不阻断——「至少包含」语义）：2 张') !== false
+    && strpos($repB, "  - extra_tbl\n  - zz_extra2\n") !== false
+    && strpos($repB, '多出的列（信息性，不阻断——「至少包含」语义）：1 列') !== false
+    && strpos($repB, "  - users.extra_col\n") !== false,
+    $repB
+);
+chk(
+    '报告：schema_migrations 行摘要（共 1 条：基线 1 / 增量 0）',
+    strpos($repB, 'schema_migrations 行摘要：共 1 条（基线 1 条，增量 0 条）') !== false,
+    $repB
+);
+$reportLogOk = $pdoB->log !== [];
+foreach ($pdoB->log as $sql) {
+    if (!preg_match('/^\s*(SELECT|SHOW|DESCRIBE)\b/i', (string)$sql)) {
+        $reportLogOk = false;
+    }
+}
+chk('报告/收集路径：桩日志只含 SELECT/SHOW（只读白名单）', $reportLogOk, json_encode($pdoB->log, JSON_UNESCAPED_UNICODE));
+$extras0 = lb_migrate_audit_extras(['users' => LB_MIGRATE_SIGNATURE['users'], 'schema_migrations' => ['version']]);
+chk(
+    'extras：签名齐全且含 schema_migrations 时无多出项',
+    $extras0['tables'] === [] && $extras0['columns'] === [],
+    json_encode($extras0)
+);
+
+/* 8.6 静态断言 + audit CLI 子进程 */
+$auditLibSrc = (string)file_get_contents($ROOT . '/tools/migrate_audit_lib.php');
+chk(
+    'audit_lib 不 require bootstrap、无 LIFEBOARD_API',
+    preg_match('/require[^\n;]*bootstrap/i', $auditLibSrc) === 0 && strpos($auditLibSrc, 'LIFEBOARD_API') === false
+);
+chk(
+    'audit_lib 无 ->exec( / ->prepare(（只走只读 query 守卫）',
+    strpos($auditLibSrc, '->exec(') === false && strpos($auditLibSrc, '->prepare(') === false
+);
+$auditCliSrc = (string)file_get_contents($ROOT . '/tools/migrate_audit.php');
+$pDefineA = strpos($auditCliSrc, "define('LIFEBOARD_API', 1)");
+$pSapiA = strpos($auditCliSrc, "PHP_SAPI !== 'cli'");
+$p404A = strpos($auditCliSrc, 'http_response_code(404)');
+$pBootA = strpos($auditCliSrc, "require __DIR__ . '/../api/bootstrap.php'");
+$pLibA = strpos($auditCliSrc, "require __DIR__ . '/migrate_lib.php'");
+$pAuditLibA = strpos($auditCliSrc, "require __DIR__ . '/migrate_audit_lib.php'");
+$pParseA = strpos($auditCliSrc, 'lb_migrate_audit_parse_args(');
+$pCfgA = strpos($auditCliSrc, 'lb_migrate_config_missing_message(');
+$pDbA = strpos($auditCliSrc, '$pdo = lb_db()');
+chk(
+    'audit CLI 静态：define → PHP_SAPI 404 → bootstrap → migrate_lib → migrate_audit_lib 顺序正确',
+    $pDefineA !== false && $pSapiA !== false && $p404A !== false && $pBootA !== false && $pLibA !== false && $pAuditLibA !== false
+    && $pDefineA < $pSapiA && $pSapiA < $pBootA && $pBootA < $pLibA && $pLibA < $pAuditLibA
+);
+chk(
+    'audit CLI 静态：argv 解析先于 config 检查、config 检查先于 lb_db()',
+    $pParseA !== false && $pCfgA !== false && $pDbA !== false && $pParseA < $pCfgA && $pCfgA < $pDbA
+);
+chk(
+    'audit CLI 静态：复用中文脱敏，无 $_GET/$_POST/$_REQUEST',
+    strpos($auditCliSrc, 'lb_migrate_connection_error(') !== false
+    && strpos($auditCliSrc, 'lb_migrate_sanitize_text(') !== false
+    && strpos($auditCliSrc, '$_GET') === false && strpos($auditCliSrc, '$_POST') === false && strpos($auditCliSrc, '$_REQUEST') === false
+);
+
+$auditPath = $ROOT . '/tools/migrate_audit.php';
+$ao1 = [];
+$ac1 = 0;
+exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($auditPath) . ' --help 2>&1', $ao1, $ac1);
+$at1 = implode("\n", $ao1);
+chk(
+    'audit CLI --help 退出码 0、中文用法含各命令（不连库）',
+    $ac1 === 0 && strpos($at1, '用法：php tools/migrate_audit.php') !== false
+    && strpos($at1, '--dump') !== false && strpos($at1, '--compare <文件>') !== false && strpos($at1, '只读约束') !== false,
+    'code=' . $ac1 . ' out=' . $at1
+);
+$ao2 = [];
+$ac2 = 0;
+exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($auditPath) . ' --nope 2>&1', $ao2, $ac2);
+chk(
+    'audit CLI 未知参数退出码 2、中文用法错误',
+    $ac2 === 2 && strpos(implode("\n", $ao2), '用法错误') !== false,
+    'code=' . $ac2
+);
+$ao3 = [];
+$ac3 = 0;
+exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($auditPath) . ' --compare 2>&1', $ao3, $ac3);
+chk(
+    'audit CLI --compare 缺文件参数退出码 2',
+    $ac3 === 2 && strpos(implode("\n", $ao3), '用法错误') !== false,
+    'code=' . $ac3
+);
+$ao4 = [];
+$ac4 = 0;
+exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($auditPath) . ' --dump --compare x 2>&1', $ao4, $ac4);
+chk('audit CLI 多参数退出码 2', $ac4 === 2, 'code=' . $ac4);
+$ao5 = [];
+$ac5 = 0;
+exec(escapeshellarg($phpBin) . ' ' . escapeshellarg($auditPath) . ' --compare ' . escapeshellarg($tmpRoot . '/no_such_compare.sql') . ' 2>&1', $ao5, $ac5);
+$at5 = implode("\n", $ao5);
+chk(
+    'audit CLI --compare 文件缺失退出码 1、中文错误（不连库）',
+    $ac5 === 1 && strpos($at5, '无法读取比对文件') !== false,
+    'code=' . $ac5 . ' out=' . $at5
+);
+
 echo "\n----------------------------------------\n";
 echo "通过 {$pass} / 失败 {$fail}\n";
 if ($fail > 0) {
