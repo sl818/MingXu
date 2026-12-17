@@ -260,3 +260,32 @@ G1a 已完成 4 组造错（见 §8.5），G1b 不重复。给 2 个文档小验
 
 - 按 §8.1 落笔 3 → 笔 4 → `--quick` 21 → `--full --jobs 1` 142 → 交 **G1 交付 3（结项报告）**。
 - 交付 3 后我核验；G1 结项即阶段 4 为 **12 / 13 段 + G2 待写**；**G2 提示词等 G1 结项后、陛下说「写」再出**（另开新会话；届时写入 G1 已留命令/函数入口、真实 MySQL 待验 6 条、线上只打标步骤）。
+
+---
+
+## 9. 统筹裁定（2026-12-17 17:22 · G1b 交付 3 · **G1 放行结项**）
+
+> 独立复核（统筹）：终态 HEAD `84ee210`；笔 3 `f89bed2`（5 文件：`docs/DEPLOY.md`、`db/migrations/README.md`（新）、`docs/CHANGE-MAP.md`、`docs/BACKEND.md`、`README.md`，+173/−38）→ 笔 4 `84ee210`（2 文件：`docs/CHANGE-MAP.md`、`docs/DATA-MODEL.md`，+3/−0）；G1a 两笔 `82c5e40`/`472b515` 在链上；`git diff --stat 2990781..HEAD` = **6 `.md` +176/−38**，`--name-only` 仅 `.md`（`472b515..HEAD` 9 文件全 `.md`，另 3 为统筹台账/提示词）；tracked 空、未跟踪折叠 108（文件级 560）；改后行数 `DEPLOY.md` 767 · `db/migrations/README.md` 116 · `CHANGE-MAP.md` 779 · `DATA-MODEL.md` 758 · `BACKEND.md` 520 · `README.md` 631，与自报一致。
+
+### 9.1 验收结论
+
+- **内容抽查通过**：`DEPLOY.md:533` §10 保留编号、`:535` 新口径「**先传代码（含 `db/`、`tools/`），再运行 `php tools/migrate.php` 迁移**」（§8.1-A 修正已落实）、退出码表、六步（含最小窗口可选句）、`:565` 普通 `### 历史迁移（legacy…）` 小节、`:575` 下一节顺延；`:53–54` `db/` 不能删（含 `migrate_lib_build_plan` 与 nginx deny）；`:154` 共 13 张表含 `schema_migrations`；`:429/:442–443/:667–669/:675` 同步。`db/migrations/README.md` 116 行 8 节，命令/退出码/三状态/基线行/legacy 10/写法规范/11 条禁止原因（与 `lb_migrate_forbidden_reason()` 逐项一致）/目录与锁/schema 同步规则/「SQLite 桩不代表真实 MySQL 已验」全部与代码实测对齐。`CHANGE-MAP.md:779` 5 列日志行（`2026-12-17 | 待发布（本地 v332 之上，**未 bump**） | 12 / 14 | …含 `82c5e40`/`472b515`… | 会话：阶段 4 批 G1b`）、`:552` 与 `:43` 同口径；`DATA-MODEL.md` §9 仅 +2 行（1 句引用块 + 空行），正文零改动；`BACKEND.md:423`、`README.md:477/:595` 各 1 行。
+- **残留自证（统筹实跑）**：`grep -n "先跑 SQL\|先执行 SQL\|先执行 .*\.sql 再传代码\|粘贴 .*\.sql" docs/DEPLOY.md` → exit 1 无输出；`grep -n "先跑 SQL" docs/CHANGE-MAP.md docs/BACKEND.md` → exit 1 无输出。
+- **静态三件（统筹实跑）**：`check-doc-anchors.py` 通过；`check_shell.py` 通过（SW ASSETS 31 / 引用 21 / 必需 24 / FIXED 35）；`node _check_script.mjs` exit 0（`PHP BOM: none`）。
+- **单测与闸门**：`php e2e/test-migrate.php` → **111/0**（统筹实跑）；`--quick` **独立复跑 21 绿 / 0 黄 / 0 红 / 0 已知腐化**，106.5s（解释器 `C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python`，日志 `e2e-logs/20261217-172048/`，21 份）；`--full --jobs 1` 第二轮 **142 脚本全绿 exit 0**（4943.3s，日志 `e2e-logs/20261217-154102/` 实点 142 份，内含 `verify-notify-center.py.log`「通过 53 / 53」、`test-migrate.php.log`「通过 111 / 失败 0」）。
+- **首轮偶发假红（如实披露，接受）**：首轮 `e2e-logs/20261217-142703/`（142 份）唯一红 `verify-notify-center.py` 52/53，断言「贴右侧边缘…」`cardRight=362 btnRight=410 gap=-48`（统筹已核日志原文）；单跑 53/53、次轮全量绿，两轮日志均保留。判定为偶发 UI 几何假红（G1a 未触前端、G1b 只改 `.md`）；**不登记 `known-red`**（保持清零口径），记入遗留观察项（再遇同类连续 2 次再评估）。
+- **越权 1 行追认**：`CHANGE-MAP.md:43`（常改约定表）原不在授权范围，但为满足 §8.2「grep 无残留」而同步，单行可独立回退——**追认，无需回退**。
+- **G1-1..G1-9 全过**（G1a 引 §8.5 + G1b 本次实测回查）；G1b-1..G1b-7 全过；未改 `docs/LEDGER-阶段4.md`、未 bump、未出包/推送/部署；凭证零入文档。
+
+### 9.2 遗留（不阻塞）
+
+1. **真实 MySQL 端到端未验**（本机无 MySQL）：G1b 交付 3 §6 的 6 条命令 + 期望输出留 G2/现场；`README.md` 已明写「SQLite 桩不代表真实 MySQL 已验」。
+2. **「发现但不改」清单**（裁定 H）：`SECURITY.md:13`、`docs/ARCHITECTURE.md:30/:124/:237`、`docs/SMTP.md:64/:96–97`、`docs/HANDOFF*.md`、`docs/PLAN-*.md`、`docs/LANDING-BRIEF.md:158`、`docs/倒数日独立页执行方案.md:174`、`docs/通知*`、`docs/reports/*`、历史批 PROMPT——记遗留，不阻塞。
+3. **`verify-notify-center.py` 偶发几何假红**（见 §9.1）；不登记 known-red。
+4. 既有遗留照记（三渠道真实发送待现场、`push_diag.php` 未适配、E3 跳过三项、`test-email-code.php` 00:00–01:00 跨日假红、通知中心 701–1100px 无入口、39 条 CSS 阻塞等）。
+
+### 9.3 状态与下一步
+
+- **G1 放行结项**（G1a 笔 1 `82c5e40` / 笔 2 `472b515`；G1b 笔 3 `f89bed2` / 笔 4 `84ee210`）。阶段 4 仍 **12 / 13 段**——G 段只剩 **G2**（空库回放 + 线上等价核对 + 只打标演练 + 发布衔接）。
+- **G2 提示词等陛下说「写」再出**（另开新会话）；写入：G1 已留入口（`tools/migrate.php` 命令/退出码、`migrate_lib.php` 函数、`LB_MIGRATE_SIGNATURE`/`LEGACY_FILES`、锁名）、真实 MySQL 6 条待验命令（交付 3 §6）、线上只打标步骤、`SHOW CREATE TABLE` 等价核对口径（5.7/8.0 格式差异）、缺项补齐预案（残缺库按缺项人工补列后再 `--baseline`，不擅改产品）、发布衔接与回滚。
+- G1 提交链：`82c5e40 → 472b515 → 5896e96 → e1f16f3 → 70702b0 → 2990781 → f89bed2 → 84ee210`（+ 统筹本验收提交）。
