@@ -1,4 +1,4 @@
--- 晚风Todo · 数据库结构（全新安装）
+-- 晚风Todo · 数据库结构（全新安装；共 13 张表：12 张业务/系统表 + schema_migrations 迁移记录）
 -- 先在宝塔创建空数据库，再导入本文件；安装器也会自动执行它。
 -- MySQL 5.7+ / 8.0，字符集 utf8mb4
 
@@ -163,4 +163,16 @@ CREATE TABLE IF NOT EXISTS task_logs (
   PRIMARY KEY (id),
   KEY idx_task_logs_user_task (user_id, task_id, at),
   CONSTRAINT fk_task_logs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 迁移记录（tools/migrate.php 维护）：基线行 version=0000_baseline / filename=__baseline__ / source=baseline；增量行 source=migration
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version VARCHAR(64) NOT NULL,
+  filename VARCHAR(190) NOT NULL,
+  checksum CHAR(64) NOT NULL,
+  source VARCHAR(16) NOT NULL DEFAULT 'migration',
+  applied_at DATETIME NOT NULL,
+  exec_ms INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (filename),
+  KEY idx_schema_migrations_version (version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
