@@ -420,7 +420,7 @@ php tools/push_diag.php --at 08:40
 ### 8.1 发布顺序
 
 ```
-含 db/migrations/ 新文件  →  先跑 SQL
+含 db/migrations/ 新文件  →  传代码（含 db/、tools/）后运行 php tools/migrate.php
 含 api/ 改动              →  和前端一起传（先传 PHP，传完立刻访问首页验证不 500）
 只改前端                  →  传 index.html + service-worker.js
 ```

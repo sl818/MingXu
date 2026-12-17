@@ -24,9 +24,11 @@
 ├── install/
 │   └── index.php           # 安装向导（装完删除）
 ├── db/
-│   ├── schema.sql          # 安装器读取，用于建表
-│   └── migrations/         # 已有站点的增量迁移 SQL
+│   ├── schema.sql          # 建表基线：安装器与迁移工具读取
+│   └── migrations/         # 按序增量迁移（由 tools/migrate.php 执行，含 README.md）
 ├── tools/
+│   ├── migrate.php         # 数据库迁移唯一入口（CLI，见 §10）
+│   ├── migrate_lib.php     # 迁移核心库（被 migrate.php 引用）
 │   ├── create_user.php     # 命令行救援账号（可选）
 │   ├── restore_backup.php  # 从每日快照恢复看板
 │   ├── push_tick.php       # 定时任务：每分钟把该提醒的推到手机
@@ -48,7 +50,8 @@
 └── lifeboard-backups/      # 每日快照，PHP 用户可写即可
 ```
 
-> `db/` 只在安装时用得到。装完可以把整个目录删掉，省得被人下载到表结构。
+> **`db/` 不能删**：迁移工具要读 `db/schema.sql`（建表基线，缺失会报「无法读取基线文件」，见 `tools/migrate_lib.php` 的 `lb_migrate_build_plan`）与 `db/migrations/`。
+> 表结构也不会被浏览器下载到——nginx 已对整个 `/db/` 配了 `deny all`（见 §6.1）。
 
 数据流：
 
@@ -105,6 +108,7 @@ find . -type f -exec chmod 644 {} \;
 - 字符集：`utf8mb4`
 
 **不要手动导入 `db/schema.sql`**，安装向导会自动建表。数据库必须是空的；如果里面有表，安装器会拒绝，避免误覆盖。
+空库也可以直接用 `php tools/migrate.php` 初始化（同样按 `db/schema.sql` 建表并写入基线标记，再执行待应用增量；见 §10）。
 
 > 安装器只建表，不创建数据库。宝塔创建的数据库用户通常没有 `CREATE DATABASE` 权限，这样最安全。
 
@@ -147,7 +151,9 @@ https://todo.example.com/
 
 1. 测试 PDO 连接；
 2. 确认数据库是空的；
-3. 执行 `db/schema.sql` 创建 `users`、`boards`、`board_revisions`、`push_sent`、`push_log`、`user_mail_config`、`app_settings`、`login_attempts`、`register_attempts`、`email_codes`、`password_resets`、`task_logs` 共 12 张表。
+3. 执行 `db/schema.sql` 创建 `users`、`boards`、`board_revisions`、`push_sent`、`push_log`、`user_mail_config`、`app_settings`、`login_attempts`、`register_attempts`、`email_codes`、`password_resets`、`task_logs`、`schema_migrations` 共 13 张表。
+
+安装器只执行 `db/schema.sql`（只建表，不写入数据），**不执行 `db/migrations/`**：历史 10 个迁移文件已包含在基线里，不重放；新增的结构变更由 `php tools/migrate.php` 执行（首次运行会识别已建好的基线库并补写基线标记，见 §10）。
 
 如果提示「数据库里已经有表」，先在宝塔里换一个空库，或删除旧表后重试。
 
@@ -420,7 +426,7 @@ location ~ ^/ics/([a-f0-9]{64})\.ics$ {
 但事件时间本身是准的，只有「临时新加的日程」可能赶不上。
 
 地址里那串 token 等于你日程的钥匙，别发给别人；泄露了点「重新生成」，旧地址立刻失效。
-这个功能需要先执行 `db/migrations/2026-10-29_ics_token.sql`（给 users 表加一列）。
+这个功能需要的 `users.ics_token` 列已包含在 `db/schema.sql` 基线中（历史文件 `db/migrations/2026-10-29_ics_token.sql` 已并入基线，不再重放）；部署/升级时运行 `php tools/migrate.php` 即可（见 §10）。
 
 ### 8.1c 手机推送（企业微信群机器人）
 
@@ -433,8 +439,8 @@ Bark 只有 iOS 客户端；ntfy 这类要 App 自己开长连接保活，会被
 
 **配置步骤**
 
-1. 执行 `db/migrations/2026-10-29_push.sql`（给 users 加两列 + 建 push_sent 表）
-2. 传代码
+1. 传代码（含 `db/`、`tools/`）
+2. 运行 `php tools/migrate.php`（`users` 的推送列与 `push_sent` 表已含于基线；历史文件 `db/migrations/2026-10-29_push.sql` 已并入基线，不再重放）
 3. 进 **配置** → 手机推送，粘贴 webhook，点「保存」
    （地址存在服务器，换设备会保留；要改点「修改链接」，清空才会停用）
 
@@ -526,33 +532,45 @@ gunzip < /www/backup/lifeboard-2026-10-22.sql.gz | mysql -u lifeboard -p lifeboa
 
 ## 10. 更新代码
 
-> 如果这次更新包含 `db/migrations/` 里的新文件，先执行 SQL 再传代码。
-> 顺序反了不会崩（对应接口会报 500），功能用不了。
->
-> - v36 日历订阅：`ALTER TABLE users ADD COLUMN ics_token ...`
-> - v39 手机推送：`ALTER TABLE users ADD COLUMN push_webhook / push_enabled`
->   ＋ 建 `push_sent` 表，见 `db/migrations/2026-10-29_push.sql`
-> - v45 推送中心：`ALTER TABLE push_sent ADD COLUMN content TEXT`
->   （给发送记录留正文，见 `db/migrations/2026-10-30_push_content.sql`）。
->   不跑也不会崩——代码会检测列是否存在，没有就退回不写正文的旧写法，
->   只是「推送中心」的发送记录看不到具体内容。
-> - v119 邮件提醒：建 `user_mail_config` 表，见 `db/migrations/2026-11-19_smtp.sql`。
->   **必须先执行再传代码**（配置读写会查这张表）。完整步骤与 QQ 授权码坑点见
->   [SMTP.md](SMTP.md)；如要自己管加密密钥，在 `api/config.php` 加 `mail_secret`。
->
-> 推送还需要在宝塔里加一个**每分钟**的计划任务，见 8.1c。
+> 如果这次更新含 `db/migrations/` 新文件，或 `db/`、`tools/` 有改动：**先传代码（含 `db/`、`tools/`），再运行 `php tools/migrate.php` 迁移**。
+> 迁移唯一入口是 `php tools/migrate.php`（空库按基线建表 / 旧站补基线 / 执行待应用增量；历史 10 个文件已含于基线，自动跳过不重放）。
+> 写法规范见 [db/migrations/README.md](../db/migrations/README.md)。
 
-1. 备份数据库。
-2. 覆盖 `index.html`、`api.php`、`api/bootstrap.php`、`install/`、`db/schema.sql`、`db/migrations/`（保留 `api/config.php` 和 `install.lock`）。
-3. 如果数据库还没有 `board_revisions`，执行一次：
-   - 宝塔 → 数据库 → phpMyAdmin → 选中站点数据库 → SQL，粘贴 `db/migrations/2026-10-23_board_revisions.sql`；
-   - 或命令行：`mysql -u 用户名 -p 数据库名 < db/migrations/2026-10-23_board_revisions.sql`。
-4. `php -l` 检查，重载 PHP/Nginx。
-5. 浏览器 `Ctrl+F5` 强制刷新。
+| 退出码 | 含义 |
+|---|---|
+| 0 | 成功 / 无待办 |
+| 1 | 执行或校验失败（连接失败、残缺库、已应用文件被改、禁止语句、文件名不合法、锁超时） |
+| 2 | 参数用法错误 |
 
-历史版本表只新增表，不会修改 `boards` / `users` / `app_settings` 的现有数据。没有执行迁移时，正常保存仍可用，但「历史版本」页面会提示不可用。
+1. 备份数据库（见 §8）。
+2. 覆盖代码：`index.html`、`api.php`、`api/bootstrap.php`、`api/` 下改动文件、`install/`、`db/schema.sql`、`db/migrations/`、`tools/`（保留 `api/config.php` 和 `install.lock`）。
+   - 想尽量缩短不可用窗口：先只传 `db/` 与 `tools/`（不改变站点行为）→ 做第 3、4 步迁移 → 再传其余代码。
+3. 只读查看与预览（不写库、不建表、不加锁）：
+   ```bash
+   cd /www/wwwroot/todo
+   php tools/migrate.php --status
+   php tools/migrate.php --dry-run
+   ```
+4. 执行迁移（加锁防并发；空库按 `db/schema.sql` 初始化 13 张表，旧站自动补基线后只跑增量）：
+   ```bash
+   php tools/migrate.php
+   ```
+   仅给签名齐全的旧库补基线标记、不执行增量：`php tools/migrate.php --baseline`。
+5. `php -l` 检查，重载 PHP/Nginx。
+6. 浏览器 `Ctrl+F5` 强制刷新。
 
 更新时**不要覆盖** `api/config.php`（数据库密码）和 `install.lock`，否则会重新进入安装状态或连不上数据库。
+推送还需要在宝塔里加一个**每分钟**的计划任务，见 8.1c。
+
+### 历史迁移（legacy，10 个文件，已含于基线，不再重放）
+
+> 以下为历史手工迁移记录，内容已并入 `db/schema.sql`，由工具自动跳过、**不再执行**，保留仅供查阅；完整 10 个文件名见 [db/migrations/README.md](../db/migrations/README.md)。
+
+- 历史版本表：建 `board_revisions`（`db/migrations/2026-10-23_board_revisions.sql`；只新增表，不改 `boards` / `users` / `app_settings`）。
+- v36 日历订阅：`ALTER TABLE users ADD COLUMN ics_token ...`（`db/migrations/2026-10-29_ics_token.sql`）。
+- v39 手机推送：`ALTER TABLE users ADD COLUMN push_webhook / push_enabled` ＋ 建 `push_sent` 表（`db/migrations/2026-10-29_push.sql`）。
+- v45 推送中心：`ALTER TABLE push_sent ADD COLUMN content TEXT`（`db/migrations/2026-10-30_push_content.sql`）。
+- v119 邮件提醒：建 `user_mail_config` 表（`db/migrations/2026-11-19_smtp.sql`；完整步骤与 QQ 授权码坑点见 [SMTP.md](SMTP.md)；如要自己管加密密钥，在 `api/config.php` 加 `mail_secret`）。
 
 ## 11. 排错
 
@@ -646,14 +664,15 @@ cd /www/wwwroot/todo
 日常发布涉及 **3 个文件**：`index.html`、`assets/app.css`、`service-worker.js`。
 **三个必须一起传**——漏了 `assets/app.css` 就是整站没样式（v116 起 CSS 不再内联）。
 
-`api.php`、`api/config.php`、`db/`、`install/` 不参与日常发布，改它们属于另一类变更；
+`api.php`、`api/config.php`、`db/`、`install/`、`tools/` 不参与日常发布，改它们属于另一类变更；
 但只要这次改动碰了 `api/` 下的 PHP，就必须连 PHP 一起传（见发布清单）。
+含 `db/`（`schema.sql` 或 `migrations/`）或 `tools/` 改动时，传代码后要运行 `php tools/migrate.php` 迁移（见 §10）。
 
 | 这次改了什么 | 要传的文件 |
 |---|---|
 | 只改页面 / 样式 / 前端逻辑 | `index.html` + `assets/app.css` + `service-worker.js` |
 | 改了提醒 / 日历订阅 / 推送 | 上面 3 个 + `api/ics.php` / `api/schedule.php` / `api/push.php` 中动过的 |
-| 改了表结构 | 先跑 `db/migrations/` 里的 SQL，再传代码 |
+| 改了表结构 | 传代码（含 `db/`、`tools/`），再运行 `php tools/migrate.php`（先 `--status`、`--dry-run`，再执行） |
 
 ### 1. 部署前：在服务器留一份现场
 

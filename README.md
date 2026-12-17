@@ -474,7 +474,7 @@
 | [`api/config.php`](api/config.php) | 安装器生成的配置（不要公开） |
 | [`install/index.php`](install/index.php) | 安装向导 |
 | [`db/schema.sql`](db/schema.sql) | 建表语句 |
-| [`db/migrations/`](db/migrations) | 增量迁移 SQL |
+| [`db/migrations/`](db/migrations) | 增量迁移 SQL（由 `tools/migrate.php` 执行，规范见目录内 README） |
 | [`tools/`](tools) | 命令行工具：推送、诊断、补索引、恢复备份、建号 |
 | [`e2e/`](e2e) | 测试脚本（后端单测、浏览器 E2E、对比度审计） |
 | [`icons/`](icons) | PWA 图标 |
@@ -592,7 +592,7 @@ service-worker.js     PWA 外壳缓存，改前端必须递增 CACHE 版本
 api.php               API 单入口（login / save / load / export …）
 api/                  bootstrap / ics / push / schedule / backup
 install/              安装向导（建表、建管理员、生成邀请码）
-db/schema.sql         表结构；db/migrations/ 是增量迁移
+db/schema.sql         表结构；db/migrations/ 是增量迁移（由 tools/migrate.php 执行）
 themes/               旧主题层说明（无 CSS 文件，样式在 assets/theme-v2.css）
 tools/                运维脚本（推送 tick、备份恢复、诊断）
 e2e/                  Playwright / PHP 回归与对比度审计

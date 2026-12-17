@@ -40,7 +40,7 @@
 | 新增前端会调的**接口** | 所有 e2e mock 都要加路由 | `verify-api-http`(33) |
 | 改 CSS / JS / HTML | `service-worker.js` 的 `CACHE` 递增 | — |
 | 删 UI | 先 grep `e2e/` 里的选择器与文案 | 相关 verify |
-| 改列 / 加列（数据库） | 先跑 SQL 再传代码，检测函数要容错 | `verify-api-http` |
+| 改列 / 加列（数据库） | 传代码（含 `db/`、`tools/`）后运行 `php tools/migrate.php`，检测函数要容错 | `verify-api-http` |
 
 **行尾**：全仓库 LF（`.gitattributes` 锁定）。写文件一率用 `\n`，不要掺 `\r`。
 
@@ -549,7 +549,7 @@
 ## 12. 发布清单
 
 1. `service-worker.js` 的 `CACHE` 递增（改 CSS / JS / HTML 就必须）
-2. 含 `db/migrations/` → **先跑 SQL 再传代码**
+2. 含 `db/migrations/`（或 `db/`、`tools/`）→ 传代码后运行 `php tools/migrate.php` 迁移（见 `docs/DEPLOY.md` §10）
 3. 含 `api/` → 同时传 PHP
 4. `Todo-update.zip` 按 23 个文件重打（2026-11-18 起含 `assets/app.css`）
 5. 线上核对 md5，不看部署记录
