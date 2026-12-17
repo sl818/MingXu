@@ -229,3 +229,34 @@ G1a 已完成 4 组造错（见 §8.5），G1b 不重复。给 2 个文档小验
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-17 13:52 生成（G1b，G1 第 2 段）。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-17 14:14 · G1b 交付 1 放行，进文档 → `--quick` → `--full 142` → 交付 3）
+
+> 交付 1 已核：开工 HEAD `70702b0`、tracked 空、未跟踪折叠 108（文件级 560）；`--quick` 21 绿 92.9s（日志 `e2e-logs/20261217-135808/`，21 份，解释器路径正确）；`test-migrate.php` 111/0；DEPLOY 19 处命中清单无遗漏（`12 张表` 仅 `:150`）；`migrate.php` 退出码/锁/命令面、`LB_MIGRATE_SIGNATURE` 12 表 82 列、`LEGACY_FILES` 10 名、`lb_migrate_forbidden_reason()` 11 条原因、`lb_migrate_build_plan` 读 `schemaFile` :492–495、`read_db` 空库=业务表 0 且无 applied 行、`--status` 残缺 exit 0、`list_directory` 不递归等实测与代码一致。**以下裁定优先于上文冲突处。**
+
+### 8.1 A–H 裁定（全部采纳，附 3 条修正/澄清）
+
+- **A（DEPLOY §10 结构）采纳，但草案引文必须改**：草案首句 blockquote 写「先迁移再传代码」——与步骤 2–4（先覆盖代码再 `--status`/执行）自相矛盾，且工具首次上线时服务器上还没有 `tools/migrate.php`。**改为「先传代码（含 `db/`、`tools/`），再运行 `php tools/migrate.php` 迁移」**；步骤 2 后可加一句可选提示：「要最小化窗口：先传 `db/` 与 `tools/`（不改变站点行为）→ `--status`/`--dry-run`/执行迁移 → 再传其余代码」。其余采纳：保留 `## 10. 更新代码` 编号；legacy 用普通 `### 历史迁移（legacy，10 个文件，已含于基线，不再重放）` 小节（不用 HTML 折叠）；退出码表 0/1/2；`:423/:436` 用「历史注记 + 新命令」草案；`:51` 按 §0.1-1 改写（`db/` 不可删 + nginx `deny all` + `migrate_lib.php:493–495` 读 `schema.sql`）。
+- **B（`db/migrations/README.md` 大纲）采纳**：8 节、~125 行（上限 130）；目录规则写（以 `:282–317` 实测为准）；空库判定按代码原文「业务表 0 **且** 无 applied 行」；11 条禁止原因逐项对齐（`DROP DATABASE/SCHEMA` 为一条原因）；`--status` 残缺仍 exit 0 只读要写明。
+- **C（一行级同步）采纳**：`CHANGE-MAP.md:552`、`BACKEND.md:423`、`README.md:477`、`README.md:595` 共 4 处；改写后 `CHANGE-MAP.md:552` 与 `BACKEND.md:423` 的口径均为「传代码后运行 `php tools/migrate.php`」（与 A 一致，不得再出现「先跑 SQL」）；其余只列不改。
+- **D（DATA-MODEL 1 句）采纳**：`:669` 标题后 1 句，§9 正文一字不动。
+- **E（CHANGE-MAP 日志）采纳**：只在 `## 14` 末尾（`:778` 后）追加 1 行，5 列（表头 `:576–577`）；第 2 列「待发布（本地 v332 之上，**未 bump**）」、第 3 列 `12 / 14`、第 5 列「会话：阶段 4 批 G1b」；摘要含 G1a 两笔 `82c5e40`/`472b515` 与文档改动；不写 G1b 自己的 SHA；不另加指针小节。
+- **F（拆笔）采纳 2 笔**：**笔 3** = `docs/DEPLOY.md` + `db/migrations/README.md`（新建）+ `docs/CHANGE-MAP.md:552` + `docs/BACKEND.md:423` + `README.md:477/:595`；**笔 4** = `docs/CHANGE-MAP.md` 末尾日志行 + `docs/DATA-MODEL.md` 1 句。每笔提交后 `check-doc-anchors.py` 必过；笔 4 后先 `--quick` 21，再 `--full --jobs 1`。
+- **G（时间窗）采纳**：当前 14:14，按计划 14:30–15:10 开跑、15:40–16:20 结束可行；**硬门槛开跑 ≤22:35**（留 70 分钟）；`--full` 期间本会话独占；若落窗/护栏 exit 1，按 §0.3 风险四如实记录，不重跑消红。
+- **H（不符处）采纳并记录**：`docs/SECURITY.md` 不存在（实为根 `SECURITY.md:13`）、`docs/ARCHITECTURE.md:30/:124/:237`、`docs/SMTP.md:64/:96–97`、`PLAN/HANDOFF/LANDING-BRIEF/通知*/reports` 等命中 → 全部**只列不改**，写进交付 3 的「发现但不改」遗留清单（`PLAN-*` 与历史 PROMPT 可不逐个列行，给「文件名 + 1 句」即可）。
+
+### 8.2 数字口径与附加红线（G1b 终态）
+
+- 文档 diff：**只 6 个 `.md`**（`docs/DEPLOY.md`、`db/migrations/README.md`（新）、`docs/CHANGE-MAP.md`、`docs/BACKEND.md`、`README.md`、`docs/DATA-MODEL.md`）；`git diff --name-only 472b515..HEAD` 只含 `.md`。
+- 残留自证：`grep -n "先跑 SQL\|先执行 SQL\|先执行 .*\.sql 再传代码\|粘贴 .*\.sql" docs/DEPLOY.md` 无矛盾残留（历史小节除外）；`grep -n "先跑 SQL" docs/CHANGE-MAP.md docs/BACKEND.md` 无残留。
+- 闸门：`--quick` **21 绿**（复跑）；`php e2e/test-migrate.php` 111/0；**`--full --jobs 1` 142 脚本** = 142 绿 / 0 黄 / 0 红 / 0 已知腐化，exit 0；`check_shell`（31/35）/ `_check_script` / `check-doc-anchors` 全过。
+- 交付 3：G1 结项十项（合并 G1a + G1b）；真实 MySQL 6 条待验命令 + 期望输出、明写「未验 · 待 G2/现场」；G2 建议；`git status --porcelain --untracked-files=no` 空 + 未跟踪 108（折叠口径）。
+- 不改 `docs/LEDGER-阶段4.md`；不 bump、不出包、不推送、不部署；凭证/口令零泄露。
+- 笔 3 里改 `docs/CHANGE-MAP.md` 的 `:552` 与笔 4 追加日志行是同一文件两次编辑，均可独立 `git revert`（笔 4 先退）；提交一律 `git add <具体文件>`、中文说明。
+
+### 8.3 下一步
+
+- 按 §8.1 落笔 3 → 笔 4 → `--quick` 21 → `--full --jobs 1` 142 → 交 **G1 交付 3（结项报告）**。
+- 交付 3 后我核验；G1 结项即阶段 4 为 **12 / 13 段 + G2 待写**；**G2 提示词等 G1 结项后、陛下说「写」再出**（另开新会话；届时写入 G1 已留命令/函数入口、真实 MySQL 待验 6 条、线上只打标步骤）。
