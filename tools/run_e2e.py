@@ -90,6 +90,7 @@ GROUPS = [
         php('e2e/test-site-mail.php'),
         php('e2e/test-backup.php'),
         php('e2e/test-email-code.php'),
+        php('e2e/test-migrate.php'),
     ]),
     ('集成', [
         py('verify-ics-subscribe.py'),
