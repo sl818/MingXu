@@ -55,7 +55,7 @@
 | 版本 | 本地 / 线上 **v332**；阶段 4 **全程不 bump**（`?v=332`）；线上仍是阶段 3 收尾代码，阶段 4 仅本地提交未上线（除陛下点名推送） |
 | 关键行数 | `index.html` 14,902 · `assets/ui/notify.js` 2,721 · `assets/ui/notify.css` 172（新建）· `assets/ui/today.css` 342 · `assets/ui/today.js` 775 · `assets/ui/task.css` 311 · `assets/ui/task.js` 2,090 · `assets/domain/domain.js` 285 · `assets/app.css` 4,616 · `assets/theme-v2.css` 2,238 · `api.php` 1,737 · `api/push.php` 2,397 · `api/schedule.php` 1,194 · `api/ics.php` 966 · `tools/run_e2e.py` 946 |
 | 资源 | `<link>` 顺序：app :45 → task :48 → today :50 → **notify :52** → theme-v2 :55；SW ASSETS 31；FIXED 35；`assets/ui/*.js` 13 个 |
-| 测试基线 | `--quick` **20 绿**（15 PHP 单测含 F2 新 `test-notify-gates.php` + `verify-api-http` + `verify-ics-subscribe` + 2 检查；日志 `e2e-logs/20261216-215655`）；`--full --jobs 1` **141 脚本**（日志 `e2e-logs/20261216-232653`）：**140 绿 + 1 时段假红 `verify-task-drawer`（窗外 00:34 复跑 59/0）= 等价 141 绿 / 0 红 / 0 已知腐化**；前一轮 `20261216-204002` 141 全绿（类名修复前，旁证）；`e2e/*.py` 196、`e2e/test-*.php` 17 |
+| 测试基线 | `--quick` **20 绿**（16 PHP 单测含 F2 新 `test-notify-gates.php` + `verify-api-http` + `verify-ics-subscribe` + 2 检查；日志 `e2e-logs/20261216-215655`）；`--full --jobs 1` **141 脚本**（日志 `e2e-logs/20261216-232653`）：**140 绿 + 1 时段假红 `verify-task-drawer`（窗外 00:34 复跑 59/0）= 等价 141 绿 / 0 红 / 0 已知腐化**；前一轮 `20261216-204002` 141 全绿（类名修复前，旁证）；`e2e/*.py` 196、`e2e/test-*.php` 17 |
 | 未跟踪 | 仍 **108** 项（不动、不归置）；`git status --porcelain --untracked-files=no` 应为空 |
 | 撤销/回退 | 每批提交按笔可 `git revert`；Revert 别 `git reset --hard` |
 
@@ -69,7 +69,7 @@
 - **三渠道真实发送仍待陛下现场执行**（本机 `.env.local` 仅 `LB_PWD`，无凭证；用 `tools/push_test.php --channel … --secret-stdin`，输出脱敏）。
 
 **F2（12/13，UI + 口径）**
-- 统一通知抽屉（复用 `.dw` + `openModal()`）+ 12 入口（11 页 `.page-head` + 今日 `.today-layout-bar`；`VIEW_TO_BOARD` 映射；`data-act="notify-drawer-open"` + `data-board`；今日页 `board='today'` 带 11 chip 切换）；`shell-remind`/`.hero-nc-btn` 原样并存；今日自定义布局/编辑态入口仍可点。
+- 统一通知抽屉（复用 `.dw` + `openModal()`）+ 12 入口（11 页 `.page-head` + 今日 `.today-layout-bar`；`NTD_VIEW_TO_BOARD`（notify.js:110）映射；`data-act="notify-drawer-open"` + `data-board`；今日页 `board='today'` 带 11 chip 切换）；`shell-remind`/`.hero-nc-btn` 原样并存；今日自定义布局/编辑态入口仍可点。
 - 凭证卡：`type=password` 恒空、清除 `openConfirmPop` + `clear:true`、测试 200/502 脱敏、`ready=false` 禁用、非管理员只读；矩阵 6 列（`NOTIFY_CHANNELS`）；模块 UI 渠道数组 6 键；`NOTIFY_SRC_CN` 等中文名；「明序」帮助文案。
 - C2 五道门：`notifyEffectiveFor(it)` 镜像服务端 `lb_notify_effective_row()`（①global ②quiet ③板块/模块 on ④move 实例 on ⑤channels 交集；`item.channels=[]` 全关；`remindItems` 每条带 `board`；`force` 仅跳去重+⑤）；JS/PHP 同 fixture（`e2e/fixtures/notify-gates-cases.json`）。
 - C3：「逾期当天」= `due+1`；单次任务当日 `notifyTime` 推一次后静默；今日待办常驻红色催办保留；`today` 的 `viewToday`/`taskRow` 用 `taskIsOverdue`（重复任务不进逾期组）；ICS 单次逾期不进日历 + 月度 DTSTART 对齐 `repeatDay`；`api/schedule.php` 待办命中/早报仅单次逾期；`domain.js` 新增 `taskIsOverdue` / `taskOverdueNotifyDay` / `taskFirstHitOnOrAfter` + PHP 镜像。
