@@ -266,3 +266,32 @@
 
 - 按 §8.1 落笔 5 → 笔 6 → `--quick` 21 → 静态三件 → 交 **G2 交付 3（G2 结项 + 阶段 4 收尾：13 / 13 段）**。
 - 交付 3 后我核验并结项；阶段 4 即 **13 / 13 段完成**；出包 / 上线仍等陛下明确指令（上线前验收清单与真库待验项挂台账）。
+
+---
+
+## 9. 统筹裁定（2026-12-17 18:05 · G2 交付 3 · **G2 放行结项 / 阶段 4 = 13 / 13 段完成**）
+
+> 独立复核（统筹）：终态 HEAD `ece5e4c`；笔 5 `325c8a5`（3 文件 +849：`tools/migrate_audit_lib.php` 367、`tools/migrate_audit.php` 106、`e2e/test-migrate.php` 975→1351 只追加 §8 +376）→ 笔 6 `ece5e4c`（4 文件 +358：`docs/MIGRATION-VERIFY.md` 352、`docs/DEPLOY.md` 767→769、`db/migrations/README.md` 116→119、`docs/CHANGE-MAP.md` 779→780）；G1 四笔 `82c5e40`/`472b515`/`f89bed2`/`84ee210` 在链上；`git diff --stat 52fa7e3..HEAD` = **7 文件 +1,207 / −0**（仅白名单 7 文件）；受保护文件（`tools/migrate.php`/`migrate_lib.php`/`db/schema.sql`/`db/migrations/*.sql`/`install/`/`api/`/`assets/`/`index.html`/`home.html`/`service-worker.js`）diff 为空；tracked 空、未跟踪折叠 108（文件级 560）。
+
+### 9.1 验收结论
+
+- **审计 CLI 实测（统筹实跑）**：`php tools/migrate_audit.php --help` 中文用法 exit 0（不连库）；无 MySQL 下默认报告 exit 1 `连接数据库失败（host: 127.0.0.1，数据库: lifeboard）：请检查 api/config.php 的 db 配置。`（无 user/pass/DSN）；`--compare /tmp/nope_xyz.sql` → `[错误] 无法读取比对文件：…` exit 1。源码抽查：引导 `define → PHP_SAPI 404 → bootstrap → migrate_lib → migrate_audit_lib`；argv 解析先于 config 检查/连库；`--compare` 先读文件再连库；退出码 0/1/2；`audit_lib`/`audit.php` 无 `->exec(`/`->prepare(`；只读守卫 `lb_migrate_audit_sql_guard`/`readonly_query`（:29/:41）只放行 SHOW/SELECT/DESCRIBE；归一化 `lb_migrate_audit_normalize_ddl`（:59）、dump（:114/:127/:138）、compare（:192）、report（:301）、extras（:270）齐备。
+- **单测（统筹实跑）**：`php e2e/test-migrate.php` → **通过 165 / 失败 0**（原 111 + §8 共 54 条，`section('8. …')` 在 :970）；`--quick` **独立复跑 21 绿 / 0 黄 / 0 红 / 0 已知腐化**，105.4s（解释器 `C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python`，日志 `e2e-logs/20261217-180503/`，21 份）。
+- **静态三件（统筹实跑）**：`check-doc-anchors.py` 通过；`check_shell.py` 通过（SW ASSETS 31 / FIXED 35）；`node _check_script.mjs` exit 0（`PHP BOM: none`）。
+- **SOP 抽查**：`docs/MIGRATION-VERIFY.md` 352 行，章节 0 / 1（含 1.1 归一化）/ A1–A6 / B1–B9 / C1–C5 / D / E / F 齐全；`:5` 明写「本机无 MySQL、离线样例由 SQLite 桩驱动单测取得」；离线样例（`--dump`、多出表列等）已标「离线样例」；含现场记录模板与未验边界。`DEPLOY.md:575`（§10 末 1 行）、`db/migrations/README.md:27` 与 `:119`、`CHANGE-MAP.md:780`（5 列，`2026-12-17 | 待发布（本地 v332 之上，**未 bump**） | 12 / 14 | … | 会话：阶段 4 批 G2`）经 Read/diff 核对无乱码；`git grep migrate_audit` 命中仅 `tools/` 两文件、`e2e/test-migrate.php`、`db/migrations/README.md`、`docs/`（含本提示词），产品/e2e 其它零引用。
+- **造错 3 组**：①去 `AUTO_INCREMENT` 归一规则 → 162/3 → 复原 165/0；②`--compare` 差异 exit 0 → 161/4 → 165/0；③audit 路径注入 `CREATE TABLE` → 161/4 → 165/0。齐全。
+- **豁免 `--full` 成立**：零产品代码改动；142 基线沿用 `e2e-logs/20261217-154102`（G1b 终态全绿 exit 0）；git diff 白名单 + `git grep` 自证如上。
+- **G2-1..G2-7 全过**；未改 `docs/LEDGER-阶段4.md`、未改 `docs/PROMPT-*`、未 bump/未出包/未推送/未部署；凭证零入文档。
+
+### 9.2 备注与遗留（不阻塞）
+
+- 交付 3 不符处照记：SOP 352 行（预估 120–180，内容未删项，接受）；DEPLOY/README 因空行净增 2/3 行；断言 54 条在区间内；config 缺失分支用既有单测 + 静态断言覆盖（本机 config 存在，真机缺失路径未触发）——接受。
+- **真实 MySQL 四场景未验**（本机无 MySQL / `docker info` exit 1 / WSL 被拦）：SOP `docs/MIGRATION-VERIFY.md` + G2 交付 3 §6「现场执行 6 步」交陛下现场；已入台账「上线前验收清单」。
+- 5.7↔8.0 真机若出现超出归一化规则的显示差异 → 按 SOP §C3 逐行判定并回报（G2 不改 G1 代码，需扩规则另开批）。
+- 既有遗留照记（三渠道真实发送待现场、`push_diag.php` 未适配、E3 跳过三项、`test-email-code.php` 跨日假红、通知中心 701–1100px 无入口、39 条 CSS 阻塞、`verify-notify-center.py` 偶发、`verify-task-drawer` 时段假红等）。
+
+### 9.3 状态与下一步
+
+- **G2 放行结项**（笔 5 `325c8a5` / 笔 6 `ece5e4c`）；**阶段 4 = 13 / 13 段全部完成**（A0 · C · S · D-a · D-b · H1 · H2 · E1 · E2 · E3 · F1 · F2 · G=G1+G2）。
+- G 提交链：`82c5e40 → 472b515 → 5896e96 → e1f16f3 → 70702b0 → 2990781 → f89bed2 → 84ee210 → 836f8a0 → 1a336a5 → 52fa7e3 → 325c8a5 → ece5e4c`（+ 统筹本验收提交）。
+- **出包 / 上线仍等陛下明确指令**；上线前验收清单（台账）已补 G1/G2 现场 6 步与三渠道真实发送。阶段 4 之后的可选候选（L 社会化登录 / U 图片方案 / I AI 写入接口）仍未排期，点名才启动。

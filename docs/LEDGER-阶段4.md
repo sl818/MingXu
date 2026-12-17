@@ -1,6 +1,6 @@
 # 台账 · 阶段 4（统筹维护）
 
-> **当前统筹交接文件：`docs/PROMPT-阶段4-统筹接手-5.md`（2026-12-17 12:40，取代第四版）。状态与进度以本文件为准（当前 12 / 13；G 拆 G1/G2：G1 已放行结项 12-17 17:22，剩 G2 空库回放+线上等价核对+演练，提示词待写）。**
+> **当前统筹交接文件：`docs/PROMPT-阶段4-统筹接手-5.md`（2026-12-17 12:40，取代第四版）。状态与进度以本文件为准（当前 13 / 13：阶段 4 全部完成——G 拆 G1/G2 均已放行结项 12-17；上线前验收清单见本文件；出包 / 上线等陛下指令）。**
 > 只记「状态 / 放行判断 / 提交 SHA」，不记执行细节。执行细节进各批提示词与 `.workbuddy/memory/YYYY-MM-DD.md`。
 > **SHA 由统筹填**（执行会话不填自己的）。
 
@@ -26,7 +26,7 @@
 | E3 | 今日页视觉细化（A2）+ 动效（B2）+ 前后对比预览（C 时钟卡 / D 天气 / E 编辑态按陛下定跳过） | **已放行结项（12-16 12:40，10/13）** | `docs/PROMPT-阶段4-批E3.md` | 3 ✓（A2+B2 范围） | `889f919` `82394a0` `94a26ff` | 已放行（裁定 §8；full 129绿 + 1 时段假红、窗外复跑 59/0 等价 130 绿） |
 | F1 | 通知路由升级：三渠道（钉钉/飞书/SCMax）后端 + 路由数据层 | **已放行结项（12-16 15:45，11/13）** | `docs/PROMPT-阶段4-批F1.md` | 1 ✓ 2 ✓ 3 ✓ | `b2ab105` `482a3a6` `d53b300` `b62c894` `af18f24` | 已放行（裁定 §8/§9；`--quick` 19 绿；`--full` 134 绿/0 红/0 已知；三渠道真实发送待陛下现场执行） |
 | F2 | 通知 · 第 2 段：抽屉 + 12 入口 + 凭证/矩阵 UI + 提醒口径修正（C2/C3/C4） | **已放行结项（12-17 00:50，12 / 13）** | `docs/PROMPT-阶段4-批F2.md` | 1 ✓ 2 ✓ 3 ✓ | `282e141` `ab52216` `18d667d` `65fbbac` `9c2c86e` `bc49894` `5751f63` `d6139f6` `420cc8e` `3058359` | 已放行（裁定 §8/§9；`--quick` 20 绿；`--full` 141 脚本：140 绿 + `verify-task-drawer` 时段假红（窗外复跑 59/0）= 等价 141 绿 / 0 红；预览页 2.45MB） |
-| G | `schema_migrations` + `tools/migrate.php`（拆 G1 已结项 / G2 只读审计比对+SOP+收口） | **G2 交付 1 已放行（12-17 17:46）**，进笔 5（audit lib+CLI+单测）→ 笔 6（SOP+文档）→ quick 21 → 交付 3；G1 已放行结项（17:22） | `docs/PROMPT-阶段4-批G1.md`（§8.1–§8.5）+ `docs/PROMPT-阶段4-批G1b.md`（§8/§9）+ `docs/PROMPT-阶段4-批G2.md`（§8 裁定） | G1a 2 ✓；G1b 3 ✓；G2 1 ✓ 2 待 3 待 | `82c5e40` `472b515` `f89bed2` `84ee210` | G1 已放行（quick 21 独立复跑；full 142 第二轮全绿 exit 0，首轮 1 偶发假红已披露；真实 MySQL 待 G2/现场） |
+| G | `schema_migrations` + `tools/migrate.php`（拆 G1 机制 / G2 只读审计比对+SOP+收口） | **G 已放行结项（12-17 18:05）——阶段 4 = 13 / 13 段完成**（G1 17:22 放行；G2 18:05 放行） | `docs/PROMPT-阶段4-批G1.md`（§8.1–§8.5）+ `docs/PROMPT-阶段4-批G1b.md`（§8/§9）+ `docs/PROMPT-阶段4-批G2.md`（§8 裁定、§9 结项） | G1a 2 ✓；G1b 3 ✓；G2 3 ✓ | `82c5e40` `472b515` `f89bed2` `84ee210` `325c8a5` `ece5e4c` | 已放行（quick 21 独立复跑；test-migrate 165/0；full 142 沿用 G1b 终态第二轮全绿 exit 0；G2 豁免 full；真实 MySQL 四场景待现场 SOP） |
 
 ## 已定决策（24 项，权威在 `_preview-阶段4-任务说明-2026-12-13.html#ok`）
 
@@ -39,6 +39,8 @@
 - A6：install 第 3 步真装（建管理员、写 config、生成 install.lock）。
 - A3：`smtp.qq.com:465` 真实发信一条；本机假 SMTP 收不到任何凭据。
 - 线上 `/www/wwwroot` 若不可写 → 回退站点内分支，此时必须配 `backup_key`，否则拒写（DEPLOY.md 已写）。
+- G1/G2：按 `docs/MIGRATION-VERIFY.md` 现场 6 步——只读快照（`migrate.php --status`/`--dry-run` + `migrate_audit.php --dump` 留底 + 12 表 `CHECKSUM TABLE`）→ `migrate.php --baseline` 只打标（复核 `schema_migrations` 仅 1 行 `0000_baseline / __baseline__ / baseline`、CHECKSUM 不变、`up` 无待办）→ 空库回放（临时库 13 表）→ `migrate_audit.php --compare` 差异 0 → 幂等复核；5.7↔8.0 显示差异按 SOP §C3 判定。
+- F1：三渠道真实发送现场执行（`printf '%s' "$SECRET" | php tools/push_test.php --channel dingtalk|feishu|scmax --secret-stdin`，脱敏输出）。
 
 ## 遗留（跨批备忘）
 
