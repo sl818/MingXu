@@ -668,6 +668,8 @@ MED_PHASES    进行中 / 未开始 / 暂停 / 已停用   （按 status + 日�
 
 ## 9. 迁移链
 
+> 本节是前端 `state` 迁移链（`migrateState`），与数据库结构迁移（`tools/migrate.php` / `db/migrations/`）无关。
+
 `migrateState(data)` 按 `schemaVersion` 顺序执行，每一步只跑一次。
 
 | 版本 | 做什么 |
