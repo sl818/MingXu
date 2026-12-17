@@ -572,6 +572,8 @@ gunzip < /www/backup/lifeboard-2026-10-22.sql.gz | mysql -u lifeboard -p lifeboa
 - v45 推送中心：`ALTER TABLE push_sent ADD COLUMN content TEXT`（`db/migrations/2026-10-30_push_content.sql`）。
 - v119 邮件提醒：建 `user_mail_config` 表（`db/migrations/2026-11-19_smtp.sql`；完整步骤与 QQ 授权码坑点见 [SMTP.md](SMTP.md)；如要自己管加密密钥，在 `api/config.php` 加 `mail_secret`）。
 
+> 迁移的只读体检、逐表导出与等价核对（`php tools/migrate_audit.php`），以及现场演练步骤、期望输出与记录模板见 [MIGRATION-VERIFY.md](MIGRATION-VERIFY.md)。
+
 ## 11. 排错
 
 | 现象 | 排查 |

@@ -24,6 +24,8 @@ php tools/migrate.php --dry-run    # 再看：将执行什么（只读）
 php tools/migrate.php              # 执行：初始化 / 补基线 / 应用增量
 ```
 
+> 只读体检 / 逐表导出 / 等价比对用 `php tools/migrate_audit.php`（无参报告、`--dump` 导出归一化表结构、`--compare <文件>` 比对；只读 `SHOW`/`SELECT`）；现场演练与期望输出见 [docs/MIGRATION-VERIFY.md](../../docs/MIGRATION-VERIFY.md)。
+
 ## 2. 库状态与行为
 
 | 状态 | 判定（`lb_migrate_read_db`） | `up` | `--dry-run` | `--baseline` |
@@ -114,3 +116,4 @@ ALTER TABLE boards ADD COLUMN example_flag TINYINT(1) NOT NULL DEFAULT 0;
 
 - [docs/DEPLOY.md](../../docs/DEPLOY.md) §10 = 部署步骤速查（顺序、退出码、备份与回滚）；本文件 = 写法规范详版，两者互相引用、不重复整段。
 - 单测 `e2e/test-migrate.php` 用 SQLite 内存与闭包/假 PDO 桩运行，**不代表真实 MySQL 已验**；真实库验证待部署现场执行。
+- 只读核对：`php tools/migrate_audit.php`（默认体检报告 / `--dump` 导出 / `--compare <文件>` 逐表比对；只读，不写库）；现场 SOP 见 [docs/MIGRATION-VERIFY.md](../../docs/MIGRATION-VERIFY.md)。
