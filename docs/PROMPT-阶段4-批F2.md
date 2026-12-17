@@ -302,3 +302,27 @@
 - 预览页 before 用 `1fb7fa7` 代码面（或明确记录实际 before 基线 SHA），after 终态；明暗 × 抽屉闭/开 × 桌面 1440/移动 390 + 矩阵 6 列 + 今日入口默认/自定义布局；单文件离线自包含（零外链、无 `http(s)://` 资源引用），体积目标 ≤6MB。
 - 造错 A–E（可选 F）全部先自证「能红」→ 复原 → 复跑绿；对应脚本见 §1.4 表。
 - 三新渠道真实发送仍为 F1 遗留（待陛下现场执行），不阻塞本批；`push_diag.php` 不做适配记遗留。
+
+---
+
+## 9. 统筹裁定（2026-12-17 12:40 · 交付 3 · **F2 放行结项（12 / 13）**）
+
+> 独立复核：HEAD `3058359`；十笔 `282e141` → `ab52216` → `18d667d` → `65fbbac` → `9c2c86e` → `bc49894` → `5751f63` → `d6139f6` → `420cc8e` → `3058359`；已跟踪零改动、未跟踪 108；`1e41ceb..HEAD` = 40 文件 +4,552/−1,241。`--full --jobs 1` 日志 `e2e-logs/20261216-232653` 141 份：红扫描仅 `verify-task-drawer`（58 通过 / 1 失败，`没动过通知时间时自动跟随开始时间 << 00:30 → 00:30`，落每日 23:45–次日 00:29 假红窗边界）+ `verify-batch4` 既有噪声（20/20）；窗外（00:34）单跑 `verify-task-drawer` 59/0 已如实记录；其余 140 全绿（抽查 entries 130/0、drawer 27/0、matrix-creds 30/0、gates 38/0、overdue-v2 22/0、recurring-c4 23/0、test-notify-gates 37/0、test-notify-secret 44/0、test-schedule 195/0、test-ics 102/102、verify-remind-v33 61/61）。前一轮全量 `e2e-logs/20261216-204002` 141 全绿 / 4,090.4s（`e2e-logs/f2-final-full.out`，类名碰撞修复前）作旁证。`--quick` 日志 `e2e-logs/20261216-215655` 20 份全绿（含 `test-notify-gates.php` 进后端单测组）；`check_shell` SW 31 / 引用 21 / 必需 24 / FIXED 35 通过；`_check_script.mjs` 缺 handler 0；锚点通过。抽查与裁定一致：`api.php` 仅 :911 `lb_admin()`→`lb_auth()` + 注释（+3/−2）；`<link>` 顺序 app :45 → task :48 → today :50 → **notify :52** → theme-v2 :55；`api/push.php` md5 `aac80516…` 未变；`app.css`/`today.css`/`theme-v2.css`/`task.css`/`db/`/`docs/LEDGER-阶段4.md` 零 diff；预览页 2,570,028B、`http(s)://` 0 次、24 帧 base64；`e2e/shots/f2/before|after` 各 12 张。
+
+### 9.1 验收结论
+
+- 判据 1–10 全部通过（数字见交付 3 §3）；造错 A–F 全部「先红 → 复原 → 绿」（entries 127/3→130/0、gates 36/2→38/0、overdue 19/3→22/0、recurring-c4 红→23/0、matrix-creds 28/2→30/0、drawer 24/3→27/0）。
+- 闸门：`--quick` **20 绿**；`--full --jobs 1` **141 脚本：140 绿 + `verify-task-drawer` 1 时段假红（窗外复跑 59/0）= 等价 141 绿 / 0 红 / 0 已知腐化**；退出码以正文 §1 为准 = **1（含唯一假红）**——尾部延迟通知里「exit 0」为误记，对应 `204002` 那轮全绿；不影响终态结论。
+- 范围：未越界到 G/E3 跳过项/F1 发送器；`api/push.php` 零改动；`docs/LEDGER-阶段4.md` 未改；未 bump（`?v=332`）；未出包/未推送/未部署；凭证零入仓。
+- 多出的 3 笔提交（凭证/通道修复拆分、`.nr-entry`→`.nrd-entry` 类名碰撞修复、文档类名同步）均为自查收口，接受；`.nr-entry` 与 `app.css` 旧类撞名发现并改名是对的。
+
+### 9.2 遗留（不阻塞）
+
+1. **三渠道真实发送仍待陛下现场执行**（F1 遗留，非 F2）；`push_diag.php` 未适配新三渠道（记遗留）。
+2. 既有遗留照记：E3 跳过三项（时钟卡 / 天气 TTL / 编辑态视觉）、通知中心 701–1100px 无入口、39 条 CSS 阻塞、`test-email-code.php` 在 00:00–01:00 因 `seed time()-3600` 跨日失败的既有午夜口径问题（F2 未动，另记）。
+3. 预览页与 `e2e/shots/f2/` 均本地 gitignore、不入库。
+
+### 9.3 下一步
+
+- 进度 **12 / 13**；最后一段 **G（迁移机制）**。按 2026-12-16 新规（单批 ≤2 小时、能拆则拆）：**拆成 G1（`schema_migrations` + `tools/migrate.php` + 现有 schema 基线打标 + 增量执行/幂等/中文错误）与 G2（空库全量回放 + 线上结构等价核对 + 重复执行幂等演练 + 发布衔接）**，各走独立会话与交付 1/3。
+- G 的边界提醒：迁移工具不得改动/覆盖 `repeatGenAt`、6 键矩阵缺键语义（新 3 键缺键=false/旧 3 键缺键=true）、凭证密文；台账与手交接续见 `docs/PROMPT-阶段4-统筹接手-5.md`（本次一并入库）。
