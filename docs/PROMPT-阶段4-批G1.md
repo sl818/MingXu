@@ -16,10 +16,10 @@
 
 1. **数据层：`schema_migrations` 表进 `db/schema.sql`**
    - 在 `db/schema.sql` 末尾**追加** `schema_migrations` 建表语句（表结构见交付 1 裁定 A；`IF NOT EXISTS`），**12 张既有表定义与顺序一字不动**，只允许在文件头注释补一句表数说明。
-   - **硬约束：安装器切分兼容**——`install/index.php:103–118 create_tables()` 的算法是「去 `--` 行注释 → 去 `/* */` 块注释 → `explode(';')` → 逐条 `exec`」。新 DDL 内**不得出现**：字符串字面量里的分号、存储过程/函数/触发器、`DELIMITER`、`;` 之外的语句分隔符。
+   - **硬约束：安装器切分兼容**——`install/index.php:103–117 create_tables()` 的算法是「去 `--` 行注释 → 去 `/* */` 块注释 → `explode(';')` → 逐条 `exec`」。新 DDL 内**不得出现**：字符串字面量里的分号、存储过程/函数/触发器、`DELIMITER`、`;` 之外的语句分隔符。
    - `docs/DEPLOY.md:150` 的「12 张表」清单同步为 13 张（见 §0.1-6）。
 2. **`tools/migrate.php`（新建 CLI，唯一迁移入口）**
-   - 引导仿 `tools/push_tick.php:13–21`：先 `define('LIFEBOARD_API', 1);`，`if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`，再 `require __DIR__ . '/../api/bootstrap.php'`（`api/bootstrap.php:13 lb_config()` / `:59 lb_db()`；**只读 `db` 段配置，绝不打印/回显数据库密码、完整 DSN、config 文件内容**）。
+   - 引导仿 `tools/push_tick.php:17–24`（`:17` define / `:19–22` CLI 404 / `:24` require bootstrap；`:13–15` 为 docblock 注释）：先 `define('LIFEBOARD_API', 1);`，`if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`，再 `require __DIR__ . '/../api/bootstrap.php'`（`api/bootstrap.php:13 lb_config()` / `:59 lb_db()`；**只读 `db` 段配置，绝不打印/回显数据库密码、完整 DSN、config 文件内容**）。
    - 功能（细节按交付 1 裁定 A–G 落地）：
      - `schema_migrations` 自动 `CREATE TABLE IF NOT EXISTS`；
      - **库状态判定**：空库（0 表）/ 基线库（既有 12 表齐 = 基线签名）/ 残缺库（介于两者之间）→ 按裁定 C 分别走「从 `db/schema.sql` 建基线再跑增量」「只打基线标记、不重放历史」「拒绝并列出缺项/差异」；
@@ -41,7 +41,7 @@
    - 新 PHP 单测进 `--quick` 需在 `tools/run_e2e.py:76` `('后端单测', …)` 注册（`--full` 自动收集 `test-` 前缀，无需另行登记）。
    - 既有脚本不改断言（本批预期不动既有业务逻辑；如确需改，逐条说明 + 同步新增断言、不删原用例）。
 6. **文档**
-   - `docs/DEPLOY.md`：`:26–28` 目录说明（`migrations/` 语义改「按序增量，由 tools/migrate.php 执行」）、`:150` 表清单 12 → 13、`:529` 「更新代码」节改写为「上传代码 → `php tools/migrate.php --status` → `php tools/migrate.php`」新流程（旧的手工粘贴说明压成历史/回退段，不删用户还需要的历史信息）、`:653` 汇总表那一行同步；安装令牌/手动执行相关文字不得与新流程矛盾。
+   - `docs/DEPLOY.md`：`:26–28` 目录说明（`migrations/` 语义改「按序增量，由 tools/migrate.php 执行」）、`:150` 表清单 12 → 13、`:527` 「更新代码」节（正文至 `:555`）改写为「上传代码 → `php tools/migrate.php --status` → `php tools/migrate.php`」新流程（旧的手工粘贴说明压成历史/回退段，不删用户还需要的历史信息）、`:656` 回滚表「改了表结构」那一行同步；安装令牌/手动执行相关文字不得与新流程矛盾。
    - `db/migrations/README.md`（新建，若裁定 B 不建则并入 DEPLOY）：增量文件写法规范 + 历史 10 个文件的身份说明（已包含于 baseline，不重放）。
    - `docs/CHANGE-MAP.md`：改动条目 + 日志加一行 + 测试清单（按既有格式）。
    - `docs/DATA-MODEL.md` 只在必要时补一句「§9 是前端 state 迁移链，与数据库迁移无关」——**不要动 §9 内容**（`migrateState` 是另一回事）。
@@ -85,11 +85,11 @@
 1. **现状重核**：`git log -1` 记开工 HEAD 与工作区状态；`git status --porcelain --untracked-files=no` 应为空；`--quick` 基线（**20 绿**，日志目录；约 70s，可跑）——贴汇总行并附解释器完整路径；`git log --oneline -5 -- db/`。
 2. **schema 现状**：逐条 `grep -n "CREATE TABLE" db/schema.sql` 给 12 表名 + 行号；`app_settings` 结构（`db/schema.sql:96–100`：`k VARCHAR(64)` / `v TEXT` / PK `k`）；文件尾部（`:154–166` `task_logs`）实际最后行号；表定义里是否含分号字符串（应为 0）。
 3. **历史 10 个迁移文件**：逐个列文件名/行数/**SQL 语句类型**（`ALTER TABLE … ADD COLUMN` / `ADD UNIQUE KEY` / `CREATE TABLE` / 其它）；标出哪些语句**不幂等**（如 `2026-10-29_ics_token.sql` 重复执行报「字段已存在」）；列出哪些表/列只出现在 `db/migrations/` 而 `db/schema.sql` 里也有（核对「schema.sql 已包含全部历史迁移的最终结构」——逐文件给对照表；**若有历史迁移的产物不在 schema.sql 里，立刻写出来**，这是基线签名与空库回放的关键坑）。
-4. **安装器切分行为实测**：`install/index.php:103–118 create_tables()` 对「行注释含分号」「块注释」「字符串内分号」三类样本的实际输出（给 PHP 小脚本/或纯文本推演 + 实际运行输出，用临时目录，不写库）；确认 `has_tables`（`:89–101` 附近，`count($tables) === 0`）与 `create_tables` 调用点（`:313`）。确认安装器**不**执行 `db/migrations/`。
-5. **CLI 引导样板**：`tools/push_tick.php:13–21` 逐行；`api/bootstrap.php:13–30 lb_config()`（static 缓存、require `api/config.php`）、`:59–80 lb_db()`（`mysql:host=…;port=…`、`ERRMODE_EXCEPTION`、`EMULATE_PREPARES=false`）、`:84–86 header()` 是否只用于 JSON 响应函数（CLI 下 require bootstrap 是否有输出/副作用——实测 `php -r` 或写 `php tools/xxx.php --help` 的空跑，**不得打印 config 内容**）。给推荐：`migrate.php` 用 `lb_db()` 还是自建 PDO（若自建，如何保证与 `lb_db()` 同参数/同错误模式）。
+4. **安装器切分行为实测**：`install/index.php:103–117 create_tables()` 对「行注释含分号」「块注释」「字符串内分号」三类样本的实际输出（给 PHP 小脚本/或纯文本推演 + 实际运行输出，用临时目录，不写库）；确认 `db_is_empty(PDO $pdo): bool`（`:97–101`，`SHOW TABLES` + `count($tables) === 0`）与 `create_tables` 调用点（`:313`）。确认安装器**不**执行 `db/migrations/`。
+5. **CLI 引导样板**：`tools/push_tick.php:17–24` 逐行（`:17` define、`:19–22` CLI 404、`:24` require bootstrap；`:13–15` 为 docblock 注释）；`api/bootstrap.php:13–20 lb_config()`（static 缓存、require `api/config.php`）、`:59–74 lb_db()`（DSN `:66–67`、`ERRMODE_EXCEPTION` 等选项 `:68–72`、`EMULATE_PREPARES=false`）、`:84–86 header()` 是否只用于 JSON 响应函数（CLI 下 require bootstrap 是否有输出/副作用——实测 `php -r` 或写 `php tools/xxx.php --help` 的空跑，**不得打印 config 内容**）。给推荐：`migrate.php` 用 `lb_db()` 还是自建 PDO（若自建，如何保证与 `lb_db()` 同参数/同错误模式）。
 6. **MySQL 可用性实测**（写进交付 1 定格）：`which mysql mysqld mariadb docker` 结果、`docker info` 结果（预期 daemon 未起）、`php.exe -m | grep -iE "pdo|sqlite|mysql"`（预期 `pdo_mysql mysqlnd pdo_sqlite sqlite3`）。给结论：本机**无** MySQL 服务；测试用 sqlite 内存/桩是否可行（实测一条 `new PDO('sqlite::memory:')` 能否建一个与 `schema_migrations` 同形的表并读写）。
-7. **测试面**：`tools/run_e2e.py` `GROUPS`（`:73`）/`QUICK_GROUPS`（`:123`）现状行号；`('后端单测', …)` 现 16 个 php；`e2e/*.py` 196、`e2e/test-*.php` 17；`--quick` = 20（16 PHP 单测 + `verify-api-http` + `verify-ics-subscribe` + 语法 + 文档）；`--full` 141 脚本。确认新增 1 个 PHP 单测后：`--quick` 21 / `--full` 142（其他既有脚本是否受影响：本批不动业务代码，预期 0 影响；`verify-api-http.py` 是否探测 `db/`→403 之类的断言需确认不冲突）。
-8. **文档锚点**：`docs/DEPLOY.md` 相关行（`:26–28`、`:107`、`:150`、`:255–267`、`:423`、`:436`、`:529–550`、`:649–657`）；`docs/CHANGE-MAP.md` 末尾日志最后 3 条（看格式与当前末尾行号）；`docs/DATA-MODEL.md` §9 行号范围（只读不改）；`docs/AI-CONTEXT.md` 是否提到 `db/schema.sql`/`tools/`（如提，列出行号与需要的改动——注意 `gen_ai_context` 只扫 `index.html` 模块，`db/`/`tools/` 不归它管）。
+7. **测试面**：`tools/run_e2e.py` `GROUPS`（`:73`）/`QUICK_GROUPS`（`:134`）现状行号；`('后端单测', …)` 现 16 个 php；目录现有 `e2e/*.py` 196 个、`e2e/test-*.php` 17 个，但 `--full` 只收 `test-`/`verify-`/`regression-` 前缀，**实收 141 个脚本**（不是 196+17）；`--quick` = 20（16 PHP 单测 + `verify-api-http` + `verify-ics-subscribe` + 语法 + 文档）；`--full` 141 脚本。确认新增 1 个 PHP 单测后：`--quick` 21 / `--full` 142（其他既有脚本是否受影响：本批不动业务代码，预期 0 影响；`verify-api-http.py` 是否探测 `db/`→403 之类的断言需确认不冲突）。
+8. **文档锚点**：`docs/DEPLOY.md` 相关行（`:26–28`、`:107`、`:150`、`:256–265`、`:423`、`:436`、`:527–555`、`:644–656`）；`docs/CHANGE-MAP.md` 末尾日志最后 3 条（看格式与当前末尾行号）；`docs/DATA-MODEL.md` §9 行号范围（只读不改）；`docs/AI-CONTEXT.md` 是否提到 `db/schema.sql`/`tools/`（如提，列出行号与需要的改动——注意 `gen_ai_context` 只扫 `index.html` 模块，`db/`/`tools/` 不归它管）。
 9. **既有校验**：`check_shell.py` 结论（当前 SW ASSETS 31 / FIXED 35，本批预期不改 `service-worker.js`/`make_release.py` → 数字不变，确认即可）；`node _check_script.mjs`；`check-doc-anchors.py`。
 
 ### 1.3 需要裁定的取舍（**必须提出，不要自己拍**）
@@ -107,7 +107,7 @@
   - 用法面：默认无参 = `up`（空库初始化或打标 + 执行待应用）；`--status`（只读：库状态 / 已应用列表 / 待应用列表 / baseline 状态）；`--dry-run`（打印将执行的语句摘要，不写库不建表）；`--baseline`（显式打标 / 或自动不需要）；`--help`；是否要 `--to <文件名>`（建议不做，除非有理由）。退出码约定（0 成功/无待办；1 执行失败/校验失败；2 用法错误；`--status` 一律 0 除连接失败？）给表。
   - 函数组织：单文件 `tools/migrate.php`（含 CLI 判断 + 全部函数，测试用 `LB_MIGRATE_LIB_ONLY` 守护 / `PHP_SAPI` 分支）还是拆 `tools/migrate_lib.php`（纯函数 + 可注入 PDO/连接）/ 其它；**可测注入点**签名（如 `lb_migrate_run(PDO $pdo, string $dir, array $opts)` / `lb_migrate_status(...)` / 切分器 `lb_migrate_split_sql(string $sql): array`）；错误如何返回（异常 vs 结果数组）；是否复用 `lb_db()` 的 PDO 连接（连接失败的中文消息如何不含密码——注意 `PDOException` 消息可能含 DSN，给脱敏方案）。
   - 输出：UTF-8 中文；`--status` 格式样例（列对齐）；是否加 `--json`（建议不做）。
-- **F SQL 切分器与文件校验**：新写切分器还是升级 `install/index.php:103–118`（若升级，安装器行为要同步测；若不动安装器，两套切分会漂移但风险最小）——给推荐与取舍；切分器要处理的边界（`--` 注释只到行尾、`--` 在字符串里不算、`/* */`、`'`/`"` 转义、反斜杠、CRLF、空语句、文件尾无分号）；文件名正则（如 `^(\d{4}-\d{2}-\d{2})_([a-z0-9][a-z0-9_]{0,60})\.sql$`）与**已存在重复日期**怎么办（现 10 个里有 `2026-10-29` ×2、`2026-11-19` ×2、`2026-11-20` ×2 —— 同日多文件按文件名字典序即可，是否允许？给规则）；非法文件名（非日期前缀的 `.sql`）在 `db/migrations/` 里 → 报错拒跑还是忽略（建议报错）；`legacy/` 子目录存在时的扫描行为。
+- **F SQL 切分器与文件校验**：新写切分器还是升级 `install/index.php:103–117`（若升级，安装器行为要同步测；若不动安装器，两套切分会漂移但风险最小）——给推荐与取舍；切分器要处理的边界（`--` 注释只到行尾、`--` 在字符串里不算、`/* */`、`'`/`"` 转义、反斜杠、CRLF、空语句、文件尾无分号）；文件名正则（如 `^(\d{4}-\d{2}-\d{2})_([a-z0-9][a-z0-9_]{0,60})\.sql$`）与**已存在重复日期**怎么办（现 10 个里有 `2026-10-29` ×2、`2026-11-19` ×2、`2026-11-20` ×2 —— 同日多文件按文件名字典序即可，是否允许？给规则）；非法文件名（非日期前缀的 `.sql`）在 `db/migrations/` 里 → 报错拒跑还是忽略（建议报错）；`legacy/` 子目录存在时的扫描行为。
 - **G CLI 引导与安全**：`migrate.php` 首行 `LIFEBOARD_API` + `PHP_SAPI` 检查位置（在 require bootstrap 之前）；`api/bootstrap.php` 在 CLI 下 require 是否有副作用（`:84–86 header()` 只在调用响应函数时执行——核实并写清）；错误时是否打印 `PDOException->getMessage()`（含 host/db 名但不含密码？`mysql:host=…;dbname=…` DSN 无密码在 DSN 里，但 `$user` 在 message？实测给样例）；本批不动 `api/` 的确认。
 - **H 测试、验收数字与拆笔**：
   - `e2e/test-migrate.php` 检查风格（参照 `e2e/test-push-tick.php` / `test-backup.php`：`assert` 输出格式、计数、退出码）；**进不进 `--quick`**（建议进 `('后端单测', …)`，`--quick` 20 → 21、`--full` 141 → 142；若拆分让 test-migrate 只进 `--full` 需说明）。
@@ -168,10 +168,10 @@
 | HEAD | **以 `git log -1` 为准**（快照 `3157bf9`，12-17 12:41；本提示词随后提交） |
 | 进度 | **12 / 13**（F2 结项）；剩 G（拟拆 G1/G2）；本批 G1 |
 | 版本 | 本地/线上 **v332**；阶段 4 全程不 bump（`?v=332`） |
-| 关键行数 | `db/schema.sql` **166**（12 表）· `install/index.php`（`$SCHEMA` :35；`create_tables` :103–118；调用 :313）· `api/bootstrap.php`（`lb_config` :13；`lb_session_start` :37；`lb_db` :59；`header()` :84–86）· `tools/push_tick.php`（引导 :13–21）· `tools/run_e2e.py`（`GROUPS` :73；`后端单测` :76–93；`QUICK_GROUPS` :123）· `tools/check_shell.py` 通过（SW ASSETS 31 / FIXED 35）· `docs/DEPLOY.md` 748 行（db 目录 :26–28；表清单 :150；nginx deny :255–267；更新代码 :529；回滚表 :653）· `docs/CHANGE-MAP.md` 778 行 |
+| 关键行数 | `db/schema.sql` **166**（12 表）· `install/index.php`（`$SCHEMA` :35；`db_is_empty` :97–101；`create_tables` :103–117；调用 :313）· `api/bootstrap.php`（`lb_config` :13–20；`lb_db` :59–74；`header()` :84–86）· `tools/push_tick.php`（引导 :17–24）· `tools/run_e2e.py`（`GROUPS` :73；`后端单测` :76–93；`QUICK_GROUPS` :134）· `tools/check_shell.py` 通过（SW ASSETS 31 / FIXED 35）· `docs/DEPLOY.md` 748 行（db 目录 :26–28；表清单 :150；nginx deny :256–265；更新代码 :527（正文至 :555）；回滚表 :652–656，`改了表结构` 在 :656）· `docs/CHANGE-MAP.md` 778 行 |
 | `db/migrations/` | **10 个历史文件**：`2026-10-23_board_revisions.sql` · `2026-10-29_ics_token.sql` · `2026-10-29_push.sql` · `2026-10-30_push_content.sql` · `2026-11-19_notify_channel.sql` · `2026-11-19_smtp.sql` · `2026-11-20_email_codes.sql` · `2026-11-20_password_reset.sql` · `2026-11-28_push_log.sql` · `2026-12-02_task_logs.sql`（同日多文件共 3 组） |
 | 环境 | 本机**无 MySQL**：`which mysql/mysqld/mariadb` 无；`docker` CLI 在但 daemon 未起（`docker info` 实测失败）；PHP `C:\Users\slgzs\AppData\Local\Temp\php82\php.exe` 模块有 `pdo_mysql mysqlnd pdo_sqlite sqlite3`；Python `C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python`（**禁裸 `python`**） |
-| 测试基线 | `--quick` **20 绿**（16 PHP 单测 + `verify-api-http` + `verify-ics-subscribe` + 语法 + 文档）；`--full --jobs 1` **141 脚本**（196 `e2e/*.py` + 17 `e2e/test-*.php`）：等价 141 绿 / 0 红 / 0 已知腐化（`verify-task-drawer` 时段假红窗每日 23:45–次日 00:29）；`e2e-known-red.txt` 已清零 |
+| 测试基线 | `--quick` **20 绿**（16 PHP 单测 + `verify-api-http` + `verify-ics-subscribe` + 语法 + 文档）；`--full --jobs 1` **141 脚本**（目录现有 `e2e/*.py` 196 个、`e2e/test-*.php` 17 个；`--full` 只收 `test-`/`verify-`/`regression-` 前缀，实收 141 个）：等价 141 绿 / 0 红 / 0 已知腐化（`verify-task-drawer` 时段假红窗每日 23:45–次日 00:29）；`e2e-known-red.txt` 已清零 |
 | 未跟踪 | 仍 **108** 项（`git status --porcelain` 折叠口径；`git ls-files --others` 文件级 560，**不动、不归置**）；`git status --porcelain --untracked-files=no` 应为空 |
 | 撤销/回退 | 每笔提交按笔可 `git revert`；别 `git reset --hard` |
 
@@ -182,19 +182,19 @@
 - 全部 `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`；文件尾 :166。
 
 **`install/index.php`**
-- `$SCHEMA = $ROOT . '/db/schema.sql'` :35；`has_tables`（`count($tables) === 0`）在 :89–101 区段；`create_tables(PDO, string): void` :103–118（`:107` 读文件异常、`:108–110` 正则去 `--`/`/* */` 注释、`:111` `explode(';')`、`:112–115` 逐条 `exec`）；`:313` `create_tables($pdo, $SCHEMA)`。安装器**不跑** `db/migrations/`。
+- `$SCHEMA = $ROOT . '/db/schema.sql'` :35；`db_is_empty(PDO $pdo): bool` :97–101（`SHOW TABLES` + `count($tables) === 0`，**没有** `has_tables` 这个函数）；`create_tables(PDO, string): void` :103–117（`:107` 无法读取异常、`:109–110` 正则去 `--`/`/* */` 注释、`:111` `explode(';')`、`:112–116` 逐条 `exec`）；`:313` `create_tables($pdo, $SCHEMA)`。安装器**不跑** `db/migrations/`。
 
 **`api/bootstrap.php`**
 - `lb_config()` :13（`static $cfg`；`require __DIR__ . '/config.php'`）；`lb_session_start()` :37（`:56 session_start()`）；`lb_db()` :59（`:66–67` `mysql:host=…;port=…`；`ERRMODE_EXCEPTION` / `FETCH_ASSOC` / `EMULATE_PREPARES=false`）；`:84–86` `header()` 在 JSON 输出函数内。`api/config.php` 本机存在（gitignore），**不许读内容/打印**。
 
-**CLI 惯例（`tools/push_tick.php` :13–21）**
+**CLI 惯例（`tools/push_tick.php` :17–24；`:13–15` 为 docblock 注释）**
 - `define('LIFEBOARD_API', 1);` → `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }` → `require __DIR__ . '/../api/bootstrap.php';`。
 
 **`tools/run_e2e.py`**
-- `GROUPS` :73；`('后端单测', [...])` :76–93 共 16 个 `php('e2e/test-*.php')`；`('集成', [verify-ics-subscribe, verify-api-http])` :94–97；`QUICK_GROUPS = ['语法','文档','后端单测','集成']` :123；`--full` 自动收 `e2e/` 下 `test-`/`verify-`/`regression-` 前缀（含新增 `test-migrate.php`）。
+- `GROUPS` :73；`('后端单测', [...])` :76–93 共 16 个 `php('e2e/test-*.php')`；`('集成', [verify-ics-subscribe, verify-api-http])` :94–97；`QUICK_GROUPS = ['语法','文档','后端单测','集成']` :134；`--full` 自动收 `e2e/` 下 `test-`/`verify-`/`regression-` 前缀（含新增 `test-migrate.php`）。
 
 **文档**
-- `docs/DEPLOY.md`：`db/` 树 :26–28；不手导 schema 说明 :107；表清单（12 张）：:150；nginx `deny all` :255–267；迁移手工执行段（v125–v276 列表）:529–546；回滚表 :649–657（`:653`/`:656` 两行「改了表结构」）；`:423/:436` 旧迁移文件路径。
+- `docs/DEPLOY.md`：`db/` 树 :26–28；不手导 schema 说明 :107；表清单（12 张）：:150；nginx `deny all` :256–265；「更新代码」节 :527（正文 :529–555，旧手工迁移列表在内）；回滚节 :644–656（表 :652–656，`:656` 为唯一一行「改了表结构」）；`:423/:436` 旧迁移文件路径。
 - `docs/CHANGE-MAP.md` 末尾日志格式：参照最后 3 条。
 - `docs/DATA-MODEL.md` §9「迁移链」（:669 起）是**前端 state 的 `migrateState`**，与本批无关，不要动。
 
