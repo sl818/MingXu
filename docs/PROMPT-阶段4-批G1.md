@@ -314,3 +314,27 @@
 ---
 
 *统筹裁定写入时间：2026-12-17 13:16。G1a 执行会话在「请批」后按 §8.2 继续，无需重读全部提示词——以 §8 为准。*
+
+---
+
+## 8.5 G1a 交付 2 核验记录（2026-12-17 13:43 · **G1a 放行，非 G1 结项**）
+
+> 独立复核（统筹）：开工 `4c6f516` → 笔 1 `82c5e40`（`db/schema.sql` + `tools/migrate_lib.php` + `tools/migrate.php`）→ 笔 2 `472b515`（`e2e/test-migrate.php` + `tools/run_e2e.py` 注册一行），终态 HEAD `472b515`；tracked 空、未跟踪折叠 108；`git diff --name-only 4c6f516..HEAD` = 5 文件（`db/schema.sql` / `e2e/test-migrate.php` / `tools/migrate.php` / `tools/migrate_lib.php` / `tools/run_e2e.py`），未越界到 `api/`、`assets/`、`index.html`、`home.html`、`service-worker.js`、`install/`、`docs/`；`git diff --stat` = **+1,998 / −1**（schema 178 行；`migrate_lib.php` 887；`migrate.php` 122；`test-migrate.php` 975）。
+
+### 核验通过项
+
+- **旧 12 表零改动**：`4c6f516:db/schema.sql` 第 2–166 行与终态第 2–166 行 sha256 均为 `06ec0d43…483cb`；diff 仅 2 hunk（头注释 1 行、末尾追加 12 行 `schema_migrations` DDL，`CREATE TABLE` 计数 13）；DDL 与 §8.1-A 一致（PK `filename`、`KEY idx_schema_migrations_version(version)`、`utf8mb4_unicode_ci`）。
+- **独立复跑**：`--quick` **21 绿 / 0 黄 / 0 红 / 0 已知腐化**，80.5s（解释器 `C:/Users/slgzs/.workbuddy/binaries/python/envs/default/Scripts/python`，日志 `e2e-logs/20261217-134226/`，21 份）；`php e2e/test-migrate.php` → **通过 111 / 失败 0**（含 CLI 未知参数 exit 2 子进程实测）。
+- **代码抽查与 §8.1 一致**：`migrate.php` 引导顺序 `define('LIFEBOARD_API',1)`（:17）→ `PHP_SAPI!=='cli'` 404（:19）→ require bootstrap/migrate_lib（:24/:25）；argv 解析在连库前（`--help` exit 0）；`api/config.php` 缺失检查先于 `lb_db()`；`lb_db()` 异常走 `lb_migrate_connection_error($db)` 脱敏；锁仅在 `baseline` 与 `up`（`--status`/`--dry-run` 不加锁）；锁名前缀 `lifeboard_migrate_`（`migrate_lib.php:23`，函数 :768–796）；`LB_MIGRATE_LEGACY_FILES` 精确 10 个历史文件名（:26–37）；基线常量 `0000_baseline` / `__baseline__`（:21–22）；禁止清单含 `LOAD DATA`、`INTO OUTFILE/DUMPFILE`、`DROP COLUMN`（:251–257）；基线签名 12 表 82 列（:39 起）。
+- **造错 4 组**：①签名删 `task_logs` → 104/7 exit 1；②关 checksum → 110/1；③失败后继续写 applied → 107/4；④停用 `--` 注释 → 108/3；均复原至 111/0，最终 quick 21 绿（执行会话日志 `20261217-133752`）。
+- **范围纪律**：未改 `docs/*.md`（含 CHANGE-MAP，§8.2 显式豁免）、未改 LEDGER、未 bump、未出包/推送/部署；真实 MySQL 未验已如实标注。
+
+### 备注（不阻塞）
+
+- 行数 1,998 超交付 1 预估 1,200–1,600（单测 975 + 库 887），功能未越界；接受，不追减。
+- G1a 报告 §5 第 4 组造错输出里「真实 db/schema.sql …均 CREATE TABLE… << 实际 13」为造错态输出（非终态缺陷），已复原复绿。
+- 待 G1b：文档 4 处（`DEPLOY.md` 至少 `:26–28` `:51` `:107` `:150` `:423` `:436` `:527–555` `:649` `:656`；新建 `db/migrations/README.md`；`CHANGE-MAP.md` 条目 + 日志一行（补记 `82c5e40` `472b515`）；可选 `DATA-MODEL.md` §9 开头 1 句）+ `--quick` 21 复跑 + `--full --jobs 1` **142 脚本**闸门（约 67 分钟，避开每日 23:45–次日 00:29 假红窗）+ 静态三件 + **G1 交付 3 十项回报**（含真实 MySQL 6 条待验命令与期望输出、G2 建议）。
+
+### 状态
+
+- **G1a 放行**（笔 1 `82c5e40`、笔 2 `472b515`）；G1 仍为「进行中」，剩余 **G1b**（另开新会话；其提示词待陛下说「写」再出，届时把 G1a 终态 + 本 §8.5 写进接续提示词）。
