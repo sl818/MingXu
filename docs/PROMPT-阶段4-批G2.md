@@ -233,3 +233,36 @@
 ---
 
 *本提示词由阶段 4 统筹会话于 2026-12-17 17:32 生成（G2，G 第 2 段 / 阶段 4 收口）。行号与数字均为快照，接手后先 `git log -1` 与 `grep -n` 重核。*
+
+---
+
+## 8. 统筹裁定（2026-12-17 17:46 · G2 交付 1 放行，进笔 5 → 笔 6 → `--quick` 21 → 交付 3）
+
+> 交付 1 已核：开工 HEAD `1a336a5`（提示词提交，快照 `836f8a0` 为其父，符合预期）；tracked 空、未跟踪折叠 108（文件级 560）；`--quick` 21 绿 125.2s（日志 `e2e-logs/20261217-173501/`，21 份，解释器路径正确）；`test-migrate.php` 111/0；`db/schema.sql` 类型盘点独立复核一致（`INT UNSIGNED`×12、`BIGINT UNSIGNED`×11、`TINYINT(1)`×3、`SMALLINT`×1、`JSON`×1、`ENUM(`×2，无 DECIMAL/FLOAT/DOUBLE/BOOLEAN）；G1 锚点（`migrate_lib` 函数/常量行号、`format_status` :798–855、`format_plan` :858–887、`migrate.php` 输出行号）与提示词一致；`git grep migrate_audit` 仅命中本提示词（产品/e2e/tools 零占用）。**以下裁定优先于上文冲突处。**
+
+### 8.1 A–H 裁定（全部采纳，附 4 条澄清）
+
+- **A 形态：采纳 ①**——新建 `tools/migrate_audit_lib.php`（纯函数 + 可注入 PDO/结构读取器）+ `tools/migrate_audit.php`（CLI 壳），复用 `lb_migrate_read_db` / `collect_status` / `format_status` / `LB_MIGRATE_SIGNATURE` / `lb_migrate_config_missing_message` / `connection_error` / `sanitize_text`；不改 `tools/migrate.php`、`tools/migrate_lib.php`。
+- **B 命令面/输出/归一化：采纳，附 3 条澄清**：
+  - 默认报告 = 复用 `lb_migrate_format_status()` 原文 + 追加「多出的表/列（信息性，不阻断——「至少包含」语义）」段 + `schema_migrations` 行摘要 + `--dump` 提示；不写库、不建表、不加锁。
+  - `--dump`：首行 `-- lb-migrate-audit dump v1`；每表 `-- table: <name>` + 归一化 DDL + 空行；按表名排序；**包含 `schema_migrations`**（共 13 张）。**0 表（空库）时**：输出仅文件头（不报错、exit 0）；`--compare` 0 表对 0 表 → `等价：0 张表逐表一致。` exit 0。
+  - 归一化 6 条规则采纳（`tinyint(1)` 保留、`tinyint(N)` N≠1 去宽、整型显示宽度大小写不敏感、去 `AUTO_INCREMENT=\d+`、CRLF→LF、行尾 rtrim）；**额外要求**：`--compare` 读入文件与现生成 dump 在比较前统一换行（`\r\n`→`\n`）与末尾换行处理，保证 `--dump > file` 重定向结果与内存串逐字节可比；严格相等语义（一致 exit 0 `等价：N 张表逐表一致。`；差异 exit 1 并给缺表/多表/首个差异表与首个不同行；文件不可读中文 exit 1）。只读白名单单测（桩 PDO 记录含 prepare 的全部 SQL；只允许 `SHOW`/`SELECT`/`DESCRIBE`/`information_schema`）采纳。
+- **C 落点：采纳**：新建 `docs/MIGRATION-VERIFY.md`；`docs/DEPLOY.md` 在 `:573` 后加 1 行（指向 SOP）；`db/migrations/README.md` 在 `:25` 后与 `:116` 后各加 1 行（audit 工具 + SOP 引用）；`docs/CHANGE-MAP.md` 第 3 列 `12 / 14`。
+- **D 测试：采纳**：追加进 `e2e/test-migrate.php` 新增 `section('8. 只读审计 / 归一化 / dump / compare / 白名单')`，约 40–55 条断言（111 → 约 151–166）；`--quick` 仍 21、`--full` 仍 142；`tools/run_e2e.py` 不动；只追加不改原 111 断言。
+- **E 闸门：同意豁免 `--full`**：闸门 = `--quick` 21 绿（贴汇总行 + 解释器完整路径 + 日志目录）+ `php e2e/test-migrate.php` 新总数 + `check_shell`（31/35）/ `_check_script` / `check-doc-anchors` + 豁免自证（`git grep -n "migrate_audit"` 除本提示词/单测断言外无产品/e2e 引用；`git diff --name-only` 仅白名单 7 文件；142 基线沿用 `e2e-logs/20261217-154102`）。
+- **F SOP 细节：采纳**：最小回放目录依赖清单 = `api/config.php`（副本改库名）+ `api/bootstrap.php` + `db/schema.sql` + `db/migrations/*.sql`（保留 10 个 legacy 使输出一致）+ `tools/migrate.php` + `tools/migrate_lib.php` + `tools/migrate_audit_lib.php` + `tools/migrate_audit.php`（不需 `api/secret_box.php`）；`--baseline` 前先 `--dump > /tmp/xxx.sql` 留底；`CHECKSUM TABLE` 12 张业务表 SQL 清单；缺列预案；回滚（代码回退 + 备份恢复，无自动回滚）。
+- **G 交付 3：采纳**：十项回报（G2 结项 + 阶段 4 收尾）+ 给陛下的「现场执行 6 步清单」（A 只读快照 → B `--baseline` → C 复核 → D 空库回放 → E `--compare` → F `up` 幂等，一页可复制，含期望输出）+ 上线前验收清单建议稿（A2/A3/A4/A6 + G1/G2 真库待验 + 三渠道真实发送待现场）；明写「真库未验 · 待陛下现场」。
+- **H 采纳**：H-1 以 `git log -1` 为准（`1a336a5`）；H-3 无真库下的默认报告/`--dump` 输出样例由 SQLite/桩驱动单测给出，SOP 里**必须标注为离线样例**，不得冒充实测；「config 缺失/连接失败」的中文脱敏路径可实测。
+
+### 8.2 附加红线与交付口径
+
+- 只读硬约束：audit 只 `SHOW`/`SELECT`/`DESCRIBE`（含 `information_schema`）；不写库、不建表、不加锁、不写文件；不打印密码/user/DSN/config 内容；`PHP_SAPI !== 'cli'` 404；argv 解析先于连库（`--help` 不连库 exit 0；未知/多参 exit 2）。
+- diff 白名单（7 文件）：`tools/migrate_audit_lib.php`（新）、`tools/migrate_audit.php`（新）、`e2e/test-migrate.php`、`docs/MIGRATION-VERIFY.md`（新）、`docs/DEPLOY.md`、`db/migrations/README.md`、`docs/CHANGE-MAP.md`；`migrate.php` / `migrate_lib.php` / `db/schema.sql` / `db/migrations/*.sql` / `install/` / `api/` / `assets/` / `index.html` / `service-worker.js` **零改动**。
+- 提交：**笔 5** = `tools/migrate_audit_lib.php` + `tools/migrate_audit.php` + `e2e/test-migrate.php`（提交后 `php e2e/test-migrate.php` 新总数全过、`--quick` 21 绿）；**笔 6** = `docs/MIGRATION-VERIFY.md` + `docs/DEPLOY.md` + `db/migrations/README.md` + `docs/CHANGE-MAP.md`（每笔后 `check-doc-anchors` 必过；笔 6 后 `--quick` 21 复跑）。`git add <具体文件>`、中文说明。
+- 造错 3 组按草案执行（归一化去 `AUTO_INCREMENT` 规则 → compare 误红；`--compare` 差异仍 exit 0 → 红；audit 路径塞写语句 → 白名单红；均红→复原→绿）。
+- 不跑 `--full`；不 bump、不出包、不推送、不部署；不改 `docs/LEDGER-阶段4.md`、不改 `docs/PROMPT-*`；不启动 Docker Desktop/WSL；不连线上库；不动 108 未跟踪项。
+
+### 8.3 下一步
+
+- 按 §8.1 落笔 5 → 笔 6 → `--quick` 21 → 静态三件 → 交 **G2 交付 3（G2 结项 + 阶段 4 收尾：13 / 13 段）**。
+- 交付 3 后我核验并结项；阶段 4 即 **13 / 13 段完成**；出包 / 上线仍等陛下明确指令（上线前验收清单与真库待验项挂台账）。
