@@ -1,7 +1,7 @@
 # 阶段 4 批 G1b · 迁移机制（第 2 段）：文档同步 + 全量闸门 + G1 结项回报（G1 拆段之 G1b）
 
 > 2026-12-17 13:52 · 统筹出稿。**G1 拆两段**：G1a 已放行（笔 1 `82c5e40` / 笔 2 `472b515`，`--quick` 21 绿经统筹独立复跑；核验见 `docs/PROMPT-阶段4-批G1.md` §8.5），本文件是 **G1b**——**另开的执行会话**，只做「文档同步 → 全量闸门 → G1 交付 3 结项」，**不改任何代码**。
-> 上一份「G1 提示词」`docs/PROMPT-阶段4-批G1.md` 的 §8（裁定 A–H，含 9 条澄清）与 §8.5 仍是本批的约束，动手前先读 §8.1–§8.5（约 60 行，不必重读全文）。
+> 上一份「G1 提示词」`docs/PROMPT-阶段4-批G1.md` 的 §8（裁定 A–H，含 9 条澄清）与 §8.5 仍是本批的约束，动手前先读 §8.1–§8.5（`docs/PROMPT-阶段4-批G1.md:262` 起至文末，约 80 行；不必重读全文）。
 > **本文件行号与数字是统筹 2026-12-17 13:50 实测快照，动手前一律重新 `grep -n` 核实**（红线 8）。
 > 体量：文档 ~150–250 行 + `--full --jobs 1` 一次（约 67 分钟，4002.8s 实测）→ 目标 ≤2h。**先交付 1 停批（轻量，文档方案 + 探测），批后落文档、跑全量、交结项回报。**
 
@@ -31,9 +31,9 @@
 3. **一处一行的同步（小改，不改结构）**：
    - `docs/CHANGE-MAP.md:552`（`## 12. 发布清单` 第 2 条）「含 `db/migrations/` → **先跑 SQL 再传代码**」→ 改为 `php tools/migrate.php` 口径；
    - `docs/BACKEND.md:423`（`### 8.1 发布顺序` 代码块内「`含 db/migrations/ 新文件  →  先跑 SQL`」）→ 同步为工具命令口径；
-   - `README.md:477`（表格行 `| [\`db/migrations/\`](db/migrations) | 增量迁移 SQL |`）与 `README.md:595`（`db/schema.sql 表结构；db/migrations/ 是增量迁移`）→ 各补一句「由 `tools/migrate.php` 执行」类描述（只改这两行，不动其它）。
+   - `README.md:477`（目录表格行 `| [db/migrations/](db/migrations) | 增量迁移 SQL |`）与 `README.md:595`（目录结构块 `db/schema.sql         表结构；db/migrations/ 是增量迁移`）→ 各补一句「由 `tools/migrate.php` 执行」类描述（只改这两行，不动其它）。
    - 其余历史/方案文档（`docs/SMTP.md:64/:96–97`、`docs/HANDOFF*.md`、`docs/PLAN-*.md`、`docs/SECURITY.md:13`、历史批 PROMPT 等）**列出：发现但不改**，写进交付 3 的遗留清单（决策权在统筹）。
-4. **`docs/CHANGE-MAP.md` 条目 + 日志一行**：在 `## 14. 地图修改日志` 末尾（`:778` 之后）**追加一行**（5 列 `| 日期 | 状态 | 阶段 | 内容 | 会话 |` 格式与表头列数保持一致，只追加不改旧行；状态「待发布（本地 v332 之上，**未 bump**）」；内容：G1 迁移机制——新表 `schema_migrations`、`tools/migrate_lib.php` + `tools/migrate.php`、`e2e/test-migrate.php` 进 quick（20→21）、`--full` 142 脚本、文档 4 处；**记 G1a 笔 1 `82c5e40`、笔 2 `472b515`**；不写 G1b 自己的提交号（统筹填台账））；另可在合适小节（如 `§14` 之前或 `§0` 附近）加 1 条指针或按既有惯例只加日志行——交付 1 提案，裁定 E。**只改 `:552` 那 1 行 + 末尾追加**，其余行不动。
+4. **`docs/CHANGE-MAP.md` 条目 + 日志一行**：在 `## 14. 地图修改日志` 末尾（`:778` 之后）**追加一行**——表头（`:576–577`）为 5 列 `| 日期 | 代码版本 | 改了哪几节 | 改动摘要 | 发起方 |`，照 F1/F2 行样式（如 `:778`）：第 2 列写「待发布（本地 v332 之上，**未 bump**）」、第 3 列写涉及节号（如 `12 / 14`，以实际改动章节为准）、第 5 列写「会话：阶段 4 批 G1b」，只追加不改旧行；改动摘要：G1 迁移机制——新表 `schema_migrations`、`tools/migrate_lib.php` + `tools/migrate.php`、`e2e/test-migrate.php` 进 quick（20→21）、`--full` 142 脚本、文档 4 处；**记 G1a 笔 1 `82c5e40`、笔 2 `472b515`**；不写 G1b 自己的提交号（统筹填台账）；另可在合适小节（如 `§14` 之前或 `§0` 附近）加 1 条指针或按既有惯例只加日志行——交付 1 提案，裁定 E。**只改 `:552` 那 1 行 + 末尾追加**，其余行不动。
 5. **`docs/DATA-MODEL.md`（可选，裁定 D）**：`## 9. 迁移链`（:669）开头加 **1 句**「本节是前端 state 迁移链（`migrateState`），与数据库结构迁移（`tools/migrate.php` / `db/migrations/`）无关」；**不动 §9 正文**。
 6. **全量闸门 + 静态三件 + G1 交付 3**：
    - `--quick` 21 绿复跑；
@@ -72,7 +72,7 @@
 
 1. **现状**：`git log -1 --format='%H %ad %s'` 记开工 HEAD（快照应为 `5896e96` 或其后统筹的 G1b 提示词提交）；`git status --porcelain --untracked-files=no` 空；`git status --porcelain | wc -l` = 108；`git ls-files --others --exclude-standard | wc -l` = 560；`git log --oneline -4`（确认 `82c5e40`、`472b515` 在链上）；`--quick` 21 绿基线（贴汇总行 + 解释器完整路径 + 日志目录，约 80s）；`php e2e/test-migrate.php` → 111/0。
 2. **DEPLOY 逐处现状**（`grep -n` + `sed -n` 输出）：`:26–28`、`:51`、`:107`、`:132`、`:146–152`（确认 `:150` 当前「共 12 张表」原文）、`:256–265`、`:289`、`:423`、`:436`、`:527–555`（节标题 + 全部正文行号）、`:649–656`（`:656` 原文）。另给 `grep -n "migrations\|先跑 SQL\|先执行\|粘贴.*\.sql"` 在 DEPLOY 全文件的全部命中（确认你列出的清单完整）。
-3. **其它文档现状**：`docs/CHANGE-MAP.md` `:549–557`（`:552` 原文）、`:569`（§14 标题）、`:776–778`（最后两行日志；确认表头列数与行格式）；`docs/BACKEND.md:418–428`；`README.md:470–480`、`:590–600`；`docs/DATA-MODEL.md:665–675`（§9 标题与开头）。
+3. **其它文档现状**：`docs/CHANGE-MAP.md` `:549–557`（`:552` 原文）、`:569`（§14 标题）、`:576–577`（日志表头 5 列）、`:776–778`（最后两行日志）；`docs/BACKEND.md:418–428`；`README.md:470–480`、`:590–600`；`docs/DATA-MODEL.md:665–675`（§9 标题与开头）。
 4. **代码事实核对**（写 README/DEPLOY 前必须核，给命令与输出；不得凭印象写）：
    - `tools/migrate.php` 命令面（`--status/--dry-run/--baseline/--help`）与退出码（`grep -n "exit(" tools/migrate.php`）；`lb_migrate_parse_args`（`migrate_lib.php:695` 附近）；
    - `LB_MIGRATE_SIGNATURE`（`:40` 起）表/列数量（12 表 82 列）与 `lb_migrate_missing_signature`（`:348`）「至少包含」语义；
@@ -162,7 +162,7 @@ G1a 已完成 4 组造错（见 §8.5），G1b 不重复。给 2 个文档小验
 
 **`tools/migrate_lib.php`（887 行，纯函数 + 可注入 PDO/reader）**
 - 常量：`LB_MIGRATE_BASELINE_VERSION='0000_baseline'` :21 · `LB_MIGRATE_BASELINE_FILENAME='__baseline__'` :22 · `LB_MIGRATE_LOCK_PREFIX='lifeboard_migrate_'` :23 · `LB_MIGRATE_LEGACY_FILES` :26–37（10 个）· `LB_MIGRATE_SIGNATURE` :40（12 表 82 列）
-- 函数：`lb_migrate_table_ddl` :62 · `lb_migrate_is_legacy` :76 · `lb_migrate_split_sql` :88 · `lb_migrate_unquoted_text` :190 · `lb_migrate_forbidden_reason` :224（含 `LOAD DATA` :251、`INTO OUTFILE/DUMPFILE` :253、`DROP COLUMN` :257 等）· `lb_migrate_filename_error` :266 · `lb_migrate_list_directory` :282 · `lb_migrate_parse_file` :324 · `lb_migrate_missing_signature` :348（只查缺表/缺列=「至少包含」）· `lb_migrate_mysql_schema` :367 · `lb_migrate_read_db` :387 · `lb_migrate_build_plan` :430（读 `schemaFile` :493–495；空库初始化 SQL 执行 :569）· `lb_migrate_ensure_table` :531 · `lb_migrate_insert_baseline` :536 · `lb_migrate_apply` :558 · `lb_migrate_apply_baseline_only` :627 · `lb_migrate_collect_status` :647 · `lb_migrate_parse_args` :695 · `lb_migrate_usage_text` :718 · `lb_migrate_config_missing_message` :732 · `lb_migrate_connection_error` :741 · `lb_migrate_sanitize_text` :749 · `lb_migrate_lock_name` :769 · `lb_migrate_lock` :779 · `lb_migrate_unlock` :791 · `lb_migrate_format_status` :798 · `lb_migrate_format_plan` :858
+- 函数：`lb_migrate_table_ddl` :62 · `lb_migrate_is_legacy` :76 · `lb_migrate_split_sql` :88 · `lb_migrate_unquoted_text` :190 · `lb_migrate_forbidden_reason` :224（含 `LOAD DATA` :251、`INTO OUTFILE/DUMPFILE` :253、`DROP COLUMN` :257 等）· `lb_migrate_filename_error` :266 · `lb_migrate_list_directory` :282 · `lb_migrate_parse_file` :324 · `lb_migrate_missing_signature` :348（只查缺表/缺列=「至少包含」）· `lb_migrate_mysql_schema` :367 · `lb_migrate_read_db` :387 · `lb_migrate_build_plan` :430（读 `schemaFile` :493–495）· `lb_migrate_ensure_table` :531 · `lb_migrate_insert_baseline` :536 · `lb_migrate_apply` :558（空库初始化循环 :563–572，`exec` :566、报错文本 :569）· `lb_migrate_apply_baseline_only` :627 · `lb_migrate_collect_status` :647 · `lb_migrate_parse_args` :695 · `lb_migrate_usage_text` :718 · `lb_migrate_config_missing_message` :732 · `lb_migrate_connection_error` :741 · `lb_migrate_sanitize_text` :749 · `lb_migrate_lock_name` :769 · `lb_migrate_lock` :779 · `lb_migrate_unlock` :791 · `lb_migrate_format_status` :798 · `lb_migrate_format_plan` :858
 
 **`tools/migrate.php`（122 行，CLI 壳）**
 - 引导：`define('LIFEBOARD_API', 1)` :17 · `PHP_SAPI !== 'cli'` 404 :19–22 · `require bootstrap` :24 · `require migrate_lib` :25；argv 解析先于连库（`--help` exit 0）；`api/config.php` 缺失检查在 `lb_db()` 之前；锁仅 `up`/`--baseline`；异常退出码 1/2；`--status` 只读不分锁。
@@ -171,7 +171,7 @@ G1a 已完成 4 组造错（见 §8.5），G1b 不重复。给 2 个文档小验
 - `:26–28` 目录树（db/schema.sql、db/migrations/）· `:51`「db/ 只在安装时用得到…可以删掉」· `:107`「不要手动导入 schema.sql」· `:132` 权限检查 · `:146–150` 安装器建表（`:150` 12 张表清单）· `:256–265` nginx `deny all`（api/db/tools；`:260` `/db/`）· `:289` 403 示例 · `:423` ics_token 旧提示 · `:436` push 旧提示 · `:527` `## 10. 更新代码`（正文 `:529–555`；`:534/:536/:539` 旧列表、`:546/:548/:549` 覆盖/手工粘贴、`:553/:555` 注意项）· `:649–656` 回滚节（`:649` db 不参与日常发布、`:652–656` 表、`:656`「改了表结构」行）。
 
 **`docs/CHANGE-MAP.md`（778 行）**
-- `## 12. 发布清单` :549（`:552`「含 `db/migrations/` → 先跑 SQL 再传代码」）；`## 14. 地图修改日志` :569；末尾日志行 :776、:778（5 列 `| 日期 | 状态 | 阶段 | 内容 | 会话 |`，只追加）。
+- `## 12. 发布清单` :549（`:552`「含 `db/migrations/` → 先跑 SQL 再传代码」）；`## 14. 地图修改日志` :569；日志表头 `:576–577`（5 列 `| 日期 | 代码版本 | 改了哪几节 | 改动摘要 | 发起方 |`）；末尾日志行 :776、:778（只追加）。
 
 **其它**
 - `docs/BACKEND.md:423`（`### 8.1 发布顺序` 代码块「含 db/migrations/ 新文件 → 先跑 SQL」）；`README.md:477`（目录表格行）、`:595`（目录结构手写块）；`docs/DATA-MODEL.md` `## 9. 迁移链` :669（`migrateState` 前端链，正文不动）。
@@ -180,7 +180,7 @@ G1a 已完成 4 组造错（见 §8.5），G1b 不重复。给 2 个文档小验
 ### 4.3 既有约定 / 雷区（本批相关）
 
 - **只动 `.md`**：G1b diff 出现任何非 `.md` 文件 = 越界（`db/migrations/README.md`、`docs/*.md`、根 `README.md` 除外）。
-- 文档/脚本/注释/日志一律中文；`docs/CHANGE-MAP.md` 只追加日志行 + 改 `:552` 一行，别重排表；改后 `git diff` 检查 UTF-8 无乱码（该文件历史上有过 GBK/UTF-8 混排的教训，终端 `tail` 可能显示乱码，**以 git diff / Read 工具为准**）。
+- 文档/脚本/注释/日志一律中文；`docs/CHANGE-MAP.md` 只追加日志行 + 改 `:552` 一行，别重排表；改后 `git diff` 检查无乱码（该文件单行极长、约 322KB，实测文件本身 UTF-8 合法；Windows 终端 `tail/cut` 可能因控制台编码显示乱码，**以 `git diff` / Read 工具为准**）。
 - 提交一律 `git add <具体文件>`；提交说明中文；`docs/LEDGER-阶段4.md` 不写。
 - `verify-task-drawer` 时段假红窗每日 **23:45–次日 00:29**；`--full` 实测约 4002.8s（67 分钟）；`--jobs 1` 必须；日志轮转被环境 safe-delete 护栏拦导致进程 exit 1 时如实记，不重跑消红。
 - 不 bump、不出包、不推送、不部署；凭证/口令不入文档。
@@ -210,7 +210,7 @@ G1a 已完成 4 组造错（见 §8.5），G1b 不重复。给 2 个文档小验
 | 内存 <1.8 GB 并行出假红 | 必须 `--jobs 1` |
 | `--full` 绿色但进程 exit 1 | 环境 safe-delete 护栏拦日志轮转（历史现象）；如实记录不当测试红；不重跑消红 |
 | 漏登新脚本 / 计数写错 | `--full` 实收 142（141 + `test-migrate.php` 已在 `run_e2e.py:93` 注册，`--full` 自动收 `test-` 前缀）；`e2e/*.py` 196、`e2e/test-*.php` 18——别把目录总数写成脚本数 |
-| `CHANGE-MAP.md` 表格式/编码 | 只追加 1 行（5 列）+ 改 `:552` 一行；`git diff` 用 Read 工具核对无乱码 |
+| `CHANGE-MAP.md` 表格式/编码 | 只追加 1 行（5 列，表头见 :576–577）+ 改 `:552` 一行；改后以 `git diff` / Read 工具核对无乱码 |
 | DEPLOY `:51` 未改 | 必改（`migrate_lib.php:493–495` 读 `db/schema.sql`，缺则「无法读取基线文件」；nginx `/db/` deny :260 防下载） |
 | 写 README 时凭印象 | 每条规则对 `migrate_lib.php` 函数/常量实测（§4.2 锚点）；`check-doc-anchors` 必过 |
 | 108 个未跟踪项（折叠口径；文件级 560） | 不算改动、不归置；`git status --porcelain --untracked-files=no` 空 |
