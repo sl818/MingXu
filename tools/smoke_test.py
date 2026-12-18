@@ -83,8 +83,10 @@ def main():
         rec('首页可读且带 APP_VERSION', False, str(e)[:70])
     try:
         code, body = fetch(base + '/service-worker.js')
-        m = re.search(r"VER = '(v\d+)'", body.decode('utf-8'))
-        ver_online = m.group(1) if m else None
+        # SW 里写的是 const VER = '333'（数字串，不带 v 前缀）；首页是 'v333'。
+        # 这里兼容两种写法并统一归一化成 vNNN 再比，避免把「无 v 前缀」误判成缺失。
+        m = re.search(r"VER = 'v?(\d+)'", body.decode('utf-8'))
+        ver_online = ('v' + m.group(1)) if m else None
         rec('线上 SW 可读且带 VER', ver_online is not None, str(ver_online))
     except Exception as e:
         rec('线上 SW 可读且带 VER', False, str(e)[:70])
