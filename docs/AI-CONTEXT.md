@@ -256,10 +256,10 @@ state.tasks
 （`money` 相关函数：`moneySeed` / `moneyList` / `normalizeMoney`，行号见第 1 节「清债」分组。）
 
 **步骤**：
-1. `seedState()`（第 369 行）补默认值；
-2. `normalizeState`（第 1499 行）补清洗——仿同类型字段的白名单段；
-3. `mergeStates`（第 2271 行）补合并——追加型走 id 并集，单值走时间戳比较；
-4. `repairBackup`（第 24039 行）补兜底——**这处最常被忘，漏了会删数据**；
+1. `seedState()`（第 379 行）补默认值；
+2. `normalizeState`（第 1547 行，实现在 `assets/core.js:521`）补清洗——仿同类型字段的白名单段；
+3. `mergeStates`（第 2306 行，实现在 `assets/core.js:363`）补合并——追加型走 id 并集，单值走时间戳比较；
+4. `repairBackup`（第 12038 行，实现在 `assets/core.js:712`）补兜底——**这处最常被忘，漏了会删数据**；
 5. 验证：`python tools/run_e2e.py --module data`（含 `verify-import-keep`）；
 6. 登记：`CHANGE-MAP.md` 通用铁律表已有此条，只需文末「地图修改日志」追加一行。
 
@@ -270,18 +270,18 @@ state.tasks
 **为什么有这张卡**：2026-11-28 陛下定的死规矩——**一切新通知必须并入通知路由，禁止绕过直发**。
 绕过路由的通知不受板块开关、免打扰、模板、全局总闸控制，用户关不掉。
 
-**锚点**：`api/push.php` 的 `lb_notify_boards()`（11 板块定义，第 488 行）与
-`lb_notify_board_of()`（kind/source → 板块映射，第 972 行）。
+**锚点**：`api/push.php` 的 `lb_notify_boards()`（11 板块定义，第 1183 行）与
+`lb_notify_board_of()`（kind/source → 板块映射，第 1668 行）。
 
 **步骤**：
 1. 在 `lb_notify_board_of()` 里定义 kind/source → 11 板块的映射（板块见下）；
 2. **三处口径必须一致**：前端 `buildICS` / `api/ics.php` / `api/schedule.php`；
-3. 模板场景：`lb_notify_tpl_scenes()`（`api/push.php`，第 838 行）+ `notifyRouteTplUserBodyHtml()`（按场景过滤变量，先例见 v291 的 `{药品名称}` 只在用药场景露出）；
+3. 模板场景：`lb_notify_tpl_scenes()`（`api/push.php`，第 1533 行）+ `notifyRouteTplUserBodyHtml()`（按场景过滤变量，先例见 v291 的 `{药品名称}` 只在用药场景露出）；
 4. 验证：`python tools/run_e2e.py --module notify`（含 test-ics / test-schedule / test-push / test-push-tick / verify-notify-route）；
 5. 登记：地图 9.4 节 + 文末日志。
 
 **11 板块**：用药 / 待办 / 习惯 / 喝水 / 运动 / 478 / 戒除 / 自定义 / 倒数日 / 还款 / 小结。
-**3 渠道**：企业微信 / 邮件 / 浏览器。
+**6 渠道**：企业微信 / 邮件 / 浏览器 / 钉钉 / 飞书 / Server酱（`lb_notify_channel_ids()`；F1/F2 起）。
 
 ### SOP-3 · 发布出包
 
@@ -290,7 +290,7 @@ state.tasks
 
 **步骤**：
 1. **打包前三查**：①`git log -3` 核 HEAD 与版本号；②`git status --short` 有未提交改动 = 有会话在工作，停下问陛下；③`curl` 线上 SW 的 `VER` 核对线上现状；
-2. 版本四处同步：`?v=NNN`（replace_all）/ `APP_VERSION` / SW 的 `CACHE` / SW 的 `VER`；
+2. 版本三处同步：`?v=NNN`（replace_all）/ `APP_VERSION` / SW 的 `VER`（`CACHE` 是派生 `'lifeboard-shell-v' + VER`，不手改）；
 3. `python tools/make_release.py`（**默认取 HEAD 已提交内容**，不要用 `--worktree`）；
 4. 包备好**即停**，不主动上传，等陛下传完；
 5. 陛下确认线上已更新后，跑 `python tools/smoke_test.py --expect vNNN`；

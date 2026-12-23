@@ -2,7 +2,7 @@
 
 这个目录放所有说明文档；项目根目录只留 [README.md](../README.md)（入口）和代码。
 
-**当前版本 v312（2026-12-06；线上 v311）**：`index.html` 27,061 行 + `assets/app.css` 4,910 行 · 20 个 page view · 255 个 action · 1 套主题 × 明暗两态 · 后端 `api.php` 44 个动作 + `api/` 下 9 个 PHP 文件（详见 [BACKEND.md](BACKEND.md) / [SMTP.md](SMTP.md)）。
+**当前版本 v333（2026-12-17；线上 v333）**：`index.html` 14,902 行 + `assets/app.css` 4,616 行 · 18 个页面 / 19 个 view 键 · 292 个 ACTIONS 键 · 1 套主题 × 明暗两态 · 后端 `api.php` 47 个 action + `api/` 下 8 个 PHP 文件（详见 [BACKEND.md](BACKEND.md) / [SMTP.md](SMTP.md)）。
 
 ---
 
@@ -11,13 +11,13 @@
 | 文档                                     | 回答什么问题                                      | 什么时候读           |
 | -------------------------------------- | ------------------------------------------- | --------------- |
 | [ARCHITECTURE.md](ARCHITECTURE.md)     | 整体怎么跑、文件职责、**四条不能破的规矩**                     | 第一次接触项目         |
-| [FRONTEND.md](FRONTEND.md)             | `index.html` 内部结构、17 个页面 / 18 个 view 函数、360+ 个 action 怎么分发、主题、移动端 | 改前端             |
-| [BACKEND.md](BACKEND.md)               | 23 个接口的鉴权、**三套提醒的过滤条件对照**、推送、备份、部署运维        | 改后端             |
+| [FRONTEND.md](FRONTEND.md)             | `index.html` 内部结构、18 个页面 / 19 个 view 键、292 个 ACTIONS 键怎么分发、主题、移动端 | 改前端             |
+| [BACKEND.md](BACKEND.md)               | `api.php` 47 个 action 的鉴权、**三套提醒的过滤条件对照**、推送、备份、部署运维        | 改后端             |
 | [DATA-MODEL.md](DATA-MODEL.md)         | `state` 全部字段、迁移链、多端合并规则                     | 加字段 / 改合并 / 查数据 |
 | [REFACTOR-PLAN.md](REFACTOR-PLAN.md)   | **拆分评估**：实测规模、三阶段、成本与限制；第 8 节是按「AI 增删改效率」的重评 | 想动结构时 |
 | [CHANGE-MAP.md](CHANGE-MAP.md)         | **改动地图**：改某个功能要动哪几处、跑哪个测试                | 每次改动前          |
 | [AI-PROMPT.md](AI-PROMPT.md)           | **开工提示词**：每次新对话发给 AI 的那一段（标准版 + 简短版），跨账号可用 | 每次开新会话          |
-| [AI-CONTEXT.md](AI-CONTEXT.md)         | **代码在哪**：78 个模块的行范围、state 字段、data-act 统计、SOP 三卡；明细函数 855 个见 [AI-CONTEXT-FUNCS.md](AI-CONTEXT-FUNCS.md) | 定位函数 / 动 state 字段 |
+| [AI-CONTEXT.md](AI-CONTEXT.md)         | **代码在哪**：81 个模块的行范围、state 29 字段、data-act 统计、SOP 三卡；明细函数 887 个见 [AI-CONTEXT-FUNCS.md](AI-CONTEXT-FUNCS.md) | 定位函数 / 动 state 字段 |
 | [DEPLOY.md](DEPLOY.md)                 | 宝塔部署、Nginx、HTTPS、备份、定时任务、排错                 | 上线 / 运维         |
 | [HANDOFF.md](HANDOFF.md)               | 当前线上状态、版本流水、已知问题、技术债                        | 接手 / 想知道改过什么    |
 | [MOVE-OPTIMIZATION.md](MOVE-OPTIMIZATION.md) | **运动模块 v185 优化（已实施）**：五条反馈怎么改、「真人走一遍」回归矩阵、文末实施记录与差异 | 改运动模块前        |
@@ -53,7 +53,7 @@
 | -------------------------------------- | ------------------------------------------- | --------------- |
 | [design/README.md](design/README.md)   | **设计文档索引 + 每份的时效与适用范围**（读设计文档先看这份）        | 动视觉层之前          |
 | [design/REVIEW-2026-11-23.md](design/REVIEW-2026-11-23.md) | 最近一次设计评审：23/40、13 条待办、复核记录、复评方法 | 做视觉层 / 想知道欠什么 |
-| [design/SITE-STRUCTURE.md](design/SITE-STRUCTURE.md) | 17 页页面地图、导航与移动端槽位、主题与断点、PWA 缓存（2026-11-27 重写，v203）  | 查页面在哪 / 视觉文件怎么分工     |
+| [design/SITE-STRUCTURE.md](design/SITE-STRUCTURE.md) | 18 页页面地图、导航与移动端槽位、主题与断点、PWA 缓存（v333 同步）  | 查页面在哪 / 视觉文件怎么分工     |
 | [design/THEME-V2-PLAN.md](design/THEME-V2-PLAN.md)   | 主题 v2 的需求与逐版执行记录                        | 改主题           |
 | [design/BRAND.md](design/BRAND.md)     | logo、命名、slogan、语气、字体                        | 动品牌资产时          |
 | [design/DESIGN-LIB.md](design/DESIGN-LIB.md) | 设计参考库：Trackie / Yuvomi 的交互素材、成本与优先级      | 做大改版前          |
@@ -65,7 +65,7 @@
 **建议阅读顺序**：ARCHITECTURE 第 3 节（数据流图）→ DATA-MODEL 第 1 节（`state` 长什么样）  
 → FRONTEND 第 6 节（点一个按钮发生什么）→ 只读你关心的那个视图。
 
-**别一上来啃 17,772 行**。找代码用 grep：
+**别一上来啃 14,902 行**。找代码用 grep：
 
 ```bash
 grep -n "function viewMeds" index.html          # 定位视图
