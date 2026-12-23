@@ -4,13 +4,13 @@
 >
 > 配套阅读：`ARCHITECTURE.md`（整体）、`DATA-MODEL.md`（字段含义）。
 
-最后更新：v119（2026-11-19）· 主体内容截至该版本，此后版本流水见 HANDOFF.md（当前 v243）
+最后更新：v333（2026-12-23 头部数字校正；主体内容截至 v119，此后版本流水见 HANDOFF.md）
 
 ---
 
 ## 1. 入口与引导顺序
 
-`api.php` 是唯一入口，824 行，顺序很关键：
+`api.php` 是唯一入口，1,737 行，顺序很关键：
 
 ```php
 1.  define('LIFEBOARD_API', true)          ← api/ 下所有文件都检查这个常量
@@ -25,7 +25,7 @@
 10. action !== 'ics' 才 lb_session_start() ← 日历订阅不开会话，省 IO
 11. 三行安全头
 12. lb_daily_backup()                       ← 每天一份快照，内部 try/catch
-13. switch ($action) → 23 个 case
+13. switch ($action) → 47 个 case（另含空 action 探测分支 1 个）
 ```
 
 ### 1.1 `LIFEBOARD_API` 保护
@@ -57,7 +57,7 @@ php -r "define('LIFEBOARD_API',1); require 'api/bootstrap.php'; require 'api/bac
 
 ---
 
-## 2. 27 个 action 路由表
+## 2. action 路由表（47 个；下表截至 v119，新增项见本节末补注）
 
 `鉴权` 列：`—` 无需登录 / `auth` 需登录 / `admin` 需管理员。
 `方法` 列：写接口先校验方法再校验身份，所以未登录的 POST 返回 401，未登录的 GET 写接口返回 405。
@@ -98,6 +98,8 @@ php -r "define('LIFEBOARD_API',1); require 'api/bootstrap.php'; require 'api/bac
 | `site_mail_tpl_save` | POST | admin | ✓ | 保存站点邮件模板；**关键变量缺失会拒绝** | `scenes` `mail` |
 | `site_mail_tpl_reset` | POST | admin | ✓ | 恢复默认文案 | — |
 | `site_mail_tpl_test` | POST | admin | ✓ | 用**假值**渲染试发一封到管理员自己 | — |
+
+**v119 之后新增的 14 个 action（v333 补注，未逐项展开参数）**：`register_code`（注册验证码，替代邀请码流程）、`password_forgot` / `password_reset`（找回密码）、`profile_save`（改昵称/邮箱；改邮箱需当前密码 + 验证码）、`email_change_code`（改邮箱验证码，发到新邮箱）、`task_log_add` / `task_log_list`（待办流转日志）、`push_history`（推送历史）、`notify_secret_status` / `notify_secret_save` / `notify_secret_test`（通知渠道凭证：钉钉/飞书/Server酱）、`notify_prefs` / `notify_prefs_save`（通知路由板块矩阵与免打扰）、`notify_templates_save`（文案模板）。完整实现见 `api.php` 的 `switch ($action)` 与 `docs/CHANGE-MAP.md` §9.4 / §11。
 
 邮件层详见 [SMTP.md](SMTP.md)：`api/secret_box.php` 负责授权码加解密，
 `api/mailer.php` 负责 SMTP 会话与错误翻译，通知调用入口是 `lb_mail_send_to_user()`。
@@ -173,7 +175,7 @@ lb_require_csrf()  // 校验请求头 X-CSRF-Token 或 body.csrf
 
 ## 4. 数据存储
 
-### 4.1 八张表
+### 4.1 表清单（截至 v119 的 8 张；现为 13 张，见 `db/schema.sql`）
 
 | 表 | 用途 |
 |---|---|
@@ -185,6 +187,8 @@ lb_require_csrf()  // 校验请求头 X-CSRF-Token 或 body.csrf
 | `user_mail_config` | 每用户一份 SMTP 配置，授权码只存 `secret_enc` 密文（v119） |
 | `login_attempts` | 登录限流 |
 | `register_attempts` | 注册限流 |
+
+> v119 之后新增（v333 补注）：`push_log`（推送历史）、`email_codes`（注册/改邮箱/找回密码验证码）、`password_resets`（重置令牌）、`task_logs`（待办流转日志）、`schema_migrations`（迁移登记，由 `tools/migrate.php` 维护）。
 
 ### 4.2 整份快照模型
 

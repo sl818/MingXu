@@ -5,7 +5,7 @@
 > 面向读者：接手的开发者、AI 编码助手。
 > 详细内容在四份分册里，本文件只给骨架和不能破的规矩。
 
-最后更新：v116（2026-11-17）· 主体内容截至该版本，此后版本流水见 HANDOFF.md（当前 v243）
+最后更新：v333（2026-12-23 事实校正；主体骨架仍为 v116 版，此后版本流水见 HANDOFF.md）
 
 ---
 
@@ -23,15 +23,15 @@
 
 | 层 | 用什么 | 说明 |
 |---|---|---|
-| 前端 | 原生 JS（ES2018，无编译） | 全部在 `index.html` 一个文件里，约 17,800 行 |
-| 样式 | 原生 CSS + CSS 变量 | 6 个 `<style>` 块，增量叠加式演进 |
+| 前端 | 原生 JS（ES2018，无编译） | 全部在 `index.html` 一个文件里，14,902 行（另有 `assets/ui/*.js` 13 个域模块） |
+| 样式 | 原生 CSS + CSS 变量 | `assets/app.css`（骨架）+ `assets/theme-v2.css`（令牌）+ `assets/ui/*.css` 3 个 |
 | 图标 | 内联 SVG，无图标库 | `ICONS` 常量 + `icon(name)` 函数 |
-| 后端 | 裸 PHP 8.2，无框架、无 Composer | `api.php` 单入口 + `api/` 下的功能模块 |
-| 数据库 | MySQL / MariaDB（PDO） | 7 张表，业务数据主要是 `boards.data` 的一个 LONGTEXT |
+| 后端 | 裸 PHP 8.2，无框架、无 Composer | `api.php` 单入口（47 个 action）+ `api/` 下 8 个 PHP 文件 |
+| 数据库 | MySQL / MariaDB（PDO） | 13 张表（12 业务/系统表 + `schema_migrations`），业务数据主要是 `boards.data` 的一个 LONGTEXT |
 | 时区 | 固定 `Asia/Shanghai` | 不依赖 `php.ini`，代码里显式构造 DateTimeZone |
 | 离线 | Service Worker | 只缓存外壳，接口永不缓存 |
-| 推送 | 企业微信「群机器人」webhook | 不用 APNs / FCM（国行安卓没有 GMS） |
-| 测试 | Python + Playwright（真 Chrome）+ PHP 单测脚本 | `e2e/` 目录，125 个文件 |
+| 推送 | 企业微信「群机器人」webhook + 钉钉 / 飞书 / Server酱 / 邮件 / 浏览器 | 不用 APNs / FCM（国行安卓没有 GMS） |
+| 测试 | Python + Playwright（真 Chrome）+ PHP 单测脚本 | `e2e/` 目录：196 个 py + 18 个 test-php；`--quick` 21 绿 / `--full` 142 脚本 |
 
 **关键推论**：因为没有构建步骤，`index.html` 就是最终产物。
 改完直接传服务器就生效——这是它简单的地方，也是它臃肿的原因。
@@ -64,7 +64,7 @@
                                          │ { base_rev, data }
                                          ▼
                     ┌─────────────────────────────────────────┐
-                    │   api.php（23 个 action 的分发器）        │
+                    │   api.php（47 个 action 的分发器）        │
                     │   鉴权 lb_auth() → CSRF → 业务逻辑       │
                     └────────────────────┬────────────────────┘
                                          │
@@ -92,17 +92,19 @@
 
 | 文件 | 行数 | 职责 | 改动风险 |
 |---|---|---|---|
-| `index.html` | 11,729 | 整个前端 | 高。改任何地方都要跑回归 |
-| `api.php` | 824 | 唯一入口 + 23 个 action | 中。改完必须跑 `verify-api-http.py` |
-| `api/bootstrap.php` | 336 | 配置、DB、会话、鉴权、限流、JSON 输出 | **高**。所有接口都过它 |
-| `api/ics.php` | 406 | 生成 iCalendar（日历订阅） | 中。与前端 `buildICS()` 必须等价 |
-| `api/schedule.php` | 331 | 算「某一天几点该提醒什么」（推送用） | 中。三套过滤条件之一 |
-| `api/push.php` | 370 | 企业微信发送 + 一轮推送的调度 | 中。有健忘点，见分册 |
-| `api/backup.php` | 168 | 每日快照写入 `../backups/` | 低。整段 try/catch 包住 |
-| `service-worker.js` | 99 | PWA 缓存策略 | **低行数，高影响**。改前端必须动它 |
+| `index.html` | 14,902 | 整个前端 | 高。改任何地方都要跑回归 |
+| `api.php` | 1,737 | 唯一入口 + 47 个 action | 中。改完必须跑 `verify-api-http.py` |
+| `api/bootstrap.php` | 375 | 配置、DB、会话、鉴权、限流、JSON 输出 | **高**。所有接口都过它 |
+| `api/ics.php` | 966 | 生成 iCalendar（日历订阅） | 中。与前端 `buildICS()` 必须等价 |
+| `api/schedule.php` | 1,194 | 算「某一天几点该提醒什么」（推送用） | 中。三套过滤条件之一 |
+| `api/push.php` | 2,397 | 通知路由 + 六渠道发送（企微/邮件/浏览器/钉钉/飞书/Server酱）+ 一轮推送的调度 | 中。有健忘点，见分册 |
+| `api/mailer.php` | 1,146 | 用户级与站点级 SMTP 配置、发信 | 中 |
+| `api/backup.php` | 360 | 每日快照（写站点外的 `lifeboard-backups/`，回退站点内时加密） | 低。整段 try/catch 包住 |
+| `api/secret_box.php` | 130 | AES-256-GCM 加解密（邮件授权码等） | 中 |
+| `service-worker.js` | 132 | PWA 缓存策略（`ASSETS` 31 项） | **低行数，高影响**。改前端必须动它 |
 | `manifest.json` | — | PWA 清单 | 低 |
 | `assets/theme-v2.css` | — | 唯一主题的令牌与组件笔触（v135 起六皮肤已删） | 中。app.css 之后加载 |
-| `icons/*.png` | — | 3 个尺寸图标 | 低 |
+| `icons/*.png` | — | 3 个尺寸图标 + 2 个 SVG logo | 低 |
 
 ### 4.2 只在服务器上跑，不经浏览器
 
@@ -111,17 +113,20 @@
 | `tools/push_tick.php` | 推送主循环 | 宝塔 cron，**每分钟** |
 | `tools/push_diag.php` | 只读诊断「为什么这条没发」 | 手动 CLI |
 | `tools/push_fix.php` | 检测并补建 `push_sent` 唯一索引 | 手动 CLI，幂等 |
-| `tools/push_test.php` | 发一条测试消息 | 手动 CLI，仅 CLI |
+| `tools/push_test.php` | 发一条测试消息（含钉钉/飞书/SCMax 新渠道） | 手动 CLI，仅 CLI |
+| `tools/backup_now.php` | 手动/cron 触发当天快照 | 手动 CLI / cron 每天 |
 | `tools/restore_backup.php` | 从快照恢复 | 手动 CLI，默认预演 |
 | `tools/create_user.php` | 命令行建号（救援用） | 手动 CLI |
+| `tools/migrate.php` + `migrate_lib.php` | 数据库迁移唯一入口（`--status` / `--dry-run` / `--baseline` / 无参） | 手动 CLI，仅 CLI |
+| `tools/migrate_audit.php` + `migrate_audit_lib.php` | 只读审计 / `--dump` / `--compare` | 手动 CLI，仅 CLI |
 
 ### 4.3 开发期只有，不上线
 
 | 路径 | 用途 |
 |---|---|
-| `e2e/` | 95 个测试文件：PHP 单测、Playwright E2E、对比度审计、线上测试 |
-| `install/` | 首次安装向导（装完应删或锁住） |
-| `db/` | `schema.sql` + 4 个迁移文件 |
+| `e2e/` | 196 个 py + 18 个 test-php：PHP 单测、Playwright E2E、对比度审计、线上测试 |
+| `install/` | 首次安装向导（装完应删或锁住；需 `install.token` 门禁，批 S 起） |
+| `db/` | `schema.sql`（13 表基线）+ `migrations/`（10 个历史迁移 + README）；**不能删**，迁移工具要读 |
 | `design/`、`beifen-dsh/`、`*.md`、`*.pdf` | 设计稿、历史快照、文档 |
 
 ---
@@ -130,23 +135,25 @@
 
 这四条任何一条破了，都会出**看起来毫不相关**的故障。改代码前先读一遍。
 
-### 不变量 1：改前端必须推进 SW 缓存名
+### 不变量 1：改前端必须推进 SW 版本号
 
-`service-worker.js` 第 3 行 `const CACHE = 'lifeboard-shell-vNN'`。
+`service-worker.js` 的 `const VER = 'NNN'`；`const CACHE = 'lifeboard-shell-v' + VER` 是派生，不手写。
+改前端时**三处同步**：`?v=NNN`（全部替换）/ `APP_VERSION='vNNN'` / SW `VER='NNN'`。
 不推进 → 老客户端永远拿缓存的旧 `index.html`，你会以为"改了没生效"。
 
 ### 不变量 2：`state` 新增字段必须同步四处
 
-新增一个可编辑字段，要同时改：
+新增一个可编辑字段，要同时改（实现在 `assets/core.js`，`index.html` 里是包装函数）：
 
 1. `normalizeState()` —— 补默认值和类型校验
 2. `mergeStates()` —— 多端合并时别把它丢了
-3. `api/ics.php` + 前端 `buildICS()` —— 日历要用就一起加
-4. `api/schedule.php` —— 推送要用就一起加
+3. `repairBackup()` —— 导入/恢复时别把它删了（漏这处会**删数据**）
+4. 日历/推送要用就一起加：`api/ics.php` + 前端 `buildICS()` 与 `api/schedule.php`
 
 漏第 1 处：老数据加载出来字段是 `undefined`。
 漏第 2 处：两台设备同时用，一边的修改会被静默吞掉（**已踩两次**）。
-漏第 3、4 处：页面显示了，但日历/推送算不出来。
+漏第 3 处：导入备份/恢复时字段被抹掉。
+漏第 4 处：页面显示了，但日历/推送算不出来。
 
 ### 不变量 3：「什么时候该提醒」有三套实现，过滤条件必须一致
 
@@ -158,21 +165,13 @@
 
 **改任意一套的过滤条件，另外两套要跟着改。** 详细对照见 `BACKEND.md` 第 5 节。
 
-### 不变量 4：写文件的脚本必须保持行尾
+### 不变量 4：全仓 LF（统一换行）
 
-`index.html` 和 `api.php` 是 **CRLF**；`api/bootstrap.php`、`api/*.php`（多数）、`DEPLOY.md` 是 **LF**。
+`.gitattributes` 已设 `* text=auto eol=lf`，**全仓统一 LF**（v333 实测 `index.html` / `api.php` 均为 LF）。
+写文件/改文件一律用 `\n`，不要引入 `\r\n`——否则 git 上会出现整文件级假 diff。
 
-用 Python 改这些文件，必须：
-
-```python
-raw = io.open(p, 'r', encoding='utf-8', newline='').read()   # newline='' 原样读
-nl = '\r\n' if '\r\n' in raw else '\n'
-s = raw.replace('\r\n', '\n')          # 内部统一按 LF 处理
-... 改 ...
-io.open(p, 'w', encoding='utf-8', newline='').write(s.replace('\n', nl))
-```
-
-不做这层处理，git 上会出现整文件级假 diff（几千行），review 就废了。
+若脚本需要读写历史上含 CRLF 的文件，按 `io.open(p, 'r', encoding='utf-8', newline='')` 原样读、
+内部统一按 `\n` 处理、写回时用 `\n`（不要再按原文件是否有 CRLF 还原）。
 
 ---
 
@@ -184,7 +183,7 @@ io.open(p, 'w', encoding='utf-8', newline='').write(s.replace('\n', nl))
 |---|---|---|
 | **ARCHITECTURE.md**（本文） | 骨架、文件职责、不变量 | 第一次接触项目 |
 | **FRONTEND.md** | `index.html` 内部结构、视图、ACTIONS、渲染、主题 | 改任何前端代码前 |
-| **BACKEND.md** | 23 个接口、鉴权、三套提醒、推送、备份、部署 | 改任何后端代码前 |
+| **BACKEND.md** | `api.php` 47 个 action、鉴权、三套提醒、推送、备份、部署 | 改任何后端代码前 |
 | **DATA-MODEL.md** | `state` 全部字段、迁移、合并规则 | 加字段、改合并、查数据 |
 | `DEPLOY.md` | 宝塔部署、Nginx、HTTPS、备份、cron | 上线时 |
 | `docs/design/THEME-V2-PLAN.md` | 当前主题 v2 的需求与执行记录 | 改视觉时 |
@@ -193,7 +192,8 @@ io.open(p, 'w', encoding='utf-8', newline='').write(s.replace('\n', nl))
 | `docs/README.md` | 目录索引 | 不知道该看哪份 |
 | `../README.md` | 功能说明（给用户看的） | 想知道"这功能是干什么的" |
 | `HANDOFF.md` | 版本流水与交接 | 想知道"哪些版本改了什么" |
-| `docs/design/SITE-STRUCTURE.md` | 已并入本文，保留为指路牌 | — |
+| `docs/design/SITE-STRUCTURE.md` | 站点结构与页面地图：18 页、导航分组、移动端槽位、主题与断点、PWA 缓存 | 查页面在哪 / 改页面结构时 |
+| `docs/CHANGE-MAP.md` | 改动地图：改某个功能要动哪几处、跑哪些测试 | 每次改动前 |
 | `reports/` | 历史测试报告与事故复盘 | 想知道"当时为什么这么改" |
 
 > 本文里出现的 `api/ics.php`、`index.html`、`e2e/xxx.py` 这类路径，**一律相对项目根**，
@@ -203,7 +203,7 @@ io.open(p, 'w', encoding='utf-8', newline='').write(s.replace('\n', nl))
 
 ## 7. 阅读路线（30 分钟上手）
 
-**别一上来啃 17,800 行。** 按这个顺序：
+**别一上来啃 14,902 行。** 按这个顺序：
 
 1. **本文第 3 节的图**（5 分钟）—— 知道数据从哪来到哪去
 2. **`DATA-MODEL.md` 第 1 节**（5 分钟）—— 知道 `state` 长什么样

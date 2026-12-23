@@ -1,10 +1,10 @@
 # 前端结构 · index.html
 
-> 单文件，26,937 行 / 约 1.2 MB。这份文档是它的**内部地图**。
+> 单文件，14,902 行 / 约 730 KB。这份文档是它的**内部地图**。
 >
-> 配套阅读：`ARCHITECTURE.md`（整体）、`DATA-MODEL.md`（字段含义）。
+> 配套阅读：`ARCHITECTURE.md`（整体）、`DATA-MODEL.md`（字段含义）、`docs/design/SITE-STRUCTURE.md`（页面地图与导航）。
 
-最后更新：v308（2026-12-05，通知中心 / Hero 入口 / 弹层避开顶栏 / 完成彩纸 / 完成过渡）
+最后更新：v333（2026-12-23 头部数字校正；主体内容截至 v308，此后版本流水见 HANDOFF.md）
 
 ---
 
@@ -157,21 +157,26 @@ render()
 
 ---
 
-## 5. 十八个视图
+## 5. 十九个视图（`VIEWS` 19 个键：18 个页面 + 工具页 `more`）
 
 `VIEWS` 常量把 key 映射到函数。`data-nav` 的值就是这里的 key。
+（`water` / `move` / `breathe` / `countdown` 四个视图的实现在 `assets/ui/*.js`，`index.html` 里是包装函数。）
 
 | key | 函数 | 页面 | 主要容器类名 |
 |---|---|---|---|
 | `today` | `viewToday()` | 今日 | `.hero` `.vital-grid` `.board` `.rail` |
 | `meds` | `viewMeds()` | 用药 | `.med-board` `.med-group` `.med-row` `.med-stats` |
 | `quit` | `viewQuit()` | 戒烟（**独立事件流，不走 `checks`**） | `.quit-page` `.quit-top` `.quit-hero` |
+| `water` | `viewWater()` | 喝水 | `.water-page` `.w-ring` `.w-kpi` `.w-sec-title` |
+| `move` | `viewMove()` | 运动 | `.move-page` `.mv-sec-title` `.sp-hint` `.stt-spec` |
+| `breathe` | `viewBreathe()` | 478呼吸法 | `.breathe-page` `.w-ring` `.w-mini` |
 | `board` | `viewBoard()` | 待办（看板） | `.board-shell` `.board-col-wrap` `.board-rail` `.task` |
 | `money` | `viewMoney()` | 清债 | `.money-kpi` `.money-curve` |
 | `habits` | `viewHabits()` | 习惯管理 | `.habits-wrap` `.habit-row` `.habit-today` `.habit-sort` |
 | `weight` | `viewWeight()` | 体重 | `.weight-row` `.chart` |
 | `essays` | `viewEssays()` | 随笔 | `.essay-card` |
-| `calendar` | `viewCalendar()` | 日历（月 / 周两种）+ 倒数日 | `.cal-layout` `.cal-grid` `.cal-cell` · 周视图 `.wk-*` · `.cd-*` |
+| `calendar` | `viewCalendar()` | 日历（月 / 周两种） | `.cal-layout` `.cal-grid` `.cal-cell` · 周视图 `.wk-*` |
+| `countdown` | `viewCountdown()` | 倒数日（v313 独立页） | `.cd-card` `.cd-sec` `.cd-inline` `.cd-remind` |
 | `stats` | `viewStats()` | 统计 | `.panel` `.chart` `.adh-*` `.sum-table` `.ts-*` |
 | `modules` | `viewModules()` | 功能模块（v208） | `.mdl-row` `.mdl-ico` `.mdl-txt` `.w-switch` |
 | `notifyroute` | `viewNotifyRoute()` | 通知路由（v211） | `.nr-panel` `.nr-table` `.nr-sw` `.nr-chk` `.nr-ch` |
