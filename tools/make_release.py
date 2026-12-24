@@ -100,6 +100,17 @@ AUTO = ['api.php', 'api/*.php', 'tools/*.php', 'db/migrations/*.sql']
 # 这些是环境相关或非运行时代码，不能进包
 AUTO_EXCLUDE = {'api/config.php', 'api/config.example.php'}
 
+# 安装包 = 更新包 + 下面这些（2026-12-24：首次开放 GitHub Release 安装包时补）。
+# 更新包不带 install/：老站覆盖更新后不应多出一份安装目录；安装包则必须带 install/index.php，
+# 否则新用户拿到包打开 /install/index.php 是 404（本次发版前实测发现）。
+INSTALL_FIXED = [
+    'install/index.php',
+    'README.md',
+    'LICENSE',
+    'docs/DEPLOY.md',
+    'docs/SMTP.md',
+]
+
 
 def rel(p):
     return os.path.relpath(p, ROOT).replace('\\', '/')
@@ -197,12 +208,6 @@ def main():
         print('  把 index.html 里所有 ?v=NNN 改成 ?v=%s' % want)
         return 1
 
-    absent = [f for f in files if read_source(f, from_head) is None]
-    if absent:
-        print('缺文件，拒绝打包：')
-        for f in absent:
-            print('  -', f)
-        return 1
     if missing:
         print('api.php 要求加载但清单里没有（会被线上 500）：')
         for f in missing:
@@ -210,6 +215,39 @@ def main():
         return 1
 
     out = out_arg[0] if out_arg else os.path.join(ROOT, 'Todo-update.zip')
+    release = '--release' in argv
+
+    refs = html_asset_refs(html)
+    if release:
+        dist = os.path.join(ROOT, 'dist')
+        os.makedirs(dist, exist_ok=True)
+        install_files = files + [f for f in INSTALL_FIXED if f not in files]
+        builds = [
+            (files, os.path.join(dist, 'mingxu-v%s-update.zip' % ver_digits), '更新包'),
+            (install_files, os.path.join(dist, 'mingxu-v%s-install.zip' % ver_digits), '安装包'),
+        ]
+    else:
+        builds = [(files, out, '更新包')]
+
+    for pkg_files, pkg_out, kind in builds:
+        if make_zip(pkg_files, pkg_out, kind, from_head, html, required, refs) != 0:
+            return 1
+    if release:
+        print('  GitHub Release 用法：把 dist/ 下两个 zip 作为 Assets 上传（安装包给新用户，更新包给已有站点）')
+    else:
+        print('  出包后请跑冒烟：python tools/smoke_test.py')
+    return 0
+
+
+def make_zip(files, out, kind, from_head, html, required, refs):
+    """写一个包并做全部自检（权限位 644 / 页面引用齐全 / 依赖齐全）。返回 0 成功、1 失败。"""
+    absent = [f for f in files if read_source(f, from_head) is None]
+    if absent:
+        print('缺文件，拒绝打包：')
+        for f in absent:
+            print('  -', f)
+        return 1
+
     tmp = out + '.tmp'
     zo = zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED)
     for f in sorted(files):
@@ -238,9 +276,19 @@ def main():
 
     # 出包自校验（v331 部署前新增）：index.html 引用的每个本地 js/css 必须在包内。
     # 清单是手写的，漏一个的表现是线上白屏且归因成本极高；这里用「页面引用」反查包兜底。
-    refs = html_asset_refs(html)
     with zipfile.ZipFile(tmp) as zc:
         names = set(zc.namelist())
+    if kind == '安装包' and 'install/index.php' not in names:
+        os.remove(tmp)
+        print('自检失败：安装包缺少 install/index.php（新用户将无法安装），拒绝出包')
+        return 1
+    forbidden = sorted({'api/config.php', 'install.lock', 'install.token'} & names)
+    if forbidden:
+        os.remove(tmp)
+        print('自检失败：包里混入了配置/安装状态文件，拒绝出包：')
+        for b in forbidden:
+            print('  -', b)
+        return 1
     missing_ref = [r for r in refs if r not in names]
     if missing_ref:
         os.remove(tmp)
@@ -252,12 +300,12 @@ def main():
     os.replace(tmp, out)
 
     php = [f for f in files if f.endswith('.php')]
-    auto_n = len(files) - len(FIXED)
-    print('打包完成：%s' % out)
+    auto_n = len([f for f in files if f not in FIXED])
+    print('打包完成［%s］：%s' % (kind, out))
     print('  来源：%s' % ('HEAD 已提交内容（默认）' if from_head else '工作区（显式指定）'))
     # 清单构成单独打一行：批 C 给 FIXED 补了 home.html 与 iOS 图标后，
     # 「包内文件数」是否等于 FIXED + 自动收集，要能一眼核对（不许手算）。
-    print('  清单构成：FIXED %d 项 + 自动收集 %d 项（api*.php / tools/*.php）= %d 个文件，其中 PHP %d 个'
+    print('  清单构成：FIXED %d 项 + 自动收集/附带 %d 项 = %d 个文件，其中 PHP %d 个'
           % (len(FIXED), auto_n, len(files), len(php)))
     print('  依赖核对：api.php 要求 %d 个文件，全部在包内' % len(required))
     print('  权限自检：回读全部 %d 个文件，权限位均为 644' % len(files))
@@ -269,7 +317,6 @@ def main():
     for name, data in entries:
         print('    %-34s %9s  %s' % (name, format(len(data), ','),
                                      hashlib.sha256(data).hexdigest()[:16]))
-    print('  出包后请跑冒烟：python tools/smoke_test.py')
     return 0
 
 
