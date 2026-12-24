@@ -24,7 +24,10 @@
 https://github.com/sl818/MingXu/releases/latest
 ```
 
-在 **Assets** 里下载安装包压缩包（文件名形如 `mingxu-v334.zip`，以 Release 实际附件为准）。
+在 **Assets** 里下载两个压缩包中的**安装包**：
+
+- ✅ **`mingxu-v334-install.zip`**（每个版本号对应，例如 v334）——**全新安装选这个**，里面带 `install/` 安装向导、`README.md`、`LICENSE`、`docs/DEPLOY.md`、`docs/SMTP.md`；
+- 同页通常还会附带 `mingxu-v334-update.zip`——那是**已有站点升级用的更新包**（不含 `install/`），新装用户不用下它。
 
 **三点注意：**
 
@@ -342,7 +345,7 @@ cd /www/wwwroot/todo.example.com && /www/server/php/82/bin/php tools/backup_now.
 > 只对已经装好的站点。**不要**再建 `install.token`、不要再跑安装向导。
 
 1. **备份**：宝塔 → 数据库 → 备份；把站点目录也打包备份一份。
-2. 下载新版本的 Release 安装包。
+2. 下载新版本的 **`mingxu-v334-update.zip` 更新包**（Release Assets 里带 `-update` 的那个；不需要 `install/`）。
 3. 上传并覆盖代码，**保留** `api/config.php`、`install.lock`、`.user.ini`（建议上传前先删掉新解压包里的 `install/`，或覆盖后再次删除它；安装完成后本站点不需要安装目录）。
 4. 修正权限（宝塔终端）：
 
