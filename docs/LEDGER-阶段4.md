@@ -42,6 +42,38 @@
 - G1/G2：按 `docs/MIGRATION-VERIFY.md` 现场 6 步——只读快照（`migrate.php --status`/`--dry-run` + `migrate_audit.php --dump` 留底 + 12 表 `CHECKSUM TABLE`）→ `migrate.php --baseline` 只打标（复核 `schema_migrations` 仅 1 行 `0000_baseline / __baseline__ / baseline`、CHECKSUM 不变、`up` 无待办）→ 空库回放（临时库 13 表）→ `migrate_audit.php --compare` 差异 0 → 幂等复核；5.7↔8.0 显示差异按 SOP §C3 判定。
 - F1：三渠道真实发送现场执行（`printf '%s' "$SECRET" | php tools/push_test.php --channel dingtalk|feishu|scmax --secret-stdin`，脱敏输出）。
 
+### 现场验收记录（2026-12-24，线上真环境）
+
+- ✅ **Nginx 访问控制**：线上站点配置原缺 `/api/`、`/db/`、`/tools/`、`/backups/` 四段 `location ^~`（`/db/schema.sql` 等 200 可下载）。已按 DEPLOY §6.1 补齐并 `nginx -t`/`reload`。复测：`/db/schema.sql`、`/db/migrations/README.md`、`/db/migrations/2026-10-29_push.sql`、`/tools/migrate_lib.php`、`/tools/migrate_audit_lib.php`、`/api/config.php` = 403；`/install/index.php` = 404；`/backups/` = 404；首页 200、`api.php?action=status` = `{"ok":true,"installed":true}`。
+- ✅ **G-0 数据库已备份**：宝塔手动数据库备份 `todo_csl88_top_2026-12-24_14-22-0…`（1.93 MB，14:22:04）；站点目录备份 `todo.csl88.top_20261224_142240.tar.gz`（4.47 MB）。
+- ✅ **G-1 迁移只读体检**：`--status` → 基线库、未打标、已应用 0 / 待应用 0、历史迁移 10；`--dry-run` exit 0（`schema.sql` 校验 `f71179328b33`、末行「本次不会写入数据库。」）；`migrate_audit.php --dump` 留底 `/tmp/online-before-baseline.sql`（7,605 B，12 张表）+ 12 表 CHECKSUM 已记。
+- ✅ **G-2 打基线**：`migrate.php --baseline` → `[OK] 已写入基线标记：0000_baseline（仅打标，未执行增量）`，exit 0（applied_at 2026-12-24 14:44:50）。
+- ✅ **G-3 打标后复核**：`--status` → 基线标记 `0000_baseline / __baseline__ / 2026-12-24 14:44:50 / 校验 f71179328b33`；12 表 CHECKSUM 打标前后逐行一致（12/12）；`migrate.php` → `[OK] 无待办：基线已打标，无待应用迁移。` exit 0。
+- ✅ **G-4 空库回放**：临时库 `todo_migrate_replay`（`/tmp/lb-replay` 配置副本）；`--status` 空库（0 张业务表）→ `--dry-run` 13 条语句 / 13 张表 → 初始化 `[OK] 已按 db/schema.sql 初始化：执行 13 条语句` + 写基线 → 二次执行 `[OK] 无待办` → 状态基线库（12 表 / 82 列、applied_at 15:01:01、校验 f71179328b33）。
+- ✅ **G-5 等价比对（含顺序差异判定）**：`--compare /tmp/online-after-baseline.sql` 报 2 张表不一致（`push_log` 第 6 行 `board` vs `kind`；`users` 第 9 行 `ics_token` vs `created_at`，exit 1）。逐表排序行比对：两张表列名/类型/默认值/索引行**完全一致**，仅列顺序不同（线上为历史 ALTER 后加列排尾，`schema.sql` 为逻辑顺序）；13 张表全部排序后逐表一致（13/13「同」），按 SOP §C3 判为可接受显示差异。临时库与 `/tmp` 回放文件待清理（`/tmp/online-before-baseline.sql`、`/tmp/online-after-baseline.sql` 留证）。
+- ✅ **F1 三渠道真实发送**（2026-12-24 站点 UI「测试发送」现场）：钉钉、飞书、Server酱（SCMax）三张凭证卡保存后点测试发送均提示成功，对应钉钉群、飞书群、手机 App 均实际收到含「明序」字样的测试消息；凭证只写不回显（脱敏）。
+  - ⚠️ **SCMax 版本适配缺口（2026-12-24 记录）**：当前产品按 **Server酱³** 协议实现（只认 `sctp…`/`SCT…`，目标拼 `https://<uid>.push.ft07.com/send/<key>.send`）。官方公告 Server酱³ 将于 2027 Q1 停止运营，由 **Server酱 Max** 替代；Max 新 SendKey 为 `scx-<uid>-<24位>`、专属域名 `https://<uid>.max.ft07.com`、新接口 `POST /v1/send`（兼容接口 `/send/{key}` 支持老协议）。本次三渠道测试走的是迁移/兼容后仍可用的旧 `sctp` Key；**Max 新协议适配另开对话处理**（陛下 2026-12-24 决定）。
+- ✅ **A2 每日备份**：
+  - 未登录 30 次请求前后备份文件数 `0 -> 0`（不落盘）。
+  - 备份目录 `/www/wwwroot/lifeboard-backups`（站点外，`drwxr-x--- www:www`）；首次网页保存遇到 **PHP `open_basedir`** 隔离（`.user.ini` 仅允许 `todo.csl88.top/:/tmp/`，备份进程回退站点内 `backups/` 且无密钥拒写）→ 已把 `/www/wwwroot/lifeboard-backups/` 加入 `.user.ini` 白名单（先备份 `/tmp/user.ini.bak-20261224`，`chattr -i` 改完 `chattr +i` 锁回）并重载 PHP-8.2。
+  - 登录保存后生成 `2026-12-24-606ac964d244a1f0.php`（674,794 B，`www:www`，17:00）；首行 `<?php exit; ?>` + 明文 JSON（含 `"boards"`，站点外不加密）；`tools/backup_now.php` 以 www 运行成功（写 `2026-12-24-72e9d613e9b6743a.php`，后挪至 `/tmp/lifeboard-test/` 留证）；`/backups/` -> 404。
+  - 备注：Nginx `error_page 404 /404.html;` 但根目录无 `404.html`，404 时错误日志有 `open() .../404.html failed` 噪音（不影响功能，待整理）。
+- ✅ **A3 SMTP 邮件提醒**：
+  - 正常发信：账号「邮件提醒」填 `smtp.qq.com:465 + SSL/TLS` + QQ 邮箱 16 位授权码，保存后点「发信测试」→ 页面提示「发出去了，看看邮箱」，账号邮箱实际收到测试邮件（2026-12-24 17:06）。
+  - 三条安全拒绝均按预期被拦（页面中文提示、配置未被改坏，刷新后仍为 `smtp.qq.com / SSL/TLS / 465` 且已开启）：① 内网地址 `127.0.0.1` 被拒（前端先拦「服务器只接受域名，例如 smtp.qq.com」；后端同规则文案为「SMTP 服务器只能用『能解析到公网』的域名…」）；② 改服务器地址为 `smtp.163.com` 且授权码留空 → 「服务器地址或登录账号变更后，必须重新填写授权码」；③ 安全协议选「不加密」→ 「安全协议只能是 ssl / tls（不再支持明文投递）」。
+- ✅ **A4 改邮箱**（额外管理员测试账号 id=7，未用 `test@sl00.top`；测完已改回）：
+  - 只改昵称保存 → 成功、不出现密码/验证码框。
+  - 拒绝路径：缺当前密码 → 「改邮箱需要先输入当前密码」；错当前密码 + 随意 6 位码 → 「当前密码不正确」；点发送验证码 → 按钮 60 秒倒计时、新邮箱收到 6 位码；错验证码 → 「验证码不正确或已过期，请重新获取」；邮箱均未变。
+  - 成功路径：正确密码 + 正确验证码 → 提示「邮箱已更换，旧邮箱已收到通知」；旧邮箱实际收到「【明序】邮箱已变更」通知邮件；当前浏览器刷新仍登录；`session_epoch` 21 → 22（改邮箱 +1）；旧邮箱登录报「邮箱或密码不正确」，新邮箱登录成功（登录再 +1 → 23），原浏览器刷新被踢下线，新会话正常。
+  - 已改回原邮箱：提示正确；SQL 复核 `email` 恢复原值、`session_epoch` 24（22 → 登录 23 → 改回 24）；退出后用原邮箱重登成功。
+- ✅ **A6 安装器令牌**：
+  - 无令牌只读核对：`/install/index.php` -> 404（Nginx 默认 404 页，正文无 INSTALL/PHP 版本/可写状态）、`/install/` -> 403、`/api/config.php` -> 403。
+  - 临时令牌门禁：`install/` 目录**已为空**（`install/index.php` 已按部署规范删除），`install.lock`（39 B，www:www）保留；`touch install.token` 后访问仍 404（Nginx 默认页，无安装入口文件，安全性不受影响），随即 `rm -f install.token`，删后 404；`ls -l install.lock install.token` 确认 `install.token` 不存在、`install.lock` 仍在。
+  - ✅ **A6c 全新安装（临时站点 `2todo.csl88.top` + 空库 `todo_install_test`）**：线上 `install/` 为空（入口已删），从 GitHub raw 补传 `install/index.php`（25,025 B）→ 放 `install.token` → 第 1 步 8 项环境检查全绿 → 第 2 步故意错库密码只显示固定中文「数据库连接或建表失败，请检查地址、库名与账号是否正确。」（无 SQLSTATE/Access denied）→ 正确密码建 13 张表 → 第 3 步建管理员（生成 `api/config.php` 471 B 640 + `install.lock` 39 B + 邀请码）→ 第 4 步完成；`api.php?action=status` = `{"ok":true,"installed":true}`；安装器复查 403「已经安装过了」；删 `install/` 与 `install.token` 后入口 404、首页 200；临时站管理员登录/保存正常。临时站点与临时库已删。
+- ⚠️ **验收中另发现两条待办（未改产品代码）**：
+  1. **线上 `https://todo.csl88.top/Todo-update.zip` 返回 200**（3.35 MB 源码包可被公开下载；内含 docs/e2e 等，不含 `api/config.php`）。`/README.md`、`/e2e/`、`/tools/migrate_lib.php`、`/db/schema.sql` 均已 404/403。建议删/移该 zip 或 Nginx 拦截压缩包后缀（待陛下定）。
+  2. **发布打包缺安装器**：`tools/make_release.py` 的 `FIXED`/`AUTO` 未含 `install/index.php`，现有 `Todo-update.zip`（66 文件）无 `install/` → 新用户下载后装不了（GitHub 发版前须补，且排除 `install.token`/`install.lock`/`api/config.php`）。
+
 ## 遗留（跨批备忘）
 
 - **H1 未跑 `--full`**：H1 动了 `app.css` 并新增 `task.css`，但交付 3 只贴了 `--quick` 15 绿，全量未复跑。**H2 交付 3 一并补**，与 125 绿基线对比。
