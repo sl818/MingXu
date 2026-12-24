@@ -58,7 +58,7 @@ const TD = '2026-12-16';
 const HOOK_W = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test';
 const DT = 'https://oapi.dingtalk.com/robot/send?access_token=abcdef1234567890abcd';
 const FS = 'https://open.feishu.cn/open-apis/bot/v2/hook/abcdef12-3456_7890';
-const SC = 'sctp12345tABCDEFGHIJKLMNOPQRSTUV';
+const SC = 'scx-12345-ABCDEFGHIJKLMNOPQRSTUVWX';
 
 function db_tick(): PDO
 {
@@ -171,7 +171,7 @@ function all_senders(PDO $pdo, callable $http, callable $sleep, array &$oldLog):
     ];
 }
 
-$OK_BODY = '{"errcode":0,"errmsg":"ok","code":0,"StatusCode":0,"StatusMessage":"success"}';
+$OK_BODY = '{"errcode":0,"errmsg":"ok","code":0,"StatusCode":0,"StatusMessage":"success","pushid":"1","message_id":"1"}';
 $noSleep = function (int $ms): void {
 };
 

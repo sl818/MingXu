@@ -302,10 +302,23 @@ function lb_notify_str_cut(string $s, int $chars): string
 }
 
 /**
+ * Server酱 Max SendKey：scx-<uid>-<24位base62>（官方格式，严格区分大小写）。
+ * 合法返回纯数字 uid 字符串，否则返回空串。v334 起只认 Max 新 Key，不再兼容旧 sctp/SCT。
+ */
+function lb_notify_scmax_uid(string $secret): string
+{
+    if (preg_match('/^scx-(\d{1,10})-([A-Za-z0-9]{24})$/', $secret, $m) === 1) {
+        return $m[1];
+    }
+    return '';
+}
+
+/**
  * 校验某渠道凭证格式。返回 {ok, error}；error 中文且绝不回显输入值。
  * 白名单：钉钉只认 oapi.dingtalk.com/robot/send?access_token=…；
  * 飞书只认 open.feishu.cn/open-apis/bot/v2/hook/<token>；
- * SCMax 认 sctp<uid>t…（新）与 SCT…（旧）。拒 http / 非 443 / userinfo / fragment / 多余参数。
+ * Server酱只认 Max 新 Key scx-<uid>-<24位base62>（走 POST https://<uid>.max.ft07.com/v1/send）。
+ * 拒 http / 非 443 / userinfo / fragment / 多余参数。
  */
 function lb_notify_secret_check(string $channel, string $secret): array
 {
@@ -344,9 +357,8 @@ function lb_notify_secret_check(string $channel, string $secret): array
         return $ok ? ['ok' => true, 'error' => ''] : ['ok' => false, 'error' => $bad];
     }
     if ($channel === 'scmax') {
-        $bad = 'Server酱 SendKey 不合法：应为 sctp 开头的 SendKey（也兼容旧版 SCT 开头的 key）';
-        $ok = preg_match('/^sctp(\d{1,10})t[A-Za-z0-9]{8,64}$/', $secret) === 1
-            || preg_match('/^SCT[A-Za-z0-9]{10,80}$/', $secret) === 1;
+        $bad = 'Server酱 SendKey 不合法：应为 scx- 开头的 Max 版 SendKey（在 max.ft07.com 的 Key 管理页获取）';
+        $ok = lb_notify_scmax_uid($secret) !== '';
         return $ok ? ['ok' => true, 'error' => ''] : ['ok' => false, 'error' => $bad];
     }
     return ['ok' => false, 'error' => '未知的通知渠道'];
@@ -360,11 +372,9 @@ function lb_notify_target_url(string $channel, string $secret): string
         return $secret;
     }
     if ($channel === 'scmax') {
-        if (preg_match('/^sctp(\d{1,10})t[A-Za-z0-9]{8,64}$/', $secret, $m) === 1) {
-            return 'https://' . $m[1] . '.push.ft07.com/send/' . $secret . '.send';
-        }
-        if (preg_match('/^SCT[A-Za-z0-9]{10,80}$/', $secret) === 1) {
-            return 'https://sctapi.ftqq.com/' . $secret . '.send';
+        $uid = lb_notify_scmax_uid($secret);
+        if ($uid !== '') {
+            return 'https://' . $uid . '.max.ft07.com/v1/send';
         }
     }
     return '';
@@ -380,7 +390,7 @@ function lb_notify_target_masked(string $channel, string $secret = ''): string
         return 'open.feishu.cn/open-apis/bot/v2/hook/****';
     }
     if ($channel === 'scmax') {
-        return '<uid>.push.ft07.com/send/****.send';
+        return '<uid>.max.ft07.com/v1/send';
     }
     return '****';
 }
@@ -401,6 +411,7 @@ function lb_notify_redact(string $s, array $secrets = []): string
     $s = preg_replace('/([?&]key=)[^&\s"\'<>]+/i', '$1****', $s);
     $s = preg_replace('#(open-apis/bot/v2/hook/)[A-Za-z0-9_-]+#', '$1****', $s);
     $s = preg_replace('#(/send/)[A-Za-z0-9._-]+\.send#', '$1****.send', $s);
+    $s = preg_replace('/scx-\d{1,10}-[A-Za-z0-9]{8,64}/', 'scx-****', $s);
     $s = preg_replace('/sctp\d+t[A-Za-z0-9]+/', 'sctp****', $s);
     $s = preg_replace('/SCT[A-Za-z0-9]{10,80}/', 'SCT****', $s);
     return is_string($s) ? $s : '';
@@ -417,8 +428,8 @@ function lb_notify_mark_text(string $text, int $limitBytes): string
     return lb_push_clip($text, $room) . $mark;
 }
 
-/** 拼请求 JSON；空内容或未知渠道返回 null */
-function lb_notify_payload(string $channel, string $text): ?string
+/** 拼请求 JSON；空内容或未知渠道返回 null。scmax（Max 新接口）把 SendKey 放 JSON key 字段兜底鉴权。 */
+function lb_notify_payload(string $channel, string $text, string $secret = ''): ?string
 {
     $text = trim($text);
     if ($text === '') {
@@ -452,7 +463,7 @@ function lb_notify_payload(string $channel, string $text): ?string
             $room = 16;
         }
         $desp = $rest !== '' ? lb_push_clip($rest, $room) . $mark : LB_NOTIFY_CHANNEL_MARK;
-        $j = json_encode(['title' => $title, 'desp' => $desp], JSON_UNESCAPED_UNICODE);
+        $j = json_encode(['key' => $secret, 'title' => $title, 'desp' => $desp], JSON_UNESCAPED_UNICODE);
         return is_string($j) ? $j : null;
     }
     return null;
@@ -552,17 +563,15 @@ function lb_notify_interpret(string $channel, int $http, ?string $body, array $h
         return $out;
     }
     if ($channel === 'scmax') {
-        if (!array_key_exists('code', $j)) {
-            $out['msg'] = '响应缺少 code';
-            return $out;
-        }
-        if ((int)$j['code'] === 0) {
+        /* Max 新版 POST /v1/send：HTTP 200 返回 {"pushid":"401","message_id":"401"}（无 code 字段） */
+        $mid = $j['message_id'] ?? ($j['pushid'] ?? null);
+        if ((is_string($mid) || is_int($mid)) && (string)$mid !== '') {
             $out['ok'] = true;
             $out['msg'] = 'ok';
             return $out;
         }
-        $m = trim((string)($j['message'] ?? ''));
-        $out['msg'] = 'Server酱返回 code ' . (int)$j['code'] . ($m !== '' ? '：' . $m : '');
+        $em = trim((string)($j['error'] ?? ($j['message'] ?? '')));
+        $out['msg'] = 'Server酱响应缺少 message_id' . ($em !== '' ? '：' . $em : '');
         return $out;
     }
     $out['msg'] = '未知的通知渠道';
@@ -597,7 +606,7 @@ function lb_notify_dispatch(
         $why = lb_notify_secret_check($channel, '')['error'];
         return false;
     }
-    $payload = lb_notify_payload($channel, $text);
+    $payload = lb_notify_payload($channel, $text, $secret);
     if ($payload === null) {
         $why = '内容为空或无法序列化';
         return false;
@@ -820,7 +829,9 @@ function lb_notify_secret_status(PDO $pdo): array
         $err = '';
         $conf = false;
         $plain = lb_notify_secret_get($pdo, $ch, $err, $conf);
-        $channels[$ch] = ['configured' => $conf, 'usable' => ($conf && $ready && $plain !== '')];
+        /* 库中残留旧格式（如 scmax 旧 sctp/SCT key）时标为不可用，等管理员用新凭证覆盖 */
+        $fmtOk = $plain !== '' && lb_notify_secret_check($ch, $plain)['ok'] === true;
+        $channels[$ch] = ['configured' => $conf, 'usable' => ($conf && $ready && $fmtOk)];
     }
     return ['ready' => $ready, 'channels' => $channels];
 }

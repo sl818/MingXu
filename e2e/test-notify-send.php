@@ -60,8 +60,9 @@ function resp(int $http, ?string $body, array $headers = [], string $error = '')
 
 $DT = 'https://oapi.dingtalk.com/robot/send?access_token=abcdef1234567890abcd';
 $FS = 'https://open.feishu.cn/open-apis/bot/v2/hook/abcdef12-3456_7890';
-$SC = 'sctp12345tABCDEFGHIJKLMNOPQRSTUV';
-$SC_OLD = 'SCT123456TABCDEFGHIJKLMNOP';
+$SC = 'scx-12345-ABCDEFGHIJKLMNOPQRSTUVWX';
+$SC_OLD_SCTP = 'sctp12345tABCDEFGHIJKLMNOPQRSTUV';
+$SC_OLD_SCT = 'SCT123456TABCDEFGHIJKLMNOP';
 
 echo "[1] 渠道 id 与中文名" . PHP_EOL;
 chk('三渠道 id 顺序固定', lb_notify_channel_ids() === ['dingtalk', 'feishu', 'scmax']);
@@ -91,17 +92,24 @@ chk('错路径拒绝', lb_notify_secret_check('feishu', 'https://open.feishu.cn/
 chk('hook 段太短拒绝', lb_notify_secret_check('feishu', 'https://open.feishu.cn/open-apis/bot/v2/hook/abc')['ok'] === false);
 chk('端口 8443 拒绝', lb_notify_secret_check('feishu', 'https://open.feishu.cn:8443/open-apis/bot/v2/hook/abcdef123456')['ok'] === false);
 
-echo "[4] SCMax SendKey 与目标 URL" . PHP_EOL;
-chk('sctp 新 key 通过', lb_notify_secret_check('scmax', $SC)['ok'] === true);
-chk('旧 SCT key 兼容通过', lb_notify_secret_check('scmax', $SC_OLD)['ok'] === true);
+echo "[4] Server酱 Max SendKey（只认 scx- 新 Key）与目标 URL" . PHP_EOL;
+chk('scx 新 key 通过', lb_notify_secret_check('scmax', $SC)['ok'] === true);
+chk('旧 sctp key 拒绝', lb_notify_secret_check('scmax', $SC_OLD_SCTP)['ok'] === false);
+chk('旧 SCT key 拒绝', lb_notify_secret_check('scmax', $SC_OLD_SCT)['ok'] === false);
+chk('大写前缀拒绝', lb_notify_secret_check('scmax', 'SCX-12345-ABCDEFGHIJKLMNOPQRSTUVWX')['ok'] === false);
+chk('uid 非数字拒绝', lb_notify_secret_check('scmax', 'scx-abcde-ABCDEFGHIJKLMNOPQRSTUVWX')['ok'] === false);
+chk('后段非 24 位拒绝', lb_notify_secret_check('scmax', 'scx-12345-ABCDEFGHIJKLMNOPQRSTUV')['ok'] === false
+    && lb_notify_secret_check('scmax', $SC . 'X')['ok'] === false);
 chk('乱串拒绝', lb_notify_secret_check('scmax', 'not-a-sendkey')['ok'] === false);
 chk('带空白拒绝', lb_notify_secret_check('scmax', $SC . ' x')['ok'] === false);
 chk('未知渠道拒绝', lb_notify_secret_check('sms', 'whatever')['ok'] === false);
 chk('钉钉 URL 原样返回', lb_notify_target_url('dingtalk', $DT) === $DT);
 chk('飞书 URL 原样返回', lb_notify_target_url('feishu', $FS) === $FS);
-chk('sctp 目标 URL 取 uid', lb_notify_target_url('scmax', $SC) === 'https://12345.push.ft07.com/send/' . $SC . '.send');
-chk('旧 SCT 目标 URL', lb_notify_target_url('scmax', $SC_OLD) === 'https://sctapi.ftqq.com/' . $SC_OLD . '.send');
+chk('scx 目标 URL 走 Max 新版 /v1/send', lb_notify_target_url('scmax', $SC) === 'https://12345.max.ft07.com/v1/send');
+chk('旧 sctp/SCT key 无目标 URL', lb_notify_target_url('scmax', $SC_OLD_SCTP) === ''
+    && lb_notify_target_url('scmax', $SC_OLD_SCT) === '');
 chk('脱敏目标不含凭证', strpos(lb_notify_target_masked('scmax', $SC), 'ABCDEFGH') === false
+    && lb_notify_target_masked('scmax', $SC) === '<uid>.max.ft07.com/v1/send'
     && strpos(lb_notify_target_masked('dingtalk', $DT), 'abcdef1234') === false
     && strpos(lb_notify_target_masked('feishu', $FS), 'abcdef12') === false);
 
@@ -120,13 +128,14 @@ chk('钉钉超长正文截断到 20KB 内', is_array($dLong) && strlen($dLong['t
 chk('钉钉截断后仍以标记结尾', is_array($dLong) && substr($dLong['text']['content'], -strlen(LB_NOTIFY_CHANNEL_MARK)) === LB_NOTIFY_CHANNEL_MARK);
 $fLong = json_decode((string)lb_notify_payload('feishu', $long), true);
 chk('飞书超长正文截断到 20KB 内', is_array($fLong) && strlen($fLong['content']['text']) <= LB_NOTIFY_TEXT_MAX);
-$sj = json_decode((string)lb_notify_payload('scmax', "标题行\n第二行正文"), true);
+$sj = json_decode((string)lb_notify_payload('scmax', "标题行\n第二行正文", $SC), true);
 chk('SCMax payload 形状', is_array($sj) && $sj['title'] === '标题行' && strpos($sj['desp'], '第二行正文') !== false);
+chk('SCMax payload 带 key 字段（/v1/send JSON 兜底鉴权）', is_array($sj) && ($sj['key'] ?? '') === $SC);
 chk('SCMax desp 含固定标记', is_array($sj) && strpos($sj['desp'], LB_NOTIFY_CHANNEL_MARK) !== false);
-$sTitle = json_decode((string)lb_notify_payload('scmax', str_repeat('标', 60) . "\n正文"), true);
+$sTitle = json_decode((string)lb_notify_payload('scmax', str_repeat('标', 60) . "\n正文", $SC), true);
 chk('SCMax title 截 32 字且无换行', is_array($sTitle) && mb_strlen($sTitle['title'], 'UTF-8') === 32
     && strpos($sTitle['title'], "\n") === false, (string)(is_array($sTitle) ? mb_strlen($sTitle['title'], 'UTF-8') : -1));
-$sLong = json_decode((string)lb_notify_payload('scmax', "标题\n" . str_repeat('b', 40000)), true);
+$sLong = json_decode((string)lb_notify_payload('scmax', "标题\n" . str_repeat('b', 40000), $SC), true);
 chk('SCMax desp ≤32KB 且标记保留', is_array($sLong) && strlen($sLong['desp']) <= LB_NOTIFY_SCMAX_DESP_MAX
     && substr($sLong['desp'], -strlen(LB_NOTIFY_CHANNEL_MARK)) === LB_NOTIFY_CHANNEL_MARK,
     (string)(is_array($sLong) ? strlen($sLong['desp']) : -1));
@@ -147,9 +156,11 @@ chk('飞书 code=19024 关键词失败', lb_notify_interpret('feishu', 200, '{"c
     && strpos(lb_notify_interpret('feishu', 200, '{"code":19024,"msg":"x"}')['msg'], '明序') !== false);
 chk('飞书 11232 判限流', lb_notify_interpret('feishu', 200, '{"code":11232,"msg":"rate limit"}')['rate_limited'] === true);
 chk('飞书 code 非 0 即使 HTTP200 也失败', lb_notify_interpret('feishu', 200, '{"code":19001,"msg":"invalid"}')['ok'] === false);
-chk('SCMax code=0 成功', lb_notify_interpret('scmax', 200, '{"code":0,"message":"","data":{}}')['ok'] === true);
-chk('SCMax code 非 0 失败', lb_notify_interpret('scmax', 200, '{"code":40001,"message":"bad key"}')['ok'] === false
-    && strpos(lb_notify_interpret('scmax', 200, '{"code":40001,"message":"bad key"}')['msg'], '40001') !== false);
+chk('SCMax Max 接口 message_id 成功', lb_notify_interpret('scmax', 200, '{"pushid":"401","message_id":"401"}')['ok'] === true);
+chk('SCMax 只有 pushid 也成功', lb_notify_interpret('scmax', 200, '{"pushid":"401"}')['ok'] === true);
+chk('SCMax 缺 message_id/pushid 失败并带 error', lb_notify_interpret('scmax', 200, '{"error":"invalid_key"}')['ok'] === false
+    && strpos(lb_notify_interpret('scmax', 200, '{"error":"invalid_key"}')['msg'], 'invalid_key') !== false);
+chk('SCMax 旧 SC3 code=0 响应不再算成功', lb_notify_interpret('scmax', 200, '{"code":0,"message":""}')['ok'] === false);
 chk('429 解析 Retry-After', lb_notify_interpret('dingtalk', 429, '', ['retry-after' => '2'])['retry_after'] === 2
     && lb_notify_interpret('dingtalk', 429, '', ['retry-after' => '2'])['rate_limited'] === true);
 
@@ -172,7 +183,7 @@ echo "[7] 重试与等待（注入 http/sleep）" . PHP_EOL;
 }
 {
     $calls = 0; $urls = [];
-    $ok = lb_notify_dispatch('scmax', $SC, 'hi', $why, fake_http([resp(400, 'bad'), resp(200, '{"code":0}')], $calls, $urls), fake_sleep($waits));
+    $ok = lb_notify_dispatch('scmax', $SC, 'hi', $why, fake_http([resp(400, 'bad'), resp(200, '{"pushid":"1","message_id":"1"}')], $calls, $urls), fake_sleep($waits));
     chk('400 不重试', $ok === false && $calls === 1);
 }
 {
@@ -203,7 +214,7 @@ echo "[7] 重试与等待（注入 http/sleep）" . PHP_EOL;
 {
     $calls = 0; $urls = [];
     $ok = lb_notify_dispatch('scmax', $SC, 'hi', $why,
-        fake_http([resp(0, null, [], 'timeout'), resp(200, '{"code":0}')], $calls, $urls), fake_sleep($waits));
+        fake_http([resp(0, null, [], 'timeout'), resp(200, '{"pushid":"1","message_id":"1"}')], $calls, $urls), fake_sleep($waits));
     chk('网络错误重试 1 次', $ok === true && $calls === 2 && $waits === [300]);
 }
 {
@@ -240,8 +251,10 @@ echo "[8] 脱敏" . PHP_EOL;
         && strpos($why, 'https://') === false, $why);
 }
 chk('redact 处理 hook 尾段', strpos(lb_notify_redact('see https://open.feishu.cn/open-apis/bot/v2/hook/abcdef123456'), 'abcdef123456') === false);
-chk('redact 处理 scmax key', lb_notify_redact('key=' . $SC) === 'key=****' || strpos(lb_notify_redact('key=' . $SC), 'ABCDEFGH') === false);
-chk('redact 处理旧 SCT key', strpos(lb_notify_redact('bad ' . $SC_OLD), 'ABCDEFGHIJ') === false);
+chk('redact 处理 scmax scx- key', strpos(lb_notify_redact('key=' . $SC), 'ABCDEFGH') === false
+    && strpos(lb_notify_redact('bad ' . $SC), 'ABCDEFGH') === false);
+chk('redact 处理旧 sctp key', strpos(lb_notify_redact('bad ' . $SC_OLD_SCTP), 'ABCDEFGH') === false);
+chk('redact 处理旧 SCT key', strpos(lb_notify_redact('bad ' . $SC_OLD_SCT), 'ABCDEFGHIJ') === false);
 chk('redact 处理显式 secret 片段', lb_notify_redact('oops ' . $DT . ' end', [$DT]) === 'oops **** end');
 
 echo "[9] 响应头解析" . PHP_EOL;

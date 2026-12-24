@@ -89,8 +89,9 @@ function run_php(array $args, string $stdin = '', array $ini = [], ?string $targ
 
 $DT = 'https://oapi.dingtalk.com/robot/send?access_token=abcdef1234567890abcd';
 $FS = 'https://open.feishu.cn/open-apis/bot/v2/hook/abcdef12-3456_7890';
-$SC = 'sctp12345tABCDEFGHIJKLMNOPQRSTUV';
-$SC_OLD = 'SCT123456TABCDEFGHIJKLMNOP';
+$SC = 'scx-12345-ABCDEFGHIJKLMNOPQRSTUVWX';
+$SC_OLD_SCTP = 'sctp12345tABCDEFGHIJKLMNOPQRSTUV';
+$SC_OLD_SCT = 'SCT123456TABCDEFGHIJKLMNOP';
 $CLI = __DIR__ . '/../tools/push_test.php';
 
 /* 子进程模式：openssl_encrypt/decrypt 被 disable_functions 禁用 → lb_secret_ready()=false */
@@ -153,11 +154,25 @@ $cnt = (int)$pdo->query("SELECT COUNT(*) FROM app_settings WHERE k = 'notify_sec
 chk('清除后键已删除', $cnt === 0);
 lb_notify_secret_set($pdo, 'dingtalk', $DT);
 
-echo "[3] SCMax 新旧 key / 覆盖保存" . PHP_EOL;
+echo "[3] Server酱 Max 只接受 scx- 新 key / 拒绝旧 key / 覆盖保存" . PHP_EOL;
+$badOld = lb_notify_secret_set($pdo, 'scmax', $SC_OLD_SCTP);
+chk('旧 sctp key 被拒且提示 scx-', $badOld['ok'] === false && strpos($badOld['error'], 'scx-') !== false
+    && lb_notify_secret_get($pdo, 'scmax') === '');
+$badSct = lb_notify_secret_set($pdo, 'scmax', $SC_OLD_SCT);
+chk('旧 SCT key 被拒', $badSct['ok'] === false);
 $okSC = lb_notify_secret_set($pdo, 'scmax', $SC);
-chk('sctp 新 key 保存成功', $okSC['ok'] === true && lb_notify_secret_get($pdo, 'scmax') === $SC);
-$okOld = lb_notify_secret_set($pdo, 'scmax', $SC_OLD);
-chk('旧 SCT key 可覆盖保存', $okOld['ok'] === true && lb_notify_secret_get($pdo, 'scmax') === $SC_OLD);
+chk('scx 新 key 保存成功', $okSC['ok'] === true && lb_notify_secret_get($pdo, 'scmax') === $SC);
+$SC2 = 'scx-12345-ZYXWVUTSRQPONMLKJIHGFEDC';
+$okOver = lb_notify_secret_set($pdo, 'scmax', $SC2);
+chk('scx 新 key 可覆盖保存', $okOver['ok'] === true && lb_notify_secret_get($pdo, 'scmax') === $SC2);
+lb_notify_secret_set($pdo, 'scmax', $SC);
+
+/* 旧版本残留：库里已有旧 sctp 密文时 status 必须如实标为不可用（等管理员覆盖） */
+$pdo->prepare('INSERT INTO app_settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v')
+    ->execute(['notify_secret_scmax', lb_secret_encrypt($SC_OLD_SCTP)]);
+$stResid = lb_notify_secret_status($pdo);
+chk('库中残留旧 sctp key：configured=true 但 usable=false',
+    $stResid['channels']['scmax'] === ['configured' => true, 'usable' => false]);
 lb_notify_secret_set($pdo, 'scmax', $SC);
 
 echo "[4] status 唯一形状与零泄露" . PHP_EOL;
@@ -170,7 +185,7 @@ chk('每个渠道只有 configured/usable 两个布尔',
     && is_bool($stAll['channels']['dingtalk']['usable']));
 chk('status JSON 不含任何凭证片段', strpos($jSt, 'abcdef1234567890abcd') === false
     && strpos($jSt, 'abcdef12-3456_7890') === false
-    && strpos($jSt, 'ABCDEFGHIJKLMNOPQRSTUV') === false
+    && strpos($jSt, 'ABCDEFGHIJKLMNOPQRSTUVWX') === false
     && strpos($jSt, 'oapi.dingtalk.com') === false
     && strpos($jSt, 'open.feishu.cn') === false);
 chk('status 无长度/哈希类字段', strpos($jSt, 'len') === false && strpos($jSt, 'hash') === false);
@@ -212,11 +227,14 @@ echo "[7] tools/push_test.php 新渠道 CLI（--check 不联网）" . PHP_EOL;
     chk('飞书 --check 退出码 0 且脱敏', $r[0] === 0 && strpos($r[1], 'hook/****') !== false
         && strpos($r[1], 'abcdef12-3456_7890') === false, $r[1] . $r[2]);
     $r = run_php(['--channel', 'scmax', '--secret-stdin', '--check'], $SC, [], $CLI);
-    chk('SCMax --check 退出码 0 且脱敏', $r[0] === 0 && strpos($r[1], '****.send') !== false
-        && strpos($r[1], 'ABCDEFGHIJKLMNOPQRSTUV') === false, $r[1] . $r[2]);
+    chk('SCMax --check 退出码 0 且脱敏', $r[0] === 0 && strpos($r[1], '<uid>.max.ft07.com/v1/send') !== false
+        && strpos($r[1], 'ABCDEFGHIJKLMNOPQRSTUVWX') === false, $r[1] . $r[2]);
     $r = run_php(['--channel', 'scmax', '--secret', 'bad-key', '--check'], '', [], $CLI);
     chk('非法凭证退出码 2 且不回显输入', $r[0] === 2 && strpos($r[2], 'SendKey 不合法') !== false
         && strpos($r[2], 'bad-key') === false, $r[2]);
+    $r = run_php(['--channel', 'scmax', '--secret-stdin', '--check'], $SC_OLD_SCTP, [], $CLI);
+    chk('旧 sctp key 退出码 2 且不回显输入', $r[0] === 2 && strpos($r[2], 'SendKey 不合法') !== false
+        && strpos($r[2], $SC_OLD_SCTP) === false, $r[2]);
     $r = run_php(['--channel', 'sms', '--secret', 'x', '--check'], '', [], $CLI);
     chk('未知渠道退出码 2', $r[0] === 2 && strpos($r[2], '未知的通知渠道') !== false, $r[2]);
     $r = run_php(['--channel', 'dingtalk', '--secret-stdin', '--check'], '', [], $CLI);

@@ -2377,7 +2377,7 @@
       '<div class="nrd-cred-grid">' +
         NTD_NEW_CH.map(function (ch) { return nrdCredCardHtml(ch); }).join('') +
       '</div>' +
-      '<p class="nrd-help">钉钉/飞书自定义关键词填 明序（正文末尾会自动附「—— 明序」）；不支持加签，建议关键词或 IP 白名单。Server酱 使用 SendKey。</p>' +
+      '<p class="nrd-help">钉钉/飞书自定义关键词填 明序（正文末尾会自动附「—— 明序」）；不支持加签，建议关键词或 IP 白名单。Server酱 用 Max 版 SendKey（scx- 开头，在 max.ft07.com 的 Key 管理页获取）。</p>' +
       '</section>';
     const quietHtml = '<section class="nrd-sec" data-nrd-sec="quiet">' +
       '<div class="nrd-sec-h"><b>免打扰快捷</b><small>' + esc(quiet.on ? (quiet.start + ' – ' + quiet.end) : '未开启') + '</small></div>' +
